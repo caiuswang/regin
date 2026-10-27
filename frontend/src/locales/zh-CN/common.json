@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "删除",
+    "refresh": "刷新",
+    "add": "添加",
+    "remove": "移除",
+    "copy": "复制"
+  },
+  "status": {
+    "loading": "加载中…",
+    "saving": "保存中…",
+    "saved": "已保存",
+    "enabled": "已启用",
+    "disabled": "已停用"
+  },
+  "confirm": {
+    "title": "确认",
+    "message": "确定吗？"
+  },
+  "errors": {
+    "session_expired": "会话已过期，请重新登录。",
+    "server_error": "服务器错误（{status}）",
+    "login_failed": "登录失败",
+    "registration_failed": "注册失败",
+    "failed_to_save": "保存失败",
+    "locale_load_failed": "无法加载该语言。"
+  },
+  "items": "{n} 项",
+  "locale": {
+    "label": "语言"
+  }
+}

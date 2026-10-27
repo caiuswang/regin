@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onMounted, computed, defineAsyncComponent } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Drawer from 'primevue/drawer'
 import ConfirmDialog from './ConfirmDialog.vue'
 import FullTextSearch from './search/FullTextSearch.vue'
@@ -21,6 +22,7 @@ import { useNotificationCenter } from '../composables/useNotificationCenter'
 import { notificationTier } from '../constants/inboxTypes'
 import { useTheme } from '../composables/useTheme'
 import Button from './ui/Button.vue'
+import LocaleSwitcher from './LocaleSwitcher.vue'
 import { useFilePreview } from '../composables/useFilePreview'
 
 // Lazy and gated on `open`: the viewer (and, through it, Monaco) must not ride
@@ -28,6 +30,7 @@ import { useFilePreview } from '../composables/useFilePreview'
 const FilePreviewDrawer = defineAsyncComponent(() => import('./files/FilePreviewDrawer.vue'))
 const { open: filePreviewOpen } = useFilePreview()
 
+const { t } = useI18n()
 const { theme, toggleTheme } = useTheme()
 const { pending: driftPending } = useDriftSummary()
 const { enabled: diagEnabled } = useDiagnosticsState()
@@ -118,61 +121,61 @@ function goTo(link) {
 // configuration/reference groups sink toward the bottom.
 const navGroups = computed(() => [
   {
-    label: 'Workbench',
+    label: t('shell.nav.groups.workbench'),
     links: [
       // Tasks, features and defects are one workbench behind one entry — the
       // switcher is the tab strip in PipelineView. No role conditional: the
       // ledger reads are authenticated-any-role.
-      { to: '/overview', label: 'Pipeline', icon: 'pipeline',
+      { to: '/overview', label: t('shell.nav.links.pipeline'), icon: 'pipeline',
         match: ['/overview', '/tasks', '/features', '/defects'] },
-      { to: '/inbox', label: 'Inbox', exact: true, icon: 'inbox',
+      { to: '/inbox', label: t('shell.nav.links.inbox'), exact: true, icon: 'inbox',
         badge: () => inboxUnread.value, tone: () => inboxTone.value },
     ],
   },
   {
-    label: 'Observability',
+    label: t('shell.nav.groups.observability'),
     links: [
       // Sessions carry no per-user owner, so Trace is admin-only (matches
       // the ADMIN_API_ENDPOINTS gate on /api/sessions*).
-      ...(isAdmin.value ? [{ to: '/trace', label: 'Trace', icon: 'trace' }] : []),
-      { to: '/memory', label: 'Memory', exact: true, icon: 'memory' },
-      { to: '/audit', label: 'Audit', icon: 'audit' },
-      { to: '/live', label: 'Live', icon: 'live' },
+      ...(isAdmin.value ? [{ to: '/trace', label: t('shell.nav.links.trace'), icon: 'trace' }] : []),
+      { to: '/memory', label: t('shell.nav.links.memory'), exact: true, icon: 'memory' },
+      { to: '/audit', label: t('shell.nav.links.audit'), icon: 'audit' },
+      { to: '/live', label: t('shell.nav.links.live'), icon: 'live' },
     ],
   },
   {
-    label: 'Library',
+    label: t('shell.nav.groups.library'),
     links: [
       // Patterns and skills are one library behind one entry — a skill is
       // deployed FROM a pattern, so two rail items described one thing twice.
       // The switcher is the tab strip in LibraryView, not the rail.
-      { to: '/patterns', label: 'Patterns & Skills', icon: 'patterns',
+      { to: '/patterns', label: t('shell.nav.links.patterns_skills'), icon: 'patterns',
         match: ['/patterns', '/skills'] },
-      { to: '/repos', label: 'Repos', icon: 'repos' },
-      { to: '/prompt-templates', label: 'Prompts', icon: 'prompts' },
+      { to: '/repos', label: t('shell.nav.links.repos'), icon: 'repos' },
+      { to: '/prompt-templates', label: t('shell.nav.links.prompts'), icon: 'prompts' },
     ],
   },
   {
-    label: 'Engineering',
+    label: t('shell.nav.groups.engineering'),
     links: [
-      { to: '/rules', label: 'Rules', exact: true, icon: 'rules' },
-      { to: '/plans', label: 'Plans', icon: 'plans' },
+      { to: '/rules', label: t('shell.nav.links.rules'), exact: true, icon: 'rules' },
+      { to: '/plans', label: t('shell.nav.links.plans'), icon: 'plans' },
     ],
   },
   ...(diagEnabled.value ? [{
-    label: 'Diagnostics',
+    label: t('shell.nav.groups.diagnostics'),
     links: [
-      { to: '/schema-drift', label: 'Schema drift', icon: 'agents', badge: () => driftPending.value },
-      { to: '/payload-log', label: 'Payload log', icon: 'audit' },
+      { to: '/schema-drift', label: t('shell.nav.links.schema_drift'), icon: 'agents', badge: () => driftPending.value },
+      { to: '/payload-log', label: t('shell.nav.links.payload_log'), icon: 'audit' },
     ],
   }] : []),
   {
-    label: 'System',
+    label: t('shell.nav.groups.system'),
     links: [
       // API keys are a section of Settings, not a rail entry: minting a
       // machine credential is configuration. `match` keeps the entry lit on
       // the legacy /api-keys URL while its redirect resolves.
-      { to: '/settings', label: 'Settings', icon: 'settings',
+      { to: '/settings', label: t('shell.nav.links.settings'), icon: 'settings',
         match: ['/settings', '/api-keys'] },
     ],
   },
@@ -201,7 +204,7 @@ const navGroups = computed(() => [
             variant="ghost"
             size="icon"
             class="mobile-menu-btn focus-visible:outline-2 focus-visible:outline-blue-500"
-            aria-label="Open navigation"
+            :aria-label="t('shell.layout.open_navigation')"
             @click="navOpen = true"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -244,7 +247,7 @@ const navGroups = computed(() => [
         @click="openPalette"
       >
         <NavIcon name="search" :size="16" />
-        <span class="drawer-tool-label">Quick search</span>
+        <span class="drawer-tool-label">{{ t('shell.layout.quick_search') }}</span>
         <kbd class="drawer-kbd">⌘K</kbd>
       </Button>
       <Button
@@ -255,7 +258,7 @@ const navGroups = computed(() => [
         @click="openCapture"
       >
         <NavIcon name="idea" :size="16" />
-        <span class="drawer-tool-label">New idea</span>
+        <span class="drawer-tool-label">{{ t('shell.layout.new_idea') }}</span>
       </Button>
       <nav class="drawer-nav">
         <div v-for="group in navGroups" :key="group.label" role="group" :aria-label="group.label">
@@ -279,12 +282,15 @@ const navGroups = computed(() => [
         variant="ghost"
         size="md"
         class="drawer-tool drawer-tool-end focus-visible:outline-2 focus-visible:outline-blue-500"
-        :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+        :aria-label="theme === 'dark' ? t('shell.theme.switch_to_light') : t('shell.theme.switch_to_dark')"
         @click="toggleTheme"
       >
         <NavIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
-        <span class="drawer-tool-label">{{ theme === 'dark' ? 'Light mode' : 'Dark mode' }}</span>
+        <span class="drawer-tool-label">{{ theme === 'dark' ? t('shell.theme.light_mode') : t('shell.theme.dark_mode') }}</span>
       </Button>
+      <div class="drawer-locale">
+        <LocaleSwitcher />
+      </div>
     </Drawer>
 
     <FullTextSearch />
@@ -406,6 +412,7 @@ const navGroups = computed(() => [
 
 .drawer-tool:hover { background: var(--color-slate-200); color: var(--color-slate-900); }
 .drawer-tool-end { margin-top: 0.75rem; margin-bottom: 0; }
+.drawer-locale { padding: 0.5rem 0.75rem 0; }
 .drawer-tool-label { flex: 1; min-width: 0; text-align: left; }
 
 .drawer-kbd {

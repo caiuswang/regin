@@ -1,0 +1,518 @@
+{
+  "settings_fields": {
+    "agent_memory": {
+      "enabled": "Memory engine enabled",
+      "auto_inject": "Auto-inject recalled experience",
+      "dense_enabled": "Dense recall on long-lived surfaces",
+      "scope_policy": "Scope policy",
+      "distill_min_importance": "Drop below importance",
+      "auto_approve_importance": "Auto-approve at/above importance",
+      "recall_min_score": "Min rerank score",
+      "recall_quality_weighting": "Quality-weight recall ranking",
+      "recall_mode": "Deliberate recall mode",
+      "recall_recency_half_life_days": "Recency half-life (days)",
+      "inject_top_k": "Max memories per prompt",
+      "inject_max_chars": "Inject block budget (chars)",
+      "inject_min_overlap": "Min token overlap to inject",
+      "inject_dedup_session": "Dedup within a session",
+      "inject_dense_via_server": "Dense inject via warm server",
+      "inject_server_url": "Warm server URL",
+      "inject_server_timeout_seconds": "Inject recall timeout (s)",
+      "trace_recall": "Trace injections",
+      "inject_skip_commands": "Skip auto-inject on these commands",
+      "topic_route_inject": "Inject routed topic context",
+      "topic_context_max_chars": "Topic context budget (chars)",
+      "topic_route_querylog_min_queries": "Query-log weighting min prompts",
+      "topic_route_querylog_floor": "Query-log weighting floor",
+      "dream_enabled": "Dream (LLM consolidation)",
+      "promote_allow_retire": "Let the dream retire rows",
+      "forget_after_days": "Forget never-recalled after (days)",
+      "dedup_cosine_threshold": "Dedup cosine threshold",
+      "dedup_text_threshold": "Dedup text threshold",
+      "contradiction_budget": "Suspect pairs per dream",
+      "decay_ignored_threshold": "Decay after N ignored verdicts",
+      "decay_injected_threshold": "Decay after N un-reinforced injections"
+    },
+    "agent_messages": {
+      "webhook_enabled": "Enabled",
+      "webhook_url": "Webhook URL",
+      "webhook_min_severity": "Minimum severity",
+      "webhook_timeout_seconds": "Webhook timeout (s)",
+      "telegram_enabled": "Enabled",
+      "telegram_bot_token": "Bot token",
+      "telegram_chat_id": "Chat id",
+      "telegram_min_severity": "Minimum severity",
+      "telegram_timeout_seconds": "Telegram timeout (s)",
+      "lark_enabled": "Enabled",
+      "lark_webhook_url": "Custom-bot webhook URL",
+      "lark_secret": "Signing secret",
+      "lark_min_severity": "Minimum severity",
+      "lark_timeout_seconds": "Lark timeout (s)",
+      "push_permission_events": "Push permission prompts",
+      "push_plan_events": "Push plan-ready",
+      "rate_limit_alert_at": "Alert at (% used)",
+      "base_url": "Base URL",
+      "retention_days": "Auto-prune after (days)",
+      "retention_keep_pinned": "Keep pinned messages"
+    },
+    "topic_evolution": {
+      "evolution_enabled": "Topic evolution enabled",
+      "mechanical_autoapply": "Auto-apply mechanical drift (rename-follow)",
+      "auto_spawn_agents": "Auto-spawn the drafting agent for refresh proposals",
+      "content_drift_cosine": "Content-drift cosine floor",
+      "drift_proposal_batch_max": "Max proposals per evolve pass",
+      "auto_proposal_expire_days": "Auto-expire unreviewed proposals (days)",
+      "auto_review_notes": "Auto-write LLM review notes on proposal runs"
+    },
+    "agent_sdk": {
+      "enabled": "SDK-launched sessions enabled",
+      "cli_path": "claude CLI path",
+      "model": "Model override",
+      "effort": "Reasoning effort",
+      "max_concurrent_runs": "Max concurrent runs",
+      "permission_mode": "Permission mode",
+      "idle_timeout_sec": "Idle timeout (s)",
+      "stop_grace_sec": "Stop grace (s)",
+      "teardown_settle_sec": "Teardown settle (s)",
+      "max_buffer_mb": "Stream buffer (MiB)",
+      "gate_plan": "Hold ExitPlanMode for approval",
+      "gated_tools": "Tools held for approval"
+    },
+    "agent_bridge": {
+      "enabled": "Message steering enabled",
+      "rate_limit_per_minute": "Steering messages per minute",
+      "max_text_len": "Max message length",
+      "allowed_pane_commands": "Allowed pane commands",
+      "terminal_enabled": "Pane terminal enabled (full shell access)",
+      "attach_socket": "Attach socket name"
+    },
+    "tasks": {
+      "capture_enabled": "Task capture enabled",
+      "capture_rate_limit_per_minute": "Captures per minute",
+      "output_language": "Output language"
+    },
+    "task_integrations": {
+      "linear_enabled": "Enabled",
+      "linear_api_key": "API key",
+      "linear_timeout_seconds": "Request timeout (s)"
+    }
+  },
+  "settings_groups": {
+    "auto_inject": "Auto-inject",
+    "capture": "Capture",
+    "consolidation": "Consolidation",
+    "detection": "Detection",
+    "distillation": "Distillation",
+    "gating": "Gating",
+    "general": "General",
+    "interaction_events": "Interaction events",
+    "lark_feishu": "Lark / Feishu",
+    "lifecycle": "Lifecycle",
+    "linear": "Linear",
+    "pane_terminal": "Pane terminal",
+    "proposals": "Proposals",
+    "rate_limit_alerts": "Rate-limit alerts",
+    "recall": "Recall",
+    "retention": "Retention",
+    "runs": "Runs",
+    "steering": "Steering",
+    "telegram": "Telegram",
+    "topic_routing": "Topic routing",
+    "webhook": "Webhook"
+  },
+  "inbox": {
+    "types": {
+      "progress": "Progress",
+      "note": "Note",
+      "lesson": "Lesson",
+      "result": "Result",
+      "summary": "Summary",
+      "warning": "Warning",
+      "blocker": "Blocker"
+    },
+    "tiers": {
+      "interrupt": {
+        "label": "Interrupt",
+        "blurb": "Banner until answered — the agent is paused."
+      },
+      "toast": {
+        "label": "Toast",
+        "blurb": "Toast, then folds into the badge."
+      },
+      "count": {
+        "label": "Count only",
+        "blurb": "No pop — only the unread badge moves."
+      }
+    },
+    "page": {
+      "eyebrow": "Observability",
+      "title": "Inbox",
+      "unread_count": "{count} unread",
+      "needs_decision_count": "{n} needs a decision | {n} need a decision",
+      "subtitle": "Messages your agents pushed with {code}, across all sessions.",
+      "mark_all_read": "Mark all read",
+      "search_placeholder": "Search title, body, session…",
+      "search_aria": "Search messages",
+      "unread_only": "Unread only",
+      "include_tests": "Include test data",
+      "all": "All",
+      "loading": "Loading inbox…",
+      "empty_unread": "No unread messages.",
+      "empty": "No messages yet. Agents post here via send_to_user.",
+      "no_match": "No messages match the current filters.",
+      "clear_filters": "Clear filters",
+      "messages": "Messages",
+      "message": "Message",
+      "latest": "Latest",
+      "needs_decision": "Needs your decision",
+      "offpage_page": "{n} more agent is waiting outside this page. | {n} more agents are waiting outside this page.",
+      "offpage_filter": "{n} more agent is waiting outside this filter. | {n} more agents are waiting outside this filter.",
+      "show_them": "Show them"
+    }
+  },
+  "settings_block": {
+    "setting": "Setting",
+    "value": "Value",
+    "key_default": "{key} · default {default_value}",
+    "save": "Save settings",
+    "add_command": "+ Add command"
+  },
+  "nav": {
+    "groups": {
+      "workbench": "Workbench",
+      "observability": "Observability",
+      "library": "Library",
+      "engineering": "Engineering",
+      "diagnostics": "Diagnostics",
+      "system": "System"
+    },
+    "links": {
+      "pipeline": "Pipeline",
+      "inbox": "Inbox",
+      "trace": "Trace",
+      "memory": "Memory",
+      "audit": "Audit",
+      "live": "Live",
+      "patterns_skills": "Patterns & Skills",
+      "repos": "Repos",
+      "prompts": "Prompts",
+      "rules": "Rules",
+      "plans": "Plans",
+      "schema_drift": "Schema drift",
+      "payload_log": "Payload log",
+      "settings": "Settings"
+    }
+  },
+  "layout": {
+    "open_navigation": "Open navigation",
+    "quick_search": "Quick search",
+    "new_idea": "New idea"
+  },
+  "theme": {
+    "light_mode": "Light mode",
+    "dark_mode": "Dark mode",
+    "switch_to_light": "Switch to light theme",
+    "switch_to_dark": "Switch to dark theme"
+  },
+  "sidebar": {
+    "brand_home": "regin — Pipeline",
+    "collapse": "Collapse sidebar",
+    "collapse_hint": "Collapse sidebar (\\)",
+    "expand": "Expand sidebar",
+    "expand_hint": "Expand sidebar (\\)",
+    "open_quick_search": "Open quick search",
+    "quick_search_hint": "Quick search (⌘K)",
+    "sign_out": "Sign out",
+    "account": "Account — {name}"
+  },
+  "login": {
+    "tagline": "Pattern reference for AI agents",
+    "sign_in": "Sign in",
+    "register": "Register",
+    "create_admin": "Create admin account",
+    "username": "Username",
+    "display_name": "Display name",
+    "email": "Email",
+    "optional": "(optional)",
+    "email_optional": "Email (optional)",
+    "password": "Password",
+    "password_too_short": "Password must be at least 4 characters",
+    "working": "…"
+  },
+  "not_found": {
+    "title": "Page not found",
+    "no_match": "No view matches {path}.",
+    "back": "← Back to the Pipeline"
+  },
+  "settings": {
+    "loading": "Loading settings…",
+    "eyebrow": "System",
+    "title": "Settings",
+    "subtitle": "Team and machine-local configuration, hook handlers, and installers.",
+    "appearance_title": "Appearance",
+    "nav": {
+      "config": "Configuration",
+      "providers": "Providers",
+      "hooks": "Hook Handlers",
+      "install": "Hook Installers",
+      "triggers": "Rule Triggers",
+      "grading": "Grading",
+      "api_keys": "API keys",
+      "debug": "Payload Debugger"
+    },
+    "blocks": {
+      "agent_memory": {
+        "title": "Agent Memory",
+        "description": "How sessions are distilled into memories, how recall ranks them, and when stale ones are retired. Saved to the shared agent_memory config; applies on the next memory operation (no restart)."
+      },
+      "agent_messages": {
+        "title": "Agent Messages",
+        "description": "The send_to_user → human channel. The webhook pushes high-severity messages (ntfy / Slack / phone) and is off until a URL is set. Stored machine-local, since the URL can carry a secret token."
+      },
+      "agent_bridge": {
+        "title": "Agent Bridge",
+        "description": "The two channels INTO a live session regin only observes. Message steering is the guarded one behind the /live composer — sanitized text, one allowlisted key, rate-limited. The pane terminal is not guarded at all: it is a real shell on the trace page, off by default and admin-only on top of the switch. Stored machine-local, since the block holds the bridge token and a git-tracked terminal switch would hand everyone who pulls a shell."
+      },
+      "agent_sdk": {
+        "title": "Agent SDK",
+        "description": "Sessions regin launches and owns through the Claude Agent SDK — a strictly larger capability than the rest of regin, which only observes sessions you drive. Off until enabled; stored machine-local, since the CLI path is machine-specific and a shared enable would arm process-spawning for everyone who pulls."
+      },
+      "tasks": {
+        "title": "Task Capture",
+        "description": "POST /api/tasks/capture — the one route authenticated by an API key instead of your login, so an idea can be filed from a phone or a third-party tool. A captured task always lands as an idea and can carry no execution parameter, so the worst a leaked capture key can do is add backlog rows. Off until enabled; stored machine-local, since a git-tracked switch would arm the route for everyone who pulls."
+      },
+      "task_integrations": {
+        "title": "Task Integrations",
+        "description": "Link a task to the issue tracker your team already runs, and read that issue's state, assignee and labels on the task. Each platform is an adapter in lib/tasks/integrations, so the second one is additive; Linear is the first. Reads only — regin never writes back — and a link's snapshot refreshes when you ask, never on a timer. Stored machine-local, since the block holds a third-party API key."
+      },
+      "topic_evolution": {
+        "title": "Topic Evolution",
+        "description": "Code-driven co-evolution of the topic graph and agent memory: follow git renames, flag content drift, propose wiki refreshes, cascade staleness onto linked memories, and expire stale proposals. Everything is off until enabled; saved to the shared topic_evolution config (no restart)."
+      }
+    },
+    "reset_options": {
+      "older_7_days": "Older than 7 days",
+      "older_30_days": "Older than 30 days",
+      "older_90_days": "Older than 90 days",
+      "older_1_year": "Older than 1 year",
+      "all_time": "All time"
+    },
+    "reset_confirm": {
+      "title": "Reset trigger log",
+      "scope_all": "every row in rule_triggers",
+      "scope_older": "rule_triggers older than {n} day | rule_triggers older than {n} days",
+      "message": "Delete {scope}? This removes {count} event(s) and cannot be undone."
+    },
+    "flash": {
+      "thresholds_saved": "Thresholds saved.",
+      "reset_log_failed": "Failed to reset",
+      "toggle_failed": "Toggle failed",
+      "priority_failed": "Priority update failed",
+      "reset_failed": "Reset failed",
+      "save_settings_failed": "Failed to save settings"
+    },
+    "config": {
+      "desc": "Manage team and machine-local settings. Team settings are versioned with git; local settings are machine-specific overrides.",
+      "team_label": "Team Settings",
+      "team_meta": "Shared across the team via git.",
+      "local_label": "Local Settings",
+      "local_meta": "Machine-specific paths. Not shared with the team.",
+      "col_setting": "Setting",
+      "col_value": "Value",
+      "col_default": "Default",
+      "overridden": "overridden",
+      "save": "Save settings"
+    },
+    "hooks": {
+      "hide_diagram": "Hide diagram",
+      "show_diagram": "Show diagram",
+      "desc": "Enable or disable individual handlers per provider. Handlers are only active once hook_manager is installed for that provider.",
+      "persistence_title": "Persistence",
+      "persistence_body": "Handler enable/disable flags and priority overrides for the selected provider are stored in this JSON file. Edits made here take effect on the next hook fire — each event invokes a fresh {code} subprocess, so no server restart is needed.",
+      "not_installed": "Hook manager is not installed for {provider} right now, so these handlers are configured defaults only.",
+      "col_handler": "Handler",
+      "col_events": "Events",
+      "col_kind": "Kind",
+      "col_status": "Status",
+      "priority": "· priority {priority}",
+      "installed_on": "installed on: {events}",
+      "not_wired": "Not wired"
+    },
+    "debug": {
+      "desc": "Inspect raw hook payloads for the selected provider. Useful when building new hooks.",
+      "refresh": "Refresh payloads",
+      "loading": "loading…",
+      "entries": "{count} entries",
+      "unknown": "Unknown",
+      "empty": "No payloads logged yet. Install the debug hook and trigger some Claude Code events."
+    }
+  },
+  "settings_api_keys": {
+    "title": "API keys",
+    "desc": "Machine credentials for {endpoint}. A key is not a user: it can add backlog ideas and nothing else.",
+    "forbidden": "API keys are managed by admins.",
+    "minted_title": "Copy “{name}” now",
+    "minted_warning": "This is the only time you will see this key. regin stores just its hash — if you lose it, mint another.",
+    "copy_aria": "Copy API key",
+    "copied": "Copied",
+    "done": "Done",
+    "mint_title": "Mint a key",
+    "name_label": "Name",
+    "name_placeholder": "phone shortcut",
+    "name_aria": "API key name",
+    "scopes_line": "Scopes: {scopes}",
+    "mint_button": "Mint key",
+    "loading": "Loading API keys…",
+    "empty": "No API keys yet.",
+    "col": {
+      "name": "Name",
+      "prefix": "Prefix",
+      "scopes": "Scopes",
+      "created": "Created",
+      "last_used": "Last used",
+      "actions": "Actions"
+    },
+    "never": "never",
+    "revoked": "revoked",
+    "revoke": "Revoke",
+    "revoke_aria": "Revoke {name}"
+  },
+  "settings_hook_installers": {
+    "title": "Hook Installers",
+    "desc": "Install Hook Manager separately for each provider. The debug hook is optional and only logs raw payloads. A card marked {needs_repair} is routed to a command regin no longer writes — {refresh} rewrites it (the CLI equivalent is {repair_cmd}). One marked {other_checkout} is routed to a different regin directory — {adopt} takes it over ({adopt_cmd}).",
+    "needs_repair": "Needs repair",
+    "other_checkout": "Other checkout",
+    "adopt": "Adopt",
+    "hooks_supported": "hooks supported",
+    "not_supported": "not supported",
+    "op_failed": "Hook operation failed",
+    "hook_manager": {
+      "title": "Hook Manager",
+      "subtitle": "Recommended"
+    },
+    "debug": {
+      "title": "Debug Hook",
+      "subtitle": "Optional payload logger"
+    }
+  },
+  "settings_providers": {
+    "title": "Agent Providers",
+    "desc": "Enable the providers regin deploys skills and hooks to. The active provider is always enabled; enabling extras makes operations like {push} deploy to every enabled provider at once.",
+    "push_to_project": "Push to project",
+    "pill_active": "active",
+    "pill_enabled": "enabled",
+    "cap": {
+      "skills": "skills",
+      "hooks": "hooks",
+      "sessions": "sessions",
+      "transcript": "transcript"
+    },
+    "active_provider": "Active provider",
+    "path_overrides": "Path overrides",
+    "default_placeholder": "default",
+    "path_hint": "Leave blank to use the provider default.",
+    "handler_overrides": "Hook handler overrides",
+    "handler_overrides_desc": "These merge on top of the provider's hook-manager-config.json. Disabled handlers are skipped even if enabled in the file; priority overrides take precedence.",
+    "disabled_handlers": "Disabled handlers",
+    "remove_aria": "Remove {name}",
+    "add_handler_placeholder": "Add handler…",
+    "priority_overrides": "Priority overrides",
+    "col_handler": "Handler",
+    "col_priority": "Priority",
+    "handler_placeholder": "Handler…",
+    "handler_default_option": "{label} (default {priority})",
+    "priority_placeholder": "priority",
+    "save": "Save providers",
+    "saved": "Providers saved."
+  },
+  "settings_rule_triggers": {
+    "title": "Rule Triggers",
+    "desc": "Thresholds that decide which rules read as {noisy}, {active}, or {dead} on the {link} tab. Plus admin-only retention controls for the trigger log.",
+    "word_noisy": "noisy",
+    "word_active": "active",
+    "word_dead": "dead",
+    "word_dead_cap": "Dead",
+    "link_text": "Trace › Rule Triggers",
+    "health_label": "Health classification thresholds",
+    "health_meta": "A rule is {noisy} when its trigger rate AND its fire count both clear the gates below. {dead} means zero fires across at least the configured number of checks.",
+    "col_setting": "Setting",
+    "col_value": "Value",
+    "noisy_rate": "Noisy: min trigger rate",
+    "percent_unit": "· percent, 0–100",
+    "noisy_fires": "Noisy: min fire count",
+    "dead_checks": "Dead: min checks with zero fires",
+    "default_range": "Default time range",
+    "save": "Save thresholds",
+    "admin_required_thresholds": "Admin role required to change thresholds.",
+    "preview": "preview: {noisy} noisy · {dead} dead",
+    "retention_label": "Trigger log retention",
+    "retention_meta": "Trigger events accumulate over time. Wiping is reversible only by re-running rules; do it sparingly.",
+    "total_events": "Total events",
+    "distinct_rules": "Distinct rules",
+    "oldest_row": "Oldest row",
+    "policy": "Policy",
+    "rows": "{count} row | {count} rows",
+    "resetting": "Resetting…",
+    "reset_button": "Reset ({label})",
+    "admin_required": "Admin role required."
+  },
+  "users": {
+    "loading": "Loading account…",
+    "eyebrow": "System",
+    "title": "Account",
+    "subtitle": "Manage your profile and team members.",
+    "fields": {
+      "username": "Username",
+      "role": "Role",
+      "display_name": "Display name",
+      "email": "Email",
+      "optional": "(optional)",
+      "password": "Password",
+      "current_password": "Current password",
+      "new_password": "New password",
+      "confirm_password": "Confirm new password"
+    },
+    "profile": {
+      "heading": "Profile",
+      "save": "Save profile"
+    },
+    "password": {
+      "heading": "Change password",
+      "submit": "Change password"
+    },
+    "create": {
+      "heading": "Create user",
+      "hint": "Only admins can add accounts. New users can sign in immediately with the password you set here.",
+      "submit": "Create user",
+      "aria": {
+        "username": "New username",
+        "display_name": "New display name",
+        "email": "New email",
+        "password": "New password",
+        "role": "New role"
+      }
+    },
+    "team": {
+      "heading": "Team members",
+      "last_login": "Last login",
+      "actions": "Actions",
+      "never": "never",
+      "you": "you",
+      "role_for": "Role for {username}"
+    },
+    "confirm_delete": {
+      "title": "Delete user",
+      "message": "Delete user \"{username}\"? This cannot be undone."
+    },
+    "flash": {
+      "profile_updated": "Profile updated",
+      "failed": "Failed",
+      "passwords_mismatch": "Passwords do not match",
+      "password_too_short": "Password must be at least 4 characters",
+      "password_changed": "Password changed",
+      "create_requirements": "Username and a password of at least 4 characters are required",
+      "user_created": "User created",
+      "create_failed": "Failed to create user"
+    }
+  }
+}

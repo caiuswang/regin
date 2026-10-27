@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from './Card.vue'
 import Badge from './Badge.vue'
@@ -12,6 +13,7 @@ import { useFlash } from '../composables/useFlash'
 // sibling-section pattern (SettingsRuleTriggers / SettingsBlock). Self-contained:
 // owns its own state and load/save against /api/settings/providers, and loads
 // lazily on mount (the parent renders it only when its tab is active).
+const { t } = useI18n()
 const { flash } = useFlash()
 
 const providers = ref([])
@@ -77,10 +79,10 @@ async function saveProviders() {
     }
     const res = await api.put('/settings/providers', { providers: payload })
     if (!res.ok) {
-      flash(res.errors ? res.errors.join('; ') : (res.error || 'Failed to save'), 'error')
+      flash(res.errors ? res.errors.join('; ') : (res.error || t('common.errors.failed_to_save')), 'error')
       return
     }
-    flash(res.msg || 'Providers saved.')
+    flash(res.msg || t('shell.settings_providers.saved'))
     await loadProviders()
   } finally {
     providerSaving.value = false
@@ -123,8 +125,10 @@ onMounted(loadProviders)
 
 <template>
   <div class="sv-section-header">
-    <h2 class="sv-section-title">Agent Providers</h2>
-    <p class="sv-section-desc">Enable the providers regin deploys skills and hooks to. The active provider is always enabled; enabling extras makes operations like <em>Push to project</em> deploy to every enabled provider at once.</p>
+    <h2 class="sv-section-title">{{ t('shell.settings_providers.title') }}</h2>
+    <i18n-t keypath="shell.settings_providers.desc" tag="p" class="sv-section-desc" scope="global">
+      <template #push><em>{{ t('shell.settings_providers.push_to_project') }}</em></template>
+    </i18n-t>
   </div>
 
   <div class="flex flex-wrap gap-2 mb-4">
@@ -137,8 +141,8 @@ onMounted(loadProviders)
       @click="selectedProviderConfigId = provider.id"
     >
       {{ provider.name }}
-      <span v-if="provider.active" class="sv-pill sv-pill-green ml-1.5">active</span>
-      <span v-else-if="provider.enabled" class="sv-pill sv-pill-gray ml-1.5">enabled</span>
+      <span v-if="provider.active" class="sv-pill sv-pill-green ml-1.5">{{ t('shell.settings_providers.pill_active') }}</span>
+      <span v-else-if="provider.enabled" class="sv-pill sv-pill-gray ml-1.5">{{ t('shell.settings_providers.pill_enabled') }}</span>
     </Button>
   </div>
 
@@ -148,14 +152,14 @@ onMounted(loadProviders)
         <h3 class="text-sm font-semibold text-gray-800">{{ selectedProviderConfig.name }}</h3>
         <div class="text-xs text-gray-500 mt-0.5"><code>{{ selectedProviderConfig.id }}</code></div>
         <div class="flex flex-wrap gap-1.5 mt-2">
-          <Badge v-if="selectedProviderConfig.capabilities.skills" color="green" label="skills" />
-          <Badge v-if="selectedProviderConfig.capabilities.hooks" color="blue" label="hooks" />
-          <Badge v-if="selectedProviderConfig.capabilities.sessions" color="purple" label="sessions" />
-          <Badge v-if="selectedProviderConfig.capabilities.transcript_usage" color="gray" label="transcript" />
+          <Badge v-if="selectedProviderConfig.capabilities.skills" color="green" :label="t('shell.settings_providers.cap.skills')" />
+          <Badge v-if="selectedProviderConfig.capabilities.hooks" color="blue" :label="t('shell.settings_providers.cap.hooks')" />
+          <Badge v-if="selectedProviderConfig.capabilities.sessions" color="purple" :label="t('shell.settings_providers.cap.sessions')" />
+          <Badge v-if="selectedProviderConfig.capabilities.transcript_usage" color="gray" :label="t('shell.settings_providers.cap.transcript')" />
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span class="text-xs text-gray-500">{{ selectedProviderConfig.active ? 'Active provider' : 'Enabled' }}</span>
+        <span class="text-xs text-gray-500">{{ selectedProviderConfig.active ? t('shell.settings_providers.active_provider') : t('common.status.enabled') }}</span>
         <ToggleSwitch
           :model-value="selectedProviderConfig.enabled"
           :disabled="selectedProviderConfig.active"
@@ -164,27 +168,27 @@ onMounted(loadProviders)
       </div>
     </div>
 
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Path overrides</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{{ t('shell.settings_providers.path_overrides') }}</h4>
     <div class="space-y-3 mb-6">
       <div v-for="field in providerPathFields" :key="field">
         <label class="block text-xs text-gray-600 mb-1">{{ field.replace(/_/g, ' ') }}</label>
         <input
           type="text"
           v-model="selectedProviderConfig.path_overrides[field]"
-          :placeholder="selectedProviderConfig.default_paths[field] || 'default'"
+          :placeholder="selectedProviderConfig.default_paths[field] || t('shell.settings_providers.default_placeholder')"
           class="text-sm border border-gray-300 rounded-md px-2.5 py-1.5 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-        <p class="text-[11px] text-gray-400 mt-0.5">Leave blank to use the provider default.</p>
+        <p class="text-[11px] text-gray-400 mt-0.5">{{ t('shell.settings_providers.path_hint') }}</p>
       </div>
     </div>
 
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Hook handler overrides</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{{ t('shell.settings_providers.handler_overrides') }}</h4>
     <p class="text-xs text-gray-500 mb-4">
-      These merge on top of the provider's hook-manager-config.json. Disabled handlers are skipped even if enabled in the file; priority overrides take precedence.
+      {{ t('shell.settings_providers.handler_overrides_desc') }}
     </p>
 
     <div class="mb-5">
-      <label class="block text-xs font-medium text-gray-700 mb-1.5">Disabled handlers</label>
+      <label class="block text-xs font-medium text-gray-700 mb-1.5">{{ t('shell.settings_providers.disabled_handlers') }}</label>
       <div v-if="selectedProviderConfig.disabled_handlers.length" class="flex flex-wrap gap-2 mb-2">
         <span
           v-for="h in selectedProviderConfig.disabled_handlers"
@@ -196,7 +200,7 @@ onMounted(loadProviders)
             type="button"
             @click="removeDisabledHandler(h)"
             class="text-red-600 hover:text-red-900 focus-visible:outline-2 focus-visible:outline-blue-500"
-            :aria-label="`Remove ${h}`"
+            :aria-label="t('shell.settings_providers.remove_aria', { name: h })"
           >
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
@@ -204,17 +208,17 @@ onMounted(loadProviders)
       </div>
       <Select
         block
-        placeholder="Add handler…"
+        :placeholder="t('shell.settings_providers.add_handler_placeholder')"
         :options="availableHandlers.map(h => ({ value: h.name, label: `${h.label} (${h.name})` }))"
         @change="addDisabledHandler($event.target.value)"
       />
     </div>
 
     <div>
-      <label class="block text-xs font-medium text-gray-700 mb-1.5">Priority overrides</label>
+      <label class="block text-xs font-medium text-gray-700 mb-1.5">{{ t('shell.settings_providers.priority_overrides') }}</label>
       <Card v-if="Object.keys(selectedProviderConfig.priority_overrides).length" :no-padding="true" class="mb-2">
         <table class="tbl text-sm">
-          <thead><tr><th>Handler</th><th>Priority</th><th></th></tr></thead>
+          <thead><tr><th>{{ t('shell.settings_providers.col_handler') }}</th><th>{{ t('shell.settings_providers.col_priority') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="(priority, name) in selectedProviderConfig.priority_overrides" :key="name">
               <td><code class="text-xs">{{ name }}</code></td>
@@ -230,7 +234,7 @@ onMounted(loadProviders)
                   type="button"
                   class="text-gray-400 hover:text-red-600 text-xs focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
                   @click="removePriorityOverride(name)"
-                >Remove</button>
+                >{{ t('common.actions.remove') }}</button>
               </td>
             </tr>
           </tbody>
@@ -241,24 +245,24 @@ onMounted(loadProviders)
           <Select
             block
             v-model="newPriorityHandler"
-            placeholder="Handler…"
-            :options="availablePriorityHandlers.map(h => ({ value: h.name, label: `${h.label} (default ${h.default_priority})` }))"
+            :placeholder="t('shell.settings_providers.handler_placeholder')"
+            :options="availablePriorityHandlers.map(h => ({ value: h.name, label: t('shell.settings_providers.handler_default_option', { label: h.label, priority: h.default_priority }) }))"
           />
         </span>
         <input
           type="number"
           v-model.number="newPriorityValue"
-          placeholder="priority"
+          :placeholder="t('shell.settings_providers.priority_placeholder')"
           class="text-sm border border-gray-300 rounded-md px-2.5 py-1.5 w-28 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-        <Button variant="secondary" size="sm" class="text-xs" @click="addPriorityOverride">Add</Button>
+        <Button variant="secondary" size="sm" class="text-xs" @click="addPriorityOverride">{{ t('common.actions.add') }}</Button>
       </div>
     </div>
   </Card>
 
   <div class="mt-5 flex items-center gap-3">
     <Button variant="primary" :disabled="providerSaving" @click="saveProviders">
-      {{ providerSaving ? 'Saving…' : 'Save providers' }}
+      {{ providerSaving ? t('common.status.saving') : t('shell.settings_providers.save') }}
     </Button>
   </div>
 </template>

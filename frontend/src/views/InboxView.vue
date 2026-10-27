@@ -11,7 +11,9 @@ import { useClientPage } from '../composables/useClientPage'
 import { useInboxUnread } from '../composables/useInboxUnread'
 import { useLiveDecisions } from '../composables/useLiveDecisions'
 import { INBOX_TYPES } from '../constants/inboxTypes'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const { refresh: refreshBadge } = useInboxUnread()
 const { refreshLive, isLiveDecision, isParked } = useLiveDecisions()
 
@@ -222,21 +224,21 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
   <div class="inbox-page">
     <header class="page-header inbox-header" :class="{ 'inbox-header-hidden': mobileDetail }">
       <div class="page-header-text">
-        <div class="page-eyebrow">Observability</div>
+        <div class="page-eyebrow">{{ t('shell.inbox.page.eyebrow') }}</div>
         <h1 class="page-title">
-          Inbox
+          {{ t('shell.inbox.page.title') }}
           <span
             v-if="hasUnread"
             class="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full"
-          >{{ unreadCount }} unread</span>
+          >{{ t('shell.inbox.page.unread_count', { count: unreadCount }) }}</span>
           <span
             v-if="decisionCount"
             class="text-xs font-semibold bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full"
-          >{{ decisionCount }} need{{ decisionCount === 1 ? 's' : '' }} a decision</span>
+          >{{ t('shell.inbox.page.needs_decision_count', decisionCount) }}</span>
         </h1>
-        <p class="page-subtitle">
-          Messages your agents pushed with <code class="text-[12px]">send_to_user</code>, across all sessions.
-        </p>
+        <i18n-t keypath="shell.inbox.page.subtitle" tag="p" class="page-subtitle" scope="global">
+          <template #code><code class="text-[12px]">send_to_user</code></template>
+        </i18n-t>
       </div>
       <div class="page-actions">
         <Button
@@ -244,7 +246,7 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           class="focus-visible:outline-2 focus-visible:outline-blue-500"
           :disabled="!hasUnread"
           @click="markAllRead"
-        >Mark all read</Button>
+        >{{ t('shell.inbox.page.mark_all_read') }}</Button>
       </div>
     </header>
 
@@ -263,8 +265,8 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           <Input
             v-model="query"
             type="search"
-            placeholder="Search title, body, session…"
-            aria-label="Search messages"
+            :placeholder="t('shell.inbox.page.search_placeholder')"
+            :aria-label="t('shell.inbox.page.search_aria')"
             class="w-full text-sm pl-8! focus-visible:outline-2 focus-visible:outline-blue-500"
           />
         </div>
@@ -273,14 +275,14 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           class="border transition-colors focus-visible:outline-2 focus-visible:outline-blue-500"
           :class="unreadOnly ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'"
           @click="toggleUnread"
-        >Unread only</Button>
+        >{{ t('shell.inbox.page.unread_only') }}</Button>
         <Button
           size="sm"
           class="border transition-colors focus-visible:outline-2 focus-visible:outline-blue-500"
           :class="includeTests ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'"
           @click="toggleTests"
-        >Include test data</Button>
-        <span v-if="busy" class="text-xs text-slate-400">Loading…</span>
+        >{{ t('shell.inbox.page.include_tests') }}</Button>
+        <span v-if="busy" class="text-xs text-slate-400">{{ t('common.status.loading') }}</span>
       </div>
 
       <div class="inbox-chips flex flex-wrap items-center gap-1.5 px-4 py-2.5">
@@ -290,7 +292,7 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           :class="selectedKinds.size === 0 ? 'bg-slate-800 border-slate-800 text-white hover:bg-slate-800 hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'"
           @click="clearKinds"
         >
-          All
+          {{ t('shell.inbox.page.all') }}
           <span class="font-mono tabular-nums opacity-70">{{ searched.length }}</span>
         </Button>
         <Button
@@ -304,28 +306,28 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           @click="toggleKind(k.type)"
         >
           <span class="h-1.5 w-1.5 rounded-full shrink-0" :class="k.dot"></span>
-          {{ k.label }}
+          {{ t(k.labelKey) }}
           <span class="font-mono tabular-nums opacity-60">{{ kindCounts[k.type] || 0 }}</span>
         </Button>
       </div>
     </Card>
 
-    <div v-if="messages == null" class="inbox-placeholder">Loading inbox…</div>
+    <div v-if="messages == null" class="inbox-placeholder">{{ t('shell.inbox.page.loading') }}</div>
     <Card v-else-if="!loadedCount" class="inbox-placeholder-card">
       <div class="inbox-placeholder">
-        {{ unreadOnly ? 'No unread messages.' : 'No messages yet. Agents post here via send_to_user.' }}
+        {{ unreadOnly ? t('shell.inbox.page.empty_unread') : t('shell.inbox.page.empty') }}
       </div>
     </Card>
     <Card v-else-if="!total" class="inbox-placeholder-card">
       <div class="inbox-placeholder">
-        No messages match the current filters.
+        {{ t('shell.inbox.page.no_match') }}
         <Button
           v-if="isFiltered"
           variant="link"
           size="sm"
           class="ml-1 text-blue-600 hover:text-blue-800 font-medium focus-visible:outline-2 focus-visible:outline-blue-500"
           @click="clearKinds(); query = ''"
-        >Clear filters</Button>
+        >{{ t('shell.inbox.page.clear_filters') }}</Button>
       </div>
     </Card>
 
@@ -333,25 +335,25 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
       <section
         class="inbox-pane inbox-list"
         :class="{ 'inbox-pane-hidden': mobileDetail }"
-        aria-label="Messages"
+        :aria-label="t('shell.inbox.page.messages')"
       >
         <div class="inbox-scroll">
           <div v-if="offPageDecisions > 0" class="inbox-offpage">
             <span class="inbox-offpage-dot" aria-hidden="true"></span>
-            {{ offPageDecisions }} more
-            {{ offPageDecisions === 1 ? 'agent is' : 'agents are' }} waiting outside this
-            {{ isFiltered ? 'filter' : 'page' }}.
+            {{ isFiltered
+              ? t('shell.inbox.page.offpage_filter', offPageDecisions)
+              : t('shell.inbox.page.offpage_page', offPageDecisions) }}
             <Button
               variant="link"
               size="sm"
               class="font-medium focus-visible:outline-2 focus-visible:outline-blue-500"
               @click="showDecisionsOnly"
-            >Show them</Button>
+            >{{ t('shell.inbox.page.show_them') }}</Button>
           </div>
 
           <template v-if="decisionMessages.length">
             <div class="inbox-section">
-              <span class="inbox-section-label inbox-section-urgent">Needs your decision</span>
+              <span class="inbox-section-label inbox-section-urgent">{{ t('shell.inbox.page.needs_decision') }}</span>
               <span class="inbox-section-rule"></span>
               <span class="inbox-section-count">{{ decisionMessages.length }}</span>
             </div>
@@ -367,7 +369,7 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
           </template>
 
           <div class="inbox-section">
-            <span class="inbox-section-label">{{ decisionMessages.length ? 'Latest' : 'Messages' }}</span>
+            <span class="inbox-section-label">{{ decisionMessages.length ? t('shell.inbox.page.latest') : t('shell.inbox.page.messages') }}</span>
             <span class="inbox-section-rule"></span>
             <span class="inbox-section-count">{{ latestMessages.length }}</span>
           </div>
@@ -401,7 +403,7 @@ onMounted(() => Promise.all([loadInbox(), refreshLive()]))
       <section
         class="inbox-pane inbox-detail-pane"
         :class="{ 'inbox-pane-hidden': !mobileDetail }"
-        aria-label="Message"
+        :aria-label="t('shell.inbox.page.message')"
       >
         <InboxMessageDetail
           :message="selectedMessage"

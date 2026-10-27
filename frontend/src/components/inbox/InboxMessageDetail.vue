@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from '../MarkdownContent.vue'
 import Button from '../ui/Button.vue'
 import InboxDecisionPanel from './InboxDecisionPanel.vue'
@@ -16,6 +17,7 @@ const emit = defineEmits(['read', 'dismiss', 'open', 'back'])
 
 const { copyText, isCopied } = useCopy()
 
+const { t } = useI18n()
 const typeMeta = computed(() => inboxTypeMeta(props.message?.msg_type))
 const isUnread = computed(() => props.message && !props.message.read_at)
 const canMarkRead = computed(
@@ -88,7 +90,7 @@ const timeLabel = computed(() => {
           ><polyline points="15 18 9 12 15 6" /></svg>
           Inbox
         </Button>
-        <span class="inbox-pill" :class="typeMeta.pill">{{ typeMeta.label }}</span>
+        <span class="inbox-pill" :class="typeMeta.pill">{{ t(typeMeta.labelKey) }}</span>
         <span class="inbox-detail-time">{{ timeLabel }}</span>
         <span v-if="isUnread" class="inbox-detail-unread">
           <span class="inbox-detail-unread-dot" aria-hidden="true"></span>Unread

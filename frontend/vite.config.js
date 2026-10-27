@@ -1,10 +1,21 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/postcss'
 import autoprefixer from 'autoprefixer'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    // Precompiles the locale JSON to message functions, so the bundle ships the
+    // runtime-only vue-i18n build without the message compiler.
+    VueI18nPlugin({
+      include: [fileURLToPath(new URL('./src/locales/**', import.meta.url))],
+      strictMessage: true,
+      escapeHtml: false,
+    }),
+  ],
   css: {
     postcss: {
       plugins: [tailwindcss(), autoprefixer()],
@@ -47,5 +58,15 @@ export default defineConfig({
     outDir: '../web/static/dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
+    rolldownOptions: {
+      output: {
+        // A lazy locale chunk is named for its locale, so "zh-CN is not in the
+        // entry bundle" is checkable from the file list alone.
+        chunkFileNames(chunk) {
+          const m = chunk.facadeModuleId?.match(/\/locales\/([^/]+)\/([^/]+)\.json$/)
+          return m ? `assets/locale-${m[1]}-${m[2]}-[hash].js` : 'assets/[name]-[hash].js'
+        },
+      },
+    },
   },
 })

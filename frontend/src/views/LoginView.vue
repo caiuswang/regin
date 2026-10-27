@@ -1,9 +1,13 @@
 <script setup>
 import { ref, onMounted, computed, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api.js'
 import Button from '../components/ui/Button.vue'
 import Input from '../components/ui/Input.vue'
+import LocaleSwitcher from '../components/LocaleSwitcher.vue'
+
+const { t } = useI18n()
 
 const router = useRouter()
 const mode = ref('login') // 'login' | 'register' | 'setup'
@@ -42,7 +46,7 @@ async function handleLogin() {
 async function handleRegister() {
   error.value = ''
   if (password.value.length < 4) {
-    error.value = 'Password must be at least 4 characters'
+    error.value = t('shell.login.password_too_short')
     return
   }
   loading.value = true
@@ -62,16 +66,16 @@ async function handleRegister() {
 }
 
 const submitLabel = computed(() => {
-  if (loading.value) return '…'
-  if (mode.value === 'login') return 'Sign in'
-  if (mode.value === 'setup') return 'Create admin account'
-  return 'Register'
+  if (loading.value) return t('shell.login.working')
+  if (mode.value === 'login') return t('shell.login.sign_in')
+  if (mode.value === 'setup') return t('shell.login.create_admin')
+  return t('shell.login.register')
 })
 
 const headline = computed(() => {
-  if (mode.value === 'setup') return 'Create admin account'
-  if (mode.value === 'register') return 'Register'
-  return 'Sign in'
+  if (mode.value === 'setup') return t('shell.login.create_admin')
+  if (mode.value === 'register') return t('shell.login.register')
+  return t('shell.login.sign_in')
 })
 </script>
 
@@ -82,7 +86,7 @@ const headline = computed(() => {
         <div class="login-brand-mark">r</div>
         <div>
           <div class="login-brand-name">regin</div>
-          <div class="login-brand-meta">Pattern reference for AI agents</div>
+          <div class="login-brand-meta">{{ t('shell.login.tagline') }}</div>
         </div>
       </div>
 
@@ -94,29 +98,33 @@ const headline = computed(() => {
 
       <form @submit.prevent="mode === 'login' ? handleLogin() : handleRegister()">
         <div class="mb-3">
-          <label class="field-label">Username</label>
-          <Input v-model="username" ref="usernameInput" type="text" required aria-label="Username" />
+          <label class="field-label">{{ t('shell.login.username') }}</label>
+          <Input v-model="username" ref="usernameInput" type="text" required :aria-label="t('shell.login.username')" />
         </div>
 
         <div v-if="mode !== 'login'" class="mb-3">
-          <label class="field-label">Display name</label>
-          <Input v-model="displayName" type="text" :placeholder="username" aria-label="Display name" />
+          <label class="field-label">{{ t('shell.login.display_name') }}</label>
+          <Input v-model="displayName" type="text" :placeholder="username" :aria-label="t('shell.login.display_name')" />
         </div>
 
         <div v-if="mode !== 'login'" class="mb-3">
-          <label class="field-label">Email <span class="text-slate-400 font-normal">(optional)</span></label>
-          <Input v-model="email" type="email" aria-label="Email (optional)" />
+          <label class="field-label">{{ t('shell.login.email') }} <span class="text-slate-400 font-normal">{{ t('shell.login.optional') }}</span></label>
+          <Input v-model="email" type="email" :aria-label="t('shell.login.email_optional')" />
         </div>
 
         <div class="mb-4">
-          <label class="field-label">Password</label>
-          <Input v-model="password" type="password" required aria-label="Password" />
+          <label class="field-label">{{ t('shell.login.password') }}</label>
+          <Input v-model="password" type="password" required :aria-label="t('shell.login.password')" />
         </div>
 
         <Button type="submit" variant="primary" :disabled="loading" class="login-submit">
           {{ submitLabel }}
         </Button>
       </form>
+
+      <div class="login-locale">
+        <LocaleSwitcher />
+      </div>
     </div>
   </div>
 </template>
@@ -139,6 +147,12 @@ const headline = computed(() => {
     padding: 2rem 1.75rem;
     width: 100%;
     max-width: 24rem;
+}
+
+.login-locale {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.25rem;
 }
 
 .login-brand {

@@ -26,6 +26,14 @@ export const test = base.extend({
       localStorage.setItem('regin_auth_token', token)
       localStorage.setItem('regin_auth_user', JSON.stringify(user))
     }, { token, user })
+    // Pin the UI to English so the suite's text assertions never depend on
+    // the runner's browser language. Once per test, so a locale the test
+    // switches to survives its own reloads.
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('locale-fixture')) return
+      localStorage.setItem('regin_locale', 'en')
+      sessionStorage.setItem('locale-fixture', '1')
+    })
     if (pipelineTheme) {
       // Once per test, so a reload keeps a theme the test picked on the page.
       await page.addInitScript((id) => {

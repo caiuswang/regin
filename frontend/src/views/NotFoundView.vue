@@ -1,7 +1,9 @@
 <script setup>
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -9,12 +11,12 @@ const route = useRoute()
     <div class="page-header">
       <div>
         <div class="page-eyebrow">404</div>
-        <h1 class="page-title">Page not found</h1>
-        <p class="page-subtitle">
-          No view matches <code class="text-[13px]">{{ route.fullPath }}</code>.
-        </p>
+        <h1 class="page-title">{{ t('shell.not_found.title') }}</h1>
+        <i18n-t keypath="shell.not_found.no_match" tag="p" class="page-subtitle" scope="global">
+          <template #path><code class="text-[13px]">{{ route.fullPath }}</code></template>
+        </i18n-t>
       </div>
     </div>
-    <router-link to="/" class="text-link">← Back to the Pipeline</router-link>
+    <router-link to="/" class="text-link">{{ t('shell.not_found.back') }}</router-link>
   </div>
 </template>

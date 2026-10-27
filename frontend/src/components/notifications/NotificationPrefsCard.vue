@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Card from '../Card.vue'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
@@ -15,10 +16,12 @@ import { useOsNotifications } from '../../composables/useOsNotifications'
 const { prefs, set, LIMITS } = useNotificationPrefs()
 const os = useOsNotifications()
 
+const { t } = useI18n()
+
 const tiers = computed(() => [1, 2, 3].map(tier => ({
   tier,
   ...NOTIFICATION_TIERS[tier],
-  types: INBOX_TYPES.filter(t => t.tier === tier).map(t => t.label).join(' · '),
+  types: INBOX_TYPES.filter(x => x.tier === tier).map(x => t(x.labelKey)).join(' · '),
 })))
 
 const osLabel = computed(() => {
@@ -54,10 +57,10 @@ const osStatus = computed(() => {
     <table class="np-table">
       <tbody>
         <tr v-for="group in tiers" :key="group.tier">
-          <th scope="row">Tier {{ group.tier }} · {{ group.label }}</th>
+          <th scope="row">Tier {{ group.tier }} · {{ t(group.labelKey) }}</th>
           <td>
             <div class="np-types">{{ group.types }}</div>
-            <div class="np-blurb">{{ group.blurb }}</div>
+            <div class="np-blurb">{{ t(group.blurbKey) }}</div>
           </td>
         </tr>
 
