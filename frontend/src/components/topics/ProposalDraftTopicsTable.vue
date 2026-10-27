@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { topicReviewStatusColor } from '../../composables/useBadgeColor'
 import { isPendingTopic } from '../../utils/proposalApply'
 import Badge from '../Badge.vue'
@@ -20,6 +21,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select', 'apply-all'])
+const { t } = useI18n()
 
 const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).length)
 </script>
@@ -28,8 +30,8 @@ const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).len
   <Card :no-padding="true">
     <div class="topics-panel-header">
       <div>
-        <h2>Draft Topics</h2>
-        <p class="topics-panel-caption">Review each proposed topic before accepting, merging, or ignoring it.</p>
+        <h2>{{ t('guidance.proposal_draft_topics_table.title') }}</h2>
+        <p class="topics-panel-caption">{{ t('guidance.proposal_draft_topics_table.caption') }}</p>
       </div>
       <div class="flex items-center gap-3">
         <Button
@@ -39,7 +41,7 @@ const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).len
           :disabled="applyingAll"
           data-testid="apply-all-topics"
           @click="emit('apply-all')"
-        >{{ applyingAll ? 'Applying…' : `Apply All (${pendingCount})` }}</Button>
+        >{{ applyingAll ? t('guidance.proposal_draft_topics_table.applying') : t('guidance.proposal_draft_topics_table.apply_all', { n: pendingCount }) }}</Button>
         <Badge color="purple" :label="String(draftTopics.length)" />
       </div>
     </div>
@@ -47,11 +49,11 @@ const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).len
     <table class="tbl tbl-workbench">
       <thead>
         <tr>
-          <th>Label</th>
-          <th>Status</th>
-          <th class="text-right">Evidence</th>
-          <th class="text-right">Refs</th>
-          <th class="text-right">Threads</th>
+          <th>{{ t('guidance.proposal_draft_topics_table.col.label') }}</th>
+          <th>{{ t('guidance.proposal_draft_topics_table.col.status') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_draft_topics_table.col.evidence') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_draft_topics_table.col.refs') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_draft_topics_table.col.threads') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -71,7 +73,7 @@ const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).len
           <td>
             <span class="inline-flex flex-wrap items-center gap-1">
               <Badge :color="topicReviewStatusColor(topic.review_status)" :label="topic.review_status" />
-              <Badge v-if="driftTopicIds.includes(topic.id)" color="red" label="drift" />
+              <Badge v-if="driftTopicIds.includes(topic.id)" color="red" :label="t('guidance.proposal_draft_topics_table.drift')" />
             </span>
           </td>
           <td class="text-right">{{ topic.evidence_count }}</td>
@@ -79,7 +81,7 @@ const pendingCount = computed(() => props.draftTopics.filter(isPendingTopic).len
           <td class="text-right">{{ topic.feedback_thread_count || 0 }}</td>
         </tr>
         <tr v-if="!draftTopics.length">
-          <td colspan="5" class="text-gray-500">No draft topics in this run.</td>
+          <td colspan="5" class="text-gray-500">{{ t('guidance.proposal_draft_topics_table.empty') }}</td>
         </tr>
       </tbody>
     </table>

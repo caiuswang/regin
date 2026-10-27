@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -12,24 +13,21 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const SEARCH_KEY = 'regin_approved_topics_search'
 const STATUS_KEY = 'regin_approved_topics_status'
 const BROKEN_KEY = 'regin_approved_topics_broken'
 const SORT_KEY = 'regin_approved_topics_sort'
 
-const BROKEN_OPTIONS = [
-  { value: 'all', label: 'All topics' },
-  { value: 'broken', label: 'Has broken refs' },
-  { value: 'clean', label: 'No broken refs' },
-]
-const SORT_OPTIONS = [
-  { value: 'label', label: 'Label A→Z' },
-  { value: 'label_desc', label: 'Label Z→A' },
-  { value: 'refs', label: 'Most refs' },
-  { value: 'edges', label: 'Most edges' },
-  { value: 'broken', label: 'Most broken refs' },
-]
+const brokenOptions = computed(() => ['all', 'broken', 'clean'].map((value) => ({
+  value,
+  label: t(`guidance.approved_topics_list.broken_option.${value}`),
+})))
+const sortOptions = computed(() => ['label', 'label_desc', 'refs', 'edges', 'broken'].map((value) => ({
+  value,
+  label: t(`guidance.approved_topics_list.sort_option.${value}`),
+})))
 
 const PAGE_SIZE = 25
 
@@ -51,7 +49,7 @@ const statusOptions = computed(() => {
   for (const t of allTopics.value) {
     if (t.status) seen.add(t.status)
   }
-  return [{ value: 'all', label: 'All statuses' }, ...Array.from(seen).sort().map((s) => ({ value: s, label: s }))]
+  return [{ value: 'all', label: t('guidance.approved_topics_list.all_statuses') }, ...Array.from(seen).sort().map((s) => ({ value: s, label: s }))]
 })
 
 const filtered = computed(() => {
@@ -110,8 +108,8 @@ function chooseTopic(id) {
   <Card :no-padding="true">
     <div class="topics-panel-header">
       <div>
-        <h2>Approved Topics</h2>
-        <p class="topics-panel-caption">Pick a topic to inspect references, edges, and the previewed wiki content.</p>
+        <h2>{{ t('guidance.approved_topics_list.title') }}</h2>
+        <p class="topics-panel-caption">{{ t('guidance.approved_topics_list.caption') }}</p>
       </div>
       <Badge color="blue" :label="`${filtered.length} / ${allTopics.length}`" />
     </div>
@@ -120,34 +118,34 @@ function chooseTopic(id) {
         v-model="search"
         type="search"
         class="topics-input topics-input-grow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        placeholder="Search by label, intent, alias…"
-        aria-label="Search approved topics"
+        :placeholder="t('guidance.approved_topics_list.search_placeholder')"
+        :aria-label="t('guidance.approved_topics_list.search_aria')"
       >
       <span class="inline-block w-40">
-        <Select v-model="statusFilter" :options="statusOptions" block aria-label="Filter by status" />
+        <Select v-model="statusFilter" :options="statusOptions" block :aria-label="t('guidance.approved_topics_list.status_aria')" />
       </span>
       <span class="inline-block w-40">
-        <Select v-model="brokenFilter" :options="BROKEN_OPTIONS" block aria-label="Filter by broken refs" />
+        <Select v-model="brokenFilter" :options="brokenOptions" block :aria-label="t('guidance.approved_topics_list.broken_aria')" />
       </span>
       <span class="inline-block w-40">
-        <Select v-model="sort" :options="SORT_OPTIONS" block aria-label="Sort topics" />
+        <Select v-model="sort" :options="sortOptions" block :aria-label="t('guidance.approved_topics_list.sort_aria')" />
       </span>
       <Button
         v-if="hasActiveFilter"
         variant="secondary"
         size="sm"
         @click="clearFilters"
-      >Clear</Button>
+      >{{ t('common.actions.clear') }}</Button>
     </div>
     <div class="overflow-x-auto">
     <table class="tbl tbl-workbench">
       <thead>
         <tr>
-          <th>Label</th>
-          <th>Status</th>
-          <th class="text-right">Refs</th>
-          <th class="text-right">Edges</th>
-          <th class="text-right">Broken</th>
+          <th>{{ t('guidance.approved_topics_list.col.label') }}</th>
+          <th>{{ t('guidance.approved_topics_list.col.status') }}</th>
+          <th class="text-right">{{ t('guidance.approved_topics_list.col.refs') }}</th>
+          <th class="text-right">{{ t('guidance.approved_topics_list.col.edges') }}</th>
+          <th class="text-right">{{ t('guidance.approved_topics_list.col.broken') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -172,21 +170,21 @@ function chooseTopic(id) {
           <td class="text-right">{{ topic.broken_ref_count }}</td>
         </tr>
         <tr v-if="!allTopics.length">
-          <td colspan="5" class="text-gray-500">No approved topics yet. Use Scan Topics or Generate Wiki above.</td>
+          <td colspan="5" class="text-gray-500">{{ t('guidance.approved_topics_list.empty') }}</td>
         </tr>
         <tr v-else-if="!pagedTopics.length">
           <td colspan="5" class="text-gray-500">
-            No topics match the current filters.
-            <Button variant="link" size="sm" class="ml-2" @click="clearFilters">Clear filters</Button>
+            {{ t('guidance.approved_topics_list.no_match') }}
+            <Button variant="link" size="sm" class="ml-2" @click="clearFilters">{{ t('guidance.approved_topics_list.clear_filters') }}</Button>
           </td>
         </tr>
       </tbody>
     </table>
     </div>
     <div v-if="totalPages > 1" class="topics-runs-pagination">
-      <Button variant="secondary" size="sm" :disabled="page <= 1" @click="page--">← Prev</Button>
-      <span class="text-xs text-slate-600">Page {{ page }} of {{ totalPages }} · {{ filtered.length }} topic{{ filtered.length === 1 ? '' : 's' }}</span>
-      <Button variant="secondary" size="sm" :disabled="page >= totalPages" @click="page++">Next →</Button>
+      <Button variant="secondary" size="sm" :disabled="page <= 1" @click="page--">{{ t('guidance.approved_topics_list.prev') }}</Button>
+      <span class="text-xs text-slate-600">{{ t('guidance.approved_topics_list.page_of', { page, total: totalPages, n: filtered.length }, filtered.length) }}</span>
+      <Button variant="secondary" size="sm" :disabled="page >= totalPages" @click="page++">{{ t('guidance.approved_topics_list.next') }}</Button>
     </div>
   </Card>
 </template>

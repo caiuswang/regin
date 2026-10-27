@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useFlash } from '../composables/useFlash'
 import Button from './ui/Button.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 
 const editing = ref(false)
@@ -29,7 +31,7 @@ const newTagName = ref('')
 watch(
   () => props.tags,
   (next) => {
-    selectedTags.value = (next || []).map((t) => t.name)
+    selectedTags.value = (next || []).map((tag) => tag.name)
   },
   { immediate: true },
 )
@@ -40,7 +42,7 @@ async function save() {
     new_tag: newTagName.value,
   })
   if (!result.ok) {
-    flash(result.msg || 'Failed to save tags', 'error')
+    flash(result.msg || t('guidance.pattern_tags_editor.save_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -62,39 +64,39 @@ function toggleTag(name) {
 
 <template>
   <template v-if="!editing">
-    <span v-if="!tags?.length" class="pdv-meta-empty">No tags</span>
+    <span v-if="!tags?.length" class="pdv-meta-empty">{{ t('guidance.pattern_tags_editor.empty') }}</span>
     <router-link
-      v-for="t in tags"
-      :key="t.name"
-      :to="{ path: '/patterns', query: { tag: t.name } }"
+      v-for="tag in tags"
+      :key="tag.name"
+      :to="{ path: '/patterns', query: { tag: tag.name } }"
       class="badge badge-gray hover:bg-gray-200 no-underline"
-      >{{ t.name }}</router-link>
+      >{{ tag.name }}</router-link>
     <button
       type="button"
       class="pdv-inline-edit focus-visible:outline-2 focus-visible:outline-blue-500"
-      @click="editing = true">Edit</button>
+      @click="editing = true">{{ t('common.actions.edit') }}</button>
   </template>
   <div v-else class="pdv-edit-form">
     <div class="flex flex-wrap gap-x-4 gap-y-1">
       <Checkbox
-        v-for="t in allTags"
-        :key="t.name"
-        :model-value="selectedTags.includes(t.name)"
-        :label="t.name"
-        :aria-label="t.name"
-        @update:model-value="toggleTag(t.name)" />
+        v-for="tag in allTags"
+        :key="tag.name"
+        :model-value="selectedTags.includes(tag.name)"
+        :label="tag.name"
+        :aria-label="tag.name"
+        @update:model-value="toggleTag(tag.name)" />
     </div>
     <div class="flex gap-2 items-end mt-3">
       <label class="pdv-field flex-1 max-w-xs">
-        <span>New tag</span>
+        <span>{{ t('guidance.pattern_tags_editor.new_tag') }}</span>
         <input
           type="text"
           v-model="newTagName"
-          aria-label="New tag name"
-          placeholder="tag-name">
+          :aria-label="t('guidance.pattern_tags_editor.new_tag_aria')"
+          :placeholder="t('guidance.pattern_tags_editor.new_tag_placeholder')">
       </label>
-      <Button variant="primary" size="sm" @click="save">Save tags</Button>
-      <Button variant="secondary" size="sm" @click="cancel">Cancel</Button>
+      <Button variant="primary" size="sm" @click="save">{{ t('guidance.pattern_tags_editor.save') }}</Button>
+      <Button variant="secondary" size="sm" @click="cancel">{{ t('common.actions.cancel') }}</Button>
     </div>
   </div>
 </template>

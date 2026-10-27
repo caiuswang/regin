@@ -1,4 +1,5 @@
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import {
   defaultApplyOptions,
   initialApplyStrategy,
@@ -56,9 +57,10 @@ export function useProposalApplyAll(props, {
     if (!proposalId || !proposalReadyToApply.value || !selectedRevisionIsLatest.value) return
     const pending = (props.data?.draft_topics || []).filter(isPendingTopic)
     if (!pending.length) return
+    const { t } = formatter()
     const ok = await askConfirm(
-      'Apply all draft topics',
-      `Apply ${pending.length} pending draft topic${pending.length === 1 ? '' : 's'} from this proposal? Each is applied to the approved graph.`,
+      t('guidance.use_proposal_apply_all.confirm_title'),
+      t('guidance.use_proposal_apply_all.confirm_body', { n: pending.length }, pending.length),
       false,
     )
     if (!ok) return
@@ -79,8 +81,11 @@ export function useProposalApplyAll(props, {
     // actually survive on screen (otherwise the refresh wipes it same-frame).
     onDone()
     if (failed.length) {
-      onError(`Applied ${pending.length - failed.length} of ${pending.length}. `
-        + `Could not auto-apply: ${failed.join(', ')} — finish these with the per-topic Apply.`)
+      onError(t('guidance.use_proposal_apply_all.partial_failure', {
+        ok: pending.length - failed.length,
+        total: pending.length,
+        ids: failed.join(', '),
+      }))
     }
   }
 

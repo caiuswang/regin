@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import Badge from '../Badge.vue'
 import { fmtLocalDateTime } from '../../utils/time.js'
 
@@ -7,6 +8,8 @@ defineProps({
   title: { type: String, default: '' },
   keyPrefix: { type: String, default: 'thread' },
 })
+
+const { t } = useI18n()
 
 function feedbackThreadColor(status) {
   if (status === 'addressed' || status === 'resolved') return 'green'
@@ -20,7 +23,7 @@ function feedbackThreadColor(status) {
     <div class="flex flex-wrap items-center gap-2">
       <Badge :color="feedbackThreadColor(thread.resolution_state)" :label="thread.resolution_state || 'open'" />
       <span class="text-xs font-medium text-slate-700">{{ title }}</span>
-      <span v-if="thread.addressed_in_revision_number" class="text-[11px] text-slate-500">addressed in r{{ thread.addressed_in_revision_number }}</span>
+      <span v-if="thread.addressed_in_revision_number" class="text-[11px] text-slate-500">{{ t('guidance.proposal_feedback_thread.addressed_in', { n: thread.addressed_in_revision_number }) }}</span>
     </div>
     <p v-if="thread.quoted_text" class="mt-2 text-xs text-slate-500 break-words">“{{ thread.quoted_text }}”</p>
     <article

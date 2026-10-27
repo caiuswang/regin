@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AGO_DATED, fmtAgo } from '../utils/time.js'
+
+const { t } = useI18n()
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -20,9 +23,9 @@ function trend(row) {
   const now = row.recent || 0
   const before = row.prior || 0
   if (!before && !now) return null
-  if (!before) return { label: 'new', tone: 'up' }
+  if (!before) return { label: t('guidance.skill_roi_table.trend_new'), tone: 'up' }
   const pct = Math.round(((now - before) / before) * 100)
-  if (pct === 0) return { label: 'flat', tone: 'flat' }
+  if (pct === 0) return { label: t('guidance.skill_roi_table.trend_flat'), tone: 'flat' }
   return { label: `${pct > 0 ? '+' : ''}${pct}%`, tone: pct > 0 ? 'up' : 'down' }
 }
 
@@ -39,13 +42,13 @@ function sourceParts(row) {
   <table v-if="rows.length" class="tbl">
     <thead>
       <tr>
-        <th>Skill</th>
-        <th class="text-right">Uses</th>
-        <th class="hidden md:table-cell">How it was reached</th>
-        <th class="text-right hidden sm:table-cell">Sessions</th>
-        <th class="text-right">7d</th>
-        <th class="text-right">Trend</th>
-        <th class="hidden lg:table-cell">Last</th>
+        <th>{{ t('guidance.skill_roi_table.col_skill') }}</th>
+        <th class="text-right">{{ t('guidance.skill_roi_table.col_uses') }}</th>
+        <th class="hidden md:table-cell">{{ t('guidance.skill_roi_table.col_reached') }}</th>
+        <th class="text-right hidden sm:table-cell">{{ t('guidance.skill_roi_table.col_sessions') }}</th>
+        <th class="text-right">{{ t('guidance.skill_roi_table.col_7d') }}</th>
+        <th class="text-right">{{ t('guidance.skill_roi_table.col_trend') }}</th>
+        <th class="hidden lg:table-cell">{{ t('guidance.skill_roi_table.col_last') }}</th>
       </tr>
     </thead>
     <tbody>
@@ -70,7 +73,7 @@ function sourceParts(row) {
         <td class="hidden md:table-cell">
           <span class="flex flex-wrap gap-1">
             <span v-for="p in sourceParts(r)" :key="p.key" class="src-chip">
-              {{ p.key }} {{ p.n }}
+              {{ t(`guidance.skill_reads_view.source.${p.key}`) }} {{ p.n }}
             </span>
           </span>
         </td>
@@ -88,7 +91,7 @@ function sourceParts(row) {
       </tr>
     </tbody>
   </table>
-  <p v-else class="p-4 text-sm text-gray-400">No skill activity yet.</p>
+  <p v-else class="p-4 text-sm text-gray-400">{{ t('guidance.skill_roi_table.empty') }}</p>
 </template>
 
 <style scoped>

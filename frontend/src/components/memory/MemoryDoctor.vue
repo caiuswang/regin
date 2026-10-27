@@ -5,6 +5,7 @@
 // Its one action is an inline `reflect` emit on the consolidation-debt row —
 // the same trigger as the header "Run reflect", surfaced where it's advised.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import ReflectPipeline from './ReflectPipeline.vue'
 
@@ -19,6 +20,7 @@ const props = defineProps({
   lastResult: { type: Object, default: null },
 })
 const emit = defineEmits(['reflect', 'classify'])
+const { t } = useI18n()
 
 // The editable classifier prompt lives in prompt management under this surface
 // slug — the "configure →" link deep-links the Prompts view straight to it.
@@ -42,30 +44,30 @@ const checks = computed(() => {
     out.push({
       level: 'warn',
       action: 'reflect',
-      text: `${debt.working_active} working row(s) awaiting consolidation`,
+      text: t('guidance.memory_doctor.check.working', { n: debt.working_active }),
     })
   }
   if (embedPct.value != null && embedPct.value < 100) {
     out.push({
       level: 'warn',
-      text: `embeddings ${embedPct.value}% of active rows — reflect embeds the rest`,
+      text: t('guidance.memory_doctor.check.embeddings', { pct: embedPct.value }),
     })
   }
   if ((debt.proposed || 0) > 0) {
     out.push({
       level: 'info',
-      text: `${debt.proposed} proposal(s) awaiting your approval`,
+      text: t('guidance.memory_doctor.check.proposed', { n: debt.proposed }),
     })
   }
   if ((s.orphaned || 0) > 0) {
     out.push({
       level: 'info',
       action: 'classify',
-      text: `${s.orphaned} memories unfiled (no topic) — the agentic classifier files them`,
+      text: t('guidance.memory_doctor.check.orphaned', { n: s.orphaned }),
     })
   }
   if (!out.length) {
-    out.push({ level: 'ok', text: 'Store is healthy — nothing to consolidate.' })
+    out.push({ level: 'ok', text: t('guidance.memory_doctor.check.healthy') })
   }
   return out
 })
@@ -80,10 +82,10 @@ const LEVEL_ICON = { warn: '▲', info: '•', ok: '✓' }
 // The four count buckets, in lifecycle-then-detail order, each an
 // {label -> count} map from stats. Rendered as labeled chip rows.
 const groups = computed(() => [
-  { label: 'Tier', data: props.stats.by_tier || {} },
-  { label: 'Status', data: props.stats.by_status || {} },
-  { label: 'Kind', data: props.stats.by_kind || {} },
-  { label: 'Scope', data: props.stats.by_scope || {} },
+  { key: 'tier', label: t('guidance.memory_doctor.group.tier'), data: props.stats.by_tier || {} },
+  { key: 'status', label: t('guidance.memory_doctor.group.status'), data: props.stats.by_status || {} },
+  { key: 'kind', label: t('guidance.memory_doctor.group.kind'), data: props.stats.by_kind || {} },
+  { key: 'scope', label: t('guidance.memory_doctor.group.scope'), data: props.stats.by_scope || {} },
 ])
 
 const entries = (data) => Object.entries(data).sort((a, b) => b[1] - a[1])
@@ -92,8 +94,8 @@ const entries = (data) => Object.entries(data).sort((a, b) => b[1] - a[1])
 <template>
   <div class="rounded-lg border border-border bg-surface p-4 text-sm">
     <div class="flex items-center gap-2 mb-3">
-      <h2 class="text-sm font-semibold text-fg">Memory doctor</h2>
-      <span class="text-xs font-mono text-fg-faint">{{ stats.total || 0 }} rows<template v-if="embedPct != null"> · {{ embedPct }}% embedded</template></span>
+      <h2 class="text-sm font-semibold text-fg">{{ t('guidance.memory_doctor.title') }}</h2>
+      <span class="text-xs font-mono text-fg-faint">{{ t('guidance.memory_doctor.rows', { n: stats.total || 0 }) }}<template v-if="embedPct != null"> · {{ t('guidance.memory_doctor.embedded', { pct: embedPct }) }}</template></span>
     </div>
 
     <!-- Health checks -->
@@ -115,7 +117,7 @@ const entries = (data) => Object.entries(data).sort((a, b) => b[1] - a[1])
           class="ml-1 -my-0.5"
           :disabled="reflecting"
           @click="emit('reflect')"
-        >{{ reflecting ? 'Running…' : 'Run reflect' }}</Button>
+        >{{ reflecting ? t('guidance.memory_doctor.running') : t('guidance.memory_doctor.run_reflect') }}</Button>
         <template v-if="c.action === 'classify'">
           <Button
             variant="secondary"
@@ -123,11 +125,11 @@ const entries = (data) => Object.entries(data).sort((a, b) => b[1] - a[1])
             class="ml-1 -my-0.5"
             :disabled="classifying"
             @click="emit('classify')"
-          >{{ classifying ? 'Classifying…' : 'Classify with agent' }}</Button>
+          >{{ classifying ? t('guidance.memory_doctor.classifying') : t('guidance.memory_doctor.classify') }}</Button>
           <router-link
             :to="{ path: '/prompt-templates', query: { surface: CLASSIFY_SURFACE } }"
             class="text-link hover:underline whitespace-nowrap"
-          >configure →</router-link>
+          >{{ t('guidance.memory_doctor.configure') }}</router-link>
         </template>
       </li>
     </ul>
@@ -136,7 +138,7 @@ const entries = (data) => Object.entries(data).sort((a, b) => b[1] - a[1])
 
     <!-- Count breakdowns -->
     <div class="grid gap-3 sm:grid-cols-2">
-      <div v-for="g in groups" :key="g.label">
+      <div v-for="g in groups" :key="g.key">
         <div class="text-[10px] font-semibold uppercase tracking-wider text-fg-faint mb-1">{{ g.label }}</div>
         <div v-if="entries(g.data).length" class="flex flex-wrap gap-1.5">
           <span

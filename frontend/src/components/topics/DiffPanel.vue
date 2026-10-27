@@ -15,6 +15,7 @@
  * between the user opening the panel and clicking Apply.
  */
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { defaultApplyOptions, initialApplyStrategy, proposalTopicPath } from '../../utils/proposalApply'
 import Button from '../ui/Button.vue'
@@ -31,6 +32,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['applied', 'cancelled'])
+const { t } = useI18n()
 
 // ── State ──────────────────────────────────────────────────────────
 
@@ -109,7 +111,7 @@ async function fetchDiff() {
     const url = proposalTopicPath(props.repoName, props.proposalId, props.topic.id, 'diff')
     const res = await api.post(url, applyRequestBody())
     if (res?.ok) ingestDiffResult(res)
-    else error.value = res?.error || 'Failed to compute diff'
+    else error.value = res?.error || t('guidance.diff_panel.err_compute_diff')
   } catch (err) {
     error.value = err?.message || String(err)
   } finally {
@@ -158,8 +160,8 @@ async function apply() {
       droppedItems.value = res.dropped_items
     }
     error.value = res?.error === 'unresolvable_errors'
-      ? 'Resolve the remaining errors before applying.'
-      : (res?.error || 'Apply failed')
+      ? t('guidance.diff_panel.err_resolve_remaining')
+      : (res?.error || t('guidance.diff_panel.err_apply_failed'))
   } catch (err) {
     error.value = err?.message || String(err)
   } finally {
@@ -173,12 +175,6 @@ function severityColor(severity) {
   if (severity === 'error') return 'red'
   if (severity === 'warning') return 'amber'
   return 'slate'
-}
-
-const STRATEGY_META = {
-  create: { label: 'Create', tone: 'emerald', desc: 'Add as a new topic' },
-  replace: { label: 'Replace', tone: 'blue', desc: 'Overwrite the existing topic' },
-  merge: { label: 'Merge', tone: 'violet', desc: 'Fold into another topic' },
 }
 
 const KIND_BADGE = {
@@ -206,7 +202,7 @@ function deltaIsEmpty(d) {
     <header class="diffpanel__header">
       <div class="min-w-0">
         <div class="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-slate-400">
-          Apply proposal
+          {{ t('guidance.diff_panel.apply_proposal') }}
         </div>
         <h4 class="mt-0.5 text-base font-semibold text-slate-900 truncate">
           <code class="diffpanel__topic-id">{{ topic.id }}</code>
@@ -216,7 +212,7 @@ function deltaIsEmpty(d) {
         variant="ghost"
         size="icon"
         class="diffpanel__close"
-        aria-label="Cancel"
+        :aria-label="t('common.actions.cancel')"
         :disabled="applying"
         @click="$emit('cancelled')"
       >
@@ -229,8 +225,8 @@ function deltaIsEmpty(d) {
     <div class="diffpanel__body">
       <!-- Strategy: segmented control -->
       <section class="diffpanel__section">
-        <div class="diffpanel__section-label">Strategy</div>
-        <div class="diffpanel__segmented" role="radiogroup" aria-label="Apply strategy">
+        <div class="diffpanel__section-label">{{ t('guidance.diff_panel.strategy_heading') }}</div>
+        <div class="diffpanel__segmented" role="radiogroup" :aria-label="t('guidance.diff_panel.strategy_aria')">
           <button
             v-for="s in ['create', 'replace', 'merge']"
             :key="s"
@@ -240,23 +236,23 @@ function deltaIsEmpty(d) {
             :disabled="isStrategyDisabled(s)"
             class="diffpanel__segment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
             :class="{ 'diffpanel__segment--active': strategy === s }"
-            :title="s === 'merge' && mergeDisabled ? 'No other approved topics available to merge into' : ''"
+            :title="s === 'merge' && mergeDisabled ? t('guidance.diff_panel.merge_disabled_title') : ''"
             @click="strategy = s"
           >
-            <span class="diffpanel__segment-label">{{ STRATEGY_META[s].label }}</span>
-            <span class="diffpanel__segment-desc">{{ STRATEGY_META[s].desc }}</span>
+            <span class="diffpanel__segment-label">{{ t(`guidance.diff_panel.strategy.${s}.label`) }}</span>
+            <span class="diffpanel__segment-desc">{{ t(`guidance.diff_panel.strategy.${s}.desc`) }}</span>
           </button>
         </div>
 
         <div v-if="strategy === 'merge'" class="diffpanel__merge-target">
           <template v-if="mergeTargets.length">
-            <label class="diffpanel__merge-label">Merge into</label>
+            <label class="diffpanel__merge-label">{{ t('guidance.diff_panel.merge_into') }}</label>
             <Select
               v-model="targetTopicId"
               :options="mergeTargets"
-              placeholder="Pick a topic…"
+              :placeholder="t('guidance.diff_panel.pick_topic')"
               class="topics-input text-xs"
-              aria-label="Merge into"
+              :aria-label="t('guidance.diff_panel.merge_into')"
               data-testid="diff-merge-target"
             />
           </template>
@@ -264,34 +260,37 @@ function deltaIsEmpty(d) {
             <svg viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 flex-shrink-0" aria-hidden="true">
               <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd"/>
             </svg>
-            <span>No other approved topics yet — choose <strong>Create</strong> or <strong>Replace</strong> instead.</span>
+            <i18n-t keypath="guidance.diff_panel.no_merge_targets" tag="span" scope="global">
+              <template #create><strong>{{ t('guidance.diff_panel.strategy.create.label') }}</strong></template>
+              <template #replace><strong>{{ t('guidance.diff_panel.strategy.replace.label') }}</strong></template>
+            </i18n-t>
           </div>
         </div>
       </section>
 
       <!-- Resolution options -->
       <section class="diffpanel__section">
-        <div class="diffpanel__section-label">Resolution</div>
+        <div class="diffpanel__section-label">{{ t('guidance.diff_panel.resolution') }}</div>
         <ul class="diffpanel__options">
           <li>
             <Checkbox v-model="options.prune_orphan_edges" class="diffpanel__option">
               <span>
-                <span class="diffpanel__option-title">Drop edges to non-existent topics</span>
-                <span class="diffpanel__option-hint">Default — matches legacy behavior</span>
+                <span class="diffpanel__option-title">{{ t('guidance.diff_panel.opt_prune_title') }}</span>
+                <span class="diffpanel__option-hint">{{ t('guidance.diff_panel.opt_prune_hint') }}</span>
               </span>
             </Checkbox>
           </li>
           <li>
             <Checkbox v-model="options.drop_dead_refs" class="diffpanel__option">
               <span>
-                <span class="diffpanel__option-title">Drop refs to deleted files</span>
+                <span class="diffpanel__option-title">{{ t('guidance.diff_panel.opt_dead_refs') }}</span>
               </span>
             </Checkbox>
           </li>
           <li>
             <Checkbox v-model="options.dedupe_aliases" class="diffpanel__option">
               <span>
-                <span class="diffpanel__option-title">Drop aliases that clash with sibling topics</span>
+                <span class="diffpanel__option-title">{{ t('guidance.diff_panel.opt_dedupe') }}</span>
               </span>
             </Checkbox>
           </li>
@@ -301,7 +300,7 @@ function deltaIsEmpty(d) {
       <!-- Loading -->
       <div v-if="loadingDiff" class="diffpanel__hint">
         <span class="diffpanel__spinner" aria-hidden="true"></span>
-        Recomputing diff…
+        {{ t('guidance.diff_panel.recomputing') }}
       </div>
 
       <!-- Introduced errors (block apply) -->
@@ -314,7 +313,7 @@ function deltaIsEmpty(d) {
           <svg viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4" aria-hidden="true">
             <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm-.75-12a.75.75 0 0 1 1.5 0v4.5a.75.75 0 0 1-1.5 0V6Zm.75 8.25a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8Z" clip-rule="evenodd"/>
           </svg>
-          <span>Issues this apply would introduce ({{ introducedErrors.length }})</span>
+          <span>{{ t('guidance.diff_panel.introduced_errors', { count: introducedErrors.length }) }}</span>
         </div>
         <ul class="diffpanel__issue-list">
           <li v-for="(issue, i) in introducedErrors" :key="i">
@@ -326,7 +325,7 @@ function deltaIsEmpty(d) {
 
       <!-- Topic deltas -->
       <section v-if="topicDeltas.length" class="diffpanel__section">
-        <div class="diffpanel__section-label">Changes</div>
+        <div class="diffpanel__section-label">{{ t('guidance.diff_panel.changes') }}</div>
         <div class="space-y-2">
           <article v-for="delta in topicDeltas" :key="delta.topic_id" class="diffpanel__delta">
             <header class="diffpanel__delta-head">
@@ -334,7 +333,7 @@ function deltaIsEmpty(d) {
               <code class="diffpanel__topic-id diffpanel__topic-id--sm">{{ delta.topic_id }}</code>
             </header>
 
-            <p v-if="deltaIsEmpty(delta)" class="diffpanel__empty">No changes — topic state already matches.</p>
+            <p v-if="deltaIsEmpty(delta)" class="diffpanel__empty">{{ t('guidance.diff_panel.no_changes') }}</p>
 
             <div v-else class="diffpanel__delta-body">
               <!-- Scalar field changes -->
@@ -350,7 +349,7 @@ function deltaIsEmpty(d) {
 
               <!-- Aliases -->
               <div v-if="delta.alias_adds.length || delta.alias_removes.length" class="diffpanel__group">
-                <div class="diffpanel__group-label">Aliases</div>
+                <div class="diffpanel__group-label">{{ t('guidance.diff_panel.aliases') }}</div>
                 <ul>
                   <li v-for="(a, i) in delta.alias_adds" :key="'aa-' + i" class="diffpanel__add">
                     <span class="diffpanel__sign diffpanel__sign--add">+</span>
@@ -365,7 +364,7 @@ function deltaIsEmpty(d) {
 
               <!-- Refs -->
               <div v-if="delta.ref_adds.length || delta.ref_removes.length" class="diffpanel__group">
-                <div class="diffpanel__group-label">References</div>
+                <div class="diffpanel__group-label">{{ t('guidance.diff_panel.references') }}</div>
                 <ul>
                   <li v-for="(r, i) in delta.ref_adds" :key="'rfa-' + i" class="diffpanel__add">
                     <span class="diffpanel__sign diffpanel__sign--add">+</span>
@@ -384,7 +383,7 @@ function deltaIsEmpty(d) {
 
               <!-- Edges -->
               <div v-if="delta.edge_adds.length || delta.edge_removes.length" class="diffpanel__group">
-                <div class="diffpanel__group-label">Edges</div>
+                <div class="diffpanel__group-label">{{ t('guidance.diff_panel.edges') }}</div>
                 <ul>
                   <li v-for="(e, i) in delta.edge_adds" :key="'ea-' + i" class="diffpanel__add">
                     <span class="diffpanel__sign diffpanel__sign--add">+</span>
@@ -405,12 +404,12 @@ function deltaIsEmpty(d) {
 
       <!-- Wiki content diff -->
       <section v-if="!loadingDiff && diff" class="diffpanel__section" data-testid="diff-wiki-content">
-        <div class="diffpanel__section-label">Wiki content</div>
+        <div class="diffpanel__section-label">{{ t('guidance.diff_panel.wiki_content') }}</div>
         <WikiContentDiff
           :before="wikiBefore"
           :after="wikiAfter"
-          before-label="Approved"
-          after-label="Proposed"
+          :before-label="t('guidance.diff_panel.label_approved')"
+          :after-label="t('guidance.diff_panel.label_proposed')"
         />
       </section>
 
@@ -420,16 +419,16 @@ function deltaIsEmpty(d) {
         class="diffpanel__callout diffpanel__callout--muted"
         data-testid="diff-dropped-items"
       >
-        <div class="diffpanel__callout-head">Silently filtered</div>
+        <div class="diffpanel__callout-head">{{ t('guidance.diff_panel.silently_filtered') }}</div>
         <ul class="diffpanel__issue-list diffpanel__issue-list--muted">
           <li v-for="(item, i) in droppedItems.orphan_edges" :key="'oe-' + i">
-            orphan edge: <code class="diffpanel__code">{{ item.topic_id }}</code> → <code class="diffpanel__code">{{ item.target }}</code> <span class="diffpanel__role">{{ item.type }}</span>
+            {{ t('guidance.diff_panel.orphan_edge') }} <code class="diffpanel__code">{{ item.topic_id }}</code> → <code class="diffpanel__code">{{ item.target }}</code> <span class="diffpanel__role">{{ item.type }}</span>
           </li>
           <li v-for="(item, i) in droppedItems.dead_refs" :key="'dr-' + i">
-            dead ref: <code class="diffpanel__code">{{ item.topic_id }}</code> → <code class="diffpanel__code">{{ item.path }}</code> <span class="diffpanel__role">{{ item.role }}</span>
+            {{ t('guidance.diff_panel.dead_ref') }} <code class="diffpanel__code">{{ item.topic_id }}</code> → <code class="diffpanel__code">{{ item.path }}</code> <span class="diffpanel__role">{{ item.role }}</span>
           </li>
           <li v-for="(item, i) in droppedItems.duplicate_aliases" :key="'da-' + i">
-            duplicate alias: <code class="diffpanel__code">{{ item.topic_id }}</code> → "{{ item.alias }}"
+            {{ t('guidance.diff_panel.duplicate_alias') }} <code class="diffpanel__code">{{ item.topic_id }}</code> → "{{ item.alias }}"
           </li>
         </ul>
       </section>
@@ -440,10 +439,10 @@ function deltaIsEmpty(d) {
           <svg viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4" aria-hidden="true">
             <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 1 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"/>
           </svg>
-          <span>Pre-existing graph rot ({{ graphWarnings.length }})</span>
+          <span>{{ t('guidance.diff_panel.graph_rot', { count: graphWarnings.length }) }}</span>
         </div>
         <p class="text-[0.75rem] text-amber-700 mb-1.5">
-          These issues already exist in the approved graph; they don't block this apply.
+          {{ t('guidance.diff_panel.graph_rot_note') }}
         </p>
         <ul class="diffpanel__issue-list">
           <li v-for="(w, i) in graphWarnings" :key="i">
@@ -463,7 +462,7 @@ function deltaIsEmpty(d) {
           :disabled="applying"
           @click="$emit('cancelled')"
         >
-          Cancel
+          {{ t('common.actions.cancel') }}
         </Button>
         <Button
           variant="primary"
@@ -471,7 +470,7 @@ function deltaIsEmpty(d) {
           data-testid="diff-apply"
           @click="apply"
         >
-          {{ applying ? 'Applying…' : 'Apply' }}
+          {{ applying ? t('guidance.diff_panel.applying') : t('common.actions.apply') }}
         </Button>
       </div>
     </footer>

@@ -12,10 +12,12 @@ import ProposalCreateCard from '../components/topics/ProposalCreateCard.vue'
 import ProposalRunsList from '../components/topics/ProposalRunsList.vue'
 import ProposalRunDetail from '../components/topics/ProposalRunDetail.vue'
 import { useFlash } from '../composables/useFlash'
+import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
 const router = useRouter()
 const { flash } = useFlash()
+const { t } = useI18n()
 
 const repo = computed(() => route.params.name)
 const workspace = computed(() => {
@@ -48,9 +50,9 @@ const activeProposalRuns = computed(() => (proposalData.value?.runs || []).filte
 const summaryStats = computed(() => {
   if (!summaryData.value) return []
   return [
-    { label: 'Approved Topics', value: summaryData.value.approved_topic_count, tone: 'blue' },
-    { label: 'Proposal Runs', value: summaryData.value.proposal_run_count, tone: 'purple' },
-    { label: 'Broken Refs', value: summaryData.value.broken_ref_count, tone: summaryData.value.broken_ref_count ? 'red' : 'green' },
+    { label: t('guidance.repo_topics_view.stat_approved_topics'), value: summaryData.value.approved_topic_count, tone: 'blue' },
+    { label: t('guidance.repo_topics_view.stat_proposal_runs'), value: summaryData.value.proposal_run_count, tone: 'purple' },
+    { label: t('guidance.repo_topics_view.stat_broken_refs'), value: summaryData.value.broken_ref_count, tone: summaryData.value.broken_ref_count ? 'red' : 'green' },
   ]
 })
 
@@ -63,9 +65,9 @@ const proposalDetailOpen = computed(() => workspace.value === 'proposals' && Boo
 const chromeCollapsible = computed(() => proposalDetailOpen.value || !isMdUp.value)
 const compactChrome = computed(() => chromeCollapsible.value && !chromeExpanded.value)
 const compactModes = computed(() => [
-  { id: 'wiki', label: 'Approved', count: summaryData.value?.approved_topic_count || 0 },
-  { id: 'proposals', label: 'Proposals', count: summaryData.value?.proposal_run_count || 0 },
-  { id: 'audit', label: 'Audit', count: summaryData.value?.broken_ref_count || 0 },
+  { id: 'wiki', label: t('guidance.repo_topics_view.mode_approved'), count: summaryData.value?.approved_topic_count || 0 },
+  { id: 'proposals', label: t('guidance.repo_topics_view.mode_proposals'), count: summaryData.value?.proposal_run_count || 0 },
+  { id: 'audit', label: t('guidance.repo_topics_view.mode_audit'), count: summaryData.value?.broken_ref_count || 0 },
 ])
 
 function withQuery(next) {
@@ -165,7 +167,7 @@ async function scanTopics() {
   try {
     const result = await api.post(`/repos/${repo.value}/topics/scan`, {})
     if (!result.ok) {
-      error.value = result.msg || 'Scan failed'
+      error.value = result.msg || t('guidance.repo_topics_view.err_scan_failed')
       return
     }
     await refreshSummaryAndWiki()
@@ -179,10 +181,10 @@ async function generateWiki() {
   try {
     const result = await api.post(`/repos/${repo.value}/topics/wiki`, {})
     if (!result.ok) {
-      error.value = result.msg || 'Wiki generation failed'
+      error.value = result.msg || t('guidance.repo_topics_view.err_wiki_generation_failed')
       return
     }
-    flash(`Generated ${result.count} wiki files.`)
+    flash(t('guidance.repo_topics_view.flash_generated', { count: result.count }))
     await refreshSummaryAndWiki()
   } finally {
     stopBusy()
@@ -199,12 +201,12 @@ async function reindexWikis() {
   try {
     const result = await api.post(`/repos/${repo.value}/topics/wiki/reindex`, {})
     if (!result.ok) {
-      const base = result.msg || result.error || 'Wiki reindex failed'
+      const base = result.msg || result.error || t('guidance.repo_topics_view.err_reindex_failed')
       error.value = result.detail ? `${base}: ${result.detail}` : base
       return
     }
     const c = result.counts || {}
-    flash(`Reindexed wikis — indexed=${c.indexed ?? 0} skipped=${c.skipped ?? 0} removed=${c.removed ?? 0} missing=${c.missing ?? 0}.`)
+    flash(t('guidance.repo_topics_view.flash_reindexed', { indexed: c.indexed ?? 0, skipped: c.skipped ?? 0, removed: c.removed ?? 0, missing: c.missing ?? 0 }))
   } catch (err) {
     error.value = err.message || String(err)
   } finally {
@@ -220,15 +222,15 @@ async function syncFromGit() {
   try {
     const result = await api.post(`/repos/${repo.value}/topics/import`, {})
     if (!result.ok) {
-      error.value = result.msg || result.error || 'Sync failed'
+      error.value = result.msg || result.error || t('guidance.repo_topics_view.err_sync_failed')
       return
     }
     const n = result.topic_count ?? 0
     const idx = result.wiki_index || {}
-    const indexNote = idx.error ? ' (wiki index skipped — embedding deps missing)' : ''
+    const indexNote = idx.error ? t('guidance.repo_topics_view.sync_index_note') : ''
     const pb = result.proposal_backfill || {}
-    const propNote = pb.imported ? ` + imported ${pb.imported} proposal run${pb.imported === 1 ? '' : 's'}` : ''
-    flash(`Synced ${n} topic${n === 1 ? '' : 's'} from git${propNote} + rebuilt the wiki search index${indexNote}.`)
+    const propNote = pb.imported ? t('guidance.repo_topics_view.sync_prop_note', { n: pb.imported }, pb.imported) : ''
+    flash(t('guidance.repo_topics_view.flash_synced', { n, prop: propNote, index: indexNote }, n))
     await refreshSummaryAndWiki()
   } catch (err) {
     error.value = err.message || String(err)
@@ -321,17 +323,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading topics workspace…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.repo_topics_view.loading') }}</div>
   <div v-else class="topics-workspace">
     <section v-if="compactChrome" class="mb-5 space-y-2">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-surface px-3 py-1.5">
-        <span class="text-sm font-semibold text-fg">Topics Workspace</span>
+        <span class="text-sm font-semibold text-fg">{{ t('guidance.repo_topics_view.title') }}</span>
         <router-link :to="`/repos/${repo}`" class="topics-repo-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
           {{ repo }}
         </router-link>
-        <Button variant="ghost" size="sm" class="ml-auto min-h-9" @click="chromeExpanded = true">Show details</Button>
+        <Button variant="ghost" size="sm" class="ml-auto min-h-9" @click="chromeExpanded = true">{{ t('guidance.repo_topics_view.show_details') }}</Button>
       </div>
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Topics workspaces">
+      <div class="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1" role="tablist" :aria-label="t('guidance.repo_topics_view.workspaces_aria')">
         <Button
           v-for="mode in compactModes"
           :key="mode.id"
@@ -352,27 +354,27 @@ onUnmounted(() => {
       <div class="topics-shell-hero">
         <div class="topics-shell-copy">
           <div class="topics-shell-meta-row">
-            <p class="topics-kicker">Knowledge Operations</p>
+            <p class="topics-kicker">{{ t('guidance.repo_topics_view.kicker') }}</p>
             <router-link :to="`/repos/${repo}`" class="topics-repo-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
               {{ repo }}
             </router-link>
-            <Button v-if="chromeCollapsible" variant="ghost" size="sm" class="min-h-9" @click="chromeExpanded = false">Hide details</Button>
+            <Button v-if="chromeCollapsible" variant="ghost" size="sm" class="min-h-9" @click="chromeExpanded = false">{{ t('guidance.repo_topics_view.hide_details') }}</Button>
           </div>
-          <h1 class="topics-title">Topics Workspace</h1>
+          <h1 class="topics-title">{{ t('guidance.repo_topics_view.title') }}</h1>
           <p class="topics-subtitle">
-            Review approved topics and manage proposal runs in one calm workflow for this repository’s topic graph.
+            {{ t('guidance.repo_topics_view.subtitle') }}
           </p>
         </div>
         <div class="topics-shell-status">
           <div class="topics-status-card">
-            <div class="topics-status-label">Proposal activity</div>
+            <div class="topics-status-label">{{ t('guidance.repo_topics_view.proposal_activity') }}</div>
             <div class="topics-status-value">{{ summaryData?.active_proposal_count || 0 }}</div>
-            <div class="topics-status-meta">runs currently in flight</div>
+            <div class="topics-status-meta">{{ t('guidance.repo_topics_view.runs_in_flight') }}</div>
           </div>
           <div class="topics-status-card">
-            <div class="topics-status-label">Reference health</div>
+            <div class="topics-status-label">{{ t('guidance.repo_topics_view.reference_health') }}</div>
             <div class="topics-status-value">{{ summaryData?.broken_ref_count || 0 }}</div>
-            <div class="topics-status-meta">broken refs to resolve</div>
+            <div class="topics-status-meta">{{ t('guidance.repo_topics_view.broken_refs_to_resolve') }}</div>
           </div>
         </div>
       </div>
@@ -387,7 +389,7 @@ onUnmounted(() => {
         </article>
       </div>
 
-      <div class="topics-shell-nav" role="tablist" aria-label="Topics workspaces">
+      <div class="topics-shell-nav" role="tablist" :aria-label="t('guidance.repo_topics_view.workspaces_aria')">
         <Button
           variant="ghost"
           class="topics-mode-button h-auto justify-start whitespace-normal"
@@ -395,10 +397,10 @@ onUnmounted(() => {
           @click="setWorkspace('wiki')"
         >
           <div class="topics-mode-topline">
-            <span class="topics-mode-label">Approved</span>
+            <span class="topics-mode-label">{{ t('guidance.repo_topics_view.mode_approved') }}</span>
             <span class="topics-mode-count">{{ summaryData?.approved_topic_count || 0 }}</span>
           </div>
-          <span class="topics-mode-meta">Canonical topics</span>
+          <span class="topics-mode-meta">{{ t('guidance.repo_topics_view.mode_approved_meta') }}</span>
         </Button>
         <Button
           variant="ghost"
@@ -407,10 +409,10 @@ onUnmounted(() => {
           @click="setWorkspace('proposals')"
         >
           <div class="topics-mode-topline">
-            <span class="topics-mode-label">Proposals</span>
+            <span class="topics-mode-label">{{ t('guidance.repo_topics_view.mode_proposals') }}</span>
             <span class="topics-mode-count">{{ summaryData?.proposal_run_count || 0 }}</span>
           </div>
-          <span class="topics-mode-meta">Draft runs</span>
+          <span class="topics-mode-meta">{{ t('guidance.repo_topics_view.mode_proposals_meta') }}</span>
         </Button>
         <Button
           variant="ghost"
@@ -419,10 +421,10 @@ onUnmounted(() => {
           @click="setWorkspace('audit')"
         >
           <div class="topics-mode-topline">
-            <span class="topics-mode-label">Audit</span>
+            <span class="topics-mode-label">{{ t('guidance.repo_topics_view.mode_audit') }}</span>
             <span class="topics-mode-count">{{ summaryData?.broken_ref_count || 0 }}</span>
           </div>
-          <span class="topics-mode-meta">Graph health</span>
+          <span class="topics-mode-meta">{{ t('guidance.repo_topics_view.mode_audit_meta') }}</span>
         </Button>
         <!--
           History tab hidden pending UX redesign — restore once snapshot
@@ -450,14 +452,14 @@ onUnmounted(() => {
     <template v-if="workspace === 'wiki'">
       <section class="topics-mode-header">
         <div class="topics-mode-copy">
-          <h2 class="topics-section-title">Approved Topic Graph</h2>
-          <p class="topics-mode-description">Maintain the canonical wiki-backed topic graph and inspect the references, edges, and wiki output behind each approved topic.</p>
+          <h2 class="topics-section-title">{{ t('guidance.repo_topics_view.wiki_title') }}</h2>
+          <p class="topics-mode-description">{{ t('guidance.repo_topics_view.wiki_desc') }}</p>
         </div>
         <div class="topics-mode-actions btn-row">
-          <Button variant="secondary" :disabled="isBusy()" @click="syncFromGit" title="Import teammate-committed topics from git into your local snapshot and rebuild the wiki search index. (The graph also auto-syncs whenever you open this page; this refreshes search too.)">{{ isBusy('sync-git') ? 'Syncing…' : 'Sync from git' }}</Button>
-          <Button variant="secondary" :disabled="isBusy()" @click="generateWiki">Generate Wiki</Button>
-          <Button variant="secondary" :disabled="isBusy()" @click="reindexWikis" title="Refresh the dense pattern index for this repo's per-topic wiki pages. Auto-runs after every accept; click to force-refresh.">{{ isBusy('reindex-wikis') ? 'Indexing…' : 'Re-index Wikis' }}</Button>
-          <Button variant="primary" :disabled="isBusy()" @click="scanTopics">{{ isBusy('scan') ? 'Working...' : 'Scan Topics' }}</Button>
+          <Button variant="secondary" :disabled="isBusy()" @click="syncFromGit" :title="t('guidance.repo_topics_view.sync_title')">{{ isBusy('sync-git') ? t('guidance.repo_topics_view.syncing') : t('guidance.repo_topics_view.sync_from_git') }}</Button>
+          <Button variant="secondary" :disabled="isBusy()" @click="generateWiki">{{ t('guidance.repo_topics_view.generate_wiki') }}</Button>
+          <Button variant="secondary" :disabled="isBusy()" @click="reindexWikis" :title="t('guidance.repo_topics_view.reindex_title')">{{ isBusy('reindex-wikis') ? t('guidance.repo_topics_view.indexing') : t('guidance.repo_topics_view.reindex') }}</Button>
+          <Button variant="primary" :disabled="isBusy()" @click="scanTopics">{{ isBusy('scan') ? t('guidance.repo_topics_view.working') : t('guidance.repo_topics_view.scan_topics') }}</Button>
         </div>
       </section>
 
@@ -476,8 +478,8 @@ onUnmounted(() => {
     <template v-else-if="workspace === 'proposals'">
       <section class="topics-mode-header">
         <div class="topics-mode-copy">
-          <h2 class="topics-section-title">Proposal Operations</h2>
-          <p class="topics-mode-description">Generate draft topic structures, monitor run status, and review suggested changes before they affect the approved graph.</p>
+          <h2 class="topics-section-title">{{ t('guidance.repo_topics_view.proposals_title') }}</h2>
+          <p class="topics-mode-description">{{ t('guidance.repo_topics_view.proposals_desc') }}</p>
         </div>
       </section>
 
@@ -516,8 +518,8 @@ onUnmounted(() => {
     <template v-else-if="workspace === 'audit'">
       <section class="topics-mode-header">
         <div class="topics-mode-copy">
-          <h2 class="topics-section-title">Graph Audit</h2>
-          <p class="topics-mode-description">Validation issues against the live approved graph, grouped by code.</p>
+          <h2 class="topics-section-title">{{ t('guidance.repo_topics_view.audit_title') }}</h2>
+          <p class="topics-mode-description">{{ t('guidance.repo_topics_view.audit_desc') }}</p>
         </div>
       </section>
       <AuditPanel :repo-name="repo" />
@@ -526,8 +528,8 @@ onUnmounted(() => {
     <template v-else-if="workspace === 'history'">
       <section class="topics-mode-header">
         <div class="topics-mode-copy">
-          <h2 class="topics-section-title">Snapshot History</h2>
-          <p class="topics-mode-description">Every accept/merge/replace creates a snapshot. Restore brings an older state back as the new latest.</p>
+          <h2 class="topics-section-title">{{ t('guidance.repo_topics_view.history_title') }}</h2>
+          <p class="topics-mode-description">{{ t('guidance.repo_topics_view.history_desc') }}</p>
         </div>
       </section>
       <HistoryPanel :repo-name="repo" @restored="loadSummary(); loadWiki()" />

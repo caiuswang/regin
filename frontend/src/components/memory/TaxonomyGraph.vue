@@ -6,6 +6,7 @@
 // The tree view is the primary accessible path; nodes here are still
 // focusable buttons (Enter/Space select) as a supplementary affordance.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 
@@ -16,6 +17,7 @@ const props = defineProps({
   filter: { type: String, default: '' },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 const RING = 120 // px between depth rings
 const kids = (id) => props.nodes[id]?.children || []
@@ -186,7 +188,7 @@ watch(() => props.roots, fit)
       class="h-full w-full touch-none select-none"
       :class="dragging ? 'cursor-grabbing' : 'cursor-grab'"
       role="application"
-      aria-label="Topic taxonomy graph — drag to pan, scroll or pinch to zoom"
+      :aria-label="t('guidance.taxonomy_graph.aria')"
       @wheel="onWheel"
       @pointerdown="onDown"
       @pointermove="onMove"
@@ -215,7 +217,7 @@ watch(() => props.roots, fit)
           class="tg-node cursor-pointer hover:[&>circle]:stroke-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           role="button"
           tabindex="0"
-          :aria-label="`${n.label}${selectedId === n.id ? ' (selected)' : ''}`"
+          :aria-label="selectedId === n.id ? t('guidance.taxonomy_graph.node_selected', { label: n.label }) : n.label"
           :opacity="n.dim ? 0.25 : 1"
           @click.stop="onNode(n.id)"
           @keydown="onNodeKey($event, n.id)"
@@ -238,11 +240,11 @@ watch(() => props.roots, fit)
       </g>
     </svg>
 
-    <p class="pointer-events-none absolute top-2 left-3 text-[11px] text-fg-faint">drag to pan · scroll or pinch to zoom</p>
+    <p class="pointer-events-none absolute top-2 left-3 text-[11px] text-fg-faint">{{ t('guidance.taxonomy_graph.hint') }}</p>
     <div class="absolute bottom-2 right-2 flex flex-col gap-1">
-      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" aria-label="Zoom in" @click="zoomBtn(1.2)"><Icon name="plus" :size="15" /></Button>
-      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" aria-label="Zoom out" @click="zoomBtn(0.83)"><span class="text-base leading-none">−</span></Button>
-      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" aria-label="Fit to view" @click="fit"><Icon name="search" :size="14" /></Button>
+      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" :aria-label="t('guidance.taxonomy_graph.zoom_in')" @click="zoomBtn(1.2)"><Icon name="plus" :size="15" /></Button>
+      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" :aria-label="t('guidance.taxonomy_graph.zoom_out')" @click="zoomBtn(0.83)"><span class="text-base leading-none">−</span></Button>
+      <Button variant="secondary" size="icon" class="h-7 w-7 focus-visible:outline-2 focus-visible:outline-ring" :aria-label="t('guidance.taxonomy_graph.fit')" @click="fit"><Icon name="search" :size="14" /></Button>
     </div>
   </div>
 </template>

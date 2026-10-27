@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Badge from './Badge.vue'
 import Button from './ui/Button.vue'
@@ -20,19 +21,20 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { confirm } = useConfirm()
 
 async function disableRules() {
   const ok = await confirm(
-    'Disable rules',
-    `Disable ${props.enabledRuleCount} rule(s)?`,
+    t('guidance.pattern_rules_panel.disable_rules'),
+    t('guidance.pattern_rules_panel.disable_rules_confirm', { n: props.enabledRuleCount }),
     true,
   )
   if (!ok) return
   const result = await api.post(`/patterns/${props.slug}/rules/disable`)
   if (!result.ok) {
-    flash(result.msg || 'Failed to disable rules', 'error')
+    flash(result.msg || t('guidance.pattern_rules_panel.disable_rules_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -42,7 +44,7 @@ async function disableRules() {
 async function enableRules() {
   const result = await api.post(`/patterns/${props.slug}/rules/enable`)
   if (!result.ok) {
-    flash(result.msg || 'Failed to enable rules', 'error')
+    flash(result.msg || t('guidance.pattern_rules_panel.enable_rules_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -56,7 +58,7 @@ async function toggleSingleRule(ruleId, disabled) {
     { rule_ids: [ruleId] },
   )
   if (!result.ok) {
-    flash(result.msg || `Failed to ${action} rule`, 'error')
+    flash(result.msg || t(`guidance.pattern_rules_panel.action_rule_failed.${action}`), 'error')
     return
   }
   flash(result.msg)
@@ -70,7 +72,7 @@ async function toggleBundleRule(engineId, ruleId, disabled) {
     { engine_id: engineId, rule_ids: [ruleId] },
   )
   if (!result.ok) {
-    flash(result.msg || `Failed to ${action} rule`, 'error')
+    flash(result.msg || t(`guidance.pattern_rules_panel.action_rule_failed.${action}`), 'error')
     return
   }
   flash(result.msg)
@@ -80,11 +82,10 @@ async function toggleBundleRule(engineId, ruleId, disabled) {
 async function toggleBundleAll(engineId, ruleIds, disabled) {
   if (!ruleIds.length) return
   const action = disabled ? 'disable' : 'enable'
-  const noun = ruleIds.length === 1 ? 'rule' : 'rules'
   if (disabled) {
     const ok = await confirm(
-      'Disable bundle rules',
-      `Disable ${ruleIds.length} ${engineId} ${noun}?`,
+      t('guidance.pattern_rules_panel.disable_bundle_rules'),
+      t('guidance.pattern_rules_panel.disable_bundle_confirm', { n: ruleIds.length, engine: engineId }, ruleIds.length),
       true,
     )
     if (!ok) return
@@ -94,7 +95,7 @@ async function toggleBundleAll(engineId, ruleIds, disabled) {
     { engine_id: engineId, rule_ids: ruleIds },
   )
   if (!result.ok) {
-    flash(result.msg || `Failed to ${action}`, 'error')
+    flash(result.msg || t(`guidance.pattern_rules_panel.action_failed.${action}`), 'error')
     return
   }
   flash(result.msg)
@@ -113,12 +114,11 @@ function bundleDisabledIds(bundle) {
 <template>
   <div v-if="enforcingRules.length" class="mb-6">
     <h2 class="pdv-section-title">
-      Enforced by {{ enforcingRules.length }} rule{{ enforcingRules.length !== 1 ? 's' : '' }}
-      <Badge v-if="disabledRuleCount" color="gray" :label="`${disabledRuleCount} disabled`" class="ml-1" />
+      {{ t('guidance.pattern_rules_panel.enforced_by', { n: enforcingRules.length }, enforcingRules.length) }}
+      <Badge v-if="disabledRuleCount" color="gray" :label="t('guidance.pattern_rules_panel.n_disabled', { n: disabledRuleCount })" class="ml-1" />
     </h2>
     <p class="text-xs text-gray-500 mb-3">
-      Rules run via the PostToolUse hook on edits in languages registered with a rule engine.
-      Disabling skips them; engine source stays.
+      {{ t('guidance.pattern_rules_panel.intro') }}
     </p>
     <ul class="pdv-rule-list mb-4">
       <li
@@ -128,16 +128,16 @@ function bundleDisabledIds(bundle) {
         :class="{ 'pdv-rule-card-disabled': r.disabled }">
         <div class="pdv-rule-head">
           <router-link :to="`/rules/${r.id}`" class="text-blue-600 hover:underline"><code>{{ r.id }}</code></router-link>
-          <Badge v-if="r.severity === 'error'" color="red" label="error" />
-          <Badge v-else-if="r.severity === 'warn'" color="yellow" label="warn" />
-          <Badge v-if="r.disabled" color="gray" label="disabled" />
+          <Badge v-if="r.severity === 'error'" color="red" :label="t('guidance.pattern_rules_panel.severity.error')" />
+          <Badge v-else-if="r.severity === 'warn'" color="yellow" :label="t('guidance.pattern_rules_panel.severity.warn')" />
+          <Badge v-if="r.disabled" color="gray" :label="t('guidance.pattern_rules_panel.disabled')" />
           <span class="pdv-rule-spacer"></span>
           <button
             type="button"
             class="pdv-rule-toggle focus-visible:outline-2 focus-visible:outline-blue-500"
             :class="{ 'pdv-rule-toggle-danger': !r.disabled }"
             @click="toggleSingleRule(r.id, !r.disabled)">
-            {{ r.disabled ? 'Enable' : 'Disable' }}
+            {{ r.disabled ? t('guidance.pattern_rules_panel.enable') : t('guidance.pattern_rules_panel.disable') }}
           </button>
         </div>
         <p class="pdv-rule-desc">{{ r.summary }}</p>
@@ -149,20 +149,20 @@ function bundleDisabledIds(bundle) {
         variant="danger"
         size="sm"
         @click="disableRules">
-        Disable {{ enabledRuleCount }} rule{{ enabledRuleCount !== 1 ? 's' : '' }}
+        {{ t('guidance.pattern_rules_panel.disable_n_rules', { n: enabledRuleCount }, enabledRuleCount) }}
       </Button>
       <Button
         v-if="disabledRuleCount"
         variant="secondary"
         size="sm"
         @click="enableRules">
-        Re-enable {{ disabledRuleCount }}
+        {{ t('guidance.pattern_rules_panel.reenable_n', { n: disabledRuleCount }) }}
       </Button>
     </div>
   </div>
 
   <div v-if="attachedBundles.length">
-    <h2 class="pdv-section-title">Attached rule bundles</h2>
+    <h2 class="pdv-section-title">{{ t('guidance.pattern_rules_panel.bundles_title') }}</h2>
     <div
       v-for="bundle in attachedBundles"
       :key="bundle.engine_id"
@@ -170,30 +170,30 @@ function bundleDisabledIds(bundle) {
       <div class="flex items-center gap-2 flex-wrap mb-2">
         <h3 class="text-sm font-semibold text-slate-800">{{ bundle.title }}</h3>
         <Badge color="blue" :label="bundle.engine_id" />
-        <span class="text-xs text-gray-500">{{ bundle.rules.length }} rule{{ bundle.rules.length !== 1 ? 's' : '' }}</span>
+        <span class="text-xs text-gray-500">{{ t('guidance.pattern_rules_panel.rule_count', { n: bundle.rules.length }, bundle.rules.length) }}</span>
         <span class="flex-1"></span>
         <Button
           v-if="bundleEnabledIds(bundle).length"
           variant="danger"
           size="sm"
           @click="toggleBundleAll(bundle.engine_id, bundleEnabledIds(bundle), true)">
-          Disable {{ bundleEnabledIds(bundle).length }}
+          {{ t('guidance.pattern_rules_panel.disable_n', { n: bundleEnabledIds(bundle).length }) }}
         </Button>
         <Button
           v-if="bundleDisabledIds(bundle).length"
           variant="secondary"
           size="sm"
           @click="toggleBundleAll(bundle.engine_id, bundleDisabledIds(bundle), false)">
-          Re-enable {{ bundleDisabledIds(bundle).length }}
+          {{ t('guidance.pattern_rules_panel.reenable_n', { n: bundleDisabledIds(bundle).length }) }}
         </Button>
       </div>
       <p class="pdv-bundle-desc">{{ bundle.description }}</p>
       <p class="pdv-bundle-invocation">
-        <span class="pdv-bundle-invocation-label">Run with</span>
+        <span class="pdv-bundle-invocation-label">{{ t('guidance.pattern_rules_panel.run_with') }}</span>
         <code>{{ bundle.invocation_hint }}</code>
       </p>
       <h4 class="pdv-bundle-rules-head">
-        Rules <span class="pdv-bundle-rules-count">{{ bundle.rules.length }}</span>
+        {{ t('guidance.pattern_rules_panel.rules_head') }} <span class="pdv-bundle-rules-count">{{ bundle.rules.length }}</span>
       </h4>
       <ul class="pdv-rule-list pdv-bundle-rule-list">
         <li
@@ -203,17 +203,17 @@ function bundleDisabledIds(bundle) {
           :class="{ 'pdv-rule-card-disabled': r.disabled }">
           <div class="pdv-rule-head">
             <code>{{ r.id }}</code>
-            <Badge v-if="r.severity === 'error'" color="red" label="error" />
-            <Badge v-else-if="r.severity === 'warn'" color="yellow" label="warn" />
+            <Badge v-if="r.severity === 'error'" color="red" :label="t('guidance.pattern_rules_panel.severity.error')" />
+            <Badge v-else-if="r.severity === 'warn'" color="yellow" :label="t('guidance.pattern_rules_panel.severity.warn')" />
             <Badge v-if="r.checker" color="gray" :label="r.checker" />
-            <Badge v-if="r.disabled" color="gray" label="disabled" />
+            <Badge v-if="r.disabled" color="gray" :label="t('guidance.pattern_rules_panel.disabled')" />
             <span class="pdv-rule-spacer"></span>
             <button
               type="button"
               class="pdv-rule-toggle focus-visible:outline-2 focus-visible:outline-blue-500"
               :class="{ 'pdv-rule-toggle-danger': !r.disabled }"
               @click="toggleBundleRule(bundle.engine_id, r.id, !r.disabled)">
-              {{ r.disabled ? 'Enable' : 'Disable' }}
+              {{ r.disabled ? t('guidance.pattern_rules_panel.enable') : t('guidance.pattern_rules_panel.disable') }}
             </button>
           </div>
           <p class="pdv-rule-desc">{{ r.summary }}</p>

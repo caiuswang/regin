@@ -5,12 +5,14 @@
 // weaker secondary signal, kept faint). Read auto-refreshes at SessionEnd; the
 // Sync button recomputes it from the trace on demand.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Badge from '../Badge.vue'
 
 const TOP_N = 8
+const { t } = useI18n()
 
 const rows = ref([])
 const repo = ref('')
@@ -38,13 +40,13 @@ const visibleRows = computed(() =>
 const hiddenCount = computed(() => Math.max(0, rows.value.length - TOP_N))
 
 const summaryTiles = computed(() => [
-  { key: 'consulted', label: 'Consulted', value: rows.value.length },
-  { key: 'reads', label: 'Total reads', value: totalReads.value },
+  { key: 'consulted', label: t('guidance.memory_wiki_recalls.tile.consulted'), value: rows.value.length },
+  { key: 'reads', label: t('guidance.memory_wiki_recalls.tile.reads'), value: totalReads.value },
   {
-    key: 'top', label: 'Most consulted', value: topWiki.value?.read ?? 0,
+    key: 'top', label: t('guidance.memory_wiki_recalls.tile.top'), value: topWiki.value?.read ?? 0,
     note: topWiki.value?.topic_id, noteTitle: topWiki.value?.label,
   },
-  { key: 'missing', label: 'Missing wiki', value: missingCount.value, warn: missingCount.value > 0 },
+  { key: 'missing', label: t('guidance.memory_wiki_recalls.tile.missing'), value: missingCount.value, warn: missingCount.value > 0 },
 ])
 
 function barWidth(read) {
@@ -65,42 +67,41 @@ onMounted(() => load(false))
 <template>
   <div class="space-y-3 text-sm">
     <div class="flex items-center gap-2">
-      <h2 class="text-sm font-semibold text-fg">Wiki recall</h2>
+      <h2 class="text-sm font-semibold text-fg">{{ t('guidance.memory_wiki_recalls.title') }}</h2>
       <Button
         variant="secondary"
         size="sm"
         class="ml-auto"
         :disabled="loading"
         @click="load(true)"
-      >{{ loading ? 'Syncing…' : 'Sync reads' }}</Button>
+      >{{ loading ? t('guidance.memory_wiki_recalls.syncing') : t('guidance.memory_wiki_recalls.sync') }}</Button>
     </div>
 
     <p v-if="loading && !rows.length" class="rounded-lg border border-border bg-surface p-4 text-[11px] text-fg-faint">
-      Loading…
+      {{ t('common.status.loading') }}
     </p>
     <p v-else-if="!rows.length" class="rounded-lg border border-border bg-surface p-4 text-[11px] text-fg-faint">
-      No wiki has been consulted yet. Reads are reconstructed from Read spans in
-      the session trace.
+      {{ t('guidance.memory_wiki_recalls.empty') }}
     </p>
 
     <template v-else>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div
-          v-for="t in summaryTiles"
-          :key="t.key"
+          v-for="tile in summaryTiles"
+          :key="tile.key"
           class="rounded-lg border border-border bg-surface px-3 py-2"
         >
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-fg-faint">{{ t.label }}</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-fg-faint">{{ tile.label }}</div>
           <div class="mt-0.5 flex items-baseline gap-1.5">
             <span
               class="text-lg font-semibold tabular-nums"
-              :class="t.warn ? 'text-warning-strong' : 'text-fg'"
-            >{{ t.value }}</span>
+              :class="tile.warn ? 'text-warning-strong' : 'text-fg'"
+            >{{ tile.value }}</span>
             <span
-              v-if="t.note"
+              v-if="tile.note"
               class="truncate font-mono text-[11px] text-fg-subtle"
-              :title="t.noteTitle"
-            >{{ t.note }}</span>
+              :title="tile.noteTitle"
+            >{{ tile.note }}</span>
           </div>
         </div>
       </div>
@@ -109,10 +110,10 @@ onMounted(() => load(false))
         <table class="w-full text-left">
           <thead>
             <tr class="text-[10px] font-semibold uppercase tracking-wider text-fg-faint">
-              <th class="py-2 pr-3 font-semibold">Topic</th>
-              <th class="py-2 px-3 text-right font-semibold">Read</th>
-              <th class="py-2 px-3 text-right font-semibold max-sm:hidden">Exp.</th>
-              <th class="py-2 pl-3 text-right font-semibold max-sm:hidden">Last read</th>
+              <th class="py-2 pr-3 font-semibold">{{ t('guidance.memory_wiki_recalls.col.topic') }}</th>
+              <th class="py-2 px-3 text-right font-semibold">{{ t('guidance.memory_wiki_recalls.col.read') }}</th>
+              <th class="py-2 px-3 text-right font-semibold max-sm:hidden">{{ t('guidance.memory_wiki_recalls.col.exposure') }}</th>
+              <th class="py-2 pl-3 text-right font-semibold max-sm:hidden">{{ t('guidance.memory_wiki_recalls.col.last_read') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -139,9 +140,9 @@ onMounted(() => load(false))
                   <Badge
                     v-if="!r.wiki_present"
                     color="yellow"
-                    label="missing"
+                    :label="t('guidance.memory_wiki_recalls.missing')"
                     class="shrink-0"
-                    title="Counter outlived its wiki file — prune or refresh"
+                    :title="t('guidance.memory_wiki_recalls.missing_title')"
                   />
                 </div>
               </td>
@@ -164,7 +165,7 @@ onMounted(() => load(false))
           size="sm"
           class="mt-1 w-full justify-center border-t border-border-subtle text-xs"
           @click="expanded = !expanded"
-        >{{ expanded ? 'Show fewer' : `Show all ${rows.length} (${hiddenCount} more)` }}</Button>
+        >{{ expanded ? t('guidance.memory_wiki_recalls.show_fewer') : t('guidance.memory_wiki_recalls.show_all', { total: rows.length, more: hiddenCount }) }}</Button>
       </div>
     </template>
   </div>

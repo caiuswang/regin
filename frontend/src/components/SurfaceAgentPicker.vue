@@ -4,6 +4,7 @@
 // dispatch falls back to that surface's default agent. Purely presentational —
 // the parent owns the PATCH.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Select from './ui/Select.vue'
 
 const props = defineProps({
@@ -17,8 +18,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
+const { t } = useI18n()
+
 const defaultLabel = computed(() =>
-  props.defaultAgent ? `Default (${props.defaultAgent})` : 'Default',
+  props.defaultAgent
+    ? t('guidance.surface_agent_picker.default_of', { agent: props.defaultAgent })
+    : t('guidance.surface_agent_picker.default'),
 )
 const options = computed(() => [
   { value: '', label: defaultLabel.value },
@@ -36,7 +41,7 @@ function onChange(next) {
     :model-value="value"
     :options="options"
     :disabled="disabled || !agents.length"
-    aria-label="Bound agent"
+    :aria-label="t('guidance.surface_agent_picker.aria')"
     @update:model-value="onChange"
   />
 </template>

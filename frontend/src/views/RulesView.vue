@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -9,6 +10,7 @@ import Tabs from '../components/ui/Tabs.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const data = ref(null)
 const scriptsData = ref(null)
@@ -19,12 +21,12 @@ const repoFilter = computed(() => route.query.repo || '')
 
 const engineSummary = computed(() => {
   const engines = data.value?.engines || []
-  if (!engines.length) return 'No rule engines configured.'
+  if (!engines.length) return t('guidance.rules_view.no_engines')
   if (engines.length === 1) {
     const engine = engines[0]
-    return `${engine.rule_count} rules from the configured ${engine.kind} engine.`
+    return t('guidance.rules_view.one_engine', { count: engine.rule_count, kind: engine.kind })
   }
-  return `${engines.length} configured rule engines, ${data.value?.total || 0} total rules.`
+  return t('guidance.rules_view.many_engines', { count: engines.length, total: data.value?.total || 0 })
 })
 
 function setTab(tab) {
@@ -34,8 +36,8 @@ function setTab(tab) {
 }
 
 const TAB_OPTIONS = computed(() => [
-  { value: 'gritql', label: `Rules ${data.value ? data.value.total : '…'}` },
-  { value: 'scripts', label: `Scripts ${scriptsData.value ? scriptsData.value.total_scripts : '…'}` },
+  { value: 'gritql', label: t('guidance.rules_view.tab_rules', { n: data.value ? data.value.total : '…' }) },
+  { value: 'scripts', label: t('guidance.rules_view.tab_scripts', { n: scriptsData.value ? scriptsData.value.total_scripts : '…' }) },
 ])
 
 const tabModel = computed({
@@ -44,7 +46,7 @@ const tabModel = computed({
 })
 
 const repoOptions = computed(() => [
-  { value: '', label: 'All repos' },
+  { value: '', label: t('guidance.rules_view.all_repos') },
   ...repos.value.map((r) => ({ value: r.name, label: r.name })),
 ])
 
@@ -96,12 +98,12 @@ function repoNameForId(projectId) {
 
 function ruleScopeLabel(scope) {
   if (!scope) return null
-  if (scope.global) return { color: 'gray', label: 'Global' }
+  if (scope.global) return { color: 'gray', label: t('guidance.rules_view.scope_global') }
   if (scope.project_ids && scope.project_ids.length) {
     const names = scope.project_ids.map(repoNameForId).join(', ')
     return { color: 'blue', label: names }
   }
-  return { color: 'yellow', label: 'Undeployed' }
+  return { color: 'yellow', label: t('guidance.rules_view.scope_undeployed') }
 }
 
 function fmtSize(bytes) {
@@ -115,9 +117,9 @@ function fmtSize(bytes) {
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Engineering</div>
-        <h1 class="page-title">Rules</h1>
-        <p class="page-subtitle">Rule definitions per configured engine, plus per-pattern runner scripts.</p>
+        <div class="page-eyebrow">{{ t('guidance.rules_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('guidance.rules_view.title') }}</h1>
+        <p class="page-subtitle">{{ t('guidance.rules_view.subtitle') }}</p>
       </div>
     </header>
 
@@ -125,12 +127,12 @@ function fmtSize(bytes) {
 
     <!-- GritQL tab -->
     <div v-if="activeTab === 'gritql'">
-      <div v-if="!data" class="empty-state">Loading rules…</div>
+      <div v-if="!data" class="empty-state">{{ t('guidance.rules_view.loading_rules') }}</div>
       <div v-else>
-        <p class="page-subtitle mb-4">
-          <strong>{{ data.total }}</strong> rules loaded. {{ engineSummary }}
-          Per-file checks run via the PostToolUse hook when a rule engine decides a changed file is applicable.
-        </p>
+        <i18n-t keypath="guidance.rules_view.loaded_summary" tag="p" class="page-subtitle mb-4" scope="global">
+          <template #total><strong>{{ data.total }}</strong></template>
+          <template #summary>{{ engineSummary }}</template>
+        </i18n-t>
 
         <div v-if="data.engines?.length" class="mb-4 flex flex-wrap gap-2">
           <Badge
@@ -142,21 +144,21 @@ function fmtSize(bytes) {
         </div>
 
         <div class="filter-row mb-4">
-          <span class="filter-row-label">Group by:</span>
+          <span class="filter-row-label">{{ t('guidance.rules_view.group_by') }}</span>
           <button type="button"
             class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
             :class="{ active: data.group_by === 'guide' }"
-            @click="setGroup('guide')">Pattern</button>
+            @click="setGroup('guide')">{{ t('guidance.rules_view.group_pattern') }}</button>
           <button type="button"
             class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
             :class="{ active: data.group_by === 'layer' }"
-            @click="setGroup('layer')">Layer</button>
-          <span class="filter-row-label ml-4">Repo:</span>
+            @click="setGroup('layer')">{{ t('guidance.rules_view.group_layer') }}</button>
+          <span class="filter-row-label ml-4">{{ t('guidance.rules_view.repo') }}</span>
           <Select
             :model-value="repoFilter"
             :options="repoOptions"
             class="input filter-select"
-            aria-label="Filter rules by repo"
+            :aria-label="t('guidance.rules_view.filter_by_repo')"
             @update:model-value="setRepo($event)"
           />
         </div>
@@ -169,15 +171,15 @@ function fmtSize(bytes) {
                   class="table-link focus-visible:outline-2 focus-visible:outline-blue-500">{{ groupKey }}</router-link>
                 <code v-else>{{ groupKey }}</code>
               </h2>
-              <span class="text-xs text-slate-400 font-mono">{{ groupRules.length }} rule{{ groupRules.length !== 1 ? 's' : '' }}</span>
+              <span class="text-xs text-slate-400 font-mono">{{ t('guidance.rules_view.rule_count', { n: groupRules.length }, groupRules.length) }}</span>
             </div>
             <table class="tbl">
               <thead>
                 <tr>
-                  <th>Rule</th><th>Engine</th><th>Triggers</th><th>Severity</th>
-                  <th v-if="data.group_by === 'layer'">Guide</th>
-                  <th v-else>Layer</th>
-                  <th>Summary</th>
+                  <th>{{ t('guidance.rules_view.col_rule') }}</th><th>{{ t('guidance.rules_view.col_engine') }}</th><th>{{ t('guidance.rules_view.col_triggers') }}</th><th>{{ t('guidance.rules_view.col_severity') }}</th>
+                  <th v-if="data.group_by === 'layer'">{{ t('guidance.rules_view.col_guide') }}</th>
+                  <th v-else>{{ t('guidance.rules_view.col_layer') }}</th>
+                  <th>{{ t('guidance.rules_view.col_summary') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -187,7 +189,7 @@ function fmtSize(bytes) {
                       class="table-link focus-visible:outline-2 focus-visible:outline-blue-500">
                       <code class="break-all">{{ r.id }}</code>
                     </router-link>
-                    <Badge v-if="r.disabled" color="gray" label="disabled" class="ml-1" />
+                    <Badge v-if="r.disabled" color="gray" :label="t('guidance.rules_view.disabled')" class="ml-1" />
                   </td>
                   <td>
                     <div class="flex flex-wrap gap-1">
@@ -228,17 +230,17 @@ function fmtSize(bytes) {
 
     <!-- Scripts tab -->
     <div v-else-if="activeTab === 'scripts'">
-      <div v-if="!scriptsData" class="empty-state">Loading scripts…</div>
+      <div v-if="!scriptsData" class="empty-state">{{ t('guidance.rules_view.loading_scripts') }}</div>
       <div v-else>
-        <p class="page-subtitle mb-4">
-          Runnable helpers shipped inside each pattern's <code>scripts/</code> directory.
-          Patterns that declare GritQL rules also bundle the shared runner scripts
-          (<code>check_patterns.sh</code>, <code>find_applicable_files.py</code>) at
-          <em>pattern promote</em> time so the deployed skill can invoke its own rules.
-        </p>
+        <i18n-t keypath="guidance.rules_view.scripts_intro" tag="p" class="page-subtitle mb-4" scope="global">
+          <template #scripts_dir><code>scripts/</code></template>
+          <template #check><code>check_patterns.sh</code></template>
+          <template #find><code>find_applicable_files.py</code></template>
+          <template #promote><em>{{ t('guidance.rules_view.pattern_promote') }}</em></template>
+        </i18n-t>
 
         <Card v-if="!scriptsData.patterns.length" class="empty-state">
-          No pattern has any bundled scripts.
+          {{ t('guidance.rules_view.no_scripts') }}
         </Card>
 
         <div v-for="p in scriptsData.patterns" :key="p.slug" class="mb-5">
@@ -250,15 +252,15 @@ function fmtSize(bytes) {
                 <code class="cell-code ml-2">{{ p.slug }}</code>
               </h2>
               <div class="flex gap-1 items-center">
-                <Badge v-if="p.has_grit_rules" color="blue" label="+ runner scripts on promote" />
+                <Badge v-if="p.has_grit_rules" color="blue" :label="t('guidance.rules_view.runner_on_promote')" />
                 <span class="text-xs text-slate-400 ml-2 font-mono">
-                  {{ p.own_scripts.length }} script{{ p.own_scripts.length !== 1 ? 's' : '' }}
+                  {{ t('guidance.rules_view.script_count', { n: p.own_scripts.length }, p.own_scripts.length) }}
                 </span>
               </div>
             </div>
             <table class="tbl">
               <thead>
-                <tr><th>File</th><th>Language</th><th>Size</th></tr>
+                <tr><th>{{ t('guidance.rules_view.col_file') }}</th><th>{{ t('guidance.rules_view.col_language') }}</th><th>{{ t('guidance.rules_view.col_size') }}</th></tr>
               </thead>
               <tbody>
                 <tr v-for="s in p.own_scripts" :key="s.name">

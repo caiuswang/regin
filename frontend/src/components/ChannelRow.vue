@@ -2,6 +2,9 @@
 import Badge from './Badge.vue'
 import KebabMenu from './KebabMenu.vue'
 import Button from './ui/Button.vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 defineProps({
   name: { type: String, required: true },
@@ -29,7 +32,7 @@ defineProps({
           @click="primary.action">
           {{ primary.label }}
         </Button>
-        <KebabMenu v-if="kebab.length" :items="kebab" :aria-label="`${name} actions`" />
+        <KebabMenu v-if="kebab.length" :items="kebab" :aria-label="t('common.channel_row.actions_aria', { name })" />
       </div>
     </header>
     <div v-if="$slots.default" class="channel-row-body">

@@ -14,6 +14,7 @@
  * The "Fix selected" button posts to `/audit/fix` and refreshes.
  */
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
@@ -21,6 +22,8 @@ import Checkbox from '../ui/Checkbox.vue'
 const props = defineProps({
   repoName: { type: String, required: true },
 })
+
+const { t } = useI18n()
 
 const issues = ref([])
 const byCode = ref({})
@@ -75,7 +78,7 @@ async function refresh() {
         [...selectedCodes.value].filter((c) => presentCodes.has(c))
       )
     } else {
-      error.value = res?.error || 'Failed to load audit'
+      error.value = res?.error || t('guidance.audit_panel.load_failed')
     }
   } catch (err) {
     error.value = err?.message || String(err)
@@ -92,6 +95,19 @@ const autoFixableSet = computed(() => new Set(autoFixableCodes.value))
 const informationalSet = computed(() => new Set(informationalCodes.value))
 const selectableCount = computed(() => sortedCodes.value.filter(isAutoFixable).length)
 const selectedCount = computed(() => selectedCodes.value.size)
+
+const tally = computed(() => {
+  const parts = {
+    errors: t('guidance.audit_panel.errors', { n: errorCount.value }, errorCount.value),
+    warnings: t('guidance.audit_panel.warnings', { n: warningCount.value }, warningCount.value),
+  }
+  if (!infoCount.value) return t('guidance.audit_panel.tally', parts)
+  return t('guidance.audit_panel.tally_info', { ...parts, info: t('guidance.audit_panel.informational_n', { n: infoCount.value }) })
+})
+
+const fixedDeadRefs = computed(() => lastFixSummary.value?.fixed_counts?.['graph.dead_ref'] || 0)
+const fixedOrphanEdges = computed(() => lastFixSummary.value?.fixed_counts?.['graph.orphan_edge_target'] || 0)
+const fixedSnapshots = computed(() => lastFixSummary.value?.snapshot_ids?.length || 0)
 
 function isAutoFixable(code) {
   return autoFixableSet.value.has(code)
@@ -119,24 +135,24 @@ const BRANCH_OWNED_CODE = 'graph.ref_on_other_branch'
 const UNPROVABLE_CODE = 'graph.ref_unverifiable'
 
 function codeHint(code) {
-  if (isAutoFixable(code)) return 'Auto-fixable — select to bulk fix'
+  if (isAutoFixable(code)) return t('guidance.audit_panel.hint.auto_fixable')
   if (code === BRANCH_OWNED_CODE) {
-    return 'Nothing to fix — the file is not checked out here, but git still has it (an unmerged branch, or HEAD)'
+    return t('guidance.audit_panel.hint.branch_owned')
   }
   if (code === UNPROVABLE_CODE) {
-    return 'Nothing to fix — the branch-tip check could not run here, so this ref cannot be proven dead'
+    return t('guidance.audit_panel.hint.unprovable')
   }
   // A code the server calls informational but this panel has no wording for:
   // still not something to go and fix, so don't send the reader off to do it.
-  if (isInformational(code)) return 'Nothing to fix — reported for information only'
-  return 'Manual resolution only — fix via DiffPanel or the originating proposal'
+  if (isInformational(code)) return t('guidance.audit_panel.hint.informational')
+  return t('guidance.audit_panel.hint.manual')
 }
 
 function codeTag(code) {
-  if (code === BRANCH_OWNED_CODE) return 'not checked out'
-  if (code === UNPROVABLE_CODE) return 'unverified'
-  if (isInformational(code)) return 'informational'
-  return 'manual'
+  if (code === BRANCH_OWNED_CODE) return t('guidance.audit_panel.tag.not_checked_out')
+  if (code === UNPROVABLE_CODE) return t('guidance.audit_panel.tag.unverified')
+  if (isInformational(code)) return t('guidance.audit_panel.tag.informational')
+  return t('guidance.audit_panel.tag.manual')
 }
 
 function severityForCode(code) {
@@ -189,7 +205,7 @@ async function fixSelected() {
       lastFixSummary.value = res
       await refresh()
     } else {
-      error.value = res?.error || 'Bulk fix failed'
+      error.value = res?.error || t('guidance.audit_panel.fix_failed')
     }
   } catch (err) {
     error.value = err?.message || String(err)
@@ -205,13 +221,13 @@ onMounted(refresh)
   <section class="space-y-3" data-testid="audit-panel">
     <header class="flex items-center justify-between gap-3">
       <div>
-        <h3 class="text-base font-semibold text-slate-900">Graph audit</h3>
+        <h3 class="text-base font-semibold text-slate-900">{{ t('guidance.audit_panel.title') }}</h3>
         <p class="text-xs text-slate-500">
-          Validation issues against the live approved graph.
+          {{ t('guidance.audit_panel.subtitle') }}
           <span v-if="!loading && (errorCount || warningCount || infoCount)">
-            {{ errorCount }} error<span v-if="errorCount !== 1">s</span>, {{ warningCount }} warning<span v-if="warningCount !== 1">s</span><span v-if="infoCount">, {{ infoCount }} informational</span>.
+            {{ tally }}
           </span>
-          <span v-else-if="!loading">Graph is clean.</span>
+          <span v-else-if="!loading">{{ t('guidance.audit_panel.clean') }}</span>
         </p>
       </div>
       <div class="btn-row flex gap-2">
@@ -220,7 +236,7 @@ onMounted(refresh)
           :disabled="loading || fixing"
           @click="refresh"
         >
-          {{ loading ? 'Refreshing…' : 'Refresh' }}
+          {{ loading ? t('common.status.refreshing') : t('common.actions.refresh') }}
         </Button>
         <Button
           v-if="selectableCount > 0"
@@ -229,7 +245,7 @@ onMounted(refresh)
           data-testid="audit-fix-selected"
           @click="fixSelected"
         >
-          {{ fixing ? 'Fixing…' : `Fix selected (${selectedCount})` }}
+          {{ fixing ? t('guidance.audit_panel.fixing') : t('guidance.audit_panel.fix_selected', { n: selectedCount }) }}
         </Button>
       </div>
     </header>
@@ -237,21 +253,21 @@ onMounted(refresh)
     <p v-if="error" class="text-sm text-red-700">{{ error }}</p>
 
     <div v-if="lastFixSummary" class="text-xs text-green-800 bg-green-50 border border-green-200 rounded px-3 py-2">
-      Fixed
-      <span v-if="(lastFixSummary.fixed_counts?.['graph.dead_ref'] || 0) > 0">
-        {{ lastFixSummary.fixed_counts['graph.dead_ref'] }} dead ref<span v-if="lastFixSummary.fixed_counts['graph.dead_ref'] !== 1">s</span>
+      {{ t('guidance.audit_panel.fixed') }}
+      <span v-if="fixedDeadRefs > 0">
+        {{ t('guidance.audit_panel.dead_refs', { n: fixedDeadRefs }, fixedDeadRefs) }}
       </span>
-      <span v-if="(lastFixSummary.fixed_counts?.['graph.orphan_edge_target'] || 0) > 0">
-        {{ ' ' }}{{ lastFixSummary.fixed_counts['graph.orphan_edge_target'] }} orphan edge<span v-if="lastFixSummary.fixed_counts['graph.orphan_edge_target'] !== 1">s</span>
+      <span v-if="fixedOrphanEdges > 0">
+        {{ ' ' }}{{ t('guidance.audit_panel.orphan_edges', { n: fixedOrphanEdges }, fixedOrphanEdges) }}
       </span>
-      across {{ lastFixSummary.snapshot_ids?.length || 0 }} new snapshot<span v-if="(lastFixSummary.snapshot_ids?.length || 0) !== 1">s</span>.
+      {{ t('guidance.audit_panel.across_snapshots', { n: fixedSnapshots }, fixedSnapshots) }}
       <span v-if="lastFixSummary.skipped_codes?.length">
-        Skipped (manual): {{ lastFixSummary.skipped_codes.join(', ') }}
+        {{ t('guidance.audit_panel.skipped_manual', { codes: lastFixSummary.skipped_codes.join(', ') }) }}
       </span>
     </div>
 
     <p v-if="!loading && !issues.length && !error" class="text-sm text-slate-500 italic">
-      No issues found — the approved graph is consistent.
+      {{ t('guidance.audit_panel.no_issues') }}
     </p>
 
     <div v-if="selectableCount > 0" class="flex items-center gap-3 text-xs">
@@ -260,7 +276,7 @@ onMounted(refresh)
         size="sm"
         @click="selectAllFixable"
       >
-        Select all auto-fixable
+        {{ t('guidance.audit_panel.select_all') }}
       </Button>
       <Button
         v-if="selectedCount > 0"
@@ -268,7 +284,7 @@ onMounted(refresh)
         size="sm"
         @click="clearSelection"
       >
-        Clear ({{ selectedCount }})
+        {{ t('guidance.audit_panel.clear_n', { n: selectedCount }) }}
       </Button>
     </div>
 
@@ -288,16 +304,16 @@ onMounted(refresh)
           <code class="text-xs font-semibold">{{ code }}</code>
           <span v-if="!isAutoFixable(code)" class="text-[10px] uppercase tracking-wide text-slate-500 ml-1">{{ codeTag(code) }}</span>
         </Checkbox>
-        <span class="text-xs">{{ byCode[code].length }} issue<span v-if="byCode[code].length !== 1">s</span></span>
+        <span class="text-xs">{{ t('guidance.audit_panel.issue_count', { n: byCode[code].length }, byCode[code].length) }}</span>
       </div>
       <ul class="text-xs space-y-0.5">
         <li v-for="(issue, i) in visibleIssues(code)" :key="i" class="break-words">
           <span>{{ issue.message }}</span>
           <span v-if="issue.topic_ids?.length" class="text-slate-600">
-            — topics: {{ issue.topic_ids.join(', ') }}
+            {{ t('guidance.audit_panel.topics_list', { list: issue.topic_ids.join(', ') }) }}
           </span>
           <span v-if="issue.paths?.length" class="text-slate-600">
-            — paths: {{ issue.paths.join(', ') }}
+            {{ t('guidance.audit_panel.paths_list', { list: issue.paths.join(', ') }) }}
           </span>
         </li>
       </ul>
@@ -308,7 +324,7 @@ onMounted(refresh)
         :data-testid="`audit-toggle-${code}`"
         @click="toggleExpanded(code)"
       >
-        {{ expandedCodes.has(code) ? 'Show fewer' : `Show all ${byCode[code].length}` }}
+        {{ expandedCodes.has(code) ? t('guidance.audit_panel.show_fewer') : t('guidance.audit_panel.show_all', { n: byCode[code].length }) }}
       </Button>
     </div>
   </section>

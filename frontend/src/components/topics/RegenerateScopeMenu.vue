@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Badge from '../Badge.vue'
@@ -14,6 +15,7 @@ const props = defineProps({
 // `regenerate` carries the chosen topic ids; an empty array means "all"
 // (the backend treats absent/empty scope as a full re-draft).
 const emit = defineEmits(['regenerate'])
+const { t } = useI18n()
 
 const open = ref(false)
 const rootEl = ref(null)
@@ -95,22 +97,22 @@ onBeforeUnmount(() => {
       :aria-expanded="open"
       :aria-haspopup="true"
       @click="toggleOpen"
-    >{{ busy ? 'Regenerating…' : 'Regenerate' }}<span v-if="topics.length" aria-hidden="true"> ▾</span></Button>
+    >{{ busy ? t('guidance.regenerate_scope_menu.regenerating') : t('guidance.regenerate_scope_menu.regenerate') }}<span v-if="topics.length" aria-hidden="true"> ▾</span></Button>
 
-    <div v-if="open" role="dialog" aria-label="Choose topic wikis to regenerate" class="regen-scope-menu">
+    <div v-if="open" role="dialog" :aria-label="t('guidance.regenerate_scope_menu.dialog_aria')" class="regen-scope-menu">
       <div class="regen-scope-head">
-        <span class="regen-scope-title">Topics to regenerate</span>
-        <Button variant="link" size="sm" :disabled="allSelected" @click="selectAll">All</Button>
+        <span class="regen-scope-title">{{ t('guidance.regenerate_scope_menu.heading') }}</span>
+        <Button variant="link" size="sm" :disabled="allSelected" @click="selectAll">{{ t('guidance.regenerate_scope_menu.all') }}</Button>
       </div>
       <ul class="regen-scope-list">
-        <li v-for="t in topics" :key="t.id" class="regen-scope-item">
+        <li v-for="tp in topics" :key="tp.id" class="regen-scope-item">
           <Checkbox
             class="regen-scope-check"
-            :model-value="isChecked(t.id)"
-            @update:model-value="toggleId(t.id)"
+            :model-value="isChecked(tp.id)"
+            @update:model-value="toggleId(tp.id)"
           >
-            <span class="regen-scope-name" :title="t.label">{{ t.label || t.id }}</span>
-            <Badge v-if="driftSet.has(t.id)" color="yellow" label="drift" />
+            <span class="regen-scope-name" :title="tp.label">{{ tp.label || tp.id }}</span>
+            <Badge v-if="driftSet.has(tp.id)" color="yellow" :label="t('guidance.regenerate_scope_menu.drift')" />
           </Checkbox>
         </li>
       </ul>
@@ -120,7 +122,7 @@ onBeforeUnmount(() => {
           size="sm"
           :disabled="selectedCount === 0 || busy"
           @click="confirm"
-        >Regenerate {{ allSelected ? 'all' : selectedCount }}</Button>
+        >{{ allSelected ? t('guidance.regenerate_scope_menu.regenerate_all') : t('guidance.regenerate_scope_menu.regenerate_n', { n: selectedCount }) }}</Button>
       </div>
     </div>
   </div>

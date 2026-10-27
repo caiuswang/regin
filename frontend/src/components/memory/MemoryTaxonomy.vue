@@ -7,6 +7,7 @@
 // clicking a memory emits `select` so the parent view surfaces it in the
 // Memories tab (unchanged contract).
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -26,8 +27,9 @@ const props = defineProps({
   scopes: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
-const VIEW_TABS = [{ label: 'Tree', value: 'tree' }, { label: 'Graph', value: 'graph' }]
+const VIEW_TABS = computed(() => [{ label: t('guidance.memory_taxonomy.tab_tree'), value: 'tree' }, { label: t('guidance.memory_taxonomy.tab_graph'), value: 'graph' }])
 const viewMode = ref('tree')
 const filter = ref('')
 const collapsed = ref(false)
@@ -38,7 +40,7 @@ const collapsed = ref(false)
 const scope = ref('')
 const scopeKeys = computed(() => Object.keys(props.scopes || {}).sort())
 const scopeSelectOptions = computed(() => [
-  { value: '', label: 'All repositories' },
+  { value: '', label: t('guidance.memory_taxonomy.all_repos') },
   ...scopeKeys.value.map(s => ({ value: s, label: `${s} (${props.scopes[s]})` })),
 ])
 function withScope(path) {
@@ -77,7 +79,7 @@ async function reload() {
     nodes.value = data.nodes || {}
     for (const k in detailCache) delete detailCache[k]
   } catch (e) {
-    loadError.value = e?.message || 'Failed to load the topic taxonomy.'
+    loadError.value = e?.message || t('guidance.memory_taxonomy.load_failed')
   } finally {
     loading.value = false
   }
@@ -110,7 +112,7 @@ async function selectNode(id) {
     detailCache[id] = d
     detail.value = d
   } catch (e) {
-    detailError.value = e?.message || 'Failed to load this topic.'
+    detailError.value = e?.message || t('guidance.memory_taxonomy.topic_load_failed')
   } finally {
     detailLoading.value = false
   }
@@ -159,13 +161,13 @@ defineExpose({ reload })
     <!-- header strip: title · view toggle · filter · collapse -->
     <div class="flex items-center flex-wrap gap-3">
       <div class="flex items-baseline gap-2">
-        <h2 class="text-sm font-semibold text-fg">Taxonomy</h2>
-        <span class="text-[11px] text-fg-faint font-mono">{{ roots.length }} buckets</span>
+        <h2 class="text-sm font-semibold text-fg">{{ t('guidance.memory_taxonomy.title') }}</h2>
+        <span class="text-[11px] text-fg-faint font-mono">{{ t('guidance.memory_taxonomy.buckets', { n: roots.length }) }}</span>
       </div>
       <Tabs v-model="viewMode" :tabs="VIEW_TABS" variant="segmented" />
       <div class="relative flex-1 min-w-[11rem] max-w-xs">
         <Icon name="search" :size="14" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-faint pointer-events-none" />
-        <Input v-model="filter" placeholder="Filter topics…" class="pl-8!" />
+        <Input v-model="filter" :placeholder="t('guidance.memory_taxonomy.filter_placeholder')" class="pl-8!" />
       </div>
       <div v-if="scopeKeys.length > 1" class="w-44">
         <Select
@@ -173,26 +175,26 @@ defineExpose({ reload })
           :options="scopeSelectOptions"
           block
           class="text-xs"
-          aria-label="Repository filter"
+          :aria-label="t('guidance.memory_taxonomy.repo_aria')"
           @update:model-value="onScopeChange"
         />
       </div>
       <Button
         variant="ghost" size="sm"
         class="gap-1.5 max-md:h-9 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
-        :aria-label="collapsed ? 'Show navigator' : 'Hide navigator'"
+        :aria-label="collapsed ? t('guidance.memory_taxonomy.show_nav') : t('guidance.memory_taxonomy.hide_nav')"
         @click="collapsed = !collapsed"
       >
         <Icon :name="collapsed ? 'chevron-right' : 'chevron-left'" :size="14" />
-        {{ collapsed ? 'Show' : 'Hide' }}
+        {{ collapsed ? t('guidance.memory_taxonomy.show') : t('guidance.memory_taxonomy.hide') }}
       </Button>
     </div>
 
-    <p v-if="loading" class="text-sm text-fg-faint">Loading…</p>
+    <p v-if="loading" class="text-sm text-fg-faint">{{ t('common.status.loading') }}</p>
     <p v-else-if="loadError" class="text-sm text-danger">{{ loadError }}</p>
-    <p v-else-if="!roots.length" class="text-sm text-fg-faint">
-      No approved topic graph (<code class="text-[12px]">.regin/topics/topics/</code>).
-    </p>
+    <i18n-t v-else-if="!roots.length" keypath="guidance.memory_taxonomy.empty" tag="p" class="text-sm text-fg-faint" scope="global">
+      <template #path><code class="text-[12px]">.regin/topics/topics/</code></template>
+    </i18n-t>
 
     <!-- workspace: independently-scrolling panes, resizable divider -->
     <div v-else class="flex items-stretch h-[calc(100vh-15rem)] min-h-[26rem]">
@@ -220,7 +222,7 @@ defineExpose({ reload })
         v-show="!collapsed"
         variant="ghost"
         class="max-md:hidden group relative shrink-0 w-3 h-auto self-stretch p-0 cursor-col-resize touch-none hover:bg-transparent focus-visible:outline-2 focus-visible:outline-ring rounded-none"
-        aria-label="Resize navigator"
+        :aria-label="t('guidance.memory_taxonomy.resize_aria')"
         @pointerdown="onResizeStart"
         @keydown="onResizeKey"
       >
@@ -238,7 +240,7 @@ defineExpose({ reload })
           class="md:hidden self-start min-h-9 gap-1.5 mb-1"
           @click="selectedId = null"
         >
-          <Icon name="chevron-left" :size="14" /> Back to topics
+          <Icon name="chevron-left" :size="14" /> <span>{{ t('guidance.memory_taxonomy.back') }}</span>
         </Button>
         <TaxonomyDetail
           class="flex-1 min-h-0"

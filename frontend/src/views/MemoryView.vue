@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { useConfirm } from '../composables/useConfirm'
@@ -23,6 +24,7 @@ import MemoryTaxonomy from '../components/memory/MemoryTaxonomy.vue'
 import MemoryWikiRecalls from '../components/memory/MemoryWikiRecalls.vue'
 import MemoryDoctor from '../components/memory/MemoryDoctor.vue'
 
+const { t } = useI18n()
 const { confirm } = useConfirm()
 const { isMdUp } = useBreakpoint()
 const { width: listWidth, onResizeStart, onResizeKey } =
@@ -32,25 +34,19 @@ const activeCategory = ref('all')
 const query = ref('')
 const searchDraft = ref('')
 const sortKey = ref('recent')
-const SORT_OPTIONS = [
-  { value: 'recent', label: 'Recent' },
-  { value: 'recalled', label: 'Most recalled' },
-  { value: 'least_recalled', label: 'Least recalled' },
-]
+const SORT_OPTIONS = computed(() => [
+  { value: 'recent', label: t('guidance.memory_view.sort.recent') },
+  { value: 'recalled', label: t('guidance.memory_view.sort.recalled') },
+  { value: 'least_recalled', label: t('guidance.memory_view.sort.least_recalled') },
+])
 const scope = ref('')
 const includeTests = ref(false)
 
 // Three domain-coherent tabs replace the single long scroll: browse/manage,
 // topic clustering + routing, and recall-ranking tuning.
 const activeTab = useTabRoute({ default: 'memories', valid: ['memories', 'topics', 'tree', 'wikis', 'recall', 'doctor'] })
-const TABS = [
-  { value: 'memories', label: 'Memories' },
-  { value: 'topics', label: 'Topics' },
-  { value: 'tree', label: 'Tree' },
-  { value: 'wikis', label: 'Wikis' },
-  { value: 'recall', label: 'Recall' },
-  { value: 'doctor', label: 'Doctor' },
-]
+const TABS = computed(() => ['memories', 'topics', 'tree', 'wikis', 'recall', 'doctor']
+  .map((value) => ({ value, label: t(`guidance.memory_view.tab.${value}`) })))
 
 const route = useRoute()
 const router = useRouter()
@@ -83,9 +79,9 @@ const headerEl = ref(null)
 const headerH = ref(0)
 let headerObserver = null
 
-const reflectSummary = ref('')
 const reflecting = ref(false)
 const lastResult = ref(null)
+const reflectSummary = computed(() => (lastResult.value ? formatReflectSummary(lastResult.value) : ''))
 const topicsRef = ref(null)
 const topicFeedbackRef = ref(null)
 const playgroundRef = ref(null)
@@ -169,7 +165,6 @@ async function runReflect() {
   try {
     const r = await api.post('/memory/reflect', {})
     lastResult.value = r
-    reflectSummary.value = formatReflectSummary(r)
   } finally {
     reflecting.value = false
   }
@@ -209,12 +204,14 @@ function clearRecall() {
 // score_kind is a property of the whole recall (which retrieval path won),
 // not per hit — every hit in one recall shares it. Surface it once, explained.
 const SCORE_KIND = {
-  rerank: { cls: 'bg-emerald-100 text-emerald-700', label: 'cross-encoder rerank — highest-fidelity relevance' },
-  rrf: { cls: 'bg-blue-100 text-blue-700', label: 'dense + lexical RRF fusion (no reranker available)' },
-  fts: { cls: 'bg-amber-100 text-amber-800', label: 'lexical FTS fallback — no embedder; weakest signal' },
+  rerank: 'bg-emerald-100 text-emerald-700',
+  rrf: 'bg-blue-100 text-blue-700',
+  fts: 'bg-amber-100 text-amber-800',
 }
 function scoreKindMeta(kind) {
-  return SCORE_KIND[kind] || { cls: 'bg-slate-100 text-slate-500', label: kind }
+  const cls = SCORE_KIND[kind]
+  if (!cls) return { cls: 'bg-slate-100 text-slate-500', label: kind }
+  return { cls, label: t(`guidance.memory_view.score_kind.${kind}`) }
 }
 
 const KIND_STYLES = {
@@ -245,7 +242,7 @@ function snippet(body) {
 async function onBulk({ action, ids }) {
   if (action === 'forget') {
     const ok = await confirm(
-      'Forget', `Permanently delete ${ids.length} memories? This cannot be undone.`, true)
+      t('guidance.memory_view.forget'), t('guidance.memory_view.forget_confirm', { n: ids.length }), true)
     if (!ok) return
   }
   await api.post('/memory/bulk', { action, ids })
@@ -272,20 +269,19 @@ onBeforeUnmount(() => headerObserver?.disconnect())
          no scrolled content peeks above it. -->
     <div ref="headerEl" class="sticky -top-6 z-20 -mx-8 px-8 pt-6 bg-white border-b border-slate-200 max-md:-top-4 max-md:-mx-4 max-md:px-4 max-md:pt-4">
     <div class="flex flex-wrap items-center gap-3 mb-1">
-      <h1 class="text-xl font-semibold text-slate-900">Memory</h1>
-      <span class="text-xs text-slate-500 font-mono">{{ stats.total || 0 }} memories</span>
+      <h1 class="text-xl font-semibold text-slate-900">{{ t('guidance.memory_view.title') }}</h1>
+      <span class="text-xs text-slate-500 font-mono">{{ t('guidance.memory_view.count', { n: stats.total || 0 }) }}</span>
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <Button
           :variant="includeTests ? 'primary' : 'secondary'"
           size="sm"
           @click="toggleTests"
-        >Include test data</Button>
+        >{{ t('guidance.memory_view.include_tests') }}</Button>
       </div>
     </div>
-    <p class="text-sm text-slate-500 mb-3">
-      Cross-session experience captured from <code class="text-[12px]">send_to_user(type=lesson)</code>
-      and session distills. Consolidated by reflect, recalled into future prompts.
-    </p>
+    <i18n-t keypath="guidance.memory_view.intro" tag="p" class="text-sm text-slate-500 mb-3" scope="global">
+      <template #code><code class="text-[12px]">send_to_user(type=lesson)</code></template>
+    </i18n-t>
 
     <Tabs v-model="activeTab" :tabs="TABS" variant="underline" class="-mb-px" />
     </div>
@@ -304,19 +300,19 @@ onBeforeUnmount(() => headerObserver?.disconnect())
         <input
           v-model="searchDraft"
           type="search"
-          placeholder="Search title, body, tags…"
+          :placeholder="t('guidance.memory_view.search_placeholder')"
           class="flex-1 max-w-sm min-w-40 text-sm border border-slate-200 rounded-md px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-blue-500"
           @keyup.enter="onSearch(searchDraft)"
           @search="onSearch(searchDraft)"
         />
-        <Button variant="secondary" size="sm" @click="onSearch(searchDraft)">Search</Button>
-        <Button v-if="query" variant="secondary" size="sm" @click="clearSearch">Clear</Button>
+        <Button variant="secondary" size="sm" @click="onSearch(searchDraft)">{{ t('guidance.memory_view.search') }}</Button>
+        <Button v-if="query" variant="secondary" size="sm" @click="clearSearch">{{ t('common.actions.clear') }}</Button>
         <label class="ml-auto flex items-center gap-1.5 text-xs text-slate-500">
-          <span class="max-sm:sr-only">Sort</span>
+          <span class="max-sm:sr-only">{{ t('guidance.memory_view.sort_label') }}</span>
           <Select
             :model-value="sortKey"
             :options="SORT_OPTIONS"
-            aria-label="Sort memories"
+            :aria-label="t('guidance.memory_view.sort_aria')"
             class="text-xs"
             @update:model-value="setSort"
           />
@@ -369,8 +365,8 @@ onBeforeUnmount(() => headerObserver?.disconnect())
           v-if="selectedId"
           variant="ghost"
           class="max-md:hidden absolute top-0 -right-3 w-3 h-full p-0 hover:bg-transparent cursor-col-resize touch-none group z-10 select-none rounded focus-visible:ring-blue-400 focus-visible:ring-offset-0"
-          title="Drag (or ←/→) to resize list"
-          aria-label="Resize memory list"
+          :title="t('guidance.memory_view.resize_title')"
+          :aria-label="t('guidance.memory_view.resize_aria')"
           @pointerdown="onResizeStart"
           @keydown="onResizeKey"
         >
@@ -414,18 +410,18 @@ onBeforeUnmount(() => headerObserver?.disconnect())
         <input
           v-model="recallQuery"
           type="text"
-          placeholder="Recall probe — what would a query surface?"
+          :placeholder="t('guidance.memory_view.recall_placeholder')"
           class="flex-1 min-w-48 text-sm border border-slate-200 rounded-md px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-blue-500"
           @keyup.enter="runRecall"
         />
-        <Button variant="secondary" size="sm" @click="runRecall">Recall</Button>
-        <Button v-if="recallHits != null" variant="secondary" size="sm" @click="clearRecall">Clear</Button>
+        <Button variant="secondary" size="sm" @click="runRecall">{{ t('guidance.memory_view.recall') }}</Button>
+        <Button v-if="recallHits != null" variant="secondary" size="sm" @click="clearRecall">{{ t('common.actions.clear') }}</Button>
       </div>
 
       <Card v-if="recallHits != null" class="mb-4">
         <div class="p-4">
           <div class="flex flex-wrap items-center gap-2 mb-2">
-            <h2 class="text-sm font-semibold text-slate-800">Recall results</h2>
+            <h2 class="text-sm font-semibold text-slate-800">{{ t('guidance.memory_view.recall_results') }}</h2>
             <template v-if="recallHits.length">
               <span
                 class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
@@ -434,7 +430,7 @@ onBeforeUnmount(() => headerObserver?.disconnect())
               <span class="text-[11px] text-slate-400">{{ scoreKindMeta(recallHits[0].score_kind).label }}</span>
             </template>
           </div>
-          <p v-if="!recallHits.length" class="text-sm text-slate-500">Nothing matched.</p>
+          <p v-if="!recallHits.length" class="text-sm text-slate-500">{{ t('guidance.memory_view.nothing_matched') }}</p>
           <ul v-else class="space-y-1.5">
             <li v-for="h in recallHits" :key="h.id">
               <Button

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useFlash } from '../composables/useFlash'
 import { useConfirm } from '../composables/useConfirm'
@@ -25,6 +26,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { confirm } = useConfirm()
 
@@ -74,7 +76,7 @@ function clearAllSelected() {
 
 async function pushToProject(opts = {}) {
   if (!selectedRepos.value.length) {
-    flash('Select at least one project', 'error')
+    flash(t('guidance.pattern_projects_picker.select_one'), 'error')
     return
   }
   pushing.value = true
@@ -96,8 +98,8 @@ async function pushToProject(opts = {}) {
   if (needsForce.length) {
     const names = needsForce.map(({ repo }) => repo.name).join(', ')
     const ok = await confirm(
-      'Force push to projects',
-      `Drift detected on: ${names}. Force overwrite?`,
+      t('guidance.pattern_projects_picker.force_title'),
+      t('guidance.pattern_projects_picker.force_confirm', { names }),
       false,
     )
     if (ok) {
@@ -108,18 +110,14 @@ async function pushToProject(opts = {}) {
   }
 
   if (succeeded.length) {
-    flash(
-      `Pushed to ${succeeded.length} project${succeeded.length > 1 ? 's' : ''}: ` +
-        succeeded.map(({ repo }) => repo.name).join(', '),
-    )
+    const names = succeeded.map(({ repo }) => repo.name).join(', ')
+    flash(t('guidance.pattern_projects_picker.pushed', { n: succeeded.length, names }, succeeded.length))
   }
   if (failed.length) {
-    flash(
-      `Failed: ${failed
-        .map(({ repo, res }) => `${repo.name} (${res.msg})`)
-        .join('; ')}`,
-      'error',
-    )
+    const list = failed
+      .map(({ repo, res }) => t('guidance.pattern_projects_picker.failed_item', { name: repo.name, msg: res.msg }))
+      .join('; ')
+    flash(t('guidance.pattern_projects_picker.failed', { list }), 'error')
   }
   clearAllSelected()
   emit('saved')
@@ -133,7 +131,7 @@ async function backfillDeployment(projectId, projectName) {
   )
   backfilling.value = null
   if (!result.ok) {
-    flash(result.msg || `Failed to record ${projectName}`, 'error')
+    flash(result.msg || t('guidance.pattern_projects_picker.record_failed', { name: projectName }), 'error')
     return
   }
   flash(result.msg)
@@ -142,8 +140,8 @@ async function backfillDeployment(projectId, projectName) {
 
 async function removeProjectDeployment(projectId, projectName) {
   const ok = await confirm(
-    'Remove project deployment',
-    `Delete ${props.skillId} from ${projectName} (${props.projectSubpath}/)? Source stays.`,
+    t('guidance.pattern_projects_picker.remove_title'),
+    t('guidance.pattern_projects_picker.remove_confirm', { skill: props.skillId, project: projectName, path: props.projectSubpath }),
     true,
   )
   if (!ok) return
@@ -151,7 +149,7 @@ async function removeProjectDeployment(projectId, projectName) {
     `/skills/${props.skillId}/project-deployment/${projectId}`,
   )
   if (!result.ok) {
-    flash(result.msg || 'Failed to remove', 'error')
+    flash(result.msg || t('guidance.pattern_projects_picker.remove_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -161,7 +159,7 @@ async function removeProjectDeployment(projectId, projectName) {
 
 <template>
   <ChannelRow
-    name="Projects"
+    :name="t('guidance.pattern_projects_picker.name')"
     :status="{ color: 'blue', label: String(projectDeployments.length) }">
     <ul v-if="projectDeployments.length" class="pdv-project-list">
       <li v-for="d in projectDeployments" :key="d.id" class="pdv-project-item">
@@ -170,26 +168,26 @@ async function removeProjectDeployment(projectId, projectName) {
         <span
           v-if="!d.tracked"
           class="pdv-project-untracked"
-          title="Found on disk but not in regin's deployment records">untracked</span>
+          :title="t('guidance.pattern_projects_picker.untracked_title')">{{ t('guidance.pattern_projects_picker.untracked') }}</span>
         <button
           v-if="!d.tracked"
           type="button"
           class="pdv-project-backfill focus-visible:outline-2 focus-visible:outline-blue-500"
           :disabled="backfilling === d.project_id"
-          :title="`Record this deployment to ${d.project_name}`"
+          :title="t('guidance.pattern_projects_picker.backfill_title', { name: d.project_name })"
           @click="backfillDeployment(d.project_id, d.project_name)">
-          {{ backfilling === d.project_id ? 'Recording…' : 'Backfill' }}
+          {{ backfilling === d.project_id ? t('guidance.pattern_projects_picker.recording') : t('guidance.pattern_projects_picker.backfill') }}
         </button>
         <button
           v-else
           type="button"
           class="pdv-project-remove focus-visible:outline-2 focus-visible:outline-blue-500"
-          :title="`Remove from ${d.project_name}`"
-          :aria-label="`Remove from ${d.project_name}`"
+          :title="t('guidance.pattern_projects_picker.remove_from', { name: d.project_name })"
+          :aria-label="t('guidance.pattern_projects_picker.remove_from', { name: d.project_name })"
           @click="removeProjectDeployment(d.project_id, d.project_name)">×</button>
       </li>
     </ul>
-    <p v-else class="pdv-empty-hint">Not deployed to any project yet.</p>
+    <p v-else class="pdv-empty-hint">{{ t('guidance.pattern_projects_picker.empty') }}</p>
 
     <div class="pdv-picker">
       <div class="pdv-picker-input">
@@ -199,7 +197,7 @@ async function removeProjectDeployment(projectId, projectName) {
             type="button"
             @click="removeSelected(r)"
             class="pdv-chip-x focus-visible:outline-2 focus-visible:outline-blue-500"
-            :aria-label="`Remove ${r.name}`">×</button>
+            :aria-label="t('guidance.pattern_projects_picker.remove_chip', { name: r.name })">×</button>
         </span>
         <input
           type="text"
@@ -209,9 +207,9 @@ async function removeProjectDeployment(projectId, projectName) {
           @keydown.esc="repoPickerOpen = false"
           @keydown.enter.prevent="filteredRepos[0] && pickRepo(filteredRepos[0])"
           @keydown.backspace="!repoQuery && selectedRepos.length && removeSelected(selectedRepos[selectedRepos.length - 1])"
-          :placeholder="selectedRepos.length ? '' : 'Type to add a project…'"
+          :placeholder="selectedRepos.length ? '' : t('guidance.pattern_projects_picker.placeholder')"
           class="pdv-picker-search"
-          aria-label="Filter project repos">
+          :aria-label="t('guidance.pattern_projects_picker.filter_aria')">
       </div>
       <Button
         variant="primary"
@@ -219,10 +217,10 @@ async function removeProjectDeployment(projectId, projectName) {
         :disabled="!selectedRepos.length || pushing"
         @click="pushToProject()">
         {{ pushing
-          ? 'Pushing…'
+          ? t('guidance.pattern_projects_picker.pushing')
           : selectedRepos.length > 1
-            ? `Push to ${selectedRepos.length}`
-            : 'Push' }}
+            ? t('guidance.pattern_projects_picker.push_to_n', { n: selectedRepos.length })
+            : t('guidance.pattern_projects_picker.push') }}
       </Button>
 
       <aside
@@ -230,7 +228,7 @@ async function removeProjectDeployment(projectId, projectName) {
         @mousedown.prevent
         class="pdv-picker-menu"
         role="listbox"
-        aria-label="Repo suggestions">
+        :aria-label="t('guidance.pattern_projects_picker.suggestions_aria')">
         <button
           v-for="r in filteredRepos"
           :key="r.id"
@@ -244,7 +242,7 @@ async function removeProjectDeployment(projectId, projectName) {
       <div
         v-else-if="repoPickerOpen && repoQuery && !filteredRepos.length"
         class="pdv-picker-menu pdv-picker-empty">
-        No repos match "{{ repoQuery }}"
+        {{ t('guidance.pattern_projects_picker.no_match', { query: repoQuery }) }}
       </div>
     </div>
     <aside

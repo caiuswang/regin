@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { formatter } from '../i18n/active.js'
 
 export const ALL = 'all'
 const PARAM = 'category'
@@ -8,13 +9,13 @@ const PARAM = 'category'
 // eyebrow and the filter chip both read this one map, so a row's badge and its
 // chip can never disagree.
 const AREAS = {
-  defect: { label: 'Defect', color: 'red' },
-  grader: { label: 'Grader', color: 'purple' },
-  memory: { label: 'Memory', color: 'blue' },
-  'task-run': { label: 'Task run', color: 'cyan' },
-  'topic-proposal': { label: 'Topic proposal', color: 'green' },
-  topics: { label: 'Topic graph', color: 'yellow' },
-  other: { label: 'Other', color: 'gray' },
+  defect: { labelKey: 'guidance.use_prompt_category.area.defect', color: 'red' },
+  grader: { labelKey: 'guidance.use_prompt_category.area.grader', color: 'purple' },
+  memory: { labelKey: 'guidance.use_prompt_category.area.memory', color: 'blue' },
+  'task-run': { labelKey: 'guidance.use_prompt_category.area.task_run', color: 'cyan' },
+  'topic-proposal': { labelKey: 'guidance.use_prompt_category.area.topic_proposal', color: 'green' },
+  topics: { labelKey: 'guidance.use_prompt_category.area.topics', color: 'yellow' },
+  other: { labelKey: 'guidance.use_prompt_category.area.other', color: 'gray' },
 }
 
 function titleCase(key) {
@@ -23,7 +24,8 @@ function titleCase(key) {
 }
 
 export function areaLabel(area) {
-  return AREAS[area]?.label || titleCase(area)
+  const key = AREAS[area]?.labelKey
+  return key ? formatter().t(key) : titleCase(area)
 }
 
 export function areaColor(area) {

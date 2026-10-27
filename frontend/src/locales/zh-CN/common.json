@@ -16,7 +16,9 @@
     "retry": "重试",
     "clear": "清除",
     "stop": "停止",
-    "send": "发送"
+    "send": "发送",
+    "done": "完成",
+    "create": "创建"
   },
   "status": {
     "loading": "加载中…",
@@ -119,5 +121,31 @@
     "use_server_setting_of": "使用服务器设置（{configured}）",
     "noun_default": "{noun} 默认",
     "custom_model": "自定义…"
+  },
+  "breadcrumb": {
+    "aria": "面包屑导航"
+  },
+  "page_controls": {
+    "of": "共",
+    "prev": "← 上一页",
+    "page": "第",
+    "page_of": "页，共 {n} 页",
+    "next": "下一页 →",
+    "rows": "每页行数",
+    "page_number_aria": "页码",
+    "rows_per_page_aria": "每页行数"
+  },
+  "mermaid_diagram": {
+    "empty": "输入 mermaid 图表",
+    "did_not_render": "图表未能渲染",
+    "unknown_error": "未知错误",
+    "rendering": "正在渲染…"
+  },
+  "clamped_text": {
+    "show_more": "显示更多",
+    "show_less": "收起"
+  },
+  "channel_row": {
+    "actions_aria": "{name} 操作"
   }
 }

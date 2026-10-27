@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Select from '../ui/Select.vue'
@@ -11,6 +12,7 @@ import ExemplarCaseList from './ExemplarCaseList.vue'
 // (pos/neg max-cosine + suppress verdict), then stamp 👍/👎 to build topic
 // exemplar cases by hand. The write path is the shared POST /memory/exemplars
 // (topic_id + query + polarity); preview is GET-shaped POST /topic-route-preview.
+const { t } = useI18n()
 const root = ref(null)
 const query = ref('')
 const result = ref(null)
@@ -64,9 +66,9 @@ function sim(v) {
   return (v || 0).toFixed(2)
 }
 function rowState(c) {
-  if (c.decision === 'allowed') return { cls: 'bg-emerald-100 text-emerald-700', label: 'protected' }
-  if (c.suppressed) return { cls: 'bg-red-100 text-red-700', label: 'suppressed' }
-  return { cls: 'bg-slate-100 text-slate-500', label: 'routes' }
+  if (c.decision === 'allowed') return { cls: 'bg-emerald-100 text-emerald-700', label: t('guidance.topic_route_playground.state.protected') }
+  if (c.suppressed) return { cls: 'bg-red-100 text-red-700', label: t('guidance.topic_route_playground.state.suppressed') }
+  return { cls: 'bg-slate-100 text-slate-500', label: t('guidance.topic_route_playground.state.routes') }
 }
 
 // Drive the playground from elsewhere (the Recent-injections 🔍 button): load a
@@ -83,21 +85,21 @@ defineExpose({ preview, probe })
 <template>
   <section ref="root">
     <div class="flex items-baseline gap-2 mb-1">
-      <h2 class="text-sm font-semibold text-slate-800">Topic-route playground</h2>
-      <span v-if="result?.threshold" class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">suppress ≥ {{ sim(result.threshold) }}</span>
+      <h2 class="text-sm font-semibold text-slate-800">{{ t('guidance.topic_route_playground.title') }}</h2>
+      <span v-if="result?.threshold" class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{{ t('guidance.topic_route_playground.threshold', { value: sim(result.threshold) }) }}</span>
     </div>
     <p class="text-xs text-slate-500 mb-3 leading-relaxed">
-      Probe a query to see where the recall hook routes it, then protect or suppress each topic for queries like it.
+      {{ t('guidance.topic_route_playground.intro') }}
     </p>
 
     <div class="flex flex-wrap items-center gap-2 mb-2">
       <input
         v-model="query"
-        placeholder="a prompt — e.g. fix the recall ranking bug"
+        :placeholder="t('guidance.topic_route_playground.placeholder')"
         class="flex-1 max-w-2xl min-w-[12rem] text-sm border border-slate-200 rounded-md px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-blue-500"
         @keyup.enter="preview"
       />
-      <Button variant="primary" size="sm" :disabled="loading" @click="preview">Preview route</Button>
+      <Button variant="primary" size="sm" :disabled="loading" @click="preview">{{ t('guidance.topic_route_playground.preview') }}</Button>
     </div>
 
     <template v-if="result">
@@ -106,7 +108,7 @@ defineExpose({ preview, probe })
            overlap, NOT by the pos/neg exemplar scores in the table below. -->
       <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 mb-2 text-sm">
         <div class="flex items-center gap-2">
-          <span class="text-[11px] uppercase tracking-wider text-slate-400">routes to</span>
+          <span class="text-[11px] uppercase tracking-wider text-slate-400">{{ t('guidance.topic_route_playground.routes_to') }}</span>
           <template v-if="result.routed">
             <span class="font-medium text-slate-800">{{ result.routed.label }}</span>
             <span
@@ -115,19 +117,17 @@ defineExpose({ preview, probe })
             >{{ rowState(result.routed).label }}</span>
             <span class="font-mono text-[11px] text-slate-400 ml-auto">+{{ sim(result.routed.pos_sim) }} / −{{ sim(result.routed.neg_sim) }}</span>
           </template>
-          <span v-else class="text-slate-400 italic">no keyword match</span>
+          <span v-else class="text-slate-400 italic">{{ t('guidance.topic_route_playground.no_match') }}</span>
         </div>
         <p v-if="routeBasis" class="text-[11px] text-slate-400 mt-1 leading-relaxed">
-          matched
-          <template v-if="result.routed.keywords?.length">
-            on
-            <span v-for="kw in result.routed.keywords" :key="kw" class="font-mono text-slate-600 bg-slate-200/60 rounded px-1 mr-0.5">{{ kw }}</span>
-          </template>
-          <template v-else>the full query</template>
+          <i18n-t v-if="result.routed.keywords?.length" keypath="guidance.topic_route_playground.matched_on" scope="global">
+            <template #keywords><span v-for="kw in result.routed.keywords" :key="kw" class="font-mono text-slate-600 bg-slate-200/60 rounded px-1 mr-0.5">{{ kw }}</span></template>
+          </i18n-t>
+          <template v-else>{{ t('guidance.topic_route_playground.matched_full') }}</template>
           <span class="text-slate-400">· {{ result.routed.strategy }}</span>
         </p>
         <p v-else-if="!result.routed" class="text-[11px] text-slate-400 mt-1 leading-relaxed">
-          no topic label, alias, or ref path shares a meaningful keyword with this query — the recall hook would inject no topic.
+          {{ t('guidance.topic_route_playground.no_route') }}
         </p>
       </div>
 
@@ -136,18 +136,18 @@ defineExpose({ preview, probe })
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
             <tr>
-              <th class="text-left font-medium px-3 py-2">Topic</th>
-              <th class="text-left font-medium px-3 py-2">State</th>
-              <th class="text-right font-medium px-3 py-2">Pos</th>
-              <th class="text-right font-medium px-3 py-2">Neg</th>
-              <th class="text-right font-medium px-3 py-2">Label</th>
+              <th class="text-left font-medium px-3 py-2">{{ t('guidance.topic_route_playground.col.topic') }}</th>
+              <th class="text-left font-medium px-3 py-2">{{ t('guidance.topic_route_playground.col.state') }}</th>
+              <th class="text-right font-medium px-3 py-2">{{ t('guidance.topic_route_playground.col.pos') }}</th>
+              <th class="text-right font-medium px-3 py-2">{{ t('guidance.topic_route_playground.col.neg') }}</th>
+              <th class="text-right font-medium px-3 py-2">{{ t('guidance.topic_route_playground.col.label') }}</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="c in result.candidates" :key="c.id">
               <tr class="border-t border-slate-100">
                 <td class="px-3 py-2 text-slate-800 truncate max-w-[16rem]">
-                  <Button variant="link" size="sm" class="text-left text-slate-800 hover:text-blue-600 hover:no-underline gap-1 focus-visible:ring-2 focus-visible:ring-blue-400" :title="`${expanded.has(c.id) ? 'Hide' : 'View'} cases`" @click="toggle(c.id)">
+                  <Button variant="link" size="sm" class="text-left text-slate-800 hover:text-blue-600 hover:no-underline gap-1 focus-visible:ring-2 focus-visible:ring-blue-400" :title="expanded.has(c.id) ? t('guidance.topic_route_playground.hide_cases') : t('guidance.topic_route_playground.view_cases')" @click="toggle(c.id)">
                     <Icon :name="expanded.has(c.id) ? 'chevron-down' : 'chevron-right'" :size="14" class="text-slate-400" />
                     <span class="font-medium">{{ c.label }}</span>
                   </Button>
@@ -163,8 +163,8 @@ defineExpose({ preview, probe })
                 <td class="px-3 py-2 text-right font-mono text-red-600">{{ sim(c.neg_sim) }}</td>
                 <td class="px-3 py-2">
                   <div class="flex items-center justify-end gap-1.5">
-                    <Button variant="secondary" size="sm" class="px-2 text-slate-500 hover:text-emerald-700 focus-visible:ring-2" :disabled="busy === `${c.id}:positive`" aria-label="Protect this topic for queries like this" title="Protect (positive)" @click="label(c.id, 'positive')"><Icon name="thumbs-up" :size="14" /></Button>
-                    <Button variant="secondary" size="sm" class="px-2 text-slate-500 hover:text-red-700 focus-visible:ring-2" :disabled="busy === `${c.id}:negative`" aria-label="Suppress this topic for queries like this" title="Suppress (negative)" @click="label(c.id, 'negative')"><Icon name="thumbs-down" :size="14" /></Button>
+                    <Button variant="secondary" size="sm" class="px-2 text-slate-500 hover:text-emerald-700 focus-visible:ring-2" :disabled="busy === `${c.id}:positive`" :aria-label="t('guidance.topic_route_playground.protect_aria')" :title="t('guidance.topic_route_playground.protect_title')" @click="label(c.id, 'positive')"><Icon name="thumbs-up" :size="14" /></Button>
+                    <Button variant="secondary" size="sm" class="px-2 text-slate-500 hover:text-red-700 focus-visible:ring-2" :disabled="busy === `${c.id}:negative`" :aria-label="t('guidance.topic_route_playground.suppress_aria')" :title="t('guidance.topic_route_playground.suppress_title')" @click="label(c.id, 'negative')"><Icon name="thumbs-down" :size="14" /></Button>
                   </div>
                 </td>
               </tr>
@@ -178,15 +178,15 @@ defineExpose({ preview, probe })
         </table>
       </div>
       <p v-else class="text-sm text-slate-400 px-1 mb-2">
-        No topic carries an exemplar that resembles this query yet. Label one below to start a case.
+        {{ t('guidance.topic_route_playground.no_candidates') }}
       </p>
 
       <!-- Build a case against any topic, even one with no exemplars yet. -->
       <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="text-[11px] text-slate-400">label this query for</span>
+        <span class="text-[11px] text-slate-400">{{ t('guidance.topic_route_playground.label_for') }}</span>
         <Select v-model="pickTopic" :options="topicOptions" class="text-[12px] min-w-[12rem] focus-visible:ring-2" />
-        <Button variant="secondary" size="sm" class="gap-1.5 hover:text-emerald-700 focus-visible:ring-2" :disabled="busy === `${pickTopic}:positive`" @click="label(pickTopic, 'positive')"><Icon name="thumbs-up" :size="14" />protect</Button>
-        <Button variant="secondary" size="sm" class="gap-1.5 hover:text-red-700 focus-visible:ring-2" :disabled="busy === `${pickTopic}:negative`" @click="label(pickTopic, 'negative')"><Icon name="thumbs-down" :size="14" />suppress</Button>
+        <Button variant="secondary" size="sm" class="gap-1.5 hover:text-emerald-700 focus-visible:ring-2" :disabled="busy === `${pickTopic}:positive`" @click="label(pickTopic, 'positive')"><Icon name="thumbs-up" :size="14" /><span>{{ t('guidance.topic_route_playground.protect') }}</span></Button>
+        <Button variant="secondary" size="sm" class="gap-1.5 hover:text-red-700 focus-visible:ring-2" :disabled="busy === `${pickTopic}:negative`" @click="label(pickTopic, 'negative')"><Icon name="thumbs-down" :size="14" /><span>{{ t('guidance.topic_route_playground.suppress') }}</span></Button>
       </div>
     </template>
   </section>

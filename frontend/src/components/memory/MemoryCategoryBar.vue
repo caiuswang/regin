@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import Select from '../ui/Select.vue'
 
@@ -8,6 +9,7 @@ const props = defineProps({
   scope: { type: String, default: '' },
 })
 const emit = defineEmits(['select', 'update:scope'])
+const { t } = useI18n()
 
 const byStatus = computed(() => props.stats?.by_status || {})
 // Tier/kind chips filter the list to status='active', so their badges read the
@@ -18,38 +20,32 @@ const byKind = computed(() => props.stats?.by_kind_active || {})
 const byTier = computed(() => props.stats?.by_tier_active || {})
 const byScope = computed(() => props.stats?.by_scope || {})
 
-const KIND_ITEMS = [
-  { key: 'lesson', label: 'Lessons' },
-  { key: 'gotcha', label: 'Gotchas' },
-  { key: 'fact', label: 'Facts' },
-  { key: 'procedure', label: 'Procedures' },
-  { key: 'preference', label: 'Preferences' },
-]
+const KIND_ITEMS = ['lesson', 'gotcha', 'fact', 'procedure', 'preference']
 
 const groups = computed(() => [
-  [{ key: 'inbox', label: 'Inbox', count: byStatus.value.proposed || 0, accent: true }],
+  [{ key: 'inbox', label: t('guidance.memory_category_bar.inbox'), count: byStatus.value.proposed || 0, accent: true }],
   [
-    { key: 'all', label: 'All active', count: byStatus.value.active || 0 },
+    { key: 'all', label: t('guidance.memory_category_bar.all_active'), count: byStatus.value.active || 0 },
     ...KIND_ITEMS
-      .filter(k => byKind.value[k.key])
-      .map(k => ({ key: `kind:${k.key}`, label: k.label, count: byKind.value[k.key] })),
+      .filter(k => byKind.value[k])
+      .map(k => ({ key: `kind:${k}`, label: t(`guidance.memory_category_bar.kind.${k}`), count: byKind.value[k] })),
   ],
   [
-    { key: 'tier:working', label: 'Working', count: byTier.value.working || 0 },
-    { key: 'tier:episodic', label: 'Episodic', count: byTier.value.episodic || 0 },
+    { key: 'tier:working', label: t('guidance.memory_category_bar.working'), count: byTier.value.working || 0 },
+    { key: 'tier:episodic', label: t('guidance.memory_category_bar.episodic'), count: byTier.value.episodic || 0 },
   ],
-  [{ key: 'retired', label: 'Retired', count: byStatus.value.retired || 0 }],
+  [{ key: 'retired', label: t('guidance.memory_category_bar.retired'), count: byStatus.value.retired || 0 }],
 ])
 
 const scopeOptions = computed(() => Object.keys(byScope.value).sort())
 const scopeSelectOptions = computed(() => [
-  { value: '', label: 'All scopes' },
+  { value: '', label: t('guidance.memory_category_bar.all_scopes') },
   ...scopeOptions.value.map((s) => ({ value: s, label: `${s} (${byScope.value[s]})` })),
 ])
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Memory categories">
+  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('guidance.memory_category_bar.aria')">
     <template v-for="(group, gi) in groups" :key="gi">
       <span v-if="gi > 0" class="w-px h-4 bg-slate-200 mx-1 hidden sm:block" aria-hidden="true"></span>
       <button
@@ -79,7 +75,7 @@ const scopeSelectOptions = computed(() => [
         :options="scopeSelectOptions"
         block
         class="text-xs"
-        aria-label="Scope filter"
+        :aria-label="t('guidance.memory_category_bar.scope_aria')"
         @update:model-value="emit('update:scope', $event)"
       />
     </div>

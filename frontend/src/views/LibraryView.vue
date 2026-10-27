@@ -10,14 +10,16 @@
 // reading of the list, and it already carries its own identity header.
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 
 const TABS = [
-  { path: '/patterns', key: 'patterns', label: 'Patterns',
-    blurb: 'Curated procedure guides synced from sibling source repos.' },
-  { path: '/skills', key: 'skills', label: 'Skills',
-    blurb: 'Skill packs deployed globally and per-project.' },
+  { path: '/patterns', key: 'patterns', labelKey: 'guidance.library_view.tab_patterns',
+    blurbKey: 'guidance.library_view.tab_patterns_blurb' },
+  { path: '/skills', key: 'skills', labelKey: 'guidance.library_view.tab_skills',
+    blurbKey: 'guidance.library_view.tab_skills_blurb' },
 ]
 
 function isActive(tab) {
@@ -25,15 +27,15 @@ function isActive(tab) {
 }
 
 const active = computed(() => TABS.find(isActive) || null)
-const subtitle = computed(() => active.value?.blurb || '')
+const subtitle = computed(() => (active.value ? t(active.value.blurbKey) : ''))
 </script>
 
 <template>
   <div class="space-y-4">
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Library</div>
-        <h1 class="page-title">Patterns &amp; Skills</h1>
+        <div class="page-eyebrow">{{ t('guidance.library_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('guidance.library_view.title') }}</h1>
         <p class="page-subtitle">{{ subtitle }}</p>
       </div>
       <!-- The tabs are siblings of this header, not descendants, so a tab's
@@ -43,7 +45,7 @@ const subtitle = computed(() => active.value?.blurb || '')
       <div id="library-actions" class="page-actions" />
     </header>
 
-    <nav class="segmented mb-4" aria-label="Library sections" data-testid="library-tabs">
+    <nav class="segmented mb-4" :aria-label="t('guidance.library_view.sections_aria')" data-testid="library-tabs">
       <router-link
         v-for="tab in TABS"
         :key="tab.path"
@@ -53,7 +55,7 @@ const subtitle = computed(() => active.value?.blurb || '')
         :aria-current="isActive(tab) ? 'page' : undefined"
         :data-testid="`library-tab-${tab.key}`"
       >
-        {{ tab.label }}
+        {{ t(tab.labelKey) }}
       </router-link>
     </nav>
 

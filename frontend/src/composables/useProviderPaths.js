@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { formatter } from '../i18n/active.js'
 
 // Provider skill-path metadata derived from a /skills or /skills/<id> API
 // payload. Shared by SkillsView and SkillDetailView so the default-path
@@ -9,11 +10,11 @@ export function useProviderPaths(data) {
   const enabledProviders = computed(() => data.value?.enabled_providers || [provider.value])
   const globalDir = computed(() => provider.value.global_dir || '~/.claude/skills')
   const projectSubpath = computed(() => provider.value.project_subpath || '.claude/skills')
-  const providerName = computed(() => provider.value.name || 'Agent')
+  const providerName = computed(() => provider.value.name || formatter().t('guidance.use_provider_paths.agent'))
 
   function providerBadge(providerId) {
     const p = enabledProviders.value.find(x => x.id === providerId)
-      || { name: providerId || 'active' }
+      || { name: providerId || formatter().t('guidance.use_provider_paths.active') }
     return p.name
   }
 

@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PromptSkeletonsPanel from '../components/PromptSkeletonsPanel.vue'
 import PromptTemplatesPanel from '../components/PromptTemplatesPanel.vue'
 import Tabs from '../components/ui/Tabs.vue'
@@ -8,10 +10,11 @@ import { useTabRoute } from '../composables/useTabRoute'
 // registered skeletons under "Agent prompts", so there is no separate grader
 // tab. Grader aspects + judge provider still live in the Grades → Grader
 // settings panel (GradeAspectsConfig).
-const TABS = [
-  { value: 'skeletons', label: 'Agent prompts' },
-  { value: 'fragments', label: 'Fragments' },
-]
+const { t } = useI18n()
+const TABS = computed(() => [
+  { value: 'skeletons', label: t('guidance.prompt_templates_view.tab_skeletons') },
+  { value: 'fragments', label: t('guidance.prompt_templates_view.tab_fragments') },
+])
 const tab = useTabRoute({ default: 'skeletons', valid: ['skeletons', 'fragments'], resets: ['category'] })
 </script>
 
@@ -19,13 +22,9 @@ const tab = useTabRoute({ default: 'skeletons', valid: ['skeletons', 'fragments'
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Library</div>
-        <h1 class="page-title">Prompts</h1>
-        <p class="page-subtitle">
-          The editable system/goal prompts regin pipes to external agents
-          (topic proposals, reviewers, memory, and the deep grader judges) and
-          the reusable fragments injected into them.
-        </p>
+        <div class="page-eyebrow">{{ t('guidance.prompt_templates_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('guidance.prompt_templates_view.title') }}</h1>
+        <p class="page-subtitle">{{ t('guidance.prompt_templates_view.subtitle') }}</p>
       </div>
     </header>
 

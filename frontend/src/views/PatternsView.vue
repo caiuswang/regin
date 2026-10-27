@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -10,14 +11,14 @@ import Input from '../components/ui/Input.vue'
 import Checkbox from '../components/ui/Checkbox.vue'
 import PatternFolderImportModal from '../components/PatternFolderImportModal.vue'
 import PatternCreateForm from '../components/PatternCreateForm.vue'
+import PatternTagPanel from '../components/PatternTagPanel.vue'
 import { useFlash } from '../composables/useFlash'
 import { useFeatures } from '../composables/useFeatures'
-import { useConfirm } from '../composables/useConfirm'
 import { useSkillImport } from '../composables/useSkillImport'
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { features } = useFeatures()
-const { confirm } = useConfirm()
 const route = useRoute()
 const router = useRouter()
 const data = ref(null)
@@ -25,11 +26,6 @@ const loading = ref(true)
 const showCreate = ref(false)
 const showCategoryFilter = ref(false)
 const showTagFilter = ref(false)
-
-const manageMode = ref(false)
-const unusedTags = ref([])
-const renamingTag = ref(null)
-const renameValue = ref('')
 
 // EXPERIMENTAL — SkillRouter dense routing
 const denseOn = ref(false)
@@ -53,7 +49,7 @@ async function runDenseSearch() {
     denseScoreKind.value = payload.score_kind
     if (payload.hint) denseError.value = payload.hint
   } catch (e) {
-    denseError.value = e?.message || 'dense search failed (router deps may be missing — see `regin doctor`)'
+    denseError.value = e?.message || t('guidance.patterns_view.dense_failed')
     denseResults.value = []
   } finally {
     denseLoading.value = false
@@ -72,14 +68,21 @@ async function reindex() {
   reindexing.value = true
   try {
     const res = await api.post('/patterns/reindex', {})
-    if (res?.ok) flash('Re-embedding in background…')
+    if (res?.ok) flash(t('guidance.patterns_view.reembedding'))
     // Poll once after a short delay so the chip reflects new state.
     setTimeout(loadCoverage, 5000)
   } catch (e) {
-    flash(e?.message || 'reindex failed', 'error')
+    flash(e?.message || t('guidance.patterns_view.reindex_failed'), 'error')
   } finally {
     reindexing.value = false
   }
+}
+
+function coverageTitle(c) {
+  let title = t('guidance.patterns_view.coverage_title', { embedded: c.embedded, total: c.total })
+  if (c.unembedded) title += t('guidance.patterns_view.coverage_title_unembedded', { n: c.unembedded })
+  if (c.stale) title += t('guidance.patterns_view.coverage_title_stale', { n: c.stale })
+  return title
 }
 
 const coverageHasDrift = computed(() => {
@@ -128,85 +131,17 @@ const activeFilterCount = computed(() => {
   return (data.value.tag_filter ? 1 : 0) + (data.value.cat_filter ? 1 : 0)
 })
 
-const groupedTags = computed(() => {
-  const groups = {}
-  for (const t of (data.value?.tags || [])) {
-    const cat = t.category || 'uncategorized'
-    if (!groups[cat]) groups[cat] = []
-    groups[cat].push(t)
-  }
-  for (const list of Object.values(groups)) {
-    list.sort((a, b) => (b.doc_count - a.doc_count) || a.name.localeCompare(b.name))
-  }
-  return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]))
-})
-
 function toggleTagFilter() {
   showTagFilter.value = !showTagFilter.value
-  if (!showTagFilter.value) exitManageMode()
 }
 
-async function enterManageMode() {
-  manageMode.value = true
-  try {
-    const all = await api.get('/tags')
-    unusedTags.value = (all || []).filter((t) => (t.doc_count || 0) === 0)
-  } catch (e) {
-    flash(e?.message || 'Failed to load tags', 'error')
-  }
+function onTagDeleted(name) {
+  if (data.value) data.value.tags = (data.value.tags || []).filter((tag) => tag.name !== name)
 }
 
-function exitManageMode() {
-  manageMode.value = false
-  unusedTags.value = []
-  renamingTag.value = null
-  renameValue.value = ''
-}
-
-async function deleteTag(name) {
-  const ok = await confirm('Delete tag', `Delete tag "${name}"?`, true)
-  if (!ok) return
-  const result = await api.post(`/tags/${encodeURIComponent(name)}/delete`)
-  if (!result.ok) { flash(result.msg || 'Failed to delete tag', 'error'); return }
-  if (data.value) {
-    data.value.tags = (data.value.tags || []).filter((t) => t.name !== name)
-  }
-  unusedTags.value = unusedTags.value.filter((t) => t.name !== name)
-  if (route.query.tag === name) router.replace({ query: {} })
-  flash(result.msg || `Deleted tag ${name}`)
-}
-
-function startRename(name) {
-  renamingTag.value = name
-  renameValue.value = name
-}
-
-function cancelRename() {
-  renamingTag.value = null
-  renameValue.value = ''
-}
-
-async function commitRename() {
-  const oldName = renamingTag.value
-  const newName = renameValue.value.trim().toLowerCase()
-  if (!oldName) return
-  if (!newName || newName === oldName) { cancelRename(); return }
-  const result = await api.post(`/tags/${encodeURIComponent(oldName)}/rename`, { name: newName })
-  if (!result.ok || !result.new_name) {
-    flash(result.msg || 'Rename failed', 'error')
-    return
-  }
-  if (data.value) {
-    const t = (data.value.tags || []).find((tag) => tag.name === oldName)
-    if (t) t.name = result.new_name
-  }
-  const ut = unusedTags.value.find((tag) => tag.name === oldName)
-  if (ut) ut.name = result.new_name
-  if (route.query.tag === oldName) {
-    router.replace({ query: { ...route.query, tag: result.new_name } })
-  }
-  cancelRename()
-  flash(result.msg || `Renamed to ${result.new_name}`)
+function onTagRenamed(oldName, newName) {
+  const renamed = (data.value?.tags || []).find((tag) => tag.name === oldName)
+  if (renamed) renamed.name = newName
 }
 
 // Batch-import-from-folder modal — state lives in PatternFolderImportModal.
@@ -239,11 +174,16 @@ function linkFor(d) {
 }
 
 const skillBadge = {
-  in_sync: { color: 'green', label: 'deployed', scope: 'global' },
-  drifted: { color: 'yellow', label: 'out of sync', scope: 'global' },
-  source_only: { color: 'purple', label: 'not deployed' },
-  project_only: { color: 'green', label: 'deployed', scope: 'project' },
-  deployed_only: { color: 'blue', label: 'orphan (source missing)' },
+  in_sync: { color: 'green', labelKey: 'deployed', scope: 'global' },
+  drifted: { color: 'yellow', labelKey: 'out_of_sync', scope: 'global' },
+  source_only: { color: 'purple', labelKey: 'not_deployed' },
+  project_only: { color: 'green', labelKey: 'deployed', scope: 'project' },
+  deployed_only: { color: 'blue', labelKey: 'orphan' },
+}
+
+function skillStateLabel(state) {
+  const key = skillBadge[state]?.labelKey
+  return key ? t(`guidance.patterns_view.skill_state.${key}`) : state
 }
 </script>
 
@@ -254,31 +194,31 @@ const skillBadge = {
        It teleports to body and is internally v-if="visible"-gated, so its
        position here is cosmetically irrelevant. -->
   <PatternFolderImportModal v-model:visible="folderVisible" @imported="load" />
-  <div v-if="loading" class="empty-state">Loading patterns…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.patterns_view.loading') }}</div>
   <div v-else>
     <!-- The identity and the tab strip belong to the Library shell; this view
          owns only the facts about its own list — the active filters — plus
          its actions, which stand in the shell's header. The row count already
          stands in the filter row below; repeating it here says it twice. -->
     <Teleport defer to="#library-actions">
-      <Badge v-if="data.tag_filter" color="blue" :label="`tag: ${data.tag_filter}`" />
+      <Badge v-if="data.tag_filter" color="blue" :label="t('guidance.patterns_view.tag_badge', { tag: data.tag_filter })" />
       <Badge v-if="data.cat_filter" color="purple" :label="data.cat_filter" />
       <Button
         variant="secondary"
-        aria-label="Batch import"
+        :aria-label="t('guidance.patterns_view.batch_import')"
         @click="folderVisible = true"
       >
         <Icon name="folder-plus" :size="14" />
-        Batch import
+        {{ t('guidance.patterns_view.batch_import') }}
       </Button>
       <Button
         variant="primary"
         @click="showCreate = true"
       >
         <Icon name="plus" :size="14" />
-        New pattern
+        <span>{{ t('guidance.patterns_view.new_pattern') }}</span>
       </Button>
-      <input ref="importInput" type="file" webkitdirectory multiple aria-label="Import skill folder" class="hidden" @change="onImportPick">
+      <input ref="importInput" type="file" webkitdirectory multiple :aria-label="t('guidance.patterns_view.import_folder_aria')" class="hidden" @change="onImportPick">
     </Teleport>
 
     <!-- Filter row -->
@@ -290,7 +230,7 @@ const skillBadge = {
         @click="showCategoryFilter = !showCategoryFilter"
       >
         <Icon name="filter" :size="13" />
-        Category
+        {{ t('guidance.patterns_view.category') }}
         <span v-if="data.cat_filter" class="filter-toggle-count">1</span>
       </button>
       <button
@@ -300,7 +240,7 @@ const skillBadge = {
         @click="toggleTagFilter"
       >
         <Icon name="tag" :size="13" />
-        Tags
+        {{ t('guidance.patterns_view.tags') }}
         <span class="filter-toggle-count">{{ data.tags.length }}</span>
       </button>
       <button
@@ -309,40 +249,38 @@ const skillBadge = {
         class="filter-clear focus-visible:outline-2 focus-visible:outline-blue-500"
         @click="clearFilters"
       >
-        Clear filters
+        {{ t('common.list_toolbar.clear_filters') }}
       </button>
-      <span class="toolbar-count">{{ visibleDocs.length }} {{ visibleDocs.length === 1 ? 'pattern' : 'patterns' }}</span>
+      <span class="toolbar-count">{{ t('guidance.patterns_view.pattern_count', { n: visibleDocs.length }, visibleDocs.length) }}</span>
 
       <template v-if="features.experimental_dense_search">
         <span class="dense-toggle">
-          <Checkbox v-model="denseOn" label="Dense search" aria-label="Toggle dense search" />
-          <Badge color="amber" label="EXPERIMENTAL" />
+          <Checkbox v-model="denseOn" :label="t('guidance.patterns_view.dense_search')" :aria-label="t('guidance.patterns_view.dense_toggle_aria')" />
+          <Badge color="amber" :label="t('guidance.patterns_view.experimental')" />
         </span>
         <span
           v-if="denseOn && coverage"
           class="coverage-chip"
           :class="{ 'has-drift': coverageHasDrift }"
-          :title="`Embedded ${coverage.embedded}/${coverage.total}` +
-                  (coverage.unembedded ? ` · ${coverage.unembedded} unembedded` : '') +
-                  (coverage.stale ? ` · ${coverage.stale} stale` : '')"
+          :title="coverageTitle(coverage)"
         >
-          {{ coverage.embedded }}/{{ coverage.total }} embedded
+          {{ t('guidance.patterns_view.coverage_embedded', { embedded: coverage.embedded, total: coverage.total }) }}
           <template v-if="coverageHasDrift">
-            · <span class="coverage-drift">{{ (coverage.unembedded || 0) + (coverage.stale || 0) }} stale</span>
+            · <span class="coverage-drift">{{ t('guidance.patterns_view.coverage_stale', { n: (coverage.unembedded || 0) + (coverage.stale || 0) }) }}</span>
             <button
               type="button"
               class="coverage-reembed focus-visible:outline-2 focus-visible:outline-blue-500"
               :disabled="reindexing"
               @click="reindex"
-            >{{ reindexing ? 'Starting…' : 'Re-embed' }}</button>
+            >{{ reindexing ? t('guidance.patterns_view.starting') : t('guidance.patterns_view.reembed') }}</button>
           </template>
         </span>
         <Input
           v-if="denseOn"
           v-model="denseQuery"
           type="search"
-          aria-label="Dense search query"
-          placeholder="describe what the pattern should do…"
+          :aria-label="t('guidance.patterns_view.dense_query_aria')"
+          :placeholder="t('guidance.patterns_view.dense_placeholder')"
           class="dense-input focus-visible:outline-2 focus-visible:outline-blue-500"
           @keyup.enter="runDenseSearch"
         />
@@ -352,104 +290,30 @@ const skillBadge = {
           :disabled="denseLoading || !denseQuery.trim()"
           @click="runDenseSearch"
         >
-          {{ denseLoading ? 'Routing…' : 'Route' }}
+          {{ denseLoading ? t('guidance.patterns_view.routing') : t('guidance.patterns_view.route') }}
         </Button>
       </template>
     </div>
     <div v-if="denseActive && denseError" class="text-amber-700 text-sm mb-2">{{ denseError }}</div>
 
     <div v-if="showCategoryFilter" class="filter-bar mb-3">
-      <span class="filter-chip" :class="{ active: !data.cat_filter }" @click="setFilter('category', null)">All</span>
+      <span class="filter-chip" :class="{ active: !data.cat_filter }" @click="setFilter('category', null)">{{ t('guidance.patterns_view.all') }}</span>
       <span v-for="c in data.categories" :key="c" class="filter-chip" :class="{ active: data.cat_filter === c }" @click="setFilter('category', c)">{{ c }}</span>
     </div>
-    <div v-if="showTagFilter" class="tag-panel mb-3" :class="{ 'is-manage': manageMode }">
-      <div class="tag-panel-header">
-        <span v-if="manageMode" class="tag-panel-title">Editing tags · double-click name to rename</span>
-        <span v-else class="tag-panel-title">Filter patterns by tag</span>
-        <button
-          v-if="!manageMode"
-          type="button"
-          class="tag-panel-action inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-blue-500"
-          @click="enterManageMode"
-        >Manage tags <Icon name="arrow-up-right" :size="13" /></button>
-        <button
-          v-else
-          type="button"
-          class="tag-panel-action is-done focus-visible:outline-2 focus-visible:outline-blue-500"
-          @click="exitManageMode"
-        >Done</button>
-      </div>
-
-      <div v-if="!manageMode" class="filter-bar tag-panel-row">
-        <span class="filter-chip" :class="{ active: !data.tag_filter }" @click="setFilter('tag', null)">All</span>
-      </div>
-
-      <template v-for="[cat, catTags] in groupedTags" :key="cat">
-        <div class="tag-group-header">{{ cat }}</div>
-        <div class="filter-bar tag-panel-row">
-          <template v-for="t in catTags" :key="t.name">
-            <span
-              v-if="!manageMode"
-              class="filter-chip"
-              :class="{ active: data.tag_filter === t.name }"
-              @click="setFilter('tag', t.name)"
-            >
-              {{ t.name }} <span class="filter-chip-count">{{ t.doc_count }}</span>
-            </span>
-            <span v-else-if="renamingTag === t.name" class="filter-chip is-renaming">
-              <input
-                v-model="renameValue"
-                type="text"
-                class="rename-input"
-                :aria-label="`Rename ${t.name}`"
-                autofocus
-                @keyup.enter="commitRename"
-                @keyup.esc="cancelRename"
-                @blur="commitRename"
-              />
-            </span>
-            <span
-              v-else
-              class="filter-chip is-editable"
-              :title="`Double-click to rename ${t.name}`"
-              @dblclick="startRename(t.name)"
-            >
-              {{ t.name }} <span class="filter-chip-count">{{ t.doc_count }}</span>
-              <button
-                type="button"
-                class="chip-delete focus-visible:outline-2 focus-visible:outline-blue-500"
-                :aria-label="`Delete tag ${t.name}`"
-                @click.stop="deleteTag(t.name)"
-              >&times;</button>
-            </span>
-          </template>
-        </div>
-      </template>
-
-      <details v-if="manageMode && unusedTags.length" class="unused-block">
-        <summary class="unused-summary focus-visible:outline-2 focus-visible:outline-blue-500">
-          {{ unusedTags.length }} unused tag{{ unusedTags.length === 1 ? '' : 's' }}
-        </summary>
-        <div class="filter-bar tag-panel-row mt-2">
-          <button
-            v-for="t in unusedTags"
-            :key="t.name"
-            type="button"
-            class="filter-chip is-unused focus-visible:outline-2 focus-visible:outline-blue-500"
-            :aria-label="`Delete unused tag ${t.name}`"
-            @click="deleteTag(t.name)"
-          >
-            {{ t.name }} &times;
-          </button>
-        </div>
-      </details>
-    </div>
+    <PatternTagPanel
+      v-if="showTagFilter"
+      :tags="data.tags || []"
+      :tag-filter="data.tag_filter"
+      @filter="(name) => setFilter('tag', name)"
+      @deleted="onTagDeleted"
+      @renamed="onTagRenamed"
+    />
 
     <!-- Drop zone wrapper -->
     <aside
       class="drop-zone"
       :class="{ 'is-dragging': importDragging }"
-      aria-label="Pattern import drop zone"
+      :aria-label="t('guidance.patterns_view.drop_zone_aria')"
       @dragenter.prevent="importDragging = true"
       @dragover.prevent="importDragging = true"
       @dragleave.prevent="importDragging = false"
@@ -458,19 +322,23 @@ const skillBadge = {
       <div v-if="!showCreate" class="drop-target">
         <Icon name="upload" :size="22" class="drop-target-icon" />
         <div class="drop-target-copy">
-          <p class="drop-target-title">{{ importUploading ? 'Importing…' : 'Drop a skill folder here to import' }}</p>
-          <p class="drop-target-hint">
-            A skill <strong>folder</strong> (with its <code>scripts/</code>, <code>references/</code>, …), a <code>.zip</code> bundle, or a single <code>SKILL.md</code>. Then Push from the pattern page to deploy.
-          </p>
+          <p class="drop-target-title">{{ importUploading ? t('guidance.patterns_view.importing') : t('guidance.patterns_view.drop_title') }}</p>
+          <i18n-t keypath="guidance.patterns_view.drop_hint" tag="p" class="drop-target-hint" scope="global">
+            <template #folder><strong>{{ t('guidance.patterns_view.drop_hint_folder') }}</strong></template>
+            <template #scripts><code>scripts/</code></template>
+            <template #references><code>references/</code></template>
+            <template #zip><code>.zip</code></template>
+            <template #skill_md><code>SKILL.md</code></template>
+          </i18n-t>
         </div>
         <button
           type="button"
           class="drop-browse focus-visible:outline-2 focus-visible:outline-blue-500"
           :disabled="importUploading"
-          aria-label="Browse for a skill folder to import"
+          :aria-label="t('guidance.patterns_view.browse_aria')"
           @click="importInput?.click()"
         >
-          or browse instead
+          {{ t('guidance.patterns_view.browse') }}
         </button>
       </div>
 
@@ -490,20 +358,20 @@ const skillBadge = {
       >
         <div class="modal-card">
           <div class="modal-body">
-            <h2 id="pattern-conflict-title" class="modal-title">Pattern already exists</h2>
+            <h2 id="pattern-conflict-title" class="modal-title">{{ t('guidance.patterns_view.conflict_title') }}</h2>
             <p class="modal-text">{{ conflictMsg }}</p>
             <div v-if="conflictRenaming" class="mt-3">
-              <label class="block text-sm font-medium text-slate-700 mb-1">New slug</label>
-              <Input v-model="conflictNewSlug" type="text" aria-label="New slug" placeholder="e.g. debug-hooks-v2"
+              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.patterns_view.new_slug') }}</label>
+              <Input v-model="conflictNewSlug" type="text" :aria-label="t('guidance.patterns_view.new_slug')" :placeholder="t('guidance.patterns_view.new_slug_placeholder')"
                 class="font-mono focus-visible:outline-2 focus-visible:outline-blue-500"
                 @keydown.enter.prevent="conflictRename" />
             </div>
           </div>
           <div class="modal-footer">
-            <Button variant="secondary" @click="conflictCancel">Cancel</Button>
-            <Button v-if="!conflictRenaming" variant="secondary" @click="conflictRenaming = true">Rename</Button>
-            <Button v-if="conflictRenaming" variant="primary" @click="conflictRename">Import as new name</Button>
-            <Button variant="danger" @click="conflictOverwrite">Overwrite</Button>
+            <Button variant="secondary" @click="conflictCancel">{{ t('common.actions.cancel') }}</Button>
+            <Button v-if="!conflictRenaming" variant="secondary" @click="conflictRenaming = true">{{ t('guidance.patterns_view.rename') }}</Button>
+            <Button v-if="conflictRenaming" variant="primary" @click="conflictRename">{{ t('guidance.patterns_view.import_as_new') }}</Button>
+            <Button variant="danger" @click="conflictOverwrite">{{ t('guidance.patterns_view.overwrite') }}</Button>
           </div>
         </div>
       </aside>
@@ -512,22 +380,22 @@ const skillBadge = {
     <!-- Pattern list -->
     <div v-if="!visibleDocs.length" class="card empty-state">
       <p class="mb-2 text-slate-600 text-sm">
-        <template v-if="denseActive">No dense results — enter a query and press Enter.</template>
-        <template v-else>No patterns match the current filters.</template>
+        <template v-if="denseActive">{{ t('guidance.patterns_view.no_dense_results') }}</template>
+        <template v-else>{{ t('guidance.patterns_view.no_match') }}</template>
       </p>
-      <Button v-if="activeFilterCount && !denseActive" variant="secondary" @click="clearFilters">Clear filters</Button>
+      <Button v-if="activeFilterCount && !denseActive" variant="secondary" @click="clearFilters">{{ t('common.list_toolbar.clear_filters') }}</Button>
     </div>
     <Card v-else :no-padding="true">
       <div class="overflow-x-auto">
       <table class="tbl">
         <thead>
           <tr>
-            <th v-if="denseActive">Score</th>
-            <th>Title</th>
-            <th>Category</th>
-            <th>Tags</th>
-            <th class="hidden sm:table-cell">Skill state</th>
-            <th class="hidden sm:table-cell">Skill scope</th>
+            <th v-if="denseActive">{{ t('guidance.patterns_view.col.score') }}</th>
+            <th>{{ t('guidance.patterns_view.col.title') }}</th>
+            <th>{{ t('guidance.patterns_view.col.category') }}</th>
+            <th>{{ t('guidance.patterns_view.col.tags') }}</th>
+            <th class="hidden sm:table-cell">{{ t('guidance.patterns_view.col.skill_state') }}</th>
+            <th class="hidden sm:table-cell">{{ t('guidance.patterns_view.col.skill_scope') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -545,7 +413,7 @@ const skillBadge = {
               </div>
               <div v-if="data.skill_states[d.slug]" class="mt-1 sm:hidden">
                 <Badge :color="skillBadge[data.skill_states[d.slug]]?.color || 'gray'"
-                       :label="skillBadge[data.skill_states[d.slug]]?.label || data.skill_states[d.slug]" />
+                       :label="skillStateLabel(data.skill_states[d.slug])" />
               </div>
             </td>
             <td><Badge color="purple" :label="d.category" /></td>
@@ -557,12 +425,12 @@ const skillBadge = {
             <td class="hidden sm:table-cell whitespace-nowrap">
               <template v-if="data.skill_states[d.slug]">
                 <Badge :color="skillBadge[data.skill_states[d.slug]]?.color || 'gray'"
-                       :label="skillBadge[data.skill_states[d.slug]]?.label || data.skill_states[d.slug]" />
+                       :label="skillStateLabel(data.skill_states[d.slug])" />
               </template>
             </td>
             <td class="hidden sm:table-cell whitespace-nowrap">
               <Badge v-if="skillBadge[data.skill_states[d.slug]]?.scope"
-                     color="gray" :label="skillBadge[data.skill_states[d.slug]].scope" />
+                     color="gray" :label="t(`guidance.patterns_view.skill_scope.${skillBadge[data.skill_states[d.slug]].scope}`)" />
               <span v-else class="text-slate-400 text-[12px]">—</span>
             </td>
           </tr>
@@ -624,13 +492,6 @@ const skillBadge = {
 
 .filter-clear:hover { color: var(--color-blue-800); text-decoration: underline; }
 
-.filter-chip-count {
-    font-size: 0.625rem;
-    color: inherit;
-    opacity: 0.7;
-    margin-left: 0.125rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
 
 .drop-zone {
     margin-bottom: 1rem;
@@ -817,120 +678,4 @@ const skillBadge = {
 
 .coverage-reembed:disabled { color: var(--color-slate-400); cursor: default; text-decoration: none; }
 
-/* Tag filter panel */
-.tag-panel {
-    border: 1px solid var(--color-slate-200);
-    border-radius: 0.75rem;
-    padding: 0.625rem 0.875rem 0.75rem;
-    background: var(--color-white);
-    transition: border-color 150ms, background-color 150ms;
-}
-.tag-panel.is-manage {
-    border-color: var(--color-amber-500);
-    box-shadow: 0 0 0 1px var(--color-amber-200) inset;
-}
-.tag-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.25rem;
-}
-.tag-panel-title {
-    font-size: 0.6875rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-slate-500);
-}
-.tag-panel.is-manage .tag-panel-title { color: var(--color-amber-800); }
-.tag-panel-action {
-    font-size: 0.75rem;
-    color: var(--color-blue-800);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.375rem;
-}
-.tag-panel-action:hover { text-decoration: underline; }
-.tag-panel-action.is-done { color: var(--color-emerald-700); font-weight: 500; }
-
-.tag-panel-row {
-    padding: 0.25rem 0;
-    margin: 0;
-}
-
-.tag-group-header {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--color-blue-800);
-    margin: 0.5rem 0 0.125rem;
-}
-.tag-panel.is-manage .tag-group-header { color: var(--color-amber-800); }
-
-.filter-chip.is-editable {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    background: var(--color-white);
-    border: 1px solid var(--color-amber-200);
-    padding: 0.25rem 0.375rem 0.25rem 0.625rem;
-    cursor: default;
-}
-.filter-chip.is-editable:hover { background: var(--color-amber-100); color: var(--color-slate-600); }
-
-.chip-delete {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 9999px;
-    border: 0;
-    background: transparent;
-    color: var(--color-red-700);
-    font-size: 0.875rem;
-    line-height: 1;
-    cursor: pointer;
-    padding: 0;
-}
-.chip-delete:hover { background: var(--color-red-200); }
-
-.filter-chip.is-renaming {
-    padding: 0.125rem 0.375rem;
-    background: var(--color-white);
-    border: 1px solid var(--color-blue-500);
-    cursor: text;
-}
-.rename-input {
-    width: 10rem;
-    border: 0;
-    outline: none;
-    font: inherit;
-    font-size: 0.8125rem;
-    color: var(--color-slate-900);
-    background: transparent;
-    padding: 0;
-}
-
-.filter-chip.is-unused {
-    background: var(--color-red-200);
-    color: var(--color-red-700);
-    border: 0;
-    font-weight: 500;
-}
-.filter-chip.is-unused:hover { background: var(--color-red-300); color: var(--color-red-900); }
-
-.unused-block { margin-top: 0.75rem; }
-.unused-summary {
-    font-size: 0.75rem;
-    color: var(--color-slate-500);
-    cursor: pointer;
-    list-style: none;
-    padding: 0.25rem 0;
-    border-radius: 0.25rem;
-}
-.unused-summary:hover { color: var(--color-slate-900); }
-.unused-summary::marker, .unused-summary::-webkit-details-marker { display: none; }
 </style>

@@ -1,5 +1,8 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ALL } from '../composables/usePromptCategory'
+
+const { t } = useI18n()
 
 defineProps({
   chips: { type: Array, required: true },
@@ -10,7 +13,7 @@ const emit = defineEmits(['update:modelValue'])
 </script>
 
 <template>
-  <div class="filter-bar prompt-category-bar" role="group" aria-label="Filter by category">
+  <div class="filter-bar prompt-category-bar" role="group" :aria-label="t('guidance.prompt_category_bar.filter_aria')">
     <button
       type="button"
       class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
@@ -18,7 +21,7 @@ const emit = defineEmits(['update:modelValue'])
       :aria-pressed="modelValue === ALL"
       data-category="all"
       @click="emit('update:modelValue', ALL)"
-    >All ({{ total }})</button>
+    >{{ t('guidance.prompt_category_bar.all', { n: total }) }}</button>
     <button
       v-for="c in chips"
       :key="c.area"

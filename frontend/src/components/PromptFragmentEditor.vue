@@ -3,7 +3,8 @@
 // (or at the top of the table when creating). Mirrors PromptSkeletonEditor:
 // purely presentational — it owns the draft, validates, and emits the payload;
 // the parent panel owns the POST/PATCH.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 
 const props = defineProps({
@@ -14,10 +15,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['save', 'cancel'])
 
-const PROVIDER_OPTIONS = [
-  { id: 'external-agent', label: 'External Agent' },
+const { t } = useI18n()
+
+const PROVIDER_OPTIONS = computed(() => [
+  { id: 'external-agent', label: t('guidance.prompt_fragment_editor.provider_external_agent') },
   { id: 'langchain', label: 'LangChain' },
-]
+])
 
 const isNew = !props.template
 const draft = ref({
@@ -28,6 +31,7 @@ const draft = ref({
   applies_to: [...(props.template?.applies_to || [])],
   default_for_providers: [...(props.template?.default_for_providers || [])],
 })
+// A message key, not text, so a locale switch re-renders a shown error.
 const validationError = ref('')
 
 function toggleAppliesTo(providerId) {
@@ -45,11 +49,11 @@ function toggleAppliesTo(providerId) {
 function onSave() {
   validationError.value = ''
   if (!draft.value.label.trim()) {
-    validationError.value = 'Label is required.'
+    validationError.value = 'guidance.prompt_fragment_editor.label_required'
     return
   }
   if (!draft.value.body.trim()) {
-    validationError.value = 'Body is required.'
+    validationError.value = 'guidance.prompt_fragment_editor.body_required'
     return
   }
   const payload = {
@@ -67,25 +71,25 @@ function onSave() {
 <template>
   <div class="fragment-editor">
     <div class="editor-head">
-      <span class="editor-title">{{ isNew ? 'New fragment' : 'Edit fragment' }}</span>
+      <span class="editor-title">{{ isNew ? t('guidance.prompt_fragment_editor.new_fragment') : t('guidance.prompt_fragment_editor.edit_fragment') }}</span>
       <code v-if="!isNew" class="text-xs text-slate-500">{{ template.slug }}</code>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <label v-if="isNew" class="block">
-        <span class="form-label">Slug (optional)</span>
-        <input v-model="draft.slug" class="topics-input w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" placeholder="auto-generated from label">
+        <span class="form-label">{{ t('guidance.prompt_fragment_editor.slug_optional') }}</span>
+        <input v-model="draft.slug" class="topics-input w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" :placeholder="t('guidance.prompt_fragment_editor.slug_placeholder')">
       </label>
       <label class="block">
-        <span class="form-label">Label *</span>
+        <span class="form-label">{{ t('guidance.prompt_fragment_editor.label') }}</span>
         <input v-model="draft.label" class="topics-input w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" required>
       </label>
       <label class="block md:col-span-2">
-        <span class="form-label">Description</span>
-        <input v-model="draft.description" class="topics-input w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" placeholder="One-line summary shown on the chip tooltip">
+        <span class="form-label">{{ t('guidance.prompt_fragment_editor.description') }}</span>
+        <input v-model="draft.description" class="topics-input w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" :placeholder="t('guidance.prompt_fragment_editor.description_placeholder')">
       </label>
       <div class="block md:col-span-2">
-        <span class="form-label">Applies to providers</span>
+        <span class="form-label">{{ t('guidance.prompt_fragment_editor.applies_to') }}</span>
         <div class="flex flex-wrap gap-2 mt-1">
           <button
             v-for="opt in PROVIDER_OPTIONS"
@@ -100,19 +104,19 @@ function onSave() {
         </div>
       </div>
       <label class="block md:col-span-2">
-        <span class="form-label">Body *</span>
+        <span class="form-label">{{ t('guidance.prompt_fragment_editor.body') }}</span>
         <textarea v-model="draft.body" rows="10" class="topics-input w-full font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
       </label>
     </div>
 
     <div v-if="validationError || saveError" class="alert alert-info mt-2">
-      {{ validationError || saveError }}
+      {{ validationError ? t(validationError) : saveError }}
     </div>
 
     <div class="mt-4 flex gap-2 justify-end">
-      <Button variant="secondary" :disabled="busy === 'save'" @click="emit('cancel')">Cancel</Button>
+      <Button variant="secondary" :disabled="busy === 'save'" @click="emit('cancel')">{{ t('common.actions.cancel') }}</Button>
       <Button variant="primary" :disabled="busy === 'save'" @click="onSave">
-        {{ busy === 'save' ? 'Saving…' : 'Save' }}
+        {{ busy === 'save' ? t('common.status.saving') : t('common.actions.save') }}
       </Button>
     </div>
   </div>

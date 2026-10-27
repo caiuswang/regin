@@ -10,6 +10,7 @@
  * recompute the graph decision here.
  */
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { lineDiff, diffStats } from '../../utils/lineDiff'
 import { annotateRowSegments, wordSegments, wordStats } from '../../utils/wordDiff'
 import Button from '../ui/Button.vue'
@@ -17,9 +18,11 @@ import Button from '../ui/Button.vue'
 const props = defineProps({
   before: { type: String, default: '' },
   after: { type: String, default: '' },
-  beforeLabel: { type: String, default: 'Before' },
-  afterLabel: { type: String, default: 'After' },
+  beforeLabel: { type: String, default: '' },
+  afterLabel: { type: String, default: '' },
 })
+
+const { t } = useI18n()
 
 const view = ref('unified')
 const expanded = ref(false)
@@ -38,8 +41,8 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
 <template>
   <div class="wikidiff" data-testid="wiki-content-diff">
     <header class="wikidiff__head">
-      <span class="wikidiff__title">{{ beforeLabel }} → {{ afterLabel }}</span>
-      <span v-if="isNew" class="wikidiff__badge wikidiff__badge--new">New wiki</span>
+      <span class="wikidiff__title">{{ beforeLabel || t('guidance.wiki_content_diff.before') }} → {{ afterLabel || t('guidance.wiki_content_diff.after') }}</span>
+      <span v-if="isNew" class="wikidiff__badge wikidiff__badge--new">{{ t('guidance.wiki_content_diff.new_wiki') }}</span>
       <template v-else>
         <span v-if="stats.added" class="wikidiff__badge wikidiff__badge--add">+{{ stats.added }}</span>
         <span v-if="stats.removed" class="wikidiff__badge wikidiff__badge--remove">−{{ stats.removed }}</span>
@@ -48,11 +51,11 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
         v-if="hasDiff"
         class="wikidiff__toggle"
         role="radiogroup"
-        aria-label="Diff view"
+        :aria-label="t('guidance.wiki_content_diff.view_aria')"
         data-testid="wiki-diff-view-toggle"
       >
         <Button
-          v-for="opt in [{ key: 'unified', label: 'Unified' }, { key: 'inline', label: 'Inline' }]"
+          v-for="opt in ['unified', 'inline'].map((key) => ({ key }))"
           :key="opt.key"
           variant="ghost"
           size="sm"
@@ -61,15 +64,15 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
           :class="['wikidiff__toggle-btn', { 'wikidiff__toggle-btn--active': view === opt.key }]"
           :data-testid="`wiki-diff-view-${opt.key}`"
           @click="view = opt.key"
-        >{{ opt.label }}</Button>
+        >{{ t(`guidance.wiki_content_diff.view.${opt.key}`) }}</Button>
       </div>
     </header>
 
     <p v-if="isEmpty" class="wikidiff__empty" data-testid="wiki-diff-empty">
-      No wiki content on either side.
+      {{ t('guidance.wiki_content_diff.empty') }}
     </p>
     <p v-else-if="isIdentical" class="wikidiff__empty" data-testid="wiki-diff-identical">
-      No content changes — the wiki body is unchanged.
+      {{ t('guidance.wiki_content_diff.identical') }}
     </p>
 
     <div
@@ -77,7 +80,7 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
       class="wikidiff__body"
       :class="{ 'wikidiff__body--expanded': expanded }"
       role="table"
-      aria-label="Wiki content diff"
+      :aria-label="t('guidance.wiki_content_diff.table_aria')"
     >
       <div
         v-for="(row, i) in rows"
@@ -101,9 +104,9 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
 
     <div v-else class="wikidiff__inline-wrap" data-testid="wiki-diff-inline">
       <div class="wikidiff__stats" data-testid="wiki-diff-stats">
-        <span class="wikidiff__stat">Common: <strong>{{ inlineStats.common }}</strong></span>
-        <span class="wikidiff__stat wikidiff__stat--add">New: <strong>{{ inlineStats.added }}</strong></span>
-        <span class="wikidiff__stat wikidiff__stat--remove">Removed: <strong>{{ inlineStats.removed }}</strong></span>
+        <span class="wikidiff__stat">{{ t('guidance.wiki_content_diff.stat.common') }} <strong>{{ inlineStats.common }}</strong></span>
+        <span class="wikidiff__stat wikidiff__stat--add">{{ t('guidance.wiki_content_diff.stat.new') }} <strong>{{ inlineStats.added }}</strong></span>
+        <span class="wikidiff__stat wikidiff__stat--remove">{{ t('guidance.wiki_content_diff.stat.removed') }} <strong>{{ inlineStats.removed }}</strong></span>
       </div>
       <p class="wikidiff__inline" :class="{ 'wikidiff__body--expanded': expanded }">
         <span
@@ -122,7 +125,7 @@ const hasDiff = computed(() => !isEmpty.value && !isIdentical.value)
       :aria-expanded="expanded"
       data-testid="wiki-diff-expand"
       @click="expanded = !expanded"
-    >{{ expanded ? 'Collapse diff' : 'Show full diff' }}</Button>
+    >{{ expanded ? t('guidance.wiki_content_diff.collapse') : t('guidance.wiki_content_diff.expand') }}</Button>
   </div>
 </template>
 

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
@@ -20,6 +21,7 @@ const emit = defineEmits(['refresh-all', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const { startBusy, stopBusy, isBusy } = useBusyAction()
 
@@ -35,6 +37,15 @@ const prevTopic = computed(() => {
 const nextTopic = computed(() => {
   const i = selectedIndex.value
   return i >= 0 && i < allTopics.value.length - 1 ? allTopics.value[i + 1] : null
+})
+
+const countsLine = computed(() => {
+  const refs = selectedTopic.value?.ref_count || 0
+  const edges = selectedTopic.value?.edge_count || 0
+  return t('guidance.approved_topic_detail.counts', {
+    refs: t('guidance.approved_topic_detail.refs', { n: refs }, refs),
+    edges: t('guidance.approved_topic_detail.edges', { n: edges }, edges),
+  })
 })
 
 function withQuery(next) {
@@ -56,7 +67,7 @@ async function downgradeToDraft() {
   try {
     const result = await api.post(`/repos/${props.repo}/topics/${selectedId.value}/downgrade`, {})
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Revert to draft failed')
+      emit('error', result.msg || result.error || t('guidance.approved_topic_detail.downgrade_failed'))
       return
     }
     await router.replace({
@@ -84,9 +95,8 @@ async function deleteTopic() {
   if (!selectedId.value) return
   const label = selectedTopic.value?.label || selectedId.value
   const ok = await confirm(
-    'Delete topic',
-    `Permanently delete "${label}" and its wiki? Inbound edges from other topics are pruned. ` +
-      'This cannot be undone — use "Downgrade to Draft" to keep it as a reviewable proposal.',
+    t('guidance.approved_topic_detail.delete_title'),
+    t('guidance.approved_topic_detail.delete_body', { label }),
     true,
   )
   if (!ok) return
@@ -94,7 +104,7 @@ async function deleteTopic() {
   try {
     const result = await api.post(`/repos/${props.repo}/topics/${selectedId.value}/delete`, {})
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Delete failed')
+      emit('error', result.msg || result.error || t('guidance.approved_topic_detail.delete_failed'))
       return
     }
     await router.replace({ query: withQuery({ tab: 'wiki', topic: undefined }) })
@@ -110,14 +120,14 @@ async function deleteTopic() {
 
 <template>
   <div v-if="!selectedTopic" class="topics-runs-empty">
-    <p class="text-sm text-slate-600">
-      Topic <code class="text-xs">{{ route.query.topic }}</code> not found.
-    </p>
+    <i18n-t keypath="guidance.approved_topic_detail.not_found" tag="p" class="text-sm text-slate-600" scope="global">
+      <template #id><code class="text-xs">{{ route.query.topic }}</code></template>
+    </i18n-t>
     <Button
       variant="secondary"
       class="mt-3"
       @click="backToList"
-    >← Back to topics</Button>
+    >{{ t('guidance.approved_topic_detail.back') }}</Button>
   </div>
   <div v-else class="topics-run-detail">
     <Card>
@@ -127,17 +137,17 @@ async function deleteTopic() {
             variant="link"
             class="topics-back-link min-h-9"
             @click="backToList"
-          >← Back to topics</Button>
+          >{{ t('guidance.approved_topic_detail.back') }}</Button>
           <h2 class="topics-run-title">{{ selectedTopic.label }}</h2>
           <div class="topics-run-header-id">
             <code class="text-xs text-slate-500">{{ selectedTopic.id }}</code>
             <Badge :color="selectedTopic.broken_ref_count ? 'red' : 'green'" :label="selectedTopic.status || 'active'" />
-            <span class="text-xs text-slate-500">{{ selectedTopic.ref_count || 0 }} ref{{ (selectedTopic.ref_count || 0) === 1 ? '' : 's' }} · {{ selectedTopic.edge_count || 0 }} edge{{ (selectedTopic.edge_count || 0) === 1 ? '' : 's' }}<span v-if="selectedTopic.broken_ref_count"> · {{ selectedTopic.broken_ref_count }} broken</span></span>
+            <span class="text-xs text-slate-500">{{ countsLine }}<span v-if="selectedTopic.broken_ref_count"> · {{ t('guidance.approved_topic_detail.broken_n', { n: selectedTopic.broken_ref_count }) }}</span></span>
             <span
               v-if="selectedTopic.recall"
               class="text-xs text-slate-500"
-              title="Distinct sessions that read this wiki · index_fetch exposures"
-            >· read {{ selectedTopic.recall.read }} · exposure {{ selectedTopic.recall.exposure }}</span>
+              :title="t('guidance.approved_topic_detail.recall_title')"
+            >· {{ t('guidance.approved_topic_detail.recall', { read: selectedTopic.recall.read, exposure: selectedTopic.recall.exposure }) }}</span>
           </div>
         </div>
         <div class="topics-run-header-actions btn-row">
@@ -145,28 +155,28 @@ async function deleteTopic() {
             variant="secondary"
             size="sm"
             :disabled="!prevTopic"
-            :title="prevTopic ? `Previous: ${prevTopic.label}` : 'No earlier topic'"
+            :title="prevTopic ? t('guidance.approved_topic_detail.prev_title', { label: prevTopic.label }) : t('guidance.approved_topic_detail.no_prev')"
             @click="chooseTopic(prevTopic?.id)"
-          >← Prev</Button>
+          >{{ t('guidance.approved_topic_detail.prev') }}</Button>
           <Button
             variant="secondary"
             size="sm"
             :disabled="!nextTopic"
-            :title="nextTopic ? `Next: ${nextTopic.label}` : 'No later topic'"
+            :title="nextTopic ? t('guidance.approved_topic_detail.next_title', { label: nextTopic.label }) : t('guidance.approved_topic_detail.no_next')"
             @click="chooseTopic(nextTopic?.id)"
-          >Next →</Button>
+          >{{ t('guidance.approved_topic_detail.next') }}</Button>
           <span class="topics-run-header-divider" aria-hidden="true"></span>
           <Button
             variant="secondary"
             :disabled="isBusy()"
             @click="downgradeToDraft"
-          >{{ isBusy('downgrade-topic') ? 'Downgrading…' : 'Downgrade to Draft' }}</Button>
+          >{{ isBusy('downgrade-topic') ? t('guidance.approved_topic_detail.downgrading') : t('guidance.approved_topic_detail.downgrade') }}</Button>
           <Button
             variant="danger"
             :disabled="isBusy()"
-            title="Permanently delete this topic and its wiki"
+            :title="t('guidance.approved_topic_detail.delete_tooltip')"
             @click="deleteTopic"
-          >{{ isBusy('delete-topic') ? 'Deleting…' : 'Delete' }}</Button>
+          >{{ isBusy('delete-topic') ? t('guidance.approved_topic_detail.deleting') : t('common.actions.delete') }}</Button>
         </div>
       </div>
     </Card>
@@ -174,19 +184,19 @@ async function deleteTopic() {
     <Card>
       <div class="space-y-5">
         <div>
-          <p class="topics-detail-eyebrow">Intent</p>
+          <p class="topics-detail-eyebrow">{{ t('guidance.approved_topic_detail.intent') }}</p>
           <p class="text-sm text-slate-700 mt-1 break-words">{{ selectedTopic.intent }}</p>
         </div>
 
         <div v-if="selectedTopic.aliases?.length">
-          <p class="topics-detail-eyebrow">Aliases</p>
+          <p class="topics-detail-eyebrow">{{ t('guidance.approved_topic_detail.aliases') }}</p>
           <div class="flex flex-wrap gap-2 mt-2">
             <Badge v-for="alias in selectedTopic.aliases" :key="alias" color="gray" :label="alias" />
           </div>
         </div>
 
         <div v-if="selectedTopic.related?.length" class="topics-insight-strip">
-          <div class="topics-strip-label">Related topics</div>
+          <div class="topics-strip-label">{{ t('guidance.approved_topic_detail.related') }}</div>
           <div class="flex flex-wrap gap-2">
             <Button
               v-for="edge in selectedTopic.related"
@@ -203,7 +213,7 @@ async function deleteTopic() {
         <TopicReferencesTable :refs="selectedTopic.refs || []" />
 
         <div v-if="selectedTopic.wiki_content" class="topics-markdown">
-          <h3 class="topics-subsection-title">Wiki Preview</h3>
+          <h3 class="topics-subsection-title">{{ t('guidance.approved_topic_detail.wiki_preview') }}</h3>
           <MarkdownContent :markdown="selectedTopic.wiki_content" />
         </div>
       </div>

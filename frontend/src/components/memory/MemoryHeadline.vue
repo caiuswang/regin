@@ -6,6 +6,7 @@
 // taxonomy endpoint carry no body. Hovering the glyph prefetches so the
 // popover opens instantly.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import CopyId from '../ui/CopyId.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
   memory: { type: Object, required: true },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 // A readable handle for a memory: its title, else a body-derived snippet
 // (the taxonomy payload sends `snippet`; full memory objects carry `body`),
@@ -38,8 +40,8 @@ const kindCls = (k) => KIND_CLS[k] || KIND_CLS.fact
 
 // Veracity → a small glyph + token color (true=check, false=×, else muted dot).
 const VERACITY = {
-  true: { icon: 'check', cls: 'text-success', label: 'verified true' },
-  false: { icon: 'x', cls: 'text-danger', label: 'verified false' },
+  true: { icon: 'check', cls: 'text-success', labelKey: 'guidance.memory_headline.verified_true' },
+  false: { icon: 'x', cls: 'text-danger', labelKey: 'guidance.memory_headline.verified_false' },
 }
 const veracity = (v) => VERACITY[v] || null
 
@@ -58,7 +60,7 @@ async function loadBody() {
     body.value = data?.memory || null
     loaded = true
   } catch (e) {
-    error.value = e?.message || 'Failed to load this memory.'
+    error.value = e?.message || t('guidance.memory_headline.load_failed')
   } finally {
     loading.value = false
   }
@@ -89,11 +91,11 @@ async function loadBody() {
       :name="veracity(memory.veracity).icon"
       :size="13"
       :class="['shrink-0', veracity(memory.veracity).cls]"
-      :aria-label="veracity(memory.veracity).label"
+      :aria-label="t(veracity(memory.veracity).labelKey)"
     />
 
     <!-- importance: a small meter + number, so the bare score has a visual scale -->
-    <span class="shrink-0 flex items-center gap-1.5" :title="`importance ${(memory.importance || 0).toFixed(1)} / 10`">
+    <span class="shrink-0 flex items-center gap-1.5" :title="t('guidance.memory_headline.importance_title', { value: (memory.importance || 0).toFixed(1) })">
       <span class="hidden sm:block h-1 w-10 rounded-full bg-surface-3 overflow-hidden" aria-hidden="true">
         <span class="block h-full rounded-full bg-primary" :style="{ width: Math.max(0, Math.min(100, (memory.importance || 0) * 10)) + '%' }" />
       </span>
@@ -106,7 +108,7 @@ async function loadBody() {
         <Button
           variant="ghost"
           class="shrink-0 grid place-items-center h-6 w-6 p-0 rounded text-fg-faint hover:text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 motion-reduce:transition-none"
-          :aria-label="`Preview memory: ${headline(memory)}`"
+          :aria-label="t('guidance.memory_headline.preview_aria', { title: headline(memory) })"
           @mouseenter="loadBody"
           @focus="loadBody"
           @click="open = true"
@@ -116,7 +118,7 @@ async function loadBody() {
       </template>
 
       <div class="w-72 max-w-[20rem]">
-        <p v-if="loading" class="text-sm text-fg-faint">Loading…</p>
+        <p v-if="loading" class="text-sm text-fg-faint">{{ t('common.status.loading') }}</p>
         <p v-else-if="error" class="text-sm text-danger">{{ error }}</p>
         <template v-else-if="body">
           <div class="flex items-center gap-2 mb-1.5">
@@ -124,12 +126,12 @@ async function loadBody() {
             <span v-if="body.scope" class="text-[10px] font-mono text-fg-subtle truncate">{{ body.scope }}</span>
           </div>
           <div class="flex items-center gap-1 mb-1.5">
-            <span class="text-[9px] font-semibold uppercase tracking-wider text-fg-faint">id</span>
-            <CopyId :value="memory.id" label="memory ID" class="-ml-0.5 min-w-0" />
+            <span class="text-[9px] font-semibold uppercase tracking-wider text-fg-faint">{{ t('guidance.memory_headline.id') }}</span>
+            <CopyId :value="memory.id" :label="t('guidance.memory_headline.memory_id')" class="-ml-0.5 min-w-0" />
           </div>
           <h5 v-if="body.title" class="text-sm font-semibold text-fg mb-1">{{ body.title }}</h5>
           <MarkdownContent v-if="body.body" :markdown="body.body" class="text-xs max-h-72 overflow-y-auto" />
-          <p v-else class="text-xs text-fg-faint">No body text.</p>
+          <p v-else class="text-xs text-fg-faint">{{ t('guidance.memory_headline.no_body') }}</p>
         </template>
       </div>
     </Popover>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { useProposalApplyAll } from '../../composables/useProposalApplyAll'
@@ -31,6 +32,7 @@ const emit = defineEmits(['refresh', 'refresh-all', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const editingProposalTopicId = ref(null)
 const proposalDraft = ref({})
@@ -143,7 +145,7 @@ async function regenerateProposal(topicIds) {
   const proposalId = selectedProposalId.value
   if (!proposalId) return
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Switch to the latest revision before regenerating.')
+    emit('error', t('guidance.proposal_run_detail.err_switch_latest'))
     return
   }
   // An explicit topic-id array narrows the redraft to those wikis; anything
@@ -153,7 +155,7 @@ async function regenerateProposal(topicIds) {
   try {
     const result = await api.post(`/repos/${props.repo}/topics/proposals/${proposalId}/regenerate`, body)
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Proposal regeneration failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_run_detail.err_regen_failed'))
       return
     }
     await router.replace({
@@ -169,13 +171,13 @@ async function regenerateProposal(topicIds) {
 
 async function deleteRun() {
   if (!selectedRun.value) return
-  const ok = await confirm('Delete proposal run', `Delete proposal run ${selectedRun.value.id}?`, true)
+  const ok = await confirm(t('guidance.proposal_run_detail.confirm_delete_title'), t('guidance.proposal_run_detail.confirm_delete_body', { id: selectedRun.value.id }), true)
   if (!ok) return
   startBusy('delete-proposal')
   try {
     const result = await api.post(`/repos/${props.repo}/topics/proposals/${selectedRun.value.id}/delete`, {})
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Delete proposal failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_run_detail.err_delete_failed'))
       return
     }
     await router.replace({ query: withQuery({ tab: 'proposals', proposal: undefined, draft: undefined }) })
@@ -190,8 +192,8 @@ async function deleteRun() {
 async function stopProposal() {
   if (!selectedRun.value) return
   const ok = await confirm(
-    'Stop proposal run',
-    `Stop the running proposal ${selectedRun.value.id}? The agent will be terminated and the run marked cancelled.`,
+    t('guidance.proposal_run_detail.confirm_stop_title'),
+    t('guidance.proposal_run_detail.confirm_stop_body', { id: selectedRun.value.id }),
     true,
   )
   if (!ok) return
@@ -199,7 +201,7 @@ async function stopProposal() {
   try {
     const result = await api.post(`/repos/${props.repo}/topics/proposals/${selectedRun.value.id}/stop`, {})
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Stop proposal failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_run_detail.err_stop_failed'))
       return
     }
     emit('refresh')
@@ -214,7 +216,7 @@ async function updateReviewState(reviewState) {
   const proposalId = selectedProposalId.value
   if (!proposalId) return
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Only the latest revision can change review state.')
+    emit('error', t('guidance.proposal_run_detail.err_latest_only_review'))
     return
   }
   startBusy(`proposal-review-state-${reviewState}`)
@@ -223,7 +225,7 @@ async function updateReviewState(reviewState) {
       review_state: reviewState,
     })
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Review state update failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_run_detail.err_review_state_failed'))
       return
     }
     emit('refresh')
@@ -244,7 +246,7 @@ async function restoreRevision() {
       revision_id: revisionId,
     })
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Restore failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_run_detail.err_restore_failed'))
       return
     }
     // Navigate to the new latest revision (clearing the explicit revision
@@ -262,7 +264,7 @@ async function restoreRevision() {
 
 function editProposedTopic(topic) {
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Historical revisions are read-only.')
+    emit('error', t('guidance.proposal_run_detail.err_historical_readonly'))
     return
   }
   editingProposalTopicId.value = topic.id
@@ -287,7 +289,7 @@ async function saveProposedTopic(topic) {
   const proposalId = selectedProposalId.value
   if (!proposalId) return
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Historical revisions are read-only.')
+    emit('error', t('guidance.proposal_run_detail.err_historical_readonly'))
     return
   }
   startBusy('save-proposed-topic')
@@ -301,7 +303,7 @@ async function saveProposedTopic(topic) {
       exclude_globs: splitList(proposalDraft.value.exclude_globs, '\n'),
     })
     if (!result.ok) {
-      emit('error', result.msg || 'Proposal update failed')
+      emit('error', result.msg || t('guidance.proposal_run_detail.err_update_failed'))
       return
     }
     editingProposalTopicId.value = null
@@ -315,7 +317,7 @@ async function ignoreProposedTopic(topic) {
   const proposalId = selectedProposalId.value
   if (!proposalId) return
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Historical revisions are read-only.')
+    emit('error', t('guidance.proposal_run_detail.err_historical_readonly'))
     return
   }
   startBusy('ignore-proposed-topic')
@@ -324,7 +326,7 @@ async function ignoreProposedTopic(topic) {
       proposed_topic_id: topic.id,
     })
     if (!result.ok) {
-      emit('error', result.msg || 'Proposal ignore failed')
+      emit('error', result.msg || t('guidance.proposal_run_detail.err_ignore_failed'))
       return
     }
     emit('refresh')
@@ -335,11 +337,11 @@ async function ignoreProposedTopic(topic) {
 
 function openApplyPanel(topic) {
   if (!selectedRevisionIsLatest.value) {
-    emit('error', 'Historical revisions are read-only.')
+    emit('error', t('guidance.proposal_run_detail.err_historical_readonly'))
     return
   }
   if (!proposalReadyToApply.value) {
-    emit('error', 'Mark the proposal ready before applying any draft topics.')
+    emit('error', t('guidance.proposal_run_detail.err_mark_ready_first'))
     return
   }
   applyingTopicId.value = topic.id
@@ -378,10 +380,10 @@ watch(selectedProposalId, () => {
 
 <template>
   <div v-if="!selectedRun" class="topics-runs-empty">
-    <p class="text-sm text-slate-600">
-      Run <code class="text-xs">{{ route.query.proposal }}</code> not found.
-    </p>
-    <Button variant="secondary" class="mt-3" @click="backToList">← Back to runs</Button>
+    <i18n-t keypath="guidance.proposal_run_detail.run_not_found" tag="p" class="text-sm text-slate-600" scope="global">
+      <template #id><code class="text-xs">{{ route.query.proposal }}</code></template>
+    </i18n-t>
+    <Button variant="secondary" class="mt-3" @click="backToList">{{ t('guidance.proposal_run_detail.back_to_runs') }}</Button>
   </div>
   <div v-else class="topics-run-detail">
     <Card>
@@ -422,39 +424,39 @@ watch(selectedProposalId, () => {
           <div class="topics-detail-header">
             <div class="topics-detail-copy">
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <p class="topics-detail-eyebrow">Draft Topic</p>
+                <p class="topics-detail-eyebrow">{{ t('guidance.proposal_run_detail.draft_topic') }}</p>
                 <Button
                   variant="secondary"
                   size="sm"
                   class="xl:hidden"
                   @click="commentsDrawerOpen = true"
-                >Comments ({{ totalCommentsCount }})</Button>
+                >{{ t('guidance.proposal_run_detail.comments_n', { count: totalCommentsCount }) }}</Button>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="topics-detail-title">{{ selectedDraftTopic.label }}</h2>
-                <Badge color="purple" :label="`${selectedDraftFeedbackThreadCount} thread${selectedDraftFeedbackThreadCount === 1 ? '' : 's'}`" />
+                <Badge color="purple" :label="t('guidance.proposal_run_detail.threads', { n: selectedDraftFeedbackThreadCount }, selectedDraftFeedbackThreadCount)" />
               </div>
               <p class="text-sm text-gray-600">{{ selectedDraftTopic.intent }}</p>
               <p
                 v-if="!proposalReadyToApply && isPendingTopic(selectedDraftTopic)"
                 class="text-xs text-amber-700 mt-2"
               >
-                Review is still in progress. Mark the proposal ready before applying draft topics.
+                {{ t('guidance.proposal_run_detail.review_in_progress') }}
               </p>
               <div v-if="selectedRevisionIsHistorical" class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span>You are viewing a historical revision. Editing, review-state changes, apply, and new comments are disabled here.</span>
+                <span>{{ t('guidance.proposal_run_detail.historical_note') }}</span>
                 <Button
                   variant="secondary"
                   size="sm"
                   @click="chooseRevision(undefined)"
-                >Back to latest revision</Button>
+                >{{ t('guidance.proposal_run_detail.back_to_latest') }}</Button>
                 <Button
                   variant="primary"
                   size="sm"
                   :disabled="isBusy('restore-revision')"
-                  :title="`Append a new revision based on r${selectedRevision?.revision_number}`"
+                  :title="t('guidance.proposal_run_detail.restore_title', { n: selectedRevision?.revision_number })"
                   @click="restoreRevision"
-                >{{ isBusy('restore-revision') ? 'Restoring…' : `Restore this revision` }}</Button>
+                >{{ isBusy('restore-revision') ? t('guidance.proposal_run_detail.restoring') : t('guidance.proposal_run_detail.restore') }}</Button>
               </div>
             </div>
             <div class="topics-detail-actions">
@@ -467,7 +469,7 @@ watch(selectedProposalId, () => {
                   variant="secondary"
                   :disabled="isBusy() || !selectedRevisionIsLatest"
                   @click="editProposedTopic(selectedDraftTopic)"
-                >Edit</Button>
+                >{{ t('common.actions.edit') }}</Button>
                 <Button
                   v-if="isPendingTopic(selectedDraftTopic)
                         && applyingTopicId !== selectedDraftTopic.id"
@@ -475,13 +477,13 @@ watch(selectedProposalId, () => {
                   :disabled="isBusy() || !proposalReadyToApply || !selectedRevisionIsLatest"
                   data-testid="apply-proposed-topic"
                   @click="openApplyPanel(selectedDraftTopic)"
-                >Apply</Button>
+                >{{ t('common.actions.apply') }}</Button>
                 <Button
                   v-if="!selectedDraftTopic.review_status"
                   variant="danger"
                   :disabled="isBusy() || !selectedRevisionIsLatest"
                   @click="ignoreProposedTopic(selectedDraftTopic)"
-                >Ignore</Button>
+                >{{ t('guidance.proposal_run_detail.ignore') }}</Button>
               </div>
             </div>
           </div>
@@ -494,18 +496,18 @@ watch(selectedProposalId, () => {
 
           <div v-if="data?.revisions?.length" class="topics-candidate-card">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="topics-subsection-title">Revision History</h3>
+              <h3 class="topics-subsection-title">{{ t('guidance.proposal_run_detail.revision_history') }}</h3>
               <router-link
                 v-if="(data.revisions || []).length >= 2"
                 class="text-xs font-medium text-blue-700 hover:text-blue-900 hover:underline"
                 :to="{ name: 'repo-topics-compare', params: { name: repo }, query: { proposal: selectedProposalId } }"
                 data-testid="compare-revisions-link"
               >
-                Compare revisions →
+                {{ t('guidance.proposal_run_detail.compare_revisions') }}
               </router-link>
             </div>
             <p class="text-sm text-slate-600 mb-3">
-              Browse previous revisions to compare drafts. Historical revisions are read-only.
+              {{ t('guidance.proposal_run_detail.revisions_note') }}
             </p>
             <div class="flex flex-wrap gap-2">
               <Button
@@ -518,12 +520,12 @@ watch(selectedProposalId, () => {
               >
                 r{{ revision.revision_number }} · {{ revision.kind }}
                 <span v-if="revision.kind === 'restored' && revision.metadata?.restored_from_revision_number" class="ml-1 text-slate-500">
-                  from r{{ revision.metadata.restored_from_revision_number }}
+                  {{ t('guidance.proposal_run_detail.from_revision', { n: revision.metadata.restored_from_revision_number }) }}
                 </span>
                 <span v-if="revision.kind === 'downgraded' && revision.metadata?.downgraded_from_topic_id" class="ml-1 text-slate-500">
-                  from approved graph
+                  {{ t('guidance.proposal_run_detail.from_approved') }}
                 </span>
-                <span v-if="revision.is_latest" class="ml-1 text-slate-500">latest</span>
+                <span v-if="revision.is_latest" class="ml-1 text-slate-500">{{ t('guidance.proposal_run_detail.latest') }}</span>
               </Button>
             </div>
           </div>
@@ -540,56 +542,56 @@ watch(selectedProposalId, () => {
 
           <div v-if="editingProposalTopicId === selectedDraftTopic.id" class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label class="text-xs text-gray-500">
-              Label
-              <input v-model="proposalDraft.label" aria-label="Draft topic label" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+              {{ t('guidance.proposal_run_detail.field_label') }}
+              <input v-model="proposalDraft.label" :aria-label="t('guidance.proposal_run_detail.field_label_aria')" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
             </label>
             <label class="text-xs text-gray-500">
-              Aliases
-              <input v-model="proposalDraft.aliases" aria-label="Draft topic aliases" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+              {{ t('guidance.proposal_run_detail.field_aliases') }}
+              <input v-model="proposalDraft.aliases" :aria-label="t('guidance.proposal_run_detail.field_aliases_aria')" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
             </label>
             <label class="md:col-span-2 text-xs text-gray-500">
-              Bucket (taxonomy placement)
-              <Select v-model="proposalDraft.parent_id" block aria-label="Draft topic bucket" class="mt-1"
-                :options="[{ value: '', label: '— Unclassified (reviewer to place) —' }, ...((data && data.buckets) || []).map(b => ({ value: b.id, label: b.label }))]" />
+              {{ t('guidance.proposal_run_detail.field_bucket') }}
+              <Select v-model="proposalDraft.parent_id" block :aria-label="t('guidance.proposal_run_detail.field_bucket_aria')" class="mt-1"
+                :options="[{ value: '', label: t('guidance.proposal_run_detail.unclassified') }, ...((data && data.buckets) || []).map(b => ({ value: b.id, label: b.label }))]" />
             </label>
             <label class="md:col-span-2 text-xs text-gray-500">
-              Intent
-              <textarea v-model="proposalDraft.intent" rows="2" aria-label="Draft topic intent" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
+              {{ t('guidance.proposal_run_detail.field_intent') }}
+              <textarea v-model="proposalDraft.intent" rows="2" :aria-label="t('guidance.proposal_run_detail.field_intent_aria')" class="mt-1 w-full topics-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
             </label>
             <label class="text-xs text-gray-500">
-              Include globs
-              <textarea v-model="proposalDraft.include_globs" rows="3" aria-label="Include globs" class="mt-1 w-full topics-input font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
+              {{ t('guidance.proposal_run_detail.include_globs') }}
+              <textarea v-model="proposalDraft.include_globs" rows="3" :aria-label="t('guidance.proposal_run_detail.include_globs')" class="mt-1 w-full topics-input font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
             </label>
             <label class="text-xs text-gray-500">
-              Exclude globs
-              <textarea v-model="proposalDraft.exclude_globs" rows="3" aria-label="Exclude globs" class="mt-1 w-full topics-input font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
+              {{ t('guidance.proposal_run_detail.exclude_globs') }}
+              <textarea v-model="proposalDraft.exclude_globs" rows="3" :aria-label="t('guidance.proposal_run_detail.exclude_globs')" class="mt-1 w-full topics-input font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"></textarea>
             </label>
             <div class="md:col-span-2 btn-row">
-              <Button variant="primary" :disabled="isBusy() || !selectedRevisionIsLatest" @click="saveProposedTopic(selectedDraftTopic)">Save</Button>
-              <Button variant="secondary" :disabled="isBusy()" @click="editingProposalTopicId = null">Cancel</Button>
+              <Button variant="primary" :disabled="isBusy() || !selectedRevisionIsLatest" @click="saveProposedTopic(selectedDraftTopic)">{{ t('common.actions.save') }}</Button>
+              <Button variant="secondary" :disabled="isBusy()" @click="editingProposalTopicId = null">{{ t('common.actions.cancel') }}</Button>
             </div>
           </div>
 
           <div v-if="!wikiLoaded" class="topics-candidate-card">
-            <h3 class="topics-subsection-title">Merge Target</h3>
-            <p class="text-sm text-gray-600">Merge uses the topic selected in Approved mode. Open Approved once to choose a target topic.</p>
+            <h3 class="topics-subsection-title">{{ t('guidance.proposal_run_detail.merge_target') }}</h3>
+            <p class="text-sm text-gray-600">{{ t('guidance.proposal_run_detail.merge_target_note') }}</p>
           </div>
 
           <div class="space-y-2">
-            <h3 class="topics-subsection-title !mb-0">Intent</h3>
+            <h3 class="topics-subsection-title !mb-0">{{ t('guidance.proposal_run_detail.intent') }}</h3>
             <p class="text-sm text-slate-700">{{ selectedDraftTopic.intent }}</p>
           </div>
 
           <div class="space-y-2">
-            <h3 class="topics-subsection-title !mb-0">Aliases</h3>
+            <h3 class="topics-subsection-title !mb-0">{{ t('guidance.proposal_run_detail.aliases') }}</h3>
             <div v-if="selectedDraftAliases.length" class="flex flex-wrap gap-2">
               <code v-for="alias in selectedDraftAliases" :key="alias" class="text-xs">{{ alias }}</code>
             </div>
-            <p v-else class="text-sm text-slate-500">No aliases proposed for this topic.</p>
+            <p v-else class="text-sm text-slate-500">{{ t('guidance.proposal_run_detail.no_aliases') }}</p>
           </div>
 
           <div v-if="(selectedDraftTopic.edges || []).length" class="space-y-2">
-            <h3 class="topics-subsection-title !mb-0">Related topics</h3>
+            <h3 class="topics-subsection-title !mb-0">{{ t('guidance.proposal_run_detail.related_topics') }}</h3>
             <div class="flex flex-wrap gap-2">
               <Badge
                 v-for="edge in selectedDraftTopic.edges"
@@ -604,36 +606,36 @@ watch(selectedProposalId, () => {
           <TopicReferencesTable :refs="selectedDraftTopic.refs || []" />
 
           <div>
-            <h3 class="topics-subsection-title">Evidence Paths</h3>
+            <h3 class="topics-subsection-title">{{ t('guidance.proposal_run_detail.evidence_paths') }}</h3>
             <div class="flex flex-wrap gap-2">
               <code v-for="path in (selectedDraftTopic.evidence_paths || [])" :key="path" class="text-xs">{{ path }}</code>
             </div>
           </div>
 
           <div v-if="selectedProposalFailure?.error || selectedProposalFailure?.error_detail || selectedProposalFailure?.stdout_tail || selectedProposalFailure?.stderr_tail" class="topics-failure-box">
-            <h3 class="topics-subsection-title !mb-2">Failure Details</h3>
+            <h3 class="topics-subsection-title !mb-2">{{ t('guidance.proposal_run_detail.failure_details') }}</h3>
             <p v-if="selectedProposalFailure?.error" class="text-sm text-red-800 mb-2">{{ selectedProposalFailure.error }}</p>
             <pre v-if="selectedProposalFailure?.error_detail" class="topics-log">{{ selectedProposalFailure.error_detail }}</pre>
             <details v-if="selectedProposalFailure?.stdout_tail">
-              <summary class="text-xs font-medium text-red-900">stdout tail</summary>
+              <summary class="text-xs font-medium text-red-900">{{ t('guidance.proposal_run_detail.stdout_tail') }}</summary>
               <pre class="topics-log mt-2">{{ selectedProposalFailure.stdout_tail }}</pre>
             </details>
             <details v-if="selectedProposalFailure?.stderr_tail">
-              <summary class="text-xs font-medium text-red-900">stderr tail</summary>
+              <summary class="text-xs font-medium text-red-900">{{ t('guidance.proposal_run_detail.stderr_tail') }}</summary>
               <pre class="topics-log mt-2">{{ selectedProposalFailure.stderr_tail }}</pre>
             </details>
           </div>
 
           <div v-if="selectedDraftTopic?.wiki || data?.wiki_preview" class="topics-markdown">
-            <h3 class="topics-subsection-title !mb-0">Wiki Preview</h3>
+            <h3 class="topics-subsection-title !mb-0">{{ t('guidance.proposal_run_detail.wiki_preview') }}</h3>
             <details v-if="selectedDraftTopic?.wiki && data?.wiki_intro" class="topics-wiki-intro mb-3">
-              <summary class="text-xs font-medium text-slate-500">Shared proposal overview</summary>
+              <summary class="text-xs font-medium text-slate-500">{{ t('guidance.proposal_run_detail.shared_overview') }}</summary>
               <MarkdownContent :markdown="data.wiki_intro" class="mt-2" />
             </details>
             <MarkdownContent :markdown="selectedDraftTopic?.wiki || data.wiki_preview" />
           </div>
         </div>
-        <p v-else class="text-sm text-gray-500">Select a proposal draft topic to review its evidence and actions.</p>
+        <p v-else class="text-sm text-gray-500">{{ t('guidance.proposal_run_detail.select_prompt') }}</p>
       </Card>
 
       <Card class="hidden xl:block">
@@ -654,7 +656,7 @@ watch(selectedProposalId, () => {
         v-if="commentsDrawerOpen"
         class="topics-comments-drawer-backdrop xl:hidden cursor-pointer hover:bg-slate-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
         role="button"
-        aria-label="Close comments drawer"
+        :aria-label="t('guidance.proposal_run_detail.close_drawer_aria')"
         tabindex="0"
         @click="commentsDrawerOpen = false"
         @keydown.esc="commentsDrawerOpen = false"
@@ -662,15 +664,15 @@ watch(selectedProposalId, () => {
         <aside
           class="topics-comments-drawer"
           role="dialog"
-          aria-label="Review comments"
+          :aria-label="t('guidance.proposal_run_detail.review_comments')"
           @click.stop
         >
           <header class="topics-comments-drawer-header">
-            <h3 class="text-sm font-semibold text-slate-700">Review comments</h3>
+            <h3 class="text-sm font-semibold text-slate-700">{{ t('guidance.proposal_run_detail.review_comments') }}</h3>
             <Button
               variant="secondary"
               @click="commentsDrawerOpen = false"
-            >Close</Button>
+            >{{ t('common.actions.close') }}</Button>
           </header>
           <div class="topics-comments-drawer-body">
             <ProposalCommentsSidebar

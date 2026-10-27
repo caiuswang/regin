@@ -4,7 +4,9 @@
 // when the content actually overflows the clamp, measured live so filter
 // changes and window resizes keep it honest.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const props = defineProps({
   lines: { type: Number, default: 6 },
   // Lets an outer "show the whole thing" control open this clamp too. Without
@@ -51,7 +53,7 @@ watch(expanded, () => nextTick(measure))
       :aria-expanded="expanded"
       @click="selfExpanded = !selfExpanded"
     >
-      {{ expanded ? 'Show less' : 'Show more' }}
+      {{ expanded ? t('common.clamped_text.show_less') : t('common.clamped_text.show_more') }}
     </button>
   </div>
 </template>
