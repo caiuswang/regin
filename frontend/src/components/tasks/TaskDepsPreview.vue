@@ -11,7 +11,8 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['add', 'remove'])
-const { t } = useI18n()
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 
 const KIND_LABEL = {
   requires: 'pipeline.task_deps.kind.requires',
@@ -102,7 +103,7 @@ function nodeTitle(node) {
         >
           <title>{{ nodeTitle(node) }}</title>
           <rect :width="NODE_W" :height="NODE_H" rx="8" />
-          <text x="10" y="18" class="tdp-node-id">#{{ node.id }} · {{ node.status }}</text>
+          <text x="10" y="18" class="tdp-node-id">#{{ node.id }} · {{ statusWord(node.status) }}</text>
           <text x="10" y="36" class="tdp-node-title">{{ node.label }}</text>
         </g>
       </svg>

@@ -10,6 +10,7 @@ never the wording around them.
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 
@@ -19,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LINKS = ROOT / "frontend/src/utils/featureLinks.js"
 FIGURES = ROOT / "frontend/src/components/features/FeatureFigures.vue"
 INDEX_TABLE = ROOT / "frontend/src/components/pipeline/FeatureTrackTable.vue"
+EN_PIPELINE = ROOT / "frontend/src/locales/en/pipeline.json"
 EVIDENCE = ROOT / "frontend/src/components/features/FeatureEvidence.vue"
 DEFECT_FIX_CELL = ROOT / "frontend/src/components/defects/DefectFixCell.vue"
 TASK_PANEL = ROOT / "frontend/src/views/TasksView.vue"
@@ -85,7 +87,10 @@ def test_feature_index_links_to_its_tasks(
 
     table = INDEX_TABLE.read_text()
     assert "tasksLink(row.id)" in table
-    assert ">Tasks<" in table, "the index offers no task column at all"
+    assert "t('pipeline.feature_track_table.col.tasks')" in table, \
+        "the index offers no task column at all"
+    en = json.loads(EN_PIPELINE.read_text())
+    assert en["feature_track_table"]["col"]["tasks"] == "Tasks"
     assert "path: '/tasks'" in LINKS.read_text()
 
 

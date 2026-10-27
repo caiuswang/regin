@@ -484,7 +484,36 @@
       "5": "周五",
       "6": "周六"
     },
-    "time_zone": "时区"
+    "time_zone": "时区",
+    "until": {
+      "now": "现在",
+      "minutes": "{n} 分钟后",
+      "hours": "{n} 小时后",
+      "days": "{n} 天后"
+    },
+    "chip": {
+      "off": "定时已关闭",
+      "starts": "{countdown}开始",
+      "repeats": "重复 · {countdown}",
+      "scheduled": "已定时",
+      "window": "时间窗口"
+    },
+    "preset": {
+      "in_hour": "1 小时后",
+      "tonight": "今晚 22:00",
+      "tomorrow_night": "明晚 22:00",
+      "tomorrow_morning": "明天 09:00"
+    },
+    "describe": {
+      "once": "于 {when} 运行一次",
+      "window": "仅在 {start} 至 {end}（{tz}）之间开始",
+      "hourly": "每小时第 {minute} 分重复",
+      "daily": "每天 {time}（{tz}）重复",
+      "weekdays": "每个工作日 {time}（{tz}）重复",
+      "weekly": "每{days} {time}（{tz}）重复",
+      "cron": "按 cron {expr}（{tz}）重复",
+      "day_separator": "、"
+    }
   },
   "task_schedule_card": {
     "gate_reached": "已到开始时间",
@@ -1367,5 +1396,74 @@
       "tags": "标签"
     },
     "next_attempt": "下一次尝试"
+  },
+  "task_body_images": {
+    "ref_hint": "用 ![](image:0) 嵌入附件——索引显示在每个缩略图上。",
+    "detached": "image:{idx} — 已不再附加"
+  },
+  "stage_word": {
+    "spec": "规格",
+    "building": "构建中",
+    "shipped": "已交付",
+    "escaped": "已逃逸"
+  },
+  "pipeline_format": {
+    "loop_fact": {
+      "running": "运行中",
+      "ready": "就绪",
+      "failed": "失败",
+      "building": "构建中",
+      "in_spec": "规格中",
+      "escaped": "已逃逸",
+      "open": "未关闭",
+      "to_triage": "待分诊"
+    },
+    "loop_note": "{n} 个修复任务正把未关闭的缺陷带回队列",
+    "fix_for": "修复 {refs}",
+    "feature_step": "{feature} · 第 {n} / {of} 步",
+    "no_feature": "无功能",
+    "attempt": "{sub} · 第 {n} 次尝试",
+    "turns": "{n} 轮",
+    "active": "{ago}活跃",
+    "no_activity": "暂无活动",
+    "escaped": "{n} 个已逃逸",
+    "open_defects": "{n} 个未关闭缺陷",
+    "defects_none": "无",
+    "defects_open": "{total} 个中 {open} 个未关闭",
+    "defects_closed": "{total} 个全部已关闭",
+    "reopened": "已重新打开 {n} 次",
+    "image_ref": "[图片 {n}]"
+  },
+  "feature_sort": {
+    "created": "最新 ↓",
+    "activity": "最近活动 ↓",
+    "stage": "生命周期",
+    "rounds": "轮次 ↓",
+    "open_defects": "未关闭缺陷 ↓",
+    "escapes": "逃逸 ↓",
+    "cost": "成本 ↓"
+  },
+  "feature_confirm": {
+    "open_tasks": "未完成任务：{list}",
+    "open_defects": "未关闭缺陷：{list}",
+    "no_open": "没有未完成的任务或未关闭的缺陷。",
+    "ship": "确认「{title}」已交付？\n\n{body}",
+    "reopen_abandoned": "重新打开「{title}」？\n\n它将回到规格阶段——不计轮次。",
+    "reopen": "重新打开「{title}」？\n\n它将回到构建阶段，并计 +1 轮。"
+  },
+  "just_created": {
+    "hidden": {
+      "task": "任务 #{id} 被当前筛选或分页隐藏",
+      "feature": "功能 #{id} 被当前筛选或分页隐藏"
+    },
+    "show": "显示"
+  },
+  "add_project": {
+    "not_found": "路径不存在",
+    "no_repos": "不是 git 仓库，也不包含任何 git 仓库",
+    "option": "+ 添加项目…"
+  },
+  "pipeline_theme": {
+    "load_failed": "{theme}主题加载失败——改为显示{fallback}"
   }
 }

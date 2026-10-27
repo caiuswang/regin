@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { formatter } from '../i18n/active.js'
 
 // Module-level, because the writer and the reader are different components:
 // a tab's button or `c` chord asks, and the shell — which owns the three
@@ -14,10 +15,13 @@ const prefill = ref(null)
 const created = ref(null)
 
 export const CREATE_KINDS = [
-  { kind: 'task', label: 'Task' },
-  { kind: 'feature', label: 'Feature' },
-  { kind: 'defect', label: 'Defect' },
-]
+  { kind: 'task', labelKey: 'pipeline.pipeline_create_button.kind.task' },
+  { kind: 'feature', labelKey: 'pipeline.pipeline_create_button.kind.feature' },
+  { kind: 'defect', labelKey: 'pipeline.pipeline_create_button.kind.defect' },
+].map(entry => Object.defineProperty(entry, 'label', {
+  get() { return formatter().t(this.labelKey) },
+  enumerable: true,
+}))
 
 export function usePipelineCreate() {
   function openCreate(kind, given = null) {

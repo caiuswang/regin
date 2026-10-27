@@ -7,6 +7,7 @@
 // uncommitted word is not yet a predicate — Enter commits it, Escape puts the
 // box back to what the URL says, and neither makes a request on its own.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Button from './ui/Button.vue'
 import Icon from './ui/Icon.vue'
@@ -21,8 +22,9 @@ const props = defineProps({
   // Hide search/facets/sort, keeping only the view switcher and the slot.
   bare: { type: Boolean, default: false },
   q: { type: String, default: '' },
-  searchLabel: { type: String, default: 'Search' },
-  searchPlaceholder: { type: String, default: 'Search…' },
+  // Blank reads the shared wording.
+  searchLabel: { type: String, default: '' },
+  searchPlaceholder: { type: String, default: '' },
   //: [{ key, label, value, options: [{ value, label }] }]
   facets: { type: Array, default: () => [] },
   sortOptions: { type: Array, default: () => [] },
@@ -32,10 +34,14 @@ const props = defineProps({
   // the count slot; the rows still render.
   total: { type: Number, default: null },
   population: { type: Number, default: null },
+  //: 'task' | 'feature' | 'defect' — each kind has its own count and sort wording.
   noun: { type: String, required: true },
   dirtyCount: { type: Number, default: 0 },
 })
 const emit = defineEmits(['patch', 'reset', 'view', 'sort-key', 'toggle-dir'])
+
+const { t } = useI18n()
+const say = (slug, named, n) => t(`common.list_toolbar.${props.noun}.${slug}`, named, n)
 
 const draft = ref(props.q)
 // Any navigation retires an unsubmitted term: it was typed against rows that
@@ -50,8 +56,6 @@ function commit() {
 }
 function revert() { draft.value = props.q }
 
-function plural(n) { return n === 1 ? props.noun : `${props.noun}s` }
-
 // R4: unnarrowed → "M nouns"; narrowed → "N of M nouns". A widening control
 // (archived, feature steps) can make N exceed M, and "12 of 9" is nonsense,
 // so that reading states N alone.
@@ -59,17 +63,17 @@ const countText = computed(() => {
   const { total, population } = props
   if (total == null || population == null) return ''
   const narrowed = props.dirtyCount > 0 || total !== population
-  if (narrowed && total <= population) return `${total} of ${population} ${plural(population)}`
-  return `${total} ${plural(total)}`
+  if (narrowed && total <= population) return say('count_of', { total, population }, population)
+  return say('count', { total }, total)
 })
 
 const dirLabel = computed(() => (props.sortDir === 'asc'
-  ? 'Sorted ascending — switch to descending'
-  : 'Sorted descending — switch to ascending'))
+  ? t('common.list_toolbar.sorted_asc')
+  : t('common.list_toolbar.sorted_desc')))
 
 const clearLabel = computed(() => (props.dirtyCount
-  ? `Clear ${props.dirtyCount} ${props.dirtyCount === 1 ? 'filter' : 'filters'}`
-  : 'Clear filters'))
+  ? t('common.list_toolbar.clear_filters_n', { n: props.dirtyCount }, props.dirtyCount)
+  : t('common.list_toolbar.clear_filters')))
 
 defineExpose({ focusSearch: () => search.value?.focus() })
 </script>
@@ -80,7 +84,7 @@ defineExpose({ focusSearch: () => search.value?.focus() })
       v-if="views.length"
       :model-value="view"
       :tabs="views"
-      aria-label="View"
+      :aria-label="t('common.list_toolbar.view_aria')"
       data-testid="list-views"
       @update:model-value="v => v !== view && emit('view', v)"
     />
@@ -95,8 +99,8 @@ defineExpose({ focusSearch: () => search.value?.focus() })
           ref="search"
           v-model="draft"
           type="text"
-          :placeholder="searchPlaceholder"
-          :aria-label="searchLabel"
+          :placeholder="searchPlaceholder || t('common.list_toolbar.search_placeholder')"
+          :aria-label="searchLabel || t('common.list_toolbar.search_label')"
           data-testid="list-search"
           data-pl-part="input"
           @keydown.enter.prevent="commit"
@@ -126,8 +130,8 @@ defineExpose({ focusSearch: () => search.value?.focus() })
           :model-value="sortKey"
           :options="sortOptions"
           field="SORT"
-          :head="`Sort ${noun}s by`"
-          aria-label="Sort by"
+          :head="say('sort_head')"
+          :aria-label="t('common.list_toolbar.sort_aria')"
           testid="list-sort"
           @update:model-value="v => emit('patch', { sort: `${v}:${sortDir}` })"
         />
@@ -155,7 +159,7 @@ defineExpose({ focusSearch: () => search.value?.focus() })
         @click="emit('reset')"
       >
         <Icon name="x" :size="13" />
-        {{ dirtyCount ? `Clear ${dirtyCount}` : 'Clear' }}
+        {{ dirtyCount ? t('common.list_toolbar.clear_n', { n: dirtyCount }) : t('common.actions.clear') }}
       </Button>
 
       <span v-if="countText" class="plt-count" data-testid="list-count" data-pl-part="toolbar-count">{{ countText }}</span>

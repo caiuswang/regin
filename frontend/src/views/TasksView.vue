@@ -148,7 +148,7 @@ async function afterWrite() {
 // grouping or a filter the reader chose to keep, so nothing is stored.
 const justCreated = provideJustCreated({
   root,
-  noun: 'Task',
+  noun: 'task',
   reveal: () => router.replace({
     path: route.path,
     query: { ...(route.query.project ? { project: route.query.project } : {}), group: 'none' },

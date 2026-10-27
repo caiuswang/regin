@@ -1,17 +1,30 @@
 // What a task's schedule says on a row, a card or a lane node — and the
 // request bodies the detail card and the bulk bar send. One home, so every
 // surface reads "waiting for its window" off the same rule.
+import { formatter } from '../i18n/active.js'
 import { parseUtc } from './time.js'
+
+const t = (key, params) => formatter().t(key, params)
+
+// `label` is a getter so a table read at render time follows the active locale.
+function labelled(entry) {
+  return Object.defineProperty(entry, 'label', {
+    get() { return t(this.labelKey) },
+    enumerable: true,
+  })
+}
 
 /** "in 12m" / "in 3h" / "in 2d" until an ISO moment; "now" once it passed. */
 export function untilLabel(iso, now = Date.now()) {
   const d = parseUtc(iso)
   if (!d) return ''
   const mins = Math.round((d.valueOf() - now) / 60000)
-  if (mins <= 0) return 'now'
-  if (mins < 60) return `in ${mins}m`
+  if (mins <= 0) return t('pipeline.task_schedule.until.now')
+  if (mins < 60) return t('pipeline.task_schedule.until.minutes', { n: mins })
   const hours = Math.round(mins / 60)
-  return hours < 48 ? `in ${hours}h` : `in ${Math.round(hours / 24)}d`
+  return hours < 48
+    ? t('pipeline.task_schedule.until.hours', { n: hours })
+    : t('pipeline.task_schedule.until.days', { n: Math.round(hours / 24) })
 }
 
 const GATES = ['at', 'window']
@@ -29,41 +42,38 @@ export function waitingOnGate(task) {
 export function scheduleChip(task, compact = false) {
   const s = task?.schedule
   if (!s) return null
-  if (!s.enabled) return { label: 'Schedule off', tone: 'muted', title: s.summary }
+  if (!s.enabled) return { label: t('pipeline.task_schedule.chip.off'), tone: 'muted', title: s.summary }
   const countdown = untilLabel(s.next_fire_at)
   if (waitingOnGate(task)) {
-    const label = compact ? countdown : `Starts ${countdown}`
+    const label = compact ? countdown : t('pipeline.task_schedule.chip.starts', { countdown })
     return { label, tone: 'warn', title: s.summary }
   }
   if (s.kind === 'cron') {
-    const label = compact ? (countdown || '—') : `Repeats · ${countdown || '—'}`
+    const label = compact ? (countdown || '—') : t('pipeline.task_schedule.chip.repeats', { countdown: countdown || '—' })
     return { label, tone: 'info', title: s.summary }
   }
-  return { label: s.kind === 'at' ? 'Scheduled' : 'Time window', tone: 'info', title: s.summary }
+  return { label: t(s.kind === 'at' ? 'pipeline.task_schedule.chip.scheduled' : 'pipeline.task_schedule.chip.window'), tone: 'info', title: s.summary }
 }
 
 export const NIGHT_WINDOW = { kind: 'window', window_start: '22:00', window_end: '06:00' }
 
 export const MODES = [
-  { value: 'once', label: 'Once' },
-  { value: 'repeat', label: 'Repeat' },
-  { value: 'window', label: 'Time window' },
-]
+  { value: 'once', labelKey: 'pipeline.task_schedule.mode.once' },
+  { value: 'repeat', labelKey: 'pipeline.task_schedule.mode.repeat' },
+  { value: 'window', labelKey: 'pipeline.task_schedule.mode.window' },
+].map(labelled)
 
 export const FREQUENCIES = [
-  { value: 'hourly', label: 'Every hour' },
-  { value: 'daily', label: 'Every day' },
-  { value: 'weekdays', label: 'Every weekday (Mon–Fri)' },
-  { value: 'weekly', label: 'Every week' },
-  { value: 'custom', label: 'Custom (cron)' },
-]
+  { value: 'hourly', labelKey: 'pipeline.task_schedule.freq.hourly' },
+  { value: 'daily', labelKey: 'pipeline.task_schedule.freq.daily' },
+  { value: 'weekdays', labelKey: 'pipeline.task_schedule.freq.weekdays' },
+  { value: 'weekly', labelKey: 'pipeline.task_schedule.freq.weekly' },
+  { value: 'custom', labelKey: 'pipeline.task_schedule.freq.custom' },
+].map(labelled)
 
 // Cron day-of-week numbers, in the order a week reads.
-export const WEEKDAYS = [
-  { value: 1, label: 'Mon' }, { value: 2, label: 'Tue' }, { value: 3, label: 'Wed' },
-  { value: 4, label: 'Thu' }, { value: 5, label: 'Fri' }, { value: 6, label: 'Sat' },
-  { value: 0, label: 'Sun' },
-]
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0]
+  .map(value => labelled({ value, labelKey: `pipeline.task_schedule.weekday.${value}` }))
 
 export function browserTz() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' }
@@ -137,11 +147,14 @@ export function oncePresets(now = new Date()) {
   const tomorrow = new Date(now)
   tomorrow.setDate(tomorrow.getDate() + 1)
   tomorrow.setHours(9, 0, 0, 0)
+  const night = tonight.getDate() === now.getDate() ? 'tonight' : 'tomorrow_night'
   return [
-    { label: 'In 1 hour', at: inHour },
-    { label: tonight.getDate() === now.getDate() ? 'Tonight 22:00' : 'Tomorrow 22:00', at: tonight },
-    { label: 'Tomorrow 09:00', at: tomorrow },
-  ].map(p => ({ label: p.label, date: ymd(p.at), time: hhmm(p.at) }))
+    { key: 'in_hour', at: inHour },
+    { key: night, at: tonight },
+    { key: 'tomorrow_morning', at: tomorrow },
+  ].map(p => labelled({
+    labelKey: `pipeline.task_schedule.preset.${p.key}`, date: ymd(p.at), time: hhmm(p.at),
+  }))
 }
 
 /** A draft seeded from the saved schedule, or a one-off start an hour out. */
@@ -169,22 +182,23 @@ export function draftFrom(saved, now = new Date()) {
   }
 }
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
 /** One plain sentence for a saved schedule: "Runs once on Oct 24, 09:00". */
 export function describe(saved, stamp) {
   if (!saved) return ''
-  if (saved.kind === 'at') return `Runs once at ${stamp(saved.run_at)}`
+  const tz = saved.tz
+  if (saved.kind === 'at') return t('pipeline.task_schedule.describe.once', { when: stamp(saved.run_at) })
   if (saved.kind === 'window') {
-    return `Starts only between ${saved.window_start} and ${saved.window_end} (${saved.tz})`
+    return t('pipeline.task_schedule.describe.window', { start: saved.window_start, end: saved.window_end, tz })
   }
   const r = repeatFromCron(saved.cron_expr)
-  const tz = ` (${saved.tz})`
-  if (r.freq === 'hourly') return `Repeats every hour at :${pad(r.minute)}`
-  if (r.freq === 'daily') return `Repeats every day at ${r.repeat_time}${tz}`
-  if (r.freq === 'weekdays') return `Repeats every weekday at ${r.repeat_time}${tz}`
+  const time = r.repeat_time
+  if (r.freq === 'hourly') return t('pipeline.task_schedule.describe.hourly', { minute: pad(r.minute) })
+  if (r.freq === 'daily') return t('pipeline.task_schedule.describe.daily', { time, tz })
+  if (r.freq === 'weekdays') return t('pipeline.task_schedule.describe.weekdays', { time, tz })
   if (r.freq === 'weekly') {
-    return `Repeats every ${r.days.map(d => DAY_NAMES[d]).join(', ')} at ${r.repeat_time}${tz}`
+    const days = r.days.map(d => t(`pipeline.task_schedule.weekday.${d}`))
+      .join(t('pipeline.task_schedule.describe.day_separator'))
+    return t('pipeline.task_schedule.describe.weekly', { days, time, tz })
   }
-  return `Repeats on cron ${saved.cron_expr}${tz}`
+  return t('pipeline.task_schedule.describe.cron', { expr: saved.cron_expr, tz })
 }

@@ -1,5 +1,7 @@
 // Shared readings for the Pipeline shell's Overview and Features tabs.
 
+import { formatter } from '../i18n/active.js'
+import { stageWord } from './featureStages.js'
 import { fmtAgo, localDay } from './time.js'
 
 //: The four live stages in track order, and the tone each one wears in a bar,
@@ -25,13 +27,13 @@ export function loopParts(parts) {
   return (parts || []).map(p => ({ ...p, tone: LOOP_FILL[p.key] || 'unstarted' }))
 }
 
-//: The facts a loop stage prints, as `[part key, words, tone]`: only the
+//: The facts a loop stage prints, as `[part key, words key, tone]`: only the
 //: counts that move or ask for a decision. `ready` is the run-next count, not
 //: a loop part.
 const LOOP_FACTS = {
-  Tasks: [['running', 'running'], ['ready', 'ready'], ['failed', 'failed', 'danger']],
-  Features: [['building', 'building'], ['spec', 'in spec'], ['escaped', 'escaped', 'warn']],
-  Defects: [['open', 'open'], ['triage', 'to triage', 'warn']],
+  Tasks: [['running', 'pipeline.pipeline_format.loop_fact.running'], ['ready', 'pipeline.pipeline_format.loop_fact.ready'], ['failed', 'pipeline.pipeline_format.loop_fact.failed', 'danger']],
+  Features: [['building', 'pipeline.pipeline_format.loop_fact.building'], ['spec', 'pipeline.pipeline_format.loop_fact.in_spec'], ['escaped', 'pipeline.pipeline_format.loop_fact.escaped', 'warn']],
+  Defects: [['open', 'pipeline.pipeline_format.loop_fact.open'], ['triage', 'pipeline.pipeline_format.loop_fact.to_triage', 'warn']],
 }
 
 /** One loop part's count, 0 when the stage or the part is absent. */
@@ -52,9 +54,10 @@ function loopFactLink(label, key, scope) {
 
 /** A loop stage's non-zero facts, each with the link to its rows. */
 export function loopFacts(stage, ready, scope = {}) {
+  const { t } = formatter()
   const n = key => (key === 'ready' ? ready : stage.parts.find(p => p.key === key)?.n || 0)
   return (LOOP_FACTS[stage.label] || [])
-    .map(([key, words, tone]) => ({ key, words, tone, n: n(key), to: loopFactLink(stage.label, key, scope) }))
+    .map(([key, wordsKey, tone]) => ({ key, words: t(wordsKey), tone, n: n(key), to: loopFactLink(stage.label, key, scope) }))
     .filter(f => f.n > 0)
 }
 
@@ -62,11 +65,12 @@ export function loopFacts(stage, ready, scope = {}) {
 export function loopNote(fixTasks) {
   const n = fixTasks || 0
   if (!n) return ''
-  return `${n} fix task${n === 1 ? '' : 's'} carr${n === 1 ? 'ies' : 'y'} open defects back into the queue`
+  return formatter().t('pipeline.pipeline_format.loop_note', { n }, n)
 }
 
 export function loopBar(bar) {
-  return STAGES.map(key => ({ key, label: key, n: Number(bar?.[key] || 0), tone: LOOP_FILL[key] }))
+  const { t } = formatter()
+  return STAGES.map(key => ({ key, label: stageWord(key, t), n: Number(bar?.[key] || 0), tone: LOOP_FILL[key] }))
 }
 
 export function stageParts(bar) {
@@ -85,27 +89,32 @@ export function defectRef(id) {
 
 /** A run-next row's second line, composed from the fields the API names. */
 export function runNextSub(row) {
+  const { t } = formatter()
   const parts = []
   if (row.fixes_defects?.length) {
-    parts.push(`Fix for ${row.fixes_defects.map(defectRef).join(', ')}`)
+    parts.push(t('pipeline.pipeline_format.fix_for', { refs: row.fixes_defects.map(defectRef).join(', ') }))
   }
   if (row.feature_id) {
-    const step = row.step ? ` · step ${row.step.n} of ${row.step.of}` : ''
-    parts.push(`#${row.feature_id} ${row.feature_title || ''}`.trim() + step)
+    const feature = `#${row.feature_id} ${row.feature_title || ''}`.trim()
+    parts.push(row.step
+      ? t('pipeline.pipeline_format.feature_step', { feature, n: row.step.n, of: row.step.of })
+      : feature)
   }
-  return parts.length ? parts.join(' · ') : 'No feature'
+  return parts.length ? parts.join(' · ') : t('pipeline.pipeline_format.no_feature')
 }
 
 /** A running row's second line: the run-next line, plus the attempt once it is a retry. */
 export function runningSub(row) {
-  const attempt = row.live?.attempt > 1 ? ` · attempt ${row.live.attempt}` : ''
-  return `${runNextSub(row)}${attempt}`
+  const sub = runNextSub(row)
+  return row.live?.attempt > 1
+    ? formatter().t('pipeline.pipeline_format.attempt', { sub, n: row.live.attempt })
+    : sub
 }
 
 /** "14 turns · $0.82" — what the running session has spent so far; blank parts drop out. */
 export function runningMeta(row) {
   const parts = []
-  if (row.turns != null) parts.push(`${row.turns} ${row.turns === 1 ? 'turn' : 'turns'}`)
+  if (row.turns != null) parts.push(formatter().t('pipeline.pipeline_format.turns', { n: row.turns }, row.turns))
   if (row.cost_usd != null) parts.push(`$${Number(row.cost_usd).toFixed(2)}`)
   return parts.join(' · ')
 }
@@ -113,14 +122,16 @@ export function runningMeta(row) {
 /** "active 2h ago" — a project row's activity line. */
 export function projectActivity(row) {
   const active = fmtAgo(row.last_activity, { style: 'narrow' })
-  return active ? `active ${active}` : 'no activity yet'
+  const { t } = formatter()
+  return active ? t('pipeline.pipeline_format.active', { ago: active }) : t('pipeline.pipeline_format.no_activity')
 }
 
 /** "3 escaped · 4 open defects" — what asks for a look; '' when nothing does. */
 export function projectAttention(row) {
+  const { t } = formatter()
   return [
-    row.escaped ? `${row.escaped} escaped` : '',
-    row.open_defects ? `${row.open_defects} open defect${row.open_defects === 1 ? '' : 's'}` : '',
+    row.escaped ? t('pipeline.pipeline_format.escaped', { n: row.escaped }) : '',
+    row.open_defects ? t('pipeline.pipeline_format.open_defects', { n: row.open_defects }, row.open_defects) : '',
   ].filter(Boolean).join(' · ')
 }
 
@@ -129,8 +140,11 @@ export function projectAttention(row) {
 export function defectTally(defects) {
   const total = Number(defects?.total || 0)
   const open = Number(defects?.open || 0)
-  if (!total) return 'none'
-  return open ? `${open} open of ${total}` : `all ${total} closed`
+  const { t } = formatter()
+  if (!total) return t('pipeline.pipeline_format.defects_none')
+  return open
+    ? t('pipeline.pipeline_format.defects_open', { open, total })
+    : t('pipeline.pipeline_format.defects_closed', { total })
 }
 
 //: `Defect.round` counts reopenings of ONE defect; it is not the feature's
@@ -138,12 +152,13 @@ export function defectTally(defects) {
 //: the defect has actually been reopened.
 export function reopenedLabel(round) {
   const reopens = Number(round || 1) - 1
-  return reopens > 0 ? `reopened ${reopens}×` : ''
+  return reopens > 0 ? formatter().t('pipeline.pipeline_format.reopened', { n: reopens }) : ''
 }
 
 //: A defect's symptom as a list row reads it: the first non-empty line, with
 //: an embedded `![](image:N)` named rather than drawn.
 export function symptomFirstLine(symptom) {
   const line = String(symptom || '').split('\n').find(l => l.trim()) || ''
-  return line.trim().replace(/!\[[^\]]*\]\(image:(\d+)\)/g, '[image $1]')
+  return line.trim().replace(/!\[[^\]]*\]\(image:(\d+)\)/g,
+    (_, n) => formatter().t('pipeline.pipeline_format.image_ref', { n }))
 }

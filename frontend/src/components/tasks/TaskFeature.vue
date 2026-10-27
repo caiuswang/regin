@@ -22,6 +22,7 @@ import Card from '../Card.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
 import { STAGE_COLOR } from '../../utils/ledgerFormat'
+import { stageWord } from '../../utils/featureStages.js'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
@@ -76,7 +77,7 @@ async function place(featureId) {
     <div v-if="feature" class="tf-row">
       <router-link class="tf-title" :to="`/features/${feature.id}`"
       >{{ feature.title }}</router-link>
-      <Badge :color="stageColor" :label="feature.stage" />
+      <Badge :color="stageColor" :label="stageWord(feature.stage, t)" />
       <span v-if="feature.external_ref" class="tf-ref"
       >{{ feature.external_ref }}</span>
     </div>

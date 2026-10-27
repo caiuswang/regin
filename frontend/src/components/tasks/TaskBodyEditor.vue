@@ -15,7 +15,7 @@ import MarkdownContent from '../MarkdownContent.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import { useDiscardGuard } from '../../composables/useDiscardGuard'
 import { imageFilesFrom } from '../../utils/imageFiles'
-import { IMAGE_REF_HINT, resolveImageRefs } from '../../utils/taskBodyImages'
+import { imageRefHint, resolveImageRefs } from '../../utils/taskBodyImages'
 
 const props = defineProps({
   task: { type: Object, required: true },
@@ -124,7 +124,7 @@ async function onDrop(e) {
           </Button>
         </template>
       </MarkdownEditor>
-      <p class="tbe-hint">{{ t('pipeline.task_body_editor.hint', { hint: IMAGE_REF_HINT }) }}</p>
+      <p class="tbe-hint">{{ t('pipeline.task_body_editor.hint', { hint: imageRefHint() }) }}</p>
       <p v-if="error" class="tbe-error" role="alert" data-testid="task-body-error">{{ error }}</p>
     </template>
 

@@ -23,7 +23,8 @@ const props = defineProps({
   task: { type: Object, required: true },
 })
 const emit = defineEmits(['close', 'saved'])
-const { t } = useI18n()
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 
 const { nodes, edges, loading, error, load, depEdgesOf, titleOf } = useTaskGraph()
 const { saving, depError, save } = useTaskDeps()
@@ -165,7 +166,7 @@ async function submit() {
                 :data-testid="`task-dep-kind-${node.id}`"
                 @update:model-value="kind => setKind(node.id, kind)"
               />
-              <span v-else class="task-deps-status">{{ node.status }}</span>
+              <span v-else class="task-deps-status">{{ statusWord(node.status) }}</span>
             </div>
           </section>
         </div>

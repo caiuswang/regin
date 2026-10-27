@@ -152,7 +152,7 @@ watch(revision, () => {
 const root = ref(null)
 const justCreated = provideJustCreated({
   root,
-  noun: 'Feature',
+  noun: 'feature',
   reveal: () => list.patch({ q: '', stage: '', sort: DEFAULT_FEATURE_SORT }),
   reload,
 })

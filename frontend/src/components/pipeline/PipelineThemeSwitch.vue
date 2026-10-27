@@ -6,7 +6,7 @@ import { usePipelineTheme } from '../../composables/usePipelineTheme'
 
 const { t } = useI18n()
 const { themes, preference, activeId, setPreference } = usePipelineTheme()
-const options = themes.map(theme => ({ value: theme.id, label: theme.label }))
+const options = computed(() => themes.map(entry => ({ value: entry.id, label: t(entry.labelKey) })))
 // Names the theme on screen: after a failed load that is classic, though the
 // stored preference still says otherwise.
 const model = computed({ get: () => activeId.value ?? preference.value, set: setPreference })

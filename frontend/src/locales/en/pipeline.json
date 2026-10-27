@@ -484,7 +484,36 @@
       "5": "Fri",
       "6": "Sat"
     },
-    "time_zone": "Time zone"
+    "time_zone": "Time zone",
+    "until": {
+      "now": "now",
+      "minutes": "in {n}m",
+      "hours": "in {n}h",
+      "days": "in {n}d"
+    },
+    "chip": {
+      "off": "Schedule off",
+      "starts": "Starts {countdown}",
+      "repeats": "Repeats · {countdown}",
+      "scheduled": "Scheduled",
+      "window": "Time window"
+    },
+    "preset": {
+      "in_hour": "In 1 hour",
+      "tonight": "Tonight 22:00",
+      "tomorrow_night": "Tomorrow 22:00",
+      "tomorrow_morning": "Tomorrow 09:00"
+    },
+    "describe": {
+      "once": "Runs once at {when}",
+      "window": "Starts only between {start} and {end} ({tz})",
+      "hourly": "Repeats every hour at :{minute}",
+      "daily": "Repeats every day at {time} ({tz})",
+      "weekdays": "Repeats every weekday at {time} ({tz})",
+      "weekly": "Repeats every {days} at {time} ({tz})",
+      "cron": "Repeats on cron {expr} ({tz})",
+      "day_separator": ", "
+    }
   },
   "task_schedule_card": {
     "gate_reached": "start time reached",
@@ -1367,5 +1396,74 @@
       "tags": "Tags"
     },
     "next_attempt": "Next attempt"
+  },
+  "task_body_images": {
+    "ref_hint": "Embed an attachment with ![](image:0) — the index is on each thumbnail.",
+    "detached": "image:{idx} — no longer attached"
+  },
+  "stage_word": {
+    "spec": "spec",
+    "building": "building",
+    "shipped": "shipped",
+    "escaped": "escaped"
+  },
+  "pipeline_format": {
+    "loop_fact": {
+      "running": "running",
+      "ready": "ready",
+      "failed": "failed",
+      "building": "building",
+      "in_spec": "in spec",
+      "escaped": "escaped",
+      "open": "open",
+      "to_triage": "to triage"
+    },
+    "loop_note": "{n} fix task carries open defects back into the queue | {n} fix tasks carry open defects back into the queue",
+    "fix_for": "Fix for {refs}",
+    "feature_step": "{feature} · step {n} of {of}",
+    "no_feature": "No feature",
+    "attempt": "{sub} · attempt {n}",
+    "turns": "{n} turn | {n} turns",
+    "active": "active {ago}",
+    "no_activity": "no activity yet",
+    "escaped": "{n} escaped",
+    "open_defects": "{n} open defect | {n} open defects",
+    "defects_none": "none",
+    "defects_open": "{open} open of {total}",
+    "defects_closed": "all {total} closed",
+    "reopened": "reopened {n}×",
+    "image_ref": "[image {n}]"
+  },
+  "feature_sort": {
+    "created": "Newest ↓",
+    "activity": "Last activity ↓",
+    "stage": "Lifecycle",
+    "rounds": "Rounds ↓",
+    "open_defects": "Open defects ↓",
+    "escapes": "Escapes ↓",
+    "cost": "Cost ↓"
+  },
+  "feature_confirm": {
+    "open_tasks": "Open tasks: {list}",
+    "open_defects": "Open defects: {list}",
+    "no_open": "No open tasks or defects.",
+    "ship": "Claim \"{title}\" shipped?\n\n{body}",
+    "reopen_abandoned": "Reopen \"{title}\"?\n\nIt goes back to spec — no round is counted.",
+    "reopen": "Reopen \"{title}\"?\n\nIt goes back to building, and this counts +1 round."
+  },
+  "just_created": {
+    "hidden": {
+      "task": "Task #{id} is hidden by current filters or paging",
+      "feature": "Feature #{id} is hidden by current filters or paging"
+    },
+    "show": "Show"
+  },
+  "add_project": {
+    "not_found": "Path does not exist",
+    "no_repos": "Not a git repo, and holds no git repos",
+    "option": "+ Add project…"
+  },
+  "pipeline_theme": {
+    "load_failed": "{theme} theme failed to load — showing {fallback}"
   }
 }

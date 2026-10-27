@@ -498,6 +498,7 @@ function onDeclared() {
             v-if="canWrite"
             variant="secondary"
             size="sm"
+            :aria-label="t('pipeline.feature_ledger_view.sessions.declare')"
             @click="declaring = true"
           >
             <Icon name="plus" :size="12" /> {{ t('pipeline.feature_ledger_view.sessions.declare') }}

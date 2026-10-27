@@ -51,5 +51,57 @@
       "month": "{n}mo",
       "year": "{n}y"
     }
+  },
+  "list_status": {
+    "loading_aria": "Loading",
+    "past_end": "Page {page} is past the end of {total}.",
+    "first_page": "First page",
+    "task": {
+      "error": "The tasks could not be read.",
+      "empty": "No tasks yet.",
+      "no_match_filter": "No tasks match this filter.",
+      "no_match_filters": "No tasks match these {n} filters.",
+      "no_match_view": "No tasks match this view."
+    },
+    "feature": {
+      "error": "The features could not be read.",
+      "empty": "No features yet.",
+      "no_match_filter": "No features match this filter.",
+      "no_match_filters": "No features match these {n} filters.",
+      "no_match_view": "No features match this view."
+    },
+    "defect": {
+      "error": "The defects could not be read.",
+      "empty": "No defects yet.",
+      "no_match_filter": "No defects match this filter.",
+      "no_match_filters": "No defects match these {n} filters.",
+      "no_match_view": "No defects match this view."
+    }
+  },
+  "list_toolbar": {
+    "view_aria": "View",
+    "search_label": "Search",
+    "search_placeholder": "Search…",
+    "sort_aria": "Sort by",
+    "sorted_asc": "Sorted ascending — switch to descending",
+    "sorted_desc": "Sorted descending — switch to ascending",
+    "clear_filters_n": "Clear {n} filter | Clear {n} filters",
+    "clear_filters": "Clear filters",
+    "clear_n": "Clear {n}",
+    "task": {
+      "count": "{total} task | {total} tasks",
+      "count_of": "{total} of {population} task | {total} of {population} tasks",
+      "sort_head": "Sort tasks by"
+    },
+    "feature": {
+      "count": "{total} feature | {total} features",
+      "count_of": "{total} of {population} feature | {total} of {population} features",
+      "sort_head": "Sort features by"
+    },
+    "defect": {
+      "count": "{total} defect | {total} defects",
+      "count_of": "{total} of {population} defect | {total} of {population} defects",
+      "sort_head": "Sort defects by"
+    }
   }
 }

@@ -10,7 +10,8 @@ const props = defineProps({
   tasksTo: { type: Object, required: true },
 })
 
-const { t } = useI18n()
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 const allTo = computed(() => ({
   ...props.tasksTo, query: { ...props.tasksTo.query, unfeatured: '1' },
 }))
@@ -35,7 +36,7 @@ const allTo = computed(() => ({
         <router-link :to="`/tasks/${row.id}`" class="lt-title focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="row-title">
           {{ row.title }}
         </router-link>
-        <span class="lt-status" :class="`is-${row.status}`">{{ row.status }}</span>
+        <span class="lt-status" :class="`is-${row.status}`">{{ statusWord(row.status) }}</span>
       </li>
     </ul>
   </section>
