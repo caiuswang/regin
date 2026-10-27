@@ -234,7 +234,7 @@ def api_reset_triggers():
         action='reset_triggers', target=scope,
         detail={'rows_deleted': int(before), 'cutoff_iso': cutoff_iso},
     )
-    return jsonify({'ok': True, 'msg': f'cleared {before} row(s)'})
+    return jsonify({'ok': True, 'cleared': before, 'msg': f'cleared {before} row(s)'})
 
 
 def _rule_trigger_event_error(ev) -> str | None:

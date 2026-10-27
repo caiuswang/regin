@@ -1776,5 +1776,30 @@
     "upload_failed": "upload failed",
     "image_n": "image {idx}",
     "attach_failed": "could not attach the image"
+  },
+  "ended_reason": {
+    "other": "other",
+    "prompt_input_exit": "prompt_input_exit",
+    "clear": "clear",
+    "server_restarted": "server restarted",
+    "manual": "manual",
+    "completed": "completed",
+    "stopped": "stopped",
+    "exit": "exit",
+    "tmux_server_gone": "tmux server gone",
+    "one_shot_turn_ended": "one-shot turn ended",
+    "stop_fallback": "stop_fallback",
+    "resume": "resume",
+    "idle_timeout": "idle timeout",
+    "failed": "failed",
+    "ended_after_the_turn": "ended after the turn",
+    "end_turn": "end_turn",
+    "closed": "closed",
+    "cancelled": "cancelled",
+    "verification_probe": "verification probe",
+    "logout": "logout",
+    "killed": "killed",
+    "died": "died",
+    "connect_failed": "connect failed"
   }
 }

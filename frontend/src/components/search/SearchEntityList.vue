@@ -15,7 +15,7 @@ const props = defineProps({
 })
 defineEmits(['follow'])
 
-// Keyed by the server's list label, which is data and renders as sent.
+// Keyed by the server's list label: a fixed heading, translated by its key.
 const EMPTY = {
   Tasks: 'tasks',
   'Open defects': 'open_defects',
@@ -30,18 +30,20 @@ const rows = computed(() => props.list.items.map((row, i) => ({
 })))
 const allKey = computed(() => `all:${props.index}`)
 const more = computed(() => props.list.total > props.list.items.length)
-const noun = computed(() => props.list.label.toLowerCase())
+const listKey = computed(() => EMPTY[props.list.label])
+const heading = computed(() => (listKey.value ? t(`misc.search_entity_list.label.${listKey.value}`) : props.list.label))
+const noun = computed(() => heading.value.toLowerCase())
 const emptyText = computed(() => {
-  const key = EMPTY[props.list.label]
+  const key = listKey.value
   return key ? t(`misc.search_entity_list.empty.${key}`) : t('misc.search_entity_list.empty_other', { noun: noun.value })
 })
 </script>
 
 <template>
-  <section class="ent-list" :aria-label="list.label">
+  <section class="ent-list" :aria-label="heading">
     <p v-if="!list.total" class="ent-empty">{{ emptyText }}</p>
     <template v-else>
-      <h3 class="ent-kicker">{{ list.label }} <span>{{ list.total }}</span></h3>
+      <h3 class="ent-kicker">{{ heading }} <span>{{ list.total }}</span></h3>
       <Button
         v-for="r in rows"
         :key="r.key"

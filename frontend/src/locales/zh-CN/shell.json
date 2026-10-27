@@ -310,7 +310,14 @@
       "toggle_failed": "切换失败",
       "priority_failed": "优先级更新失败",
       "reset_failed": "重置失败",
-      "save_settings_failed": "保存设置失败"
+      "save_settings_failed": "保存设置失败",
+      "block_saved": "{label}已保存。",
+      "settings_saved": "设置已保存。重启服务器后生效。",
+      "handler_enabled": "已启用处理器「{name}」",
+      "handler_disabled": "已停用处理器「{name}」",
+      "priority_set": "处理器「{name}」的优先级已设为 {priority}",
+      "priority_reset": "处理器「{name}」的优先级已重置",
+      "triggers_cleared": "已清除 {n} 行"
     },
     "config": {
       "desc": "管理团队与本机设置。团队设置通过 git 进行版本管理；本机设置是特定于机器的覆盖项。",
@@ -527,5 +534,362 @@
     "revoke_message": "吊销“{name}”？所有使用它的地方将立即失效。",
     "revoke_failed": "无法吊销此密钥",
     "revoked": "API 密钥已吊销"
+  },
+  "settings_field_descriptions": {
+    "agent_memory": {
+      "enabled": "跨会话记忆引擎的总开关。",
+      "auto_inject": "把匹配的过往经验以 {'<'}recalled_experience> 块注入每条提示。",
+      "dense_enabled": "在 MCP/Web/CLI 界面上使用嵌入 + 交叉编码器召回（模型缺失时降级为 FTS）。",
+      "scope_policy": "记忆写入如何划定作用域、召回如何收窄。per-repo-tagged：写入时标记仓库，召回时全局检索。",
+      "distill_min_importance": "LLM 自评低于此值的蒸馏草稿直接丢弃、不存储。越高越挑剔。",
+      "auto_approve_importance": "自评不低于此值的草稿跳过人工审核队列直接生效。中间的灰色区间保持 'proposed'。",
+      "recall_min_score": "重排命中要显示所需的最低交叉编码器置信度。FTS/RRF 结果改由 top-k 按名次截断。",
+      "recall_quality_weighting": "按重要度 · 可信度 · 主动召回次数 · 时效重排召回结果，而不只看词面/稠密匹配。",
+      "recall_mode": "inline：主 agent 自行推断意图并直接调用 recall。subagent：派出 memory-research 子 agent 在隔离上下文中筛选候选并返回摘要——让检索过程不占主上下文。与常驻的自动注入 hook 相互独立。",
+      "recall_recency_half_life_days": "记忆的时效权重在召回排序中衰减的速度；一次主动召回会重置其计时。0 = 关闭。",
+      "inject_top_k": "自动注入块最多携带多少条召回的记忆。",
+      "inject_max_chars": "渲染后的 {'<'}recalled_experience> 块的字符预算。",
+      "inject_min_overlap": "记忆与提示至少要共享这么多个不同的内容词元才会被自动注入（BM25 总会排出点什么）。0 关闭此门槛。",
+      "inject_dedup_session": "本会话中已注入过的记忆不再重复注入；再次匹配时改为强化它一次。",
+      "inject_dense_via_server": "注入时借用已预热的 `regin serve` 做稠密 + 重排召回（回环 POST），失败时回退到进程内 FTS。",
+      "inject_server_url": "注入 hook 所借用的 serve 进程的基础 URL。",
+      "inject_server_timeout_seconds": "注入 hook 等待预热服务器多久后回退到 FTS。",
+      "trace_recall": "把每次注入记录为会话 trace 上的 memory.recall span，便于逐条提示审计。",
+      "inject_skip_commands": "这些斜杠命令自身已会拉取召回，自动注入块在它们上面是多余的噪音。只匹配命令词（第一个词），不区分大小写，每项的前导斜杠可省略——'/goal' 永远不会匹配 '/goalpost'。空列表 = 对每条符合条件的提示都注入。",
+      "topic_route_inject": "把每条提示路由到权威主题图，并为命中的主题前置一个只含指针的 {'<'}topic_context> 块（标签 + 意图 + 引用路径）。完整 wiki 仍需通过 /topic-router 技能按需加载。",
+      "topic_context_max_chars": "渲染后的 {'<'}topic_context> 块的字符预算（先裁引用，再裁意图）。",
+      "topic_route_querylog_min_queries": "关键词路由器会降低在本仓库过往提示中泛滥的词的权重（叠加在常驻的英文词频先验之上）。在缓存的提示日志达到这么多条已路由提示之前它不生效，以免稀疏日志扭曲路由。设得很高 = 实际上关闭。",
+      "topic_route_querylog_floor": "查询日志降权系数的下限。几乎出现在每条提示里的词会缩到这个系数但不会归零，因此仓库里无处不在的词在唯一命中时仍有少许分量。",
+      "dream_enabled": "reflect() 唯一的智能体阶段：每次运行一次调用，决定每条 working 记录的去留、评判可疑配对，并可能做综合。关闭（或无 agent）时：存活的 working 记录被直接提升，其他一概不评判。",
+      "promote_allow_retire": "采纳 dream 的删除/合并裁决（可逆的取代）。关闭时这些裁决降级为 'hold'，模型只能提升记录或让它保持 working。",
+      "forget_after_days": "reflect() 会退役这么旧、且从未被主动召回过（recall_count == 0）的情景记忆。0 关闭。",
+      "dedup_cosine_threshold": "当两条记忆的嵌入余弦相似度不低于此值时，reflect() 将其合并。",
+      "dedup_text_threshold": "没有可用嵌入模型时，基于文本相似度的回退合并阈值。",
+      "contradiction_budget": "一次 dream 最多提交的可疑情景记忆配对数（同作用域、共享仓库文件路径）。评判过的配对不会再次提交；0 表示不提交任何配对，但不遗忘已有记录。",
+      "decay_ignored_threshold": "未经证实的情景记忆一旦收到这么多次反馈 'ignored' 裁决，reflect() 就衰减其重要度（每次运行 −0.1，有下限）。仅为评分时信号。0 关闭。",
+      "decay_injected_threshold": "未经证实的情景记忆被自动注入这么多次且零强化后，reflect() 就衰减它（常驻信号，无需评分）。0 关闭。"
+    },
+    "agent_messages": {
+      "webhook_enabled": "该通道的静音开关——关闭即停止投递，但不删除下方的 URL。",
+      "webhook_url": "把高严重度的 send_to_user 消息 POST 到这里（ntfy / Slack / 手机）。留空 = 关闭 webhook。仅存于本机。",
+      "webhook_min_severity": "只有不低于此严重度的消息才触发 webhook，这样后台运行遇到阻塞时能通知你，又不会刷屏。",
+      "webhook_timeout_seconds": "webhook POST 等待多久后放弃。",
+      "telegram_enabled": "该通道的静音开关——关闭即停止投递，但不删除下方的 token/chat id。",
+      "telegram_bot_token": "来自 {'@'}BotFather 的 token。留空 = 关闭 Telegram。仅存于本机。",
+      "telegram_chat_id": "目标聊天/用户 id（先给 bot 发一条消息，再从 bot 的 getUpdates 读取）。须与 token 一起设置。",
+      "telegram_min_severity": "只有不低于此严重度的消息才发送到 Telegram。",
+      "telegram_timeout_seconds": "Telegram API 调用等待多久后放弃。",
+      "lark_enabled": "该通道的静音开关——关闭即停止投递，但不删除下方的 webhook URL。",
+      "lark_webhook_url": "飞书群自定义机器人的 Webhook 地址（群设置 → 机器人 → 添加机器人 → 自定义机器人）。留空 = 关闭飞书。仅存于本机。",
+      "lark_secret": "仅当机器人启用了签名校验时填写——此后每个请求都会签名。否则留空。",
+      "lark_min_severity": "只有不低于此严重度的消息才发送到飞书。",
+      "lark_timeout_seconds": "飞书 webhook POST 等待多久后放弃。",
+      "push_permission_events": "把待处理的权限请求 / AskUserQuestion 作为 blocker 收件箱卡片呈现，并同时推送到上述通道。",
+      "push_plan_events": "把待审阅的计划（ExitPlanMode）作为 warning 收件箱卡片呈现，并同时推送到上述通道。",
+      "rate_limit_alert_at": "速率限制窗口达到其中任一百分比时发出一条警告（经 regin-meter 模组），每个窗口、每个阈值在所有会话中只发一次。",
+      "base_url": "写进每个推送负载，使通知能链接回 regin 界面中的来源会话。",
+      "retention_days": "每次 send_to_user 写入后，硬删除超过这么多天的收件箱消息，让原本无限增长的收件箱无需手动操作即保持有界。-1 = 永久保留（默认）。随时可手动运行 `regin messages prune`。",
+      "retention_keep_pinned": "让置顶的收件箱卡片免于上述按时间的自动清理（仍可手动删除）。"
+    },
+    "topic_evolution": {
+      "evolution_enabled": "代码驱动的主题/记忆协同演化（内容漂移检测、刷新提案、过期）的总开关。打开之前，下方所有设置都不生效。",
+      "mechanical_autoapply": "提交时，把 git 重命名同步到主题引用（写入本地覆盖层，绝不写已批准的图）和记忆路径，并把删除的引用级联到关联的记忆。",
+      "auto_spawn_agents": "把内容漂移刷新提案交给外部起草 agent（需要配置提案 agent）。这有真实成本——即使演化已打开，默认也关闭。",
+      "content_drift_cosine": "变更的引用文件的嵌入与其存储摘要的余弦不低于此值时，视为琐碎变更而放过；低于此值则把该主题标记为已漂移。",
+      "drift_proposal_batch_max": "一次演化过程最多发出的刷新提案数（及派出的 agent 数），以免一次大改动塞满队列。0 = 不限。",
+      "auto_proposal_expire_days": "自动生成的提案超过这么多天未审阅即退役（忽略），以免审阅队列腐烂。0 = 永不。",
+      "auto_review_notes": "提案运行完成时，由 LLM 审阅者附上一条审阅意见（重新生成/接受/驳回的建议），作为反馈线程带入下一次运行。需要配置提案 agent——有真实成本，即使演化已打开，默认也关闭。"
+    },
+    "agent_sdk": {
+      "enabled": "regin 通过 Claude Agent SDK 启动并持有的会话的总开关。能力严格强于 regin 其余部分：它会派生 claude 进程并持有其输入流。",
+      "cli_path": "你的 claude 可执行文件的绝对路径。留空 = 从 PATH 解析。除非 CLI 放在不常见的位置，否则请留空——否则 SDK 会优先用它自带的 claude，trace 就会记录一个从未安装过的构建。",
+      "model": "启动运行所用的模型 id。留空 = 由 CLI 自行选择。",
+      "effort": "启动运行的默认推理强度（单次运行可在 /live 启动面板中覆盖）。留空 = 由 CLI 自行选择。",
+      "max_concurrent_runs": "同时存活的运行器上限。每个都是真实的子进程，不设上限的启动器就是 fork 炸弹。",
+      "permission_mode": "启动运行的默认权限模式（单次运行可覆盖）。acceptEdits、bypassPermissions 和 dontAsk 会绕过权限回调——用它们时，下方的门控全部失效。plan 不运行任何工具。",
+      "idle_timeout_sec": "无事可做的运行保留其子进程多久。运行会为后续消息保持打开，没有这个设置，被弃置的会话会在服务器整个生命周期内占用一个并发名额。0 表示永远等待。",
+      "stop_grace_sec": "停止时等待被中断的回合自行结束多久后放弃它，以免卡死的回合让「停止」成为无法兑现的承诺。",
+      "teardown_settle_sec": "优雅关闭时被视为「子进程已停止输出」的静默时长。后台任务完成会唤醒 agent 开启它自己的一个回合，其结果与提示的结果无法区分，所以没有这个设置，仍在流式输出的回答会被截断。委派的任务仍在运行时，静默说明不了什么，等待会一直持续到停止宽限期。Stop 从不等待。0 立即断开。",
+      "max_buffer_mb": "从子进程 stdout 读取的单条消息上限。SDK 自身默认 1 MiB，超出会杀死读取器——而那是会话唯一的流，于是整个运行以失败告终，只能手动恢复。0 沿用 SDK 默认值。",
+      "gate_plan": "把计划挂起，等待在 /live 上做批准/拒绝决定，而不是让运行直接开始构建。",
+      "gated_tools": "被挂起、等待在 /live 上允许/拒绝的具名工具，精确且区分大小写匹配（'bash' 永远不匹配 Bash）。留空 = 只有 AskUserQuestion 会挂起。'*' 门控所有调用——这是覆盖 regin 无法枚举的工具的唯一办法，因为 MCP 工具带着各服务器特有的名字。门控是 CLI 提供的否决权，不是 hook：CLI 本就不会询问的调用（已在白名单或沙箱中的）永远到不了这里。"
+    },
+    "agent_bridge": {
+      "enabled": "/live 输入框背后受防护的 HTTP → tmux 通道：经过清洗的消息文本加一个白名单按键，按会话限流。与下方的窗格终端相互独立。",
+      "rate_limit_per_minute": "每个会话可投递消息的上限。客户端陷入循环时，用来限制成本和混乱。不作用于窗格终端——它传的是按键流，不是消息。",
+      "max_text_len": "清洗后可接受投递的最长消息正文。",
+      "allowed_pane_commands": "只有当窗格的前台进程是这些命令之一、或某个 provider 为其 CLI 声明的命令时，才接受投递。这道防护阻止发往已退回 shell 的窗格的消息被当作 shell 命令执行（原生构建报告 claude.exe；NVM 安装报告 claude 或 node；kimi 报告 node）。只能在 provider 的命令之上追加，不能移除。",
+      "terminal_enabled": "通过 WebSocket 在 trace 页面上提供一个真实终端。这是以运行 regin serve 的用户身份、不经任何过滤的 shell 访问——没有按键白名单、没有限流、没有清洗，因为这些对按键流毫无意义。除此开关外还要求 admin 角色。注意：浏览器终端打开期间，窗格窗口跟随的是浏览器的尺寸而不是你的——tmux 给一个窗口只有一个尺寸，并以最近连接的客户端为准；关闭标签页后会恢复。",
+      "attach_socket": "regin 自建窗格所用的 tmux socket，用于接管 CLI 在窗格外持有的对话。它是独立的 tmux server，所以你不运行 tmux 时也能用，你的 kill-server 也不会带走 regin 的窗格。"
+    },
+    "tasks": {
+      "capture_enabled": "启用 POST /api/tasks/capture——唯一一个用 API key 而非 Web 登录鉴权的路由。关闭时该路由对任何 key 都返回 404。捕获的任务总是作为想法落地，且不能携带任何执行参数，因此泄露的捕获 key 只会多出待办行，别无其他。",
+      "capture_rate_limit_per_minute": "每个 key 可接受捕获数的上限。限制失控循环的集成对待办列表造成的破坏。",
+      "output_language": "每次任务运行写给人看的文字所用的语言（回复、消息、规格、完成报告）。项目自己的语言设置优先于此。留空 = 不作指定。最多 64 个字符。"
+    },
+    "task_integrations": {
+      "linear_enabled": "该追踪器的静音开关——关闭后 Linear 不再认领粘贴的引用，但不删除下方的 key。",
+      "linear_api_key": "Linear 个人 API key（Settings → Security & access → Personal API keys）。只读使用：regin 读取 issue 的标题、状态、负责人和标签，从不回写。留空 = 关闭 Linear。仅存于本机。",
+      "linear_timeout_seconds": "一次 Linear GraphQL 调用最长可用多久，超时后链接记录失败并保留上一次的快照。"
+    }
+  },
+  "settings_field_add_labels": {
+    "agent_messages": {
+      "rate_limit_alert_at": "+ 添加阈值"
+    },
+    "agent_sdk": {
+      "gated_tools": "+ 添加工具"
+    }
+  },
+  "settings_warnings": {
+    "gating_inert_skips_callback": "已配置门控但不会生效：permission_mode='{mode}' 会跳过权限回调，因此什么都不会被门控。",
+    "gating_inert_dont_ask": "已配置门控但不会生效：permission_mode='dontAsk' 会直接拒绝任何未预先批准的调用而不是询问，因此什么都不会被门控。",
+    "pane_terminal_on": "窗格终端已开启：任何 admin 都能以运行 `regin serve` 的用户身份打开完整 shell。",
+    "steering_without_token": "消息引导已开启但未设置 token，因此无头的 /api/bridge/* 路由会拒绝所有调用。请在 config/settings.local.json 中设置 agent_bridge.token。",
+    "capture_without_key": "任务捕获已开启，但不存在有效的 API key，因此所有捕获都会被拒绝。请在「API keys」下创建一个。"
+  },
+  "settings_schema": {
+    "web_port": "Web 仪表盘端口",
+    "active_provider": "主 agent 提供方（claude、codex、generic、kimi）。作为单提供方操作的默认值，在未显式指定提供方时作为准绳。",
+    "experimental_providers": "在设置页的 hook 管理界面中显示实验性 agent 提供方（codex、generic）。关闭时只显示 claude、kimi、codebuddy、workbuddy 及当前活动的提供方。",
+    "experimental_dense_search": "在 Patterns 页面显示稠密（语义）模式搜索界面（开关、查询输入框、Route 按钮）。关闭时只显示标准的标签/分类筛选。",
+    "dense_rerank_min_corpus": "混合模式搜索的重排阈值：融合后的候选集至少有这么多项时，才运行 SkillRouter 交叉编码器。默认 1 = 总是重排。",
+    "skills_dir": "Claude Code 技能部署目录",
+    "mode": "服务器模式：standalone（本地 SQLite）或 shared（用户/审计使用 MySQL）",
+    "skillhub_url": "可选的 regin-skillhub 服务器的基础 URL（用于 `pattern promote`）",
+    "patterns_dir": "存放流程指南（patterns）的目录（用户本地数据）",
+    "grit_dir": "存放 GritQL 规则源码及生成索引的目录（用户本地数据）",
+    "tags_path": "用户维护的标签定义 YAML 的路径（用户本地数据）",
+    "auto_tag_rules_path": "自动打标规则 YAML 的路径：仓库名模式、注解、基类（用户本地数据）",
+    "capture_assistant_response": "把每轮助手回复的文本记录到 session_spans（assistant_response span）",
+    "assistant_response_max_bytes": "单条回复截断前的字节上限（span 会随会话详情批量加载）",
+    "diagnostics_enabled": "维护者诊断：payload schema 校验、漂移检测及原始 payload 日志追加。默认关闭；调试 harness 或追踪 Anthropic payload 形状变化时再打开。"
+  },
+  "hook_handlers": {
+    "permission_request_pre_tool": {
+      "label": "权限请求详情",
+      "summary": "在弹出提示前展示与提供方无关的权限请求详情。",
+      "match_hint": "携带权限请求元数据的 PreToolUse payload"
+    },
+    "pre_tool_trace": {
+      "label": "工具调用前 PENDING trace",
+      "summary": "发出实时 PENDING span，让执行中的工具（阻塞型及 Bash/MCP 等长时间运行的工具）在运行期间可见。",
+      "match_hint": "阻塞型及长时间运行工具的 PreToolUse（AskUserQuestion、ExitPlanMode、Bash、WebFetch、mcp__*）"
+    },
+    "skill_invoke": {
+      "label": "Skill 调用 trace",
+      "summary": "记录通过斜杠命令显式调用 skill 的情况。",
+      "match_hint": "斜杠命令的 UserPromptExpansion 事件"
+    },
+    "skill_read": {
+      "label": "Skill 读取 trace",
+      "summary": "记录 Claude 读取已部署 skill 内容文件的情况。",
+      "match_hint": "读取 .claude/skills/*/content.md 的 Read 工具调用"
+    },
+    "skill_experience": {
+      "label": "Skill 经验注入",
+      "summary": "当助手通过 Skill 工具自动调用 skill 时，注入 {'<'}skill_experience>（归档在该 skill 下的记忆）。",
+      "match_hint": "Skill 工具的 PreToolUse"
+    },
+    "skill_launch": {
+      "label": "Skill 启动 trace",
+      "summary": "记录由助手发起的 Skill 工具启动。",
+      "match_hint": "Skill 工具的 PostToolUse"
+    },
+    "post_tool_trace": {
+      "label": "工具调用 trace",
+      "summary": "为成功的工具调用发出 trace span。",
+      "match_hint": "所有成功的 PostToolUse 事件"
+    },
+    "plan_trace": {
+      "label": "计划边界 trace",
+      "summary": "跟踪计划模式的边界，以及计划文件写入/更新的归属。",
+      "match_hint": "ExitPlanMode，或 plans_dir 下的 Write/Edit/MultiEdit"
+    },
+    "decision_resolve_post_tool": {
+      "label": "决策卡片处理（批准）",
+      "summary": "在受控调用完成后撤下待处理的权限/计划收件箱卡片——说明已在终端中批准。",
+      "match_hint": "所有成功的 PostToolUse 事件"
+    },
+    "decision_resolve_prompt": {
+      "label": "决策卡片处理（提示词）",
+      "summary": "用户提交提示词时撤下待处理的权限/计划收件箱卡片——任何卡片都不能跨提示词挂起。",
+      "match_hint": "所有用户提示词提交"
+    },
+    "rule_check": {
+      "label": "规则检查",
+      "summary": "对被编辑的文件运行适用的规则引擎检查。",
+      "match_hint": "对受支持源文件的 Edit、Write 或 MultiEdit"
+    },
+    "rule_check_prompt": {
+      "label": "规则检查（延迟反馈）",
+      "summary": "重放之前某次 PostToolUse 暂存的规则检查结果。",
+      "match_hint": "会丢弃 PostToolUse hook 输出的提供方"
+    },
+    "doc_check": {
+      "label": "文档规范检查",
+      "summary": "当 Markdown 编辑引入易过时的数量或陈旧措辞时发出警告。",
+      "match_hint": "对 *.md 文件的 Write、Edit 或 MultiEdit"
+    },
+    "memory_recall": {
+      "label": "记忆召回注入",
+      "summary": "从 agent 记忆库向符合条件的提示词注入 {'<'}recalled_experience>。",
+      "match_hint": "开启 agent_memory.auto_inject 时的真实用户提示词（不含斜杠命令 / 任务通知）"
+    },
+    "prompt_trace": {
+      "label": "提示词 trace",
+      "summary": "捕获轻量级提示词 span 并检测计划模式。",
+      "match_hint": "所有用户提示词提交"
+    },
+    "session_start": {
+      "label": "会话开始",
+      "summary": "写入会话开始的生命周期 span。"
+    },
+    "bridge_pane_registry": {
+      "label": "Bridge 窗格注册",
+      "summary": "当窗格运行的是白名单内的命令时，为 agent-bridge 投递注册该会话的 tmux 窗格身份三元组（需通过 REGIN_BRIDGE 启用，否则不执行任何操作）。",
+      "match_hint": "REGIN_BRIDGE 为真且已设置 {'$'}TMUX_PANE 时的 SessionStart"
+    },
+    "bridge_pane_registry_heal": {
+      "label": "Bridge 窗格注册（自愈）",
+      "summary": "在轮次事件上重新注册 tmux 窗格，使 SessionStart 注册失败的会话能恢复其 /live 引导输入框（需通过 REGIN_BRIDGE 启用）。",
+      "match_hint": "REGIN_BRIDGE 为真且已设置 {'$'}TMUX_PANE 时的 UserPromptSubmit / PreToolUse"
+    },
+    "bridge_pane_registry_retire": {
+      "label": "Bridge 窗格注册（释放）",
+      "summary": "在 SessionEnd 时释放该会话对 tmux 窗格的占用，避免短暂会话持续顶替该窗格中仍在运行的会话。",
+      "match_hint": "SessionEnd，只要该会话持有可访问的窗格记录"
+    },
+    "session_end": {
+      "label": "会话结束",
+      "summary": "写入会话结束的生命周期 span。"
+    },
+    "session_end_from_stop": {
+      "label": "会话结束（Stop 兜底）",
+      "summary": "仅限 Codex 的兜底：从 Stop 合成会话结束。"
+    },
+    "wiki_read_sync": {
+      "label": "Wiki 阅读信号同步",
+      "summary": "重新计算由 trace 推导的 wiki“阅读”召回信号。",
+      "match_hint": "SessionEnd；根据 tool.Read span 重新计算 wiki 阅读次数"
+    },
+    "subagent_start": {
+      "label": "子 agent 启动",
+      "summary": "跟踪子 agent 启动的生命周期 span。"
+    },
+    "subagent_stop": {
+      "label": "子 agent 停止",
+      "summary": "跟踪子 agent 停止的生命周期 span。"
+    },
+    "subagent_sweep": {
+      "label": "子 agent 对账扫描",
+      "summary": "在轮次/会话边界重新执行子 agent 对账，使从未收到 SubagentStop 的子 agent 仍能被正确嵌套。",
+      "match_hint": "子 agent hook 落在父会话上的提供方（Kimi）的 Stop/SessionEnd；对 Claude 直接返回"
+    },
+    "shell_settle_stop": {
+      "label": "后台 Shell 结算（Stop）",
+      "summary": "结算那些不在 Stop 的进行中 `background_tasks` 快照里的运行中后台 shell。",
+      "match_hint": "携带 background_tasks 的 Stop payload（Claude Code）"
+    },
+    "shell_settle_task_stop": {
+      "label": "后台 Shell 终止（TaskStop）",
+      "summary": "TaskStop 成功时将后台 shell 结算为已终止。",
+      "match_hint": "针对 local_bash 任务的 TaskStop 的 PostToolUse"
+    },
+    "pre_compact": {
+      "label": "压缩前 trace",
+      "summary": "标记上下文压缩之前的边界。"
+    },
+    "post_compact": {
+      "label": "压缩后 trace",
+      "summary": "标记上下文压缩之后的边界。"
+    },
+    "task_created": {
+      "label": "任务已创建",
+      "summary": "跟踪后台任务创建 span。"
+    },
+    "task_completed": {
+      "label": "任务已完成",
+      "summary": "跟踪后台任务完成 span。"
+    },
+    "task_notification": {
+      "label": "后台任务通知",
+      "summary": "将提供方的后台任务通知转为 task.notification 对话卡片。",
+      "match_hint": "携带后台任务 source_id 的 Notification 事件（Kimi）；面向用户的空闲/权限通知不产生任何输出"
+    },
+    "turn_trace": {
+      "label": "轮次用量 trace",
+      "summary": "从 transcript 文件回填每轮的用量 span。",
+      "match_hint": "UserPromptSubmit、SessionEnd、Stop、PreToolUse、PostToolUse、PermissionRequest 和 Notification 事件"
+    },
+    "post_tool_failure": {
+      "label": "工具失败 trace",
+      "summary": "持久化失败的工具调用 span 及其错误结构。"
+    },
+    "permission_request": {
+      "label": "权限请求",
+      "summary": "追踪 Claude 权限请求事件。"
+    },
+    "permission_denied": {
+      "label": "权限被拒",
+      "summary": "追踪权限拒绝事件。"
+    },
+    "file_changed": {
+      "label": "文件已变更",
+      "summary": "记录来自 Claude Code 的受监视文件变更事件。"
+    },
+    "cwd_changed": {
+      "label": "目录已变更",
+      "summary": "记录工作目录的变更。"
+    },
+    "teammate_idle": {
+      "label": "队友空闲",
+      "summary": "将队友空闲通知记录到 trace 流中。"
+    },
+    "instructions_loaded": {
+      "label": "指令已加载",
+      "summary": "记录指令重新加载事件。"
+    },
+    "config_change": {
+      "label": "配置变更",
+      "summary": "记录 Claude 配置变更事件。"
+    },
+    "model_switch": {
+      "label": "模型切换",
+      "summary": "将会话中途的模型变更记录为 model.switch span。"
+    },
+    "tool_batch": {
+      "label": "工具批次",
+      "summary": "记录一个并行工具批次的 tool_use_ids。"
+    },
+    "task_run_end_on_stop": {
+      "label": "一次性任务运行结束（Stop）",
+      "summary": "在 agent 报告 `task finish` 的那一轮结束时，结束该一次性 tmux 任务运行的会话。",
+      "match_hint": "已报告完成的一次性 tmux 任务尝试会话的 Stop"
+    },
+    "trace_payload": {
+      "label": "原始 payload trace",
+      "summary": "将每个 hook payload 追加写入本地 JSONL 调试日志。",
+      "match_hint": "所有事件的兜底处理"
+    },
+    "worktree_claude_sync": {
+      "label": "Worktree .claude 同步",
+      "summary": "会话开始时，将主仓库中被 gitignore 的 .claude/ 配置（skills、agents、commands）同步到 git worktree。",
+      "match_hint": "cwd 位于 {'<'}repo>/.claude/worktrees/ 下的 SessionStart"
+    },
+    "block_mvn": {
+      "label": "拦截 Maven",
+      "summary": "拦截直接调用 mvn 的 shell 命令，并引导 agent 使用 Maven MCP 流程。",
+      "match_hint": "运行 mvn 的 Bash 工具调用"
+    },
+    "commit_guard": {
+      "label": "提交守卫"
+    }
+  },
+  "hook_kinds": {
+    "enrich": "增强",
+    "gate": "拦截",
+    "notify": "通知",
+    "trace": "追踪"
   }
 }

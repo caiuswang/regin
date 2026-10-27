@@ -1521,5 +1521,20 @@
   },
   "use_users": {
     "unnamed": "user {id}"
+  },
+  "detail_back": {
+    "back": "Back",
+    "section": {
+      "overview": "Overview",
+      "tasks": "Tasks",
+      "features": "Features",
+      "defects": "Defects"
+    },
+    "item": {
+      "overview": "Overview #{id}",
+      "tasks": "Task #{id}",
+      "features": "Feature #{id}",
+      "defects": "Defect #{id}"
+    }
   }
 }

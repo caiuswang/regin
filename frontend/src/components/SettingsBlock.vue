@@ -35,6 +35,17 @@ const blockKey = computed(() => props.block.replace(/-/g, '_'))
 function fieldLabel(f) {
   return translateOr(i18n, `shell.settings_fields.${blockKey.value}.${f.key}`, f.label)
 }
+function fieldDescription(f) {
+  return translateOr(i18n, `shell.settings_field_descriptions.${blockKey.value}.${f.key}`, f.description)
+}
+function fieldAddLabel(f) {
+  if (!f.add_label) return t('shell.settings_block.add_command')
+  return translateOr(i18n, `shell.settings_field_add_labels.${blockKey.value}.${f.key}`, f.add_label)
+}
+function warningText(w) {
+  const key = `shell.settings_warnings.${w.code}`
+  return i18n.te(key) || i18n.te(key, 'en') ? t(key, w.params || {}) : w.text
+}
 function groupLabel(name) {
   const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
   return translateOr(i18n, `shell.settings_groups.${slug}`, name)
@@ -62,11 +73,11 @@ const groups = computed(() => {
   <template v-else>
     <div
       v-for="w in warnings"
-      :key="w"
+      :key="w.code"
       role="status"
       class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
     >
-      {{ w }}
+      {{ warningText(w) }}
     </div>
 
     <div
@@ -85,7 +96,7 @@ const groups = computed(() => {
             <tr v-for="f in g.fields" :key="f.key">
               <td>
                 <div class="font-medium text-gray-900">{{ fieldLabel(f) }}</div>
-                <div class="text-xs text-gray-500 mt-0.5 leading-snug">{{ f.description }}</div>
+                <div class="text-xs text-gray-500 mt-0.5 leading-snug">{{ fieldDescription(f) }}</div>
                 <div class="text-xs text-gray-400 mt-1">
                   <i18n-t keypath="shell.settings_block.key_default" tag="span" scope="global">
                     <template #key><code>{{ f.key }}</code></template>
@@ -120,7 +131,7 @@ const groups = computed(() => {
                     v-model="form[f.key]"
                     :placeholder="f.placeholder || '/command'"
                     :entry-label="t('shell.settings_block.entry_label', { key: f.key })"
-                    :add-label="f.add_label || t('shell.settings_block.add_command')"
+                    :add-label="fieldAddLabel(f)"
                   />
                 </div>
                 <input

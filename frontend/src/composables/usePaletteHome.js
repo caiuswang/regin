@@ -35,7 +35,7 @@ export function deskSections(data, traceId) {
       total: group.total, label: t(`misc.use_palette_home.${spec.key}.more`, { n: group.total }),
     } : null
     return {
-      key: spec.key, label: group.label, total: group.total, rows, more,
+      key: spec.key, label: t(`misc.use_palette_home.${spec.key}.label`), total: group.total, rows, more,
       tone: spec.tone || null, aside: rows.length && spec.aside ? say(spec, 'aside') : '',
       calm: rows.length || !spec.calm ? '' : say(spec, 'calm'),
     }

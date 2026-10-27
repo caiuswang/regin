@@ -151,5 +151,9 @@
   },
   "channel_row": {
     "actions_aria": "{name} 操作"
+  },
+  "toggle": {
+    "on": "开",
+    "off": "关"
   }
 }

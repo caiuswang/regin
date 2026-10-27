@@ -1261,18 +1261,22 @@
     "needs_me": {
       "more": "Show all {n} waiting →",
       "aside": "sessions first · oldest wait first",
-      "calm": "Nothing is waiting on you. Active work is below."
+      "calm": "Nothing is waiting on you. Active work is below.",
+      "label": "Needs me"
     },
     "active_now": {
       "more": "Show all {n} active →",
-      "aside": "running tasks fold into their session"
+      "aside": "running tasks fold into their session",
+      "label": "Active now"
     },
     "active_features": {
-      "more": "Show all {n} features →"
+      "more": "Show all {n} features →",
+      "label": "Active features"
     },
     "sessions": {
       "more": "Show all {n} sessions →",
-      "aside": "latest not shown above"
+      "aside": "latest not shown above",
+      "label": "Sessions"
     },
     "chain": "This session's chain"
   },
@@ -1663,7 +1667,15 @@
       "reported": "No defects reported here"
     },
     "empty_other": "No {noun}",
-    "all": "All {n} {noun} →"
+    "all": "All {n} {noun} →",
+    "label": {
+      "tasks": "Tasks",
+      "open_defects": "Open defects",
+      "recent_sessions": "Recent sessions",
+      "runs": "Runs",
+      "fixes": "Defects it fixes",
+      "reported": "Defects reported here"
+    }
   },
   "search_entity_preview": {
     "kind": {
@@ -1681,7 +1693,18 @@
     "retry": "retry",
     "missing_check": "Missing check",
     "pivot_note": "↵ acts on {ref} · not the highlighted row",
-    "actions": "Actions"
+    "actions": "Actions",
+    "rel": {
+      "belongs_to": "Belongs to",
+      "also_in": "Also in",
+      "runs_task": "Runs task",
+      "reported_in": "Reported in",
+      "fixed_by": "Fixed by",
+      "no_feature_yet": "No feature yet",
+      "no_reporting_session": "No reporting session",
+      "no_fix_task_yet": "No fix task yet",
+      "not_linked_to_a_feature_or_task": "Not linked to a feature or task"
+    }
   },
   "search_entity_session": {
     "latest_prompts": "Latest prompts",

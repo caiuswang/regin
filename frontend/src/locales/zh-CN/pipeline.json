@@ -1521,5 +1521,20 @@
   },
   "use_users": {
     "unnamed": "用户 {id}"
+  },
+  "detail_back": {
+    "back": "返回",
+    "section": {
+      "overview": "概览",
+      "tasks": "任务",
+      "features": "功能",
+      "defects": "缺陷"
+    },
+    "item": {
+      "overview": "概览 #{id}",
+      "tasks": "任务 #{id}",
+      "features": "功能 #{id}",
+      "defects": "缺陷 #{id}"
+    }
   }
 }

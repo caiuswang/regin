@@ -5,6 +5,7 @@
 // every key that drives it is trapped there.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { translateOr } from '../../i18n'
 import Button from '../ui/Button.vue'
 import SearchEntityList from './SearchEntityList.vue'
 import SearchEntitySession from './SearchEntitySession.vue'
@@ -17,7 +18,12 @@ const props = defineProps({
   copied: { type: Boolean, default: false },
 })
 const emit = defineEmits(['follow', 'pop-to', 'act', 'go', 'retry'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
+// Relation names and their empty states are fixed server phrases; the slug of
+// the English is the key.
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+const relText = s => (s ? translateOr(i18n, `misc.search_entity_preview.rel.${slug(s)}`, s) : '')
 
 const node = computed(() => props.stack[props.stack.length - 1])
 const data = computed(() => node.value.data)
@@ -66,9 +72,9 @@ const body = computed(() => (node.value.kind === 'feature' ? '' : data.value?.bo
 
 const relations = computed(() => (data.value?.relations || []).map((rel, i) => ({
   key: `rel:${i}`,
-  label: rel.rel,
+  label: relText(rel.rel),
   glyph: REL_GLYPH[rel.rel] || '·',
-  none: rel.target?.none || '',
+  none: relText(rel.target?.none),
   ref: rel.target?.ref || '',
   title: rel.target?.title || '',
 })))

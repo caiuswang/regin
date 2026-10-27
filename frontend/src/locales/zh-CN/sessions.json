@@ -1776,5 +1776,30 @@
     "upload_failed": "上传失败",
     "image_n": "图片 {idx}",
     "attach_failed": "无法附加图片"
+  },
+  "ended_reason": {
+    "other": "已结束",
+    "prompt_input_exit": "从提示符退出",
+    "clear": "已用 /clear 清空",
+    "server_restarted": "服务器已重启",
+    "manual": "已手动关闭",
+    "completed": "已完成",
+    "stopped": "已停止",
+    "exit": "已退出",
+    "tmux_server_gone": "tmux 服务器已消失",
+    "one_shot_turn_ended": "单次回合已结束",
+    "stop_fallback": "已停止（回退）",
+    "resume": "已在别处恢复",
+    "idle_timeout": "空闲超时",
+    "failed": "失败",
+    "ended_after_the_turn": "回合结束后关闭",
+    "end_turn": "回合已结束",
+    "closed": "已关闭",
+    "cancelled": "已取消",
+    "verification_probe": "验证探针",
+    "logout": "已登出",
+    "killed": "已被终止",
+    "died": "进程已退出",
+    "connect_failed": "连接失败"
   }
 }

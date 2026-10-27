@@ -1261,18 +1261,22 @@
     "needs_me": {
       "more": "显示全部 {n} 个等待项 →",
       "aside": "会话优先 · 等待最久的优先",
-      "calm": "没有等你处理的事项。进行中的工作在下方。"
+      "calm": "没有等你处理的事项。进行中的工作在下方。",
+      "label": "等我处理"
     },
     "active_now": {
       "more": "显示全部 {n} 个进行中 →",
-      "aside": "运行中的任务归入其会话"
+      "aside": "运行中的任务归入其会话",
+      "label": "正在进行"
     },
     "active_features": {
-      "more": "显示全部 {n} 个功能 →"
+      "more": "显示全部 {n} 个功能 →",
+      "label": "进行中的功能"
     },
     "sessions": {
       "more": "显示全部 {n} 个会话 →",
-      "aside": "未包含上方已显示的最新会话"
+      "aside": "未包含上方已显示的最新会话",
+      "label": "会话"
     },
     "chain": "本会话的链路"
   },
@@ -1663,7 +1667,15 @@
       "reported": "此处没有报告的缺陷"
     },
     "empty_other": "没有{noun}",
-    "all": "全部 {n} 项{noun} →"
+    "all": "全部 {n} 项{noun} →",
+    "label": {
+      "tasks": "任务",
+      "open_defects": "未关闭的缺陷",
+      "recent_sessions": "最近会话",
+      "runs": "运行",
+      "fixes": "它修复的缺陷",
+      "reported": "在此报告的缺陷"
+    }
   },
   "search_entity_preview": {
     "kind": {
@@ -1681,7 +1693,18 @@
     "retry": "重试",
     "missing_check": "缺失的检查",
     "pivot_note": "↵ 作用于 {ref} · 而非高亮的行",
-    "actions": "操作"
+    "actions": "操作",
+    "rel": {
+      "belongs_to": "所属",
+      "also_in": "也属于",
+      "runs_task": "运行任务",
+      "reported_in": "报告于",
+      "fixed_by": "修复任务",
+      "no_feature_yet": "尚无功能",
+      "no_reporting_session": "无报告会话",
+      "no_fix_task_yet": "尚无修复任务",
+      "not_linked_to_a_feature_or_task": "未关联任何功能或任务"
+    }
   },
   "search_entity_session": {
     "latest_prompts": "最新提示词",

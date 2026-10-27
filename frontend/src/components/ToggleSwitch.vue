@@ -1,11 +1,18 @@
 <script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
   loading: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
-  onLabel: { type: String, default: 'On' },
-  offLabel: { type: String, default: 'Off' },
+  onLabel: { type: String, default: '' },
+  offLabel: { type: String, default: '' },
 })
+const { t } = useI18n()
+const stateLabel = computed(() => props.modelValue
+  ? props.onLabel || t('common.toggle.on')
+  : props.offLabel || t('common.toggle.off'))
 const emit = defineEmits(['update:modelValue', 'change'])
 function toggle() {
   if (props.loading || props.disabled) return
@@ -42,7 +49,7 @@ function toggle() {
       :class="modelValue ? 'text-primary-active' : 'text-fg-subtle'"
     >
       <template v-if="loading">…</template>
-      <template v-else>{{ modelValue ? onLabel : offLabel }}</template>
+      <template v-else>{{ stateLabel }}</template>
     </span>
   </button>
 </template>

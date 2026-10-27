@@ -386,9 +386,20 @@ def _agent_sdk_fields() -> list[dict]:
     ]
 
 
-def _agent_sdk_warnings(current) -> list[str]:
+def _warning(code: str, text: str, **params) -> dict:
+    """A settings warning the client translates by `code`, showing `text`
+    when its locale has no entry for it."""
+    return {"code": code, "text": text, "params": params}
+
+
+def _agent_sdk_warnings(current) -> list[dict]:
     reason = current.shadowed_gating()
-    return [f"Gating is configured but inert: {reason}."] if reason else []
+    if not reason:
+        return []
+    code = ("gating_inert_dont_ask" if current.permission_mode == "dontAsk"
+            else "gating_inert_skips_callback")
+    return [_warning(code, f"Gating is configured but inert: {reason}.",
+                     mode=current.permission_mode)]
 
 
 _AGENT_BRIDGE_FIELDS = [
@@ -442,17 +453,19 @@ _AGENT_BRIDGE_FIELDS = [
 ]
 
 
-def _agent_bridge_warnings(current) -> list[str]:
+def _agent_bridge_warnings(current) -> list[dict]:
     warnings = []
     if current.terminal_enabled:
-        warnings.append(
+        warnings.append(_warning(
+            "pane_terminal_on",
             "The pane terminal is on: any admin can open a full shell as the "
-            "user running `regin serve`.")
+            "user running `regin serve`."))
     if current.enabled and not current.token:
-        warnings.append(
+        warnings.append(_warning(
+            "steering_without_token",
             "Message steering is enabled with no token set, so the headless "
             "/api/bridge/* routes refuse every call. Set agent_bridge.token in "
-            "config/settings.local.json.")
+            "config/settings.local.json."))
     return warnings
 
 
@@ -479,14 +492,16 @@ _TASKS_FIELDS = [
 ]
 
 
-def _tasks_warnings(current) -> list[str]:
+def _tasks_warnings(current) -> list[dict]:
     if not current.capture_enabled:
         return []
     from lib import api_keys
     if any(not k["revoked"] for k in api_keys.list_keys()):
         return []
-    return ["Task capture is on but no live API key exists, so every capture "
-            "is refused. Mint one under API keys."]
+    return [_warning(
+        "capture_without_key",
+        "Task capture is on but no live API key exists, so every capture "
+        "is refused. Mint one under API keys.")]
 
 
 _TASK_INTEGRATIONS_FIELDS: list[dict] = [

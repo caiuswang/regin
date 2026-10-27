@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveLocale, isSupportedLocale } from '../../src/i18n/locales.js'
 import { createReginI18n, translateOr } from '../../src/i18n/instance.js'
+import { endedReasonLabel } from '../../src/utils/endedReason.js'
 
 const FRONTEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const LOCALES = path.join(FRONTEND, 'src/locales')
@@ -56,6 +57,23 @@ test('settings labels: stable key wins, server label otherwise', () => {
   const g = createReginI18n({ locale: 'zh-CN', messages: bothLocales() }).global
   assert.equal(translateOr(g, 'shell.settings_fields.tasks.output_language', 'Output language'), '输出语言')
   assert.equal(translateOr(g, 'shell.settings_fields.tasks.made_up', 'Made-up field'), 'Made-up field')
+})
+
+test('settings descriptions and warnings translate; escaped literals render verbatim', () => {
+  const g = createReginI18n({ locale: 'zh-CN', messages: bothLocales() }).global
+  assert.match(translateOr(g, 'shell.settings_field_descriptions.agent_memory.inject_max_chars', 'x'), /^渲染后的 <recalled_experience> 块/)
+  assert.equal(g.t('shell.settings_warnings.gating_inert_skips_callback', { mode: 'acceptEdits' }),
+    "已配置门控但不会生效：permission_mode='acceptEdits' 会跳过权限回调，因此什么都不会被门控。")
+  g.locale.value = 'en'
+  assert.match(g.t('shell.settings_field_descriptions.agent_messages.telegram_bot_token'), /^Token from @BotFather\./)
+})
+
+test('ended reasons: known vocabulary translates, error text falls through', () => {
+  const g = createReginI18n({ locale: 'zh-CN', messages: bothLocales() }).global
+  assert.equal(endedReasonLabel(g, 'ended after the turn'), '回合结束后关闭')
+  assert.equal(endedReasonLabel(g, 'server restarted'), '服务器已重启')
+  assert.equal(endedReasonLabel(g, 'connect failed: ECONNREFUSED'), 'connect failed: ECONNREFUSED')
+  assert.equal(endedReasonLabel(g, ''), '')
 })
 
 // A minimal frontend tree the checker can be pointed at.

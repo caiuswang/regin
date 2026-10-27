@@ -310,7 +310,14 @@
       "toggle_failed": "Toggle failed",
       "priority_failed": "Priority update failed",
       "reset_failed": "Reset failed",
-      "save_settings_failed": "Failed to save settings"
+      "save_settings_failed": "Failed to save settings",
+      "block_saved": "{label} saved.",
+      "settings_saved": "Settings saved. Restart server to apply.",
+      "handler_enabled": "Handler \"{name}\" enabled",
+      "handler_disabled": "Handler \"{name}\" disabled",
+      "priority_set": "Handler \"{name}\" priority set to {priority}",
+      "priority_reset": "Handler \"{name}\" priority reset",
+      "triggers_cleared": "cleared {n} row(s)"
     },
     "config": {
       "desc": "Manage team and machine-local settings. Team settings are versioned with git; local settings are machine-specific overrides.",
@@ -527,5 +534,362 @@
     "revoke_message": "Revoke \"{name}\"? Anything using it stops working immediately.",
     "revoke_failed": "Could not revoke this key",
     "revoked": "API key revoked"
+  },
+  "settings_field_descriptions": {
+    "agent_memory": {
+      "enabled": "Master switch for the cross-session memory engine.",
+      "auto_inject": "Inject matching past experience into each prompt as a {'<'}recalled_experience> block.",
+      "dense_enabled": "Use embedding + cross-encoder recall on the MCP/web/CLI surfaces (degrades to FTS when the models are missing).",
+      "scope_policy": "How captures are scoped and recall narrowed. per-repo-tagged: stamp the repo on writes, recall globally.",
+      "distill_min_importance": "Distilled drafts the LLM self-scores below this are dropped, never stored. Higher = more selective.",
+      "auto_approve_importance": "Drafts scored at/above this skip the human review queue and become active. The gray band stays 'proposed'.",
+      "recall_min_score": "Minimum cross-encoder confidence for a reranked hit to surface. FTS/RRF results are rank-gated by top-k instead.",
+      "recall_quality_weighting": "Re-rank recalls by importance · veracity · deliberate-recall count · recency, not lexical/dense match alone.",
+      "recall_mode": "inline: the main agent infers intent and calls recall directly. subagent: it dispatches a memory-research subagent that sifts candidates in isolated context and returns a digest — keeps the search out of main context. Orthogonal to the always-on auto-inject hook.",
+      "recall_recency_half_life_days": "How fast a memory's recency weight decays in recall ranking; a deliberate recall resets its clock. 0 = off.",
+      "inject_top_k": "How many recalled memories the auto-inject block carries.",
+      "inject_max_chars": "Character budget for the rendered {'<'}recalled_experience> block.",
+      "inject_min_overlap": "A memory must share at least this many distinct content tokens with the prompt to auto-inject (BM25 always ranks something). 0 disables the gate.",
+      "inject_dedup_session": "Skip re-injecting a memory already injected earlier this session; a re-match instead reinforces it once.",
+      "inject_dense_via_server": "Borrow the warm `regin serve` for dense + rerank recall at inject time (loopback POST), falling back to in-process FTS.",
+      "inject_server_url": "Base URL of the serve process the inject hook borrows.",
+      "inject_server_timeout_seconds": "How long the inject hook waits on the warm server before falling back to FTS.",
+      "trace_recall": "Record each injection as a memory.recall span on the session trace for per-prompt auditability.",
+      "inject_skip_commands": "Slash commands whose own machinery already pulls recall, so the auto-inject block is redundant noise on them. Matched on the command token only (first word), case-insensitively, leading slash optional per entry — '/goal' never matches '/goalpost'. Empty list = inject on every eligible prompt.",
+      "topic_route_inject": "Route each prompt through the authoritative topic graph and prepend a pointer-only {'<'}topic_context> block (label + intent + ref paths) for the matched topic. The full wiki stays opt-in via the /topic-router skill.",
+      "topic_context_max_chars": "Character budget for the rendered {'<'}topic_context> block (refs trimmed first, then the intent).",
+      "topic_route_querylog_min_queries": "The keyword router down-weights words that saturate this repo's own past prompts (on top of the always-on English-frequency prior). It stays inert until the cached prompt log reaches this many routed prompts, so a sparse log can't distort routing. Very high = effectively disabled.",
+      "topic_route_querylog_floor": "Lower bound on the query-log down-weight multiplier. A word in nearly every prompt shrinks to this factor but never to zero, so a repo-ubiquitous term still counts a little when it's the only hit.",
+      "dream_enabled": "reflect()'s single agentic stage: one call per run decides every working row's fate, judges suspect pairs, and may synthesize. Off (or no agent): surviving working rows are blind-promoted and nothing else is judged.",
+      "promote_allow_retire": "Honour the dream's drop/merge verdicts (reversible supersede). Off: those verdicts degrade to 'hold' and the model can only promote or keep a row working.",
+      "forget_after_days": "reflect() retires episodic memories this old that were never deliberately recalled (recall_count == 0). 0 disables.",
+      "dedup_cosine_threshold": "reflect() merges two memories when their embedding cosine similarity is at least this.",
+      "dedup_text_threshold": "Fallback merge threshold on text similarity when no embedder is available.",
+      "contradiction_budget": "Cap on suspect episodic pairs (same scope, sharing a repo file path) offered to one dream. Judged pairs are never re-bought; 0 offers none without forgetting the ledger.",
+      "decay_ignored_threshold": "reflect() decays an unproven episodic memory's importance (−0.1/run, floored) once it draws this many feedback 'ignored' verdicts. Grade-time signal only. 0 disables.",
+      "decay_injected_threshold": "reflect() decays an unproven episodic memory once it was auto-injected this many times with zero reinforcement (always-on signal, no grade needed). 0 disables."
+    },
+    "agent_messages": {
+      "webhook_enabled": "Mute switch for this channel — turn it off to stop deliveries without deleting the URL below.",
+      "webhook_url": "POST high-severity send_to_user messages here (ntfy / Slack / phone). Empty = webhook off. Stored machine-local.",
+      "webhook_min_severity": "Only messages at or above this severity fire the webhook, so a background run can page you on a blocker without spam.",
+      "webhook_timeout_seconds": "How long to wait on the webhook POST before giving up.",
+      "telegram_enabled": "Mute switch for this channel — turn it off to stop deliveries without deleting the token/chat id below.",
+      "telegram_bot_token": "Token from {'@'}BotFather. Empty = Telegram off. Stored machine-local.",
+      "telegram_chat_id": "Target chat/user id (read it from the bot's getUpdates after messaging it once). Required alongside the token.",
+      "telegram_min_severity": "Only messages at or above this severity are sent to Telegram.",
+      "telegram_timeout_seconds": "How long to wait on the Telegram API call before giving up.",
+      "lark_enabled": "Mute switch for this channel — turn it off to stop deliveries without deleting the webhook URL below.",
+      "lark_webhook_url": "Incoming-webhook URL of a Lark group custom bot (group Settings → Bots → Add Bot → Custom Bot). Empty = Lark off. Stored machine-local.",
+      "lark_secret": "Only if the bot has signature verification enabled — each request is then signed. Leave empty otherwise.",
+      "lark_min_severity": "Only messages at or above this severity are sent to Lark.",
+      "lark_timeout_seconds": "How long to wait on the Lark webhook POST before giving up.",
+      "push_permission_events": "Surface a pending permission prompt / AskUserQuestion as a blocker inbox card that also fans out to the channels above.",
+      "push_plan_events": "Surface a plan ready for review (ExitPlanMode) as a warning inbox card that also fans out to the channels above.",
+      "rate_limit_alert_at": "A rate-limit window reaching one of these percentages raises one warning (via the regin-meter mod), once per window and threshold across all sessions.",
+      "base_url": "Woven into every push payload so the notification links back to the originating session in the regin UI.",
+      "retention_days": "Hard-delete inbox messages older than this many days after each send_to_user write, keeping the otherwise grow-forever inbox bounded with no manual step. -1 = keep forever (default). Manual `regin messages prune` is always available.",
+      "retention_keep_pinned": "Shield pinned inbox cards from the automatic age-based prune above (they can still be removed manually)."
+    },
+    "topic_evolution": {
+      "evolution_enabled": "Master switch for code-driven topic/memory co-evolution (content-drift detection, refresh proposals, expiry). Everything below is inert until this is on.",
+      "mechanical_autoapply": "On commit, follow git renames into topic refs (written to the local overlay, never the approved graph) and memory paths, and cascade deleted refs onto linked memories.",
+      "auto_spawn_agents": "Hand content-drift refresh proposals to the external drafting agent (needs a configured proposal agent). A real cost — off by default even when evolution is on.",
+      "content_drift_cosine": "When a changed ref file's embedding sits at/above this cosine to its stored digest, the change is treated as trivial and spared; below it, the topic is flagged drifted.",
+      "drift_proposal_batch_max": "Cap on refresh proposals emitted (and agents spawned) in one evolve pass, so a large change can't flood the queue. 0 = unbounded.",
+      "auto_proposal_expire_days": "Auto-generated proposals left unreviewed this many days are retired (ignored) so the review queue can't rot. 0 = never.",
+      "auto_review_notes": "When a proposal run completes, an LLM reviewer attaches a review note (regenerate/accept/dismiss recommendation) as a feedback thread that carries into the next run. Needs a configured proposal agent — a real cost, off by default even when evolution is on."
+    },
+    "agent_sdk": {
+      "enabled": "Master switch for sessions regin starts and owns through the Claude Agent SDK. Strictly more capability than the rest of regin: this spawns a claude process and holds its input stream.",
+      "cli_path": "Absolute path to the user's claude binary. Empty = resolve off PATH. Leave empty unless the CLI is somewhere unusual — the SDK otherwise prefers the claude it ships, so traces would record a build that was never installed.",
+      "model": "Model id for launched runs. Empty = whatever the CLI would pick for itself.",
+      "effort": "Default reasoning effort for launched runs (a run may override it from the /live launch sheet). Empty = whatever the CLI would pick for itself.",
+      "max_concurrent_runs": "Ceiling on live runners. Each is a real child process, so an unbounded launcher is a fork bomb.",
+      "permission_mode": "Default permission mode for launched runs (a run may override it). acceptEdits, bypassPermissions and dontAsk bypass the permission callback — with them, nothing below is gated. plan runs no tools at all.",
+      "idle_timeout_sec": "How long a run with nothing to do keeps its child process. A run stays open for follow-ups, so without this an abandoned session holds a concurrency slot for the life of the server. 0 waits forever.",
+      "stop_grace_sec": "How long a stop waits on an interrupted turn to end itself before abandoning it, so a wedged turn can't make stop a promise nothing keeps.",
+      "teardown_settle_sec": "The lull a graceful teardown reads as 'the child has stopped talking'. A background task finishing wakes the agent for a turn of its own whose result is indistinguishable from the prompt's, so without this an answer still streaming is cut off. While a delegated task is still running a lull proves nothing, and the wait runs to the stop grace instead. A Stop never waits. 0 disconnects immediately.",
+      "max_buffer_mb": "Ceiling on one message read off the child's stdout. The SDK's own default is 1 MiB, and a message over it kills the reader — which is the session's only stream, so the whole run ends failed and has to be resumed by hand. 0 defers to the SDK default.",
+      "gate_plan": "Park a plan for an approve/reject decision from /live instead of letting the run start building.",
+      "gated_tools": "Named tools parked for an allow/deny from /live, matched exactly and case-sensitively ('bash' never matches Bash). Empty = only AskUserQuestion parks. '*' gates every call — the only way to cover tools regin cannot enumerate, since MCP tools arrive with server-specific names. Gating is a veto the CLI offers, not a hook: a call the CLI would not have prompted about (an allowlisted or sandboxed one) never reaches it."
+    },
+    "agent_bridge": {
+      "enabled": "The guarded HTTP → tmux channel behind the /live composer: sanitized message text and one allowlisted key, rate-limited per session. Independent of the pane terminal below.",
+      "rate_limit_per_minute": "Per-session ceiling on delivered messages. Bounds cost and chaos if a client loops. Does not apply to the pane terminal, which carries a keystroke stream, not messages.",
+      "max_text_len": "Longest message body accepted for delivery, after sanitization.",
+      "allowed_pane_commands": "A pane only accepts delivery when its foreground process is one of these, or one a provider declares for its CLI. The guard that stops a message typed at a fallen-back shell from executing as a shell command (native builds report claude.exe; NVM installs report claude or node; kimi reports node). Adds to the providers' commands; cannot remove one.",
+      "terminal_enabled": "Serves a real terminal on the trace page over a WebSocket. This is UNFILTERED shell access as the user running regin serve — no key allowlist, no rate budget, no sanitizer, because none of those mean anything against a keystroke stream. Admin role is required on top of this switch. Note: while a browser terminal is open the pane's window follows the BROWSER's size, not yours — tmux gives a window one size and resolves it to the latest client; it reverts when the tab closes.",
+      "attach_socket": "tmux socket for panes regin creates itself, to take over a conversation the CLI holds off-pane. Its own server, so it works when you are not running tmux and your kill-server does not take regin's panes with it."
+    },
+    "tasks": {
+      "capture_enabled": "Arms POST /api/tasks/capture, the one route authenticated by an API key instead of the web-UI login. While it is off the route 404s for every key. A captured task always lands as an idea and can carry no execution parameter, so a leaked capture key adds backlog rows and nothing else.",
+      "capture_rate_limit_per_minute": "Per-key ceiling on accepted captures. Bounds the damage a looping integration can do to the backlog.",
+      "output_language": "The language every task run writes its human-facing text in (replies, messages, specs, the finish report). A project's own language wins over this. Empty = say nothing. At most 64 characters."
+    },
+    "task_integrations": {
+      "linear_enabled": "Mute switch for this tracker — off means Linear claims no pasted reference, without deleting the key below.",
+      "linear_api_key": "A Linear personal API key (Settings → Security & access → Personal API keys). Read-only use: regin fetches an issue's title, state, assignee and labels and writes nothing back. Empty = Linear off. Stored machine-local.",
+      "linear_timeout_seconds": "How long one Linear GraphQL call may take before the link records the failure and keeps its last snapshot."
+    }
+  },
+  "settings_field_add_labels": {
+    "agent_messages": {
+      "rate_limit_alert_at": "+ Add threshold"
+    },
+    "agent_sdk": {
+      "gated_tools": "+ Add tool"
+    }
+  },
+  "settings_warnings": {
+    "gating_inert_skips_callback": "Gating is configured but inert: permission_mode='{mode}' skips the permission callback, so nothing is gated.",
+    "gating_inert_dont_ask": "Gating is configured but inert: permission_mode='dontAsk' denies anything not pre-approved instead of asking, so nothing is gated.",
+    "pane_terminal_on": "The pane terminal is on: any admin can open a full shell as the user running `regin serve`.",
+    "steering_without_token": "Message steering is enabled with no token set, so the headless /api/bridge/* routes refuse every call. Set agent_bridge.token in config/settings.local.json.",
+    "capture_without_key": "Task capture is on but no live API key exists, so every capture is refused. Mint one under API keys."
+  },
+  "settings_schema": {
+    "web_port": "Web dashboard port",
+    "active_provider": "Primary agent provider (claude, codex, generic, kimi). Used as the default for single-provider operations and as the source of truth when no explicit provider is given.",
+    "experimental_providers": "Surface experimental agent providers (codex, generic) in the Settings hook-manager UI. When off, only claude, kimi, codebuddy, workbuddy and the active provider are shown.",
+    "experimental_dense_search": "Surface the dense (semantic) pattern search UI on the Patterns page (toggle, query input, Route button). When off, only the standard tag/category filters are shown.",
+    "dense_rerank_min_corpus": "Hybrid pattern-search reranker threshold: the SkillRouter cross-encoder runs only when the fused candidate set has at least this many items. Default 1 = rerank always.",
+    "skills_dir": "Claude Code skills deploy directory",
+    "mode": "Server mode: standalone (local SQLite) or shared (MySQL for users/audit)",
+    "skillhub_url": "Base URL of the optional regin-skillhub server (for `pattern promote`)",
+    "patterns_dir": "Directory where procedure guides (patterns) are stored (user-local data)",
+    "grit_dir": "Directory where GritQL rule sources and generated indexes live (user-local data)",
+    "tags_path": "Path to user-curated tag definitions YAML (user-local data)",
+    "auto_tag_rules_path": "Path to auto-tagging rules YAML: repo-name patterns, annotations, base classes (user-local data)",
+    "capture_assistant_response": "Capture each assistant turn's response text into session_spans (assistant_response spans)",
+    "assistant_response_max_bytes": "Per-response byte cap before truncation (spans are bulk-loaded with session detail)",
+    "diagnostics_enabled": "Maintainer Diagnostics: payload schema validation, drift detection, and raw payload log appends. Default off; turn on if you're debugging the harness or tracking Anthropic payload-shape changes."
+  },
+  "hook_handlers": {
+    "permission_request_pre_tool": {
+      "label": "Permission Request Details",
+      "summary": "Surfaces provider-neutral permission request details before prompting.",
+      "match_hint": "PreToolUse payloads that carry permission request metadata"
+    },
+    "pre_tool_trace": {
+      "label": "Pre-Tool Pending Trace",
+      "summary": "Emits a live PENDING span so in-flight tools (blocking + long-running like Bash/MCP) show while they run.",
+      "match_hint": "PreToolUse for blocking + long-running tools (AskUserQuestion, ExitPlanMode, Bash, WebFetch, mcp__*)"
+    },
+    "skill_invoke": {
+      "label": "Skill Invoke Trace",
+      "summary": "Records when a skill is explicitly invoked via slash command.",
+      "match_hint": "UserPromptExpansion events for slash commands"
+    },
+    "skill_read": {
+      "label": "Skill Read Trace",
+      "summary": "Records when Claude reads deployed skill content files.",
+      "match_hint": "Read tool calls for .claude/skills/*/content.md"
+    },
+    "skill_experience": {
+      "label": "Skill Experience Inject",
+      "summary": "Injects {'<'}skill_experience> (memories filed under the skill) when the assistant auto-invokes a skill via the Skill tool.",
+      "match_hint": "PreToolUse for the Skill tool"
+    },
+    "skill_launch": {
+      "label": "Skill Launch Trace",
+      "summary": "Records assistant-initiated Skill tool launches.",
+      "match_hint": "PostToolUse for the Skill tool"
+    },
+    "post_tool_trace": {
+      "label": "Tool Call Trace",
+      "summary": "Emits a trace span for successful tool calls.",
+      "match_hint": "All successful PostToolUse events"
+    },
+    "plan_trace": {
+      "label": "Plan Boundary Trace",
+      "summary": "Tracks plan-mode boundaries and plan-file write/update attribution.",
+      "match_hint": "ExitPlanMode or Write/Edit/MultiEdit under plans_dir"
+    },
+    "decision_resolve_post_tool": {
+      "label": "Decision Card Resolve (Approval)",
+      "summary": "Retires a pending permission/plan inbox card once its gated call completes — the approval was given in the terminal.",
+      "match_hint": "All successful PostToolUse events"
+    },
+    "decision_resolve_prompt": {
+      "label": "Decision Card Resolve (Prompt)",
+      "summary": "Retires pending permission/plan inbox cards when the user submits a prompt — nothing can stay parked across one.",
+      "match_hint": "All user prompt submissions"
+    },
+    "rule_check": {
+      "label": "Rule Check",
+      "summary": "Runs applicable rule-engine checks on edited files.",
+      "match_hint": "Edit, Write, or MultiEdit on supported source files"
+    },
+    "rule_check_prompt": {
+      "label": "Rule Check (Deferred Feedback)",
+      "summary": "Replays rule findings parked by an earlier PostToolUse.",
+      "match_hint": "Providers that discard PostToolUse hook output"
+    },
+    "doc_check": {
+      "label": "Doc Hygiene Check",
+      "summary": "Warns when a Markdown edit introduces rot-prone counts or stale phrases.",
+      "match_hint": "Write, Edit, or MultiEdit on *.md files"
+    },
+    "memory_recall": {
+      "label": "Memory Recall Inject",
+      "summary": "Injects {'<'}recalled_experience> from the agent-memory store into eligible prompts.",
+      "match_hint": "Real user prompts (no slash commands / task notifications) when agent_memory.auto_inject is on"
+    },
+    "prompt_trace": {
+      "label": "Prompt Trace",
+      "summary": "Captures lightweight prompt spans and plan-mode detection.",
+      "match_hint": "All user prompt submissions"
+    },
+    "session_start": {
+      "label": "Session Start",
+      "summary": "Writes the session-start lifecycle span."
+    },
+    "bridge_pane_registry": {
+      "label": "Bridge Pane Registry",
+      "summary": "Registers the session's tmux pane identity triple for agent-bridge delivery, when the pane runs an allowlisted command (REGIN_BRIDGE opt-in; no-op otherwise).",
+      "match_hint": "SessionStart when REGIN_BRIDGE is truthy and {'$'}TMUX_PANE is set"
+    },
+    "bridge_pane_registry_heal": {
+      "label": "Bridge Pane Registry (Self-Heal)",
+      "summary": "Re-registers the tmux pane on turn events so a session whose SessionStart registration missed recovers its /live steer composer (REGIN_BRIDGE opt-in).",
+      "match_hint": "UserPromptSubmit / PreToolUse when REGIN_BRIDGE is truthy and {'$'}TMUX_PANE is set"
+    },
+    "bridge_pane_registry_retire": {
+      "label": "Bridge Pane Registry (Retire)",
+      "summary": "Releases the session's tmux pane claim on SessionEnd so a short-lived session cannot keep displacing the session that is still live in that pane.",
+      "match_hint": "SessionEnd, whenever the session holds a reachable pane row"
+    },
+    "session_end": {
+      "label": "Session End",
+      "summary": "Writes the session-end lifecycle span."
+    },
+    "session_end_from_stop": {
+      "label": "Session End (Stop Fallback)",
+      "summary": "Codex-only fallback: synthesizes session end from Stop."
+    },
+    "wiki_read_sync": {
+      "label": "Wiki Read-Signal Sync",
+      "summary": "Recomputes the trace-derived wiki 'read' recall signal.",
+      "match_hint": "SessionEnd; recomputes wiki read counts from tool.Read spans"
+    },
+    "subagent_start": {
+      "label": "Subagent Start",
+      "summary": "Tracks subagent start lifecycle spans."
+    },
+    "subagent_stop": {
+      "label": "Subagent Stop",
+      "summary": "Tracks subagent stop lifecycle spans."
+    },
+    "subagent_sweep": {
+      "label": "Subagent Reconcile Sweep",
+      "summary": "Re-runs subagent reconciliation at a turn/session boundary so a subagent whose SubagentStop never arrived still gets nested.",
+      "match_hint": "Stop/SessionEnd for providers whose subagent hooks land on the parent session (Kimi); returns immediately for Claude"
+    },
+    "shell_settle_stop": {
+      "label": "Background Shell Settle (Stop)",
+      "summary": "Settles running background shells absent from Stop's in-flight `background_tasks` snapshot.",
+      "match_hint": "Stop payloads that carry background_tasks (Claude Code)"
+    },
+    "shell_settle_task_stop": {
+      "label": "Background Shell Kill (TaskStop)",
+      "summary": "Settles a background shell as killed when TaskStop succeeds.",
+      "match_hint": "PostToolUse for TaskStop on a local_bash task"
+    },
+    "pre_compact": {
+      "label": "Pre-compact Trace",
+      "summary": "Marks the boundary before context compaction."
+    },
+    "post_compact": {
+      "label": "Post-compact Trace",
+      "summary": "Marks the boundary after context compaction."
+    },
+    "task_created": {
+      "label": "Task Created",
+      "summary": "Tracks background task creation spans."
+    },
+    "task_completed": {
+      "label": "Task Completed",
+      "summary": "Tracks background task completion spans."
+    },
+    "task_notification": {
+      "label": "Background Task Notification",
+      "summary": "Turns a provider background-task notification into the task.notification conversation card.",
+      "match_hint": "Notification events carrying a background-task source_id (Kimi); user-facing idle/permission notifications emit nothing"
+    },
+    "turn_trace": {
+      "label": "Turn Usage Trace",
+      "summary": "Backfills per-turn usage spans from the transcript file.",
+      "match_hint": "UserPromptSubmit, SessionEnd, Stop, PreToolUse, PostToolUse, PermissionRequest, and Notification events"
+    },
+    "post_tool_failure": {
+      "label": "Tool Failure Trace",
+      "summary": "Persists failed tool-call spans with the error shape."
+    },
+    "permission_request": {
+      "label": "Permission Request",
+      "summary": "Traces Claude permission request events."
+    },
+    "permission_denied": {
+      "label": "Permission Denied",
+      "summary": "Traces permission denial events."
+    },
+    "file_changed": {
+      "label": "File Changed",
+      "summary": "Records watched file-change events from Claude Code."
+    },
+    "cwd_changed": {
+      "label": "Directory Changed",
+      "summary": "Records working-directory changes."
+    },
+    "teammate_idle": {
+      "label": "Teammate Idle",
+      "summary": "Logs teammate-idle notifications into the trace stream."
+    },
+    "instructions_loaded": {
+      "label": "Instructions Loaded",
+      "summary": "Logs instruction reload events."
+    },
+    "config_change": {
+      "label": "Config Change",
+      "summary": "Logs Claude config-change events."
+    },
+    "model_switch": {
+      "label": "Model Switch",
+      "summary": "Records a mid-session change of model as a model.switch span."
+    },
+    "tool_batch": {
+      "label": "Tool Batch",
+      "summary": "Records the tool_use_ids of one parallel tool batch."
+    },
+    "task_run_end_on_stop": {
+      "label": "One-shot Task Run End (Stop)",
+      "summary": "Ends a one-shot tmux task run's session at the end of the turn in which its agent reported `task finish`.",
+      "match_hint": "Stop for a session that is a reported one-shot tmux task attempt"
+    },
+    "trace_payload": {
+      "label": "Raw Payload Trace",
+      "summary": "Appends every hook payload to the local JSONL debug log.",
+      "match_hint": "Catch-all fallback for every event"
+    },
+    "worktree_claude_sync": {
+      "label": "Worktree .claude Sync",
+      "summary": "Syncs the main repo's gitignored .claude/ config (skills, agents, commands) into a git worktree on session start.",
+      "match_hint": "SessionStart with cwd under {'<'}repo>/.claude/worktrees/"
+    },
+    "block_mvn": {
+      "label": "Block Maven",
+      "summary": "Blocks direct mvn shell invocations and steers the agent to the Maven MCP flow.",
+      "match_hint": "Bash tool calls that run mvn"
+    },
+    "commit_guard": {
+      "label": "Commit Guard"
+    }
+  },
+  "hook_kinds": {
+    "enrich": "enrich",
+    "gate": "gate",
+    "notify": "notify",
+    "trace": "trace"
   }
 }

@@ -151,5 +151,9 @@
   },
   "channel_row": {
     "actions_aria": "{name} actions"
+  },
+  "toggle": {
+    "on": "On",
+    "off": "Off"
   }
 }

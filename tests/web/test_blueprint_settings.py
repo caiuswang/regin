@@ -541,7 +541,9 @@ def test_agent_sdk_get_warns_when_gating_is_shadowed(
         gate_plan=True, permission_mode="acceptEdits"))
     warnings = flask_client.get("/api/settings/agent-sdk").get_json()["warnings"]
     assert len(warnings) == 1
-    assert "acceptEdits" in warnings[0]
+    assert warnings[0]["code"] == "gating_inert_skips_callback"
+    assert warnings[0]["params"] == {"mode": "acceptEdits"}
+    assert "acceptEdits" in warnings[0]["text"]
 
 
 def test_agent_sdk_get_does_not_warn_when_gating_can_take_effect(
@@ -609,7 +611,7 @@ def test_agent_bridge_warns_that_the_terminal_grants_a_shell(monkeypatch):
     from lib.settings import settings
     from web.blueprints.settings import _agent_bridge_warnings
     monkeypatch.setattr(settings.agent_bridge, "terminal_enabled", True)
-    assert any("full shell" in w
+    assert any(w["code"] == "pane_terminal_on" and "full shell" in w["text"]
                for w in _agent_bridge_warnings(settings.agent_bridge))
 
 
@@ -654,7 +656,7 @@ def test_tasks_put_requires_auth(anon_client, isolated_settings_files):
 def test_tasks_warns_when_capture_is_armed_with_no_key(monkeypatch, tmp_db):
     from lib.settings import TasksConfig
     from web.blueprints.settings import _tasks_warnings
-    assert any("no live API key" in w
+    assert any(w["code"] == "capture_without_key" and "no live API key" in w["text"]
                for w in _tasks_warnings(TasksConfig(capture_enabled=True)))
 
 
@@ -708,3 +710,20 @@ def test_post_settings_save_keeps_a_concurrent_repo_registration(
     assert resp.status_code == 200
     local = json.loads(isolated_settings_files["local"].read_text())
     assert local["repo_paths"] == ["/old", "/new"]
+
+
+def test_every_settings_field_description_has_a_translation_key():
+    """The Settings page translates each server-sent description by
+    `shell.settings_field_descriptions.<block>.<key>`; a field added to a
+    registry without one renders in English under every locale."""
+    from pathlib import Path
+    from web.blueprints.settings_fields import _settings_blocks
+    root = Path(__file__).resolve().parents[2] / "frontend/src/locales"
+    for locale in ("en", "zh-CN"):
+        shell = json.loads((root / locale / "shell.json").read_text())
+        descs = shell["settings_field_descriptions"]
+        missing = [f"{name}.{f['key']}"
+                   for name, block in _settings_blocks().items()
+                   for f in block["fields"]
+                   if f["key"] not in descs.get(name.replace("-", "_"), {})]
+        assert missing == [], (locale, missing)

@@ -26,6 +26,7 @@ import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
+import { endedReasonLabel } from '../../utils/endedReason.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -35,7 +36,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['resumed'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
+const endedReason = computed(() => endedReasonLabel(i18n, props.context.endedReason))
 const busy = ref(false)
 const refusal = ref(null)
 const refusalText = computed(() => refusal.value && (refusal.value.text || t(refusal.value.key)))
@@ -71,7 +74,7 @@ async function resume() {
     <div class="resume-bar-copy">
       <Icon name="refresh-cw" :size="16" class="shrink-0 opacity-70" />
       <span>
-        {{ context.endedReason ? t('sessions.resume_session_bar.ended_reason', { reason: context.endedReason }) : t('sessions.resume_session_bar.ended') }}
+        {{ endedReason ? t('sessions.resume_session_bar.ended_reason', { reason: endedReason }) : t('sessions.resume_session_bar.ended') }}
       </span>
     </div>
     <Button

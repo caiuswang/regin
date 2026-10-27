@@ -82,7 +82,7 @@ async function saveProviders() {
       flash(res.errors ? res.errors.join('; ') : (res.error || t('common.errors.failed_to_save')), 'error')
       return
     }
-    flash(res.msg || t('shell.settings_providers.saved'))
+    flash(t('shell.settings_providers.saved'))
     await loadProviders()
   } finally {
     providerSaving.value = false

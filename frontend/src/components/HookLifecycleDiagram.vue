@@ -2,6 +2,7 @@
 import '@vue-flow/core/dist/style.css'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { translateOr } from '../i18n'
 import { VueFlow } from '@vue-flow/core'
 import Badge from './Badge.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
@@ -19,7 +20,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['toggle-handler', 'set-priority', 'reset-priority'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 // --- Static graph definition ---
 
@@ -309,7 +311,7 @@ function nodeStyle(data) {
           >
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-medium text-gray-800">{{ h.label }}</span>
+                <span class="text-xs font-medium text-gray-800">{{ translateOr(i18n, `shell.hook_handlers.${h.name}.label`, h.label) }}</span>
                 <span
                   class="text-[10px] px-1.5 py-0.5 rounded font-medium"
                   :class="{
@@ -318,7 +320,7 @@ function nodeStyle(data) {
                     'bg-gray-100 text-gray-600':     h.kind === 'trace',
                     'bg-purple-100 text-purple-700': h.kind === 'notify',
                   }"
-                >{{ h.kind }}</span>
+                >{{ translateOr(i18n, `shell.hook_kinds.${h.kind}`, h.kind) }}</span>
                 <span
                   v-if="h.events.length > 1"
                   class="text-[10px] text-amber-700 bg-amber-50 px-1 rounded"

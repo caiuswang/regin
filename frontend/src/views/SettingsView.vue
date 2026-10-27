@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { translateOr } from '../i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -22,7 +23,20 @@ import { useConfirm } from '../composables/useConfirm'
 import { useTabRoute } from '../composables/useTabRoute'
 import { fmtLocalDateTime } from '../utils/time.js'
 
-const { t, n: fmtNumber } = useI18n()
+const i18n = useI18n()
+const { t, n: fmtNumber } = i18n
+
+// Server-sent chrome (config descriptions, hook handler copy): translated by
+// stable key, the server's text when no locale carries it.
+function configDescription(s) {
+  return translateOr(i18n, `shell.settings_schema.${s.key}`, s.description)
+}
+function handlerText(h, part) {
+  return translateOr(i18n, `shell.hook_handlers.${h.name}.${part}`, h[part])
+}
+function kindLabel(kind) {
+  return translateOr(i18n, `shell.hook_kinds.${kind}`, kind)
+}
 const { flash } = useFlash()
 const { refresh: refreshFeatures } = useFeatures()
 const { confirm } = useConfirm()
@@ -167,7 +181,7 @@ async function saveBlock(name) {
       flash(res.errors ? res.errors.join('; ') : (res.error || t('common.errors.failed_to_save')), 'error')
       return
     }
-    flash(res.msg || t('common.status.saved'))
+    flash(t('shell.settings.flash.block_saved', { label: t(BLOCK_META[name].title) }))
     await loadBlock(name)
   } finally {
     b.saving = false
@@ -209,7 +223,7 @@ async function resetTriggerLog() {
       flash(res.msg || res.error || t('shell.settings.flash.reset_log_failed'), 'error')
       return
     }
-    flash(res.msg)
+    flash(t('shell.settings.flash.triggers_cleared', { n: fmtNumber(res.cleared ?? 0) }))
     await loadTriggerSettings()
   } finally {
     triggerResetting.value = false
@@ -251,7 +265,7 @@ async function toggleHandler(name) {
     handlerLoading.value[key] = false
     return
   }
-  flash(result.msg)
+  flash(t(result.enabled ? 'shell.settings.flash.handler_enabled' : 'shell.settings.flash.handler_disabled', { name }))
   const h = (providerHandlers.value[providerId] || []).find(x => x.name === name)
   if (h) h.enabled = result.enabled
   handlerLoading.value[key] = false
@@ -266,7 +280,7 @@ async function setHandlerPriority({ name, priority }) {
   if (!result.ok) {
     flash(result.msg || t('shell.settings.flash.priority_failed'), 'error')
   } else {
-    flash(result.msg)
+    flash(t('shell.settings.flash.priority_set', { name, priority: result.priority ?? priority }))
   }
   // Refetch unconditionally so the input field re-syncs with the
   // canonical value on disk (success → confirms write, failure →
@@ -285,7 +299,7 @@ async function resetHandlerPriority(name) {
     flash(result.msg || t('shell.settings.flash.reset_failed'), 'error')
     return
   }
-  flash(result.msg)
+  flash(t('shell.settings.flash.priority_reset', { name }))
   const data = await api.get(`/hooks/handlers?provider=${encodeURIComponent(providerId)}`)
   providerHandlers.value[providerId] = data.handlers || []
   providerConfigPaths.value[providerId] = data.config_path || ''
@@ -316,7 +330,7 @@ const enabledHandlerCount = computed(() => handlers.value.filter(h => h.enabled)
 async function save() {
   const result = await api.post('/settings', formData.value)
   if (!result.ok) { flash(result.msg || t('shell.settings.flash.save_settings_failed'), 'error'); return }
-  flash(result.msg || t('common.status.saved'))
+  flash(t('shell.settings.flash.settings_saved'))
   await refreshFeatures()
 }
 
@@ -491,7 +505,7 @@ watch([activeSection, selectedProvider], ([section]) => {
                 <tr v-for="s in settings.filter(s => s.scope === 'shared')" :key="s.key">
                   <td>
                     <div class="font-medium text-gray-900">{{ s.key }}</div>
-                    <div class="text-xs text-gray-400 mt-0.5">{{ s.description }}</div>
+                    <div class="text-xs text-gray-400 mt-0.5">{{ configDescription(s) }}</div>
                   </td>
                   <td>
                     <ListInput v-if="s.is_list" v-model="formData[s.key]" />
@@ -519,7 +533,7 @@ watch([activeSection, selectedProvider], ([section]) => {
                 <tr v-for="s in settings.filter(s => s.scope === 'local')" :key="s.key">
                   <td>
                     <div class="font-medium text-gray-900">{{ s.key }}</div>
-                    <div class="text-xs text-gray-400 mt-0.5">{{ s.description }}</div>
+                    <div class="text-xs text-gray-400 mt-0.5">{{ configDescription(s) }}</div>
                   </td>
                   <td>
                     <ListInput v-if="s.is_list" v-model="formData[s.key]" />
@@ -662,17 +676,17 @@ watch([activeSection, selectedProvider], ([section]) => {
             <tbody>
               <tr v-for="h in handlers" :key="h.name">
                 <td>
-                  <div class="font-medium text-gray-900">{{ h.label }}</div>
-                  <div v-if="h.summary" class="text-xs text-gray-500 mt-0.5">{{ h.summary }}</div>
+                  <div class="font-medium text-gray-900">{{ handlerText(h, 'label') }}</div>
+                  <div v-if="h.summary" class="text-xs text-gray-500 mt-0.5">{{ handlerText(h, 'summary') }}</div>
                   <div class="text-xs text-gray-400 mt-1"><code>{{ h.name }}</code> {{ t('shell.settings.hooks.priority', { priority: h.priority }) }}</div>
                 </td>
                 <td class="text-xs text-gray-600">
                   <div>{{ h.events.join(', ') }}</div>
                   <div v-if="h.wired_events?.length" class="text-gray-500 mt-0.5">{{ t('shell.settings.hooks.installed_on', { events: h.wired_events.join(', ') }) }}</div>
-                  <div v-if="h.match_hint" class="text-gray-400 mt-0.5">{{ h.match_hint }}</div>
+                  <div v-if="h.match_hint" class="text-gray-400 mt-0.5">{{ handlerText(h, 'match_hint') }}</div>
                 </td>
                 <td>
-                  <Badge :color="h.kind === 'gate' ? 'red' : h.kind === 'notify' ? 'purple' : h.kind === 'enrich' ? 'blue' : 'gray'" :label="h.kind" />
+                  <Badge :color="h.kind === 'gate' ? 'red' : h.kind === 'notify' ? 'purple' : h.kind === 'enrich' ? 'blue' : 'gray'" :label="kindLabel(h.kind)" />
                 </td>
                 <td class="text-right">
                   <div class="inline-flex justify-end w-full">

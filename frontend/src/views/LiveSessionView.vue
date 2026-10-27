@@ -6,6 +6,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { endedReasonLabel } from '../utils/endedReason.js'
 import api from '../api'
 import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
@@ -41,7 +42,8 @@ import {
 } from '../utils/liveRows.js'
 import { categoryOf } from '../utils/traceFormatters.js'
 
-const { t, n } = useI18n()
+const i18n = useI18n()
+const { t, n } = i18n
 const route = useRoute()
 const router = useRouter()
 const {
@@ -576,7 +578,7 @@ onUnmounted(() => {
           <span class="live-hd-status">{{ headerStatus.label }}</span>
           <span class="live-hd-elapsed">
             <template v-if="runLengthLabel">· {{ runLengthLabel }}</template>
-            <template v-if="ended && meta.ended_reason"> · {{ meta.ended_reason }}</template>
+            <template v-if="ended && meta.ended_reason"> · {{ endedReasonLabel(i18n, meta.ended_reason) }}</template>
           </span>
           <span
             v-if="connectionLost"

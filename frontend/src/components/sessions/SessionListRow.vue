@@ -6,6 +6,7 @@
 // (SessionsView) and both the header and every row read it.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { endedReasonLabel } from '../../utils/endedReason.js'
 import { shortTraceId } from '../../utils/traceFormatters.js'
 import { sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
 import { AGO_SESSION, fmtAge, fmtDuration } from '../../utils/time.js'
@@ -35,7 +36,8 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'delete', 'close', 'add-tag', 'remove-tag'])
 
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const { copyText, isCopied } = useCopy()
 // The list is where you go looking for "which one needs me". A blocker that
 // only lives in a banner you dismissed leaves that question unanswered here.
@@ -69,7 +71,7 @@ const statusTitle = computed(() => {
   if (liveness.value === 'closed') return t('sessions.session_list_row.status_title.closed')
   if (liveness.value === 'ended') {
     return props.s.ended_reason
-      ? t('sessions.session_list_row.status_title.reason', { reason: props.s.ended_reason })
+      ? t('sessions.session_list_row.status_title.reason', { reason: endedReasonLabel(i18n, props.s.ended_reason) })
       : t('sessions.session_list_row.status_title.session_end')
   }
   if (liveness.value === 'active') {

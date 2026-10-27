@@ -1,14 +1,15 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 // A Pipeline route: a tab, the defects list, or any of their detail pages.
 const IN_SHELL = /^\/(overview|tasks|features|defects)(\/\d+)?(\?|#|$)/
 
-function labelOf(fullPath) {
+function labelOf(t, fullPath) {
   const [, section, id] = fullPath.match(IN_SHELL) || []
-  if (!section) return 'Back'
-  if (id) return `${section[0].toUpperCase()}${section.slice(1).replace(/s$/, '')} #${id.slice(1)}`
-  return section[0].toUpperCase() + section.slice(1)
+  if (!section) return t('pipeline.detail_back.back')
+  if (id) return t(`pipeline.detail_back.item.${section}`, { id: id.slice(1) })
+  return t(`pipeline.detail_back.section.${section}`)
 }
 
 /**
@@ -26,6 +27,7 @@ function labelOf(fullPath) {
 export function useDetailBack(fallback) {
   const route = useRoute()
   const router = useRouter()
+  const { t } = useI18n()
 
   const origin = computed(() => {
     // Read so the computed re-evaluates per navigation; history.state is not
@@ -39,7 +41,7 @@ export function useDetailBack(fallback) {
   })
 
   const to = computed(() => origin.value || fallback().to)
-  const label = computed(() => (origin.value ? labelOf(origin.value) : fallback().label))
+  const label = computed(() => (origin.value ? labelOf(t, origin.value) : fallback().label))
 
   /** Leave for the back link's target — also what a page does once its row is gone. */
   function leave() {
