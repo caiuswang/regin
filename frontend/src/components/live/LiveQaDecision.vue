@@ -20,6 +20,7 @@
 // Same two-step select→confirm gate throughout: a mis-tap here can run a
 // shell command, or auto-accept a plan's edits, on the live agent's machine.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import LiveQaGrowInput from './LiveQaGrowInput.vue'
@@ -44,6 +45,7 @@ const props = defineProps({
   heldCard: { type: Boolean, default: false },
 })
 const emit = defineEmits(['decided'])
+const { t } = useI18n()
 
 const phase = ref('ready')
 const detail = ref('')
@@ -58,8 +60,10 @@ const staged = ref('')
 const reason = ref('')
 const isPlan = computed(() => props.kind === 'plan')
 
-const allowLabel = computed(() => (isPlan.value ? '✓ Approve plan' : '✓ Allow'))
-const denyLabel = computed(() => (isPlan.value ? '✗ Reject plan' : '✗ Deny'))
+const allowLabel = computed(() => (isPlan.value
+  ? t('sessions.live_qa_decision.approve_plan') : t('sessions.live_qa_decision.allow')))
+const denyLabel = computed(() => (isPlan.value
+  ? t('sessions.live_qa_decision.reject_plan') : t('sessions.live_qa_decision.deny')))
 const stagedLabel = computed(() => (staged.value === 'allow'
   ? allowLabel.value : denyLabel.value))
 
@@ -96,7 +100,7 @@ async function confirm() {
     emit('decided')
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_qa_answer.send_failed')
   }
 }
 
@@ -167,7 +171,7 @@ async function confirmPick() {
     emit('decided')
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_qa_answer.send_failed')
   }
 }
 </script>
@@ -175,7 +179,7 @@ async function confirmPick() {
 <template>
   <p v-if="holdState === 'probing'" class="live-qa-answer-meta"
      data-testid="live-qa-decide-loading">
-    checking the hold…
+    {{ t('sessions.live_qa_decision.checking_hold') }}
   </p>
 
   <div v-else-if="typed" data-testid="live-qa-decision">
@@ -192,16 +196,18 @@ async function confirmPick() {
 
     <div v-if="staged" class="live-qa-confirm" data-testid="live-qa-decide-confirm">
       <div class="live-qa-confirm-hd">
-        Send decision: <b>{{ stagedLabel }}</b>
+        <i18n-t keypath="sessions.live_qa_decision.send_decision" scope="global">
+          <template #label><b>{{ stagedLabel }}</b></template>
+        </i18n-t>
       </div>
       <!-- No @enter: the send is irreversible, so only the explicit Confirm
            button may fire it while a reason is being typed. -->
       <LiveQaGrowInput
         v-model="reason"
         :placeholder="staged === 'deny'
-          ? 'Why — what should the agent do instead? (optional)'
-          : 'Add a note for the agent (optional)…'"
-        aria-label="Reason for this decision"
+          ? t('sessions.live_qa_decision.reason_deny_placeholder')
+          : t('sessions.live_qa_decision.note_placeholder')"
+        :aria-label="t('sessions.live_qa_decision.reason_aria')"
         :disabled="sending"
         testid="live-qa-decide-reason"
       />
@@ -209,32 +215,34 @@ async function confirmPick() {
         <Button
           variant="ghost" size="sm" :disabled="sending"
           data-testid="live-qa-decide-cancel" @click="reset"
-        >Cancel</Button>
+        >{{ t('common.actions.cancel') }}</Button>
         <Button
           variant="primary" size="sm" :disabled="sending"
           data-testid="live-qa-decide-send" @click="confirm"
-        >Confirm & send</Button>
+        >{{ t('sessions.live_qa_answer.confirm_send') }}</Button>
       </div>
     </div>
 
     <p class="live-qa-answer-meta" :class="{ 'live-qa-failed': phase === 'failed' }">
-      <template v-if="phase === 'sending'">sending decision to the live agent…</template>
+      <template v-if="phase === 'sending'">{{ t('sessions.live_qa_decision.sending') }}</template>
       <template v-else-if="phase === 'failed'">✗ {{ detail }}</template>
-      <template v-else-if="staged">confirm to deliver, or cancel</template>
-      <template v-else-if="isPlan">approve to let the agent start building, or reject with a reason</template>
-      <template v-else>the agent is blocked on this call until you decide</template>
+      <template v-else-if="staged">{{ t('sessions.live_qa_decision.hint_staged') }}</template>
+      <template v-else-if="isPlan">{{ t('sessions.live_qa_decision.hint_plan') }}</template>
+      <template v-else>{{ t('sessions.live_qa_decision.hint_blocked') }}</template>
     </p>
   </div>
 
   <div v-else data-testid="live-qa-decision">
     <p v-if="menuState === 'loading'" class="live-qa-answer-meta"
        data-testid="live-qa-decide-loading">
-      reading the live menu…
+      {{ t('sessions.live_qa_decision.reading_menu') }}
     </p>
 
     <p v-else-if="menuState === 'unavailable'" class="live-qa-answer-meta live-qa-failed"
        data-testid="live-qa-decide-unavailable">
-      Can't be decided from here — resolve it in the terminal{{ menuDetail ? `: ${menuDetail}` : '.' }}
+      {{ menuDetail
+        ? t('sessions.live_qa_decision.unavailable_detail', { detail: menuDetail })
+        : t('sessions.live_qa_decision.unavailable') }}
     </p>
 
     <template v-else>
@@ -256,25 +264,27 @@ async function confirmPick() {
       <div v-if="pickStaged !== null" class="live-qa-confirm"
            data-testid="live-qa-decide-confirm">
         <div class="live-qa-confirm-hd">
-          Send: <b>{{ pickOptions[pickStaged] }}</b>
+          <i18n-t keypath="sessions.live_qa_decision.send_pick" scope="global">
+            <template #label><b>{{ pickOptions[pickStaged] }}</b></template>
+          </i18n-t>
         </div>
         <div class="live-qa-confirm-actions">
           <Button
             variant="ghost" size="sm" :disabled="sending"
             data-testid="live-qa-decide-cancel" @click="resetPick"
-          >Cancel</Button>
+          >{{ t('common.actions.cancel') }}</Button>
           <Button
             variant="primary" size="sm" :disabled="sending"
             data-testid="live-qa-decide-send" @click="confirmPick"
-          >Confirm & send</Button>
+          >{{ t('sessions.live_qa_answer.confirm_send') }}</Button>
         </div>
       </div>
 
       <p class="live-qa-answer-meta" :class="{ 'live-qa-failed': phase === 'failed' }">
-        <template v-if="phase === 'sending'">sending decision to the live agent…</template>
+        <template v-if="phase === 'sending'">{{ t('sessions.live_qa_decision.sending') }}</template>
         <template v-else-if="phase === 'failed'">✗ {{ detail }}</template>
-        <template v-else-if="pickStaged !== null">confirm to deliver, or cancel</template>
-        <template v-else>the agent is blocked on this call until you decide</template>
+        <template v-else-if="pickStaged !== null">{{ t('sessions.live_qa_decision.hint_staged') }}</template>
+        <template v-else>{{ t('sessions.live_qa_decision.hint_blocked') }}</template>
       </p>
     </template>
   </div>

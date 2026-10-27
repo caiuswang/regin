@@ -8,6 +8,7 @@
 // `{ node }`) / `toggle-node` (the node), the same contract the parent's
 // `onNodeSelect` / `toggleTimelineNode` handlers already expect.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../utils/time.js'
 import { runStateOf } from '../utils/liveRows.js'
 import TimelineSpineRow from './TimelineSpineRow.vue'
@@ -23,6 +24,8 @@ const props = defineProps({
   showCost: { type: Boolean, default: true },
 })
 const emit = defineEmits(['node-select', 'toggle-node'])
+
+const { t } = useI18n()
 
 // The strongest in-flight state anywhere in a node's LOADED subtree. A
 // collapsed node otherwise hides the only row that is still moving — the
@@ -71,9 +74,9 @@ function onToggle(node) { emit('toggle-node', node) }
 <template>
   <div class="px-4 py-4 sm:px-5">
     <div class="mb-1.5 flex items-center gap-2">
-      <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Timeline</span>
+      <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ t('sessions.session_timeline_spine.title') }}</span>
       <span class="h-px flex-1 bg-slate-200"></span>
-      <span class="font-mono text-[10px] text-slate-400">{{ durTxt }} · {{ rows.length }} events</span>
+      <span class="font-mono text-[10px] text-slate-400">{{ durTxt }} · {{ t('sessions.session_timeline_spine.events', { n: rows.length }) }}</span>
     </div>
 
     <TimelineSpineRow
@@ -94,7 +97,7 @@ function onToggle(node) { emit('toggle-node', node) }
     />
 
     <div class="flex justify-center pt-5 pb-1">
-      <span class="font-mono text-[10px] uppercase tracking-widest text-slate-300">End of timeline</span>
+      <span class="font-mono text-[10px] uppercase tracking-widest text-slate-300">{{ t('sessions.session_timeline_spine.end') }}</span>
     </div>
   </div>
 </template>

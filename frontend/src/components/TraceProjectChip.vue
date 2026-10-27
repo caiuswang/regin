@@ -7,6 +7,7 @@
 // "in" emphasized. `compact` is the same fact reduced to the folder name for
 // the collapsed header row, which has no room for a path.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from './ui/Icon.vue'
 
 // Takes the whole session rather than the two fields it reads, matching its
@@ -16,6 +17,8 @@ const props = defineProps({
   session: { type: Object, required: true },
   compact: { type: Boolean, default: false },
 })
+
+const { t } = useI18n()
 
 // `repo` is the REGISTERED repo name, which can differ from the folder on disk.
 const path = computed(() => (props.session?.cwd || '').replace(/\/+$/, ''))
@@ -39,8 +42,8 @@ const title = computed(() => {
   if (!name.value) return ''
   const where = path.value || name.value
   return repoAlias.value
-    ? `working directory: ${where} — registered repo "${repoAlias.value}"`
-    : `working directory: ${where}`
+    ? t('sessions.trace_project_chip.title_alias', { where, repo: repoAlias.value })
+    : t('sessions.trace_project_chip.title', { where })
 })
 </script>
 

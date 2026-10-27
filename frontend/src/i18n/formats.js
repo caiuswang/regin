@@ -8,6 +8,8 @@ const dateFormats = {
   day: { month: 'short', day: 'numeric' },
   seconds: { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' },
   stamp: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  month_year: { year: 'numeric', month: 'long' },
+  weekday_narrow: { weekday: 'narrow' },
 }
 
 const numberFormats = {

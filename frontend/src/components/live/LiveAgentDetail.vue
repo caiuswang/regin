@@ -3,6 +3,7 @@
 // (never the loaded tail) — the prompt text, start clock, and status/
 // duration all resolve even when the agent's start span sits outside the
 // paginated window. Opened from the chevron on every agents-panel row.
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { agentStatusLabel } from '../../utils/liveRows.js'
 import { useAgentElapsed } from '../../composables/useAgentElapsed.js'
@@ -13,6 +14,7 @@ const props = defineProps({
   serverNowAt: { type: Number, default: 0 },
 })
 
+const { t } = useI18n()
 const elapsed = useAgentElapsed(
   () => props.agent?.startTime,
   () => props.serverNow,
@@ -28,16 +30,16 @@ const statusLine = computed(() => (props.agent
 <template>
   <div v-if="agent" class="live-agent-detail" data-testid="live-agent-detail">
     <dl class="live-attrs">
-      <dt>agent</dt>
+      <dt>{{ t('sessions.live_agent_detail.agent') }}</dt>
       <dd>{{ agent.agentType }}</dd>
-      <dt>started</dt>
+      <dt>{{ t('sessions.live_agent_detail.started') }}</dt>
       <dd>{{ agent.startClock || '—' }}</dd>
-      <dt>status</dt>
+      <dt>{{ t('sessions.live_agent_detail.status') }}</dt>
       <dd>{{ statusLine }}</dd>
     </dl>
     <p
       class="live-agent-detail-prompt"
       :class="{ 'live-agent-detail-empty': !agent.promptPreview }"
-    >{{ agent.promptPreview || 'no prompt captured' }}</p>
+    >{{ agent.promptPreview || t('sessions.live_agent_detail.no_prompt') }}</p>
   </div>
 </template>

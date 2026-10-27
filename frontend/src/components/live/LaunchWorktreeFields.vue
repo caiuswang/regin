@@ -11,6 +11,7 @@
 // A directory that is not a git checkout is an ordinary answer, not an error
 // state: the section says so and stays off, rather than offering branches it
 // invented for a path git knows nothing about.
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import api from '../../api'
 import Checkbox from '../ui/Checkbox.vue'
@@ -30,6 +31,7 @@ const props = defineProps({
   blockedReason: { type: String, default: '' },
 })
 
+const { t } = useI18n()
 const enabled = defineModel('enabled', { type: Boolean, default: false })
 const branch = defineModel('branch', { type: String, default: '' })
 const base = defineModel('base', { type: String, default: '' })
@@ -73,7 +75,7 @@ async function loadOptions(cwd) {
     refused.value = e?.status === 400
     // Capped as well as wrapped: `overflow-wrap` alone still lets a long
     // unbroken body (compact JSON, a stack frame) run the note down the sheet.
-    unavailable.value = (e?.message || 'the server did not answer').slice(0, 200)
+    unavailable.value = (e?.message || t('sessions.launch_worktree_fields.server_no_answer')).slice(0, 200)
     enabled.value = false
   } finally {
     if (token === latest) loading.value = false
@@ -98,8 +100,9 @@ const baseOptions = computed(() => (opts.value?.branches || []).map(
 const unavailableNote = computed(() => {
   if (!unavailable.value) return ''
   if (refused.value) return unavailable.value
-  const where = props.cwd || 'the server working directory'
-  return `could not read the branches for ${where} — ${unavailable.value}`
+  const where = props.cwd || t('sessions.launch_worktree_fields.server_cwd')
+  return t('sessions.launch_worktree_fields.branches_unreadable',
+    { where, reason: unavailable.value })
 })
 
 // The directory name the server will derive, shown so the operator sees where
@@ -122,7 +125,7 @@ const branchMissing = computed(() => enabled.value && !slug.value)
         :disabled="disabled || !!blockedReason || !opts"
         data-testid="live-launch-worktree"
       />
-      <span>run in a new git worktree</span>
+      <span>{{ t('sessions.launch_worktree_fields.toggle') }}</span>
     </label>
 
     <p
@@ -130,7 +133,7 @@ const branchMissing = computed(() => enabled.value && !slug.value)
       class="launch-wt-note"
       data-testid="live-launch-worktree-resume"
     >
-      a continued session stays in the directory it ran in.
+      {{ t('sessions.launch_worktree_fields.resume_note') }}
     </p>
     <p
       v-else-if="blockedReason"
@@ -141,7 +144,7 @@ const branchMissing = computed(() => enabled.value && !slug.value)
     <p
       v-else-if="loading && !opts"
       class="launch-wt-note"
-    >reading branches…</p>
+    >{{ t('sessions.launch_worktree_fields.reading_branches') }}</p>
     <p
       v-else-if="unavailableNote"
       class="launch-wt-note"
@@ -149,15 +152,15 @@ const branchMissing = computed(() => enabled.value && !slug.value)
     >{{ unavailableNote }}</p>
 
     <template v-if="enabled && opts && !disabled">
-      <label class="live-launch-lbl" for="live-launch-wt-branch" data-pl-part="field-label" data-pl-field="branch">branch</label>
+      <label class="live-launch-lbl" for="live-launch-wt-branch" data-pl-part="field-label" data-pl-field="branch">{{ t('sessions.launch_worktree_fields.branch') }}</label>
       <Input
         id="live-launch-wt-branch"
         v-model="branch"
         data-pl-part="input"
         data-pl-field="branch"
         data-testid="live-launch-worktree-branch"
-        placeholder="e.g. feat/new-ui"
-        aria-label="Branch for the new worktree"
+        :placeholder="t('sessions.launch_worktree_fields.branch_placeholder')"
+        :aria-label="t('sessions.launch_worktree_fields.branch_aria')"
       />
       <p
         v-if="branchMissing"
@@ -165,10 +168,10 @@ const branchMissing = computed(() => enabled.value && !slug.value)
         data-pl-field="branch-note"
         data-testid="live-launch-worktree-branch-hint"
       >
-        name the branch — the worktree is created for it.
+        {{ t('sessions.launch_worktree_fields.branch_missing') }}
       </p>
 
-      <label class="live-launch-lbl" for="live-launch-wt-base" data-pl-part="field-label" data-pl-field="base">base branch</label>
+      <label class="live-launch-lbl" for="live-launch-wt-base" data-pl-part="field-label" data-pl-field="base">{{ t('sessions.launch_worktree_fields.base') }}</label>
       <Select
         id="live-launch-wt-base"
         v-model="base"
@@ -177,7 +180,7 @@ const branchMissing = computed(() => enabled.value && !slug.value)
         data-pl-part="input"
         data-pl-field="base"
         data-testid="live-launch-worktree-base"
-        aria-label="Base branch for the new worktree"
+        :aria-label="t('sessions.launch_worktree_fields.base_aria')"
       />
 
       <p

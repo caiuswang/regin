@@ -4,6 +4,7 @@
 // SessionTraceView so the host template stays within its complexity budget;
 // purely presentational (the parent owns fetching + the jump-to-span scroll,
 // which anchors each <li> by `msg-<span_id>`).
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from './MarkdownContent.vue'
 import CopyButton from './conversation/cards/CopyButton.vue'
 import { fmtLocalDateTime } from '../utils/time.js'
@@ -17,6 +18,7 @@ defineProps({
   highlightedSpan: { type: String, default: null },
 })
 
+const { t, te } = useI18n()
 // Pill colour for a non-progress message type (matches constants/inboxTypes).
 const MESSAGE_TYPE_CLASS = {
   result: 'bg-emerald-100 text-emerald-700',
@@ -25,18 +27,23 @@ const MESSAGE_TYPE_CLASS = {
   blocker: 'bg-red-100 text-red-700',
   note: 'bg-slate-100 text-slate-600',
 }
-function messageTypeClass(t) {
-  return MESSAGE_TYPE_CLASS[t] || 'bg-slate-100 text-slate-600'
+function messageTypeClass(type) {
+  return MESSAGE_TYPE_CLASS[type] || 'bg-slate-100 text-slate-600'
+}
+// An unknown type is the server's identifier, shown as-is.
+function messageTypeLabel(type) {
+  const key = `sessions.session_messages_view.msg_type.${type}`
+  return te(key) ? t(key) : type
 }
 </script>
 
 <template>
   <div class="px-4 py-8 lg:px-8">
     <div v-if="messages == null" class="text-slate-500 text-sm py-16 text-center">
-      Loading messages…
+      {{ t('sessions.session_messages_view.loading') }}
     </div>
     <div v-else-if="!messages.length" class="text-slate-500 text-sm py-16 text-center">
-      No send_to_user messages in this session.
+      {{ t('sessions.session_messages_view.empty') }}
     </div>
     <div v-else class="w-full">
       <div
@@ -47,7 +54,7 @@ function messageTypeClass(t) {
           <svg class="w-3.5 h-3.5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
           </svg>
-          Session goal
+          {{ t('sessions.session_messages_view.goal') }}
         </div>
         <div class="text-sm text-slate-900 leading-relaxed whitespace-pre-wrap">{{ sessionGoal }}</div>
       </div>
@@ -76,7 +83,7 @@ function messageTypeClass(t) {
               v-if="m.msg_type && m.msg_type !== 'progress'"
               class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
               :class="messageTypeClass(m.msg_type)"
-            >{{ m.msg_type }}</span>
+            >{{ messageTypeLabel(m.msg_type) }}</span>
             <span v-if="m.title" class="min-w-0 max-w-full truncate text-xs font-semibold text-slate-800" :title="m.title">{{ m.title }}</span>
             <span class="shrink-0 text-[11px] font-mono text-slate-500">
               {{ fmtLocalDateTime(m.created_at, 'seconds') }}

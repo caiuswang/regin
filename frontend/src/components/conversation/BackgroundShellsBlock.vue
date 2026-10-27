@@ -2,6 +2,7 @@
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { fmtElapsedSeconds } from '../../utils/time.js'
 import { agentElapsedSeconds } from '../../composables/useAgentElapsed.js'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 
 // The running background shells, kept at the FOOT of the feed rather than
@@ -19,6 +20,8 @@ const props = defineProps({
   serverNow: { type: String, default: '' },
   serverNowAt: { type: Number, default: 0 },
 })
+
+const { t } = useI18n()
 
 const running = computed(() =>
   (props.live?.shells || []).filter(s => s.status === 'running'))
@@ -83,11 +86,11 @@ onUnmounted(() => {
       @click="open = !open"
     >
       <span class="w-2 text-center select-none text-[10.5px] text-sky-700">{{ open ? '▾' : '▸' }}</span>
-      <span class="text-[12px] font-semibold text-sky-900">Background shells</span>
+      <span class="text-[12px] font-semibold text-sky-900">{{ t('sessions.background_shells_block.title') }}</span>
       <span
         class="text-[10px] bg-sky-100 border border-sky-200 text-sky-800 px-1 rounded"
         data-background-shells-count
-      >{{ running.length }} running</span>
+      >{{ t('sessions.background_shells_block.running_count', { n: running.length }) }}</span>
     </button>
     <div v-if="open" class="border-t border-sky-200">
       <div
@@ -100,7 +103,7 @@ onUnmounted(() => {
           class="flex items-baseline gap-[9px] px-3 py-[5px] cursor-pointer hover:bg-sky-50"
           @click="toggle(shell.task_id)"
         >
-          <span class="text-[12px] font-semibold text-slate-600 shrink-0">Shell</span>
+          <span class="text-[12px] font-semibold text-slate-600 shrink-0">{{ t('sessions.background_shells_block.shell') }}</span>
           <span class="font-mono text-[11.5px] flex-1 min-w-0 truncate text-slate-700">{{ shell.description || shell.command }}</span>
           <span class="font-mono text-[10.5px] text-sky-600 shrink-0" data-background-shell-elapsed>{{ elapsed(shell) }}</span>
           <span class="text-[10.5px] text-slate-400 shrink-0 select-none w-3 text-center">{{ expanded === shell.task_id ? '▾' : '▸' }}</span>
@@ -116,7 +119,7 @@ onUnmounted(() => {
             v-else
             class="text-[11.5px] text-slate-400 font-mono"
             data-background-shell-output-missing
-          >{{ output[shell.task_id] ? 'no readable output yet' : 'reading…' }}</div>
+          >{{ output[shell.task_id] ? t('sessions.background_shells_block.no_output') : t('sessions.background_shells_block.reading') }}</div>
         </div>
       </div>
     </div>

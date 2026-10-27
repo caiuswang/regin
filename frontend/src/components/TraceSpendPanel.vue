@@ -6,6 +6,7 @@
 // cost?"; this panel answers "where did it go?", which is a deliberate second
 // question, not something that should occupy header space on every load.
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens, fmtCost } from '../utils/traceFormatters.js'
 import TraceSpendLeaderboard from './TraceSpendLeaderboard.vue'
 import Button from './ui/Button.vue'
@@ -17,24 +18,21 @@ const props = defineProps({
 
 defineEmits(['jump-span'])
 
+const { t } = useI18n()
+
 const open = ref(false)
 
 // The bill is ordered by cost, not by token count — cache replay usually
 // dominates both, but output can outrank cache write on dollars while sitting
 // two orders of magnitude below it on tokens.
 const BILL_ROWS = [
-  { key: 'cache_read', label: 'Context replay', sub: 'cache read · replayed every turn',
-    cost: 'cache_read_cost_usd', tokens: 'session_cache_read_tokens', accent: 'bg-amber-500' },
-  { key: 'cache_write', label: 'Cache write', sub: 'cache creation',
-    cost: 'cache_write_cost_usd', tokens: 'session_cache_creation_tokens', accent: 'bg-blue-500' },
-  { key: 'output', label: 'Model output', sub: 'generated tokens',
-    cost: 'output_cost_usd', tokens: 'session_output_tokens', accent: 'bg-emerald-500' },
-  { key: 'input', label: 'Base input', sub: 'prompt tokens',
-    cost: 'input_cost_usd', tokens: 'session_input_tokens', accent: 'bg-slate-500' },
+  { key: 'cache_read', cost: 'cache_read_cost_usd', tokens: 'session_cache_read_tokens', accent: 'bg-amber-500' },
+  { key: 'cache_write', cost: 'cache_write_cost_usd', tokens: 'session_cache_creation_tokens', accent: 'bg-blue-500' },
+  { key: 'output', cost: 'output_cost_usd', tokens: 'session_output_tokens', accent: 'bg-emerald-500' },
+  { key: 'input', cost: 'input_cost_usd', tokens: 'session_input_tokens', accent: 'bg-slate-500' },
   // Server-side sub-model (advisor) spend. `session_cost_usd` excludes it, so
   // without this row the listed items would not add up to the total.
-  { key: 'subagent', label: 'Sub-model calls', sub: 'server-side advisor · excluded from session cost',
-    cost: 'subagent_cost_usd', tokens: 'subagent_tokens', accent: 'bg-violet-500' },
+  { key: 'subagent', cost: 'subagent_cost_usd', tokens: 'subagent_tokens', accent: 'bg-violet-500' },
 ]
 
 const bill = computed(() => {
@@ -67,8 +65,8 @@ const bill = computed(() => {
       @click="open = !open"
     >
       <Icon :name="open ? 'chevron-down' : 'chevron-right'" :size="14" />
-      Overview
-      <span class="font-normal text-slate-400">· token spend</span>
+      {{ t('sessions.trace_spend_panel.overview') }}
+      <span class="font-normal text-slate-400">{{ t('sessions.trace_spend_panel.token_spend') }}</span>
     </Button>
 
     <!-- `[&>*]:shrink-0` is load-bearing: as flex items the sections default to
@@ -87,18 +85,18 @@ const bill = computed(() => {
         class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
       >
         <header class="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 pb-3 pt-3.5">
-          <h4 class="m-0 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">Full session bill</h4>
-          <p class="m-0 text-[11.5px] text-slate-400">
-            where the <span class="font-semibold text-slate-900">{{ bill.totalTokens }}</span> tokens went
-          </p>
+          <h4 class="m-0 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">{{ t('sessions.trace_spend_panel.bill_title') }}</h4>
+          <i18n-t keypath="sessions.trace_spend_panel.where_tokens_went" tag="p" class="m-0 text-[11.5px] text-slate-400">
+            <template #tokens><span class="font-semibold text-slate-900">{{ bill.totalTokens }}</span></template>
+          </i18n-t>
         </header>
         <div
           class="grid items-center gap-x-2 border-b border-slate-200 px-3 pb-2 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-slate-400 [grid-template-columns:20px_1fr_74px_64px] sm:gap-x-3 sm:px-4 sm:[grid-template-columns:20px_1fr_92px_80px]"
         >
           <span></span>
-          <span>Line item</span>
-          <span class="text-right text-emerald-600">Cost</span>
-          <span class="text-right">Tokens</span>
+          <span>{{ t('sessions.trace_spend_panel.col.line_item') }}</span>
+          <span class="text-right text-emerald-600">{{ t('sessions.trace_spend_panel.col.cost') }}</span>
+          <span class="text-right">{{ t('sessions.trace_spend_panel.col.tokens') }}</span>
         </div>
         <div
           v-for="r in bill.rows"
@@ -109,8 +107,8 @@ const bill = computed(() => {
             <span class="h-2.5 w-2.5 rounded-sm" :class="r.accent"></span>
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-[13px] font-semibold text-slate-800">{{ r.label }}</span>
-            <span class="block truncate text-[10.5px] text-slate-400">{{ r.sub }}</span>
+            <span class="block truncate text-[13px] font-semibold text-slate-800">{{ t(`sessions.trace_spend_panel.rows.${r.key}.label`) }}</span>
+            <span class="block truncate text-[10.5px] text-slate-400">{{ t(`sessions.trace_spend_panel.rows.${r.key}.sub`) }}</span>
           </span>
           <span class="text-right">
             <span class="block font-mono text-[13px] font-bold tabular-nums text-emerald-600">{{ fmtCost(r.costUsd) }}</span>
@@ -123,7 +121,7 @@ const bill = computed(() => {
           data-testid="spend-bill-total"
         >
           <span></span>
-          <span class="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-700">Total spend</span>
+          <span class="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-700">{{ t('sessions.trace_spend_panel.total') }}</span>
           <span class="text-right font-mono text-sm font-bold tabular-nums text-emerald-600">{{ bill.totalCost }}</span>
           <span class="text-right font-mono text-[12.5px] font-bold tabular-nums text-slate-900">{{ bill.totalTokens }}</span>
         </div>

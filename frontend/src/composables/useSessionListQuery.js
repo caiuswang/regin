@@ -3,6 +3,7 @@ import { dayFromIso, dayToIso, daySerial, formatSpan } from '../utils/dateRange.
 import { useCursor } from './useCursor'
 import { useServerClock } from './useServerClock'
 import { useSessionFeatureFilter } from './useSessionFeatureFilter.js'
+import { formatter } from '../i18n/active.js'
 import { ACTIVE_STATUSES, STATUS_ORDER, statusLabel } from '../utils/sessionStatus.js'
 
 // Every narrowing axis of the sessions list — its persisted values, its
@@ -21,25 +22,34 @@ const REPO_KEY = 'regin_sessions_repo'
 const RUNS_KEY = 'regin_sessions_runs'
 const EMPTY_KEY = 'regin_sessions_empty'
 
+// `label` is a getter so the Select / chip rows reading these tables render
+// through the active locale.
+function labelled(entry) {
+  return Object.defineProperty(entry, 'label', {
+    get() { return formatter().t(this.labelKey) },
+    enumerable: true,
+  })
+}
+
 export const SCOPE_OPTIONS = [
-  { value: 'title', label: 'Title' },
-  { value: 'prompt', label: 'Prompt' },
-  { value: 'both', label: 'Both' },
-]
+  { value: 'title', labelKey: 'sessions.use_session_list_query.scope.title' },
+  { value: 'prompt', labelKey: 'sessions.use_session_list_query.scope.prompt' },
+  { value: 'both', labelKey: 'sessions.use_session_list_query.scope.both' },
+].map(labelled)
 
 export const KIND_OPTIONS = [
-  { value: 'real', label: 'Real only' },
-  { value: 'test', label: 'Tests' },
-  { value: 'all', label: 'All' },
-]
+  { value: 'real', labelKey: 'sessions.use_session_list_query.kind.real' },
+  { value: 'test', labelKey: 'sessions.use_session_list_query.kind.test' },
+  { value: 'all', labelKey: 'sessions.use_session_list_query.kind.all' },
+].map(labelled)
 
 export const RANGE_OPTIONS = [
-  { value: 'all', label: 'All time' },
-  { value: 'today', label: 'Today' },
-  { value: 'yesterday', label: 'Yesterday' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-]
+  { value: 'all', labelKey: 'sessions.use_session_list_query.range.all' },
+  { value: 'today', labelKey: 'sessions.use_session_list_query.range.today' },
+  { value: 'yesterday', labelKey: 'sessions.use_session_list_query.range.yesterday' },
+  { value: '7d', labelKey: 'sessions.use_session_list_query.range.last_7d' },
+  { value: '30d', labelKey: 'sessions.use_session_list_query.range.last_30d' },
+].map(labelled)
 
 // Not a preset: `range === CUSTOM_RANGE` means the bounds come from the
 // calendar's `customStart`/`customEnd` instead of a rolling window.
@@ -75,9 +85,10 @@ function isActiveSet(list) {
 }
 
 function statusChip(list) {
+  const { t } = formatter()
   const words = list.map(statusLabel)
-  if (words.length <= 2) return { key: 'status', label: `Status: ${words.join(', ')}` }
-  return { key: 'status', label: `Status: ${words.length} states`, title: words.join(', ') }
+  if (words.length <= 2) return { key: 'status', label: t('sessions.use_session_list_query.chip.status', { words: words.join(', ') }) }
+  return { key: 'status', label: t('sessions.use_session_list_query.chip.status_n', { n: words.length }), title: words.join(', ') }
 }
 
 function featureChipLabel(id, row) {
@@ -243,7 +254,7 @@ export function useSessionListQuery() {
 
   const rangeLabel = computed(() => {
     if (range.value === CUSTOM_RANGE) {
-      return formatSpan(customStart.value, customEnd.value) || 'Custom range'
+      return formatSpan(customStart.value, customEnd.value) || formatter().t('sessions.use_session_list_query.range.custom')
     }
     return (RANGE_OPTIONS.find(o => o.value === range.value) || RANGE_OPTIONS[0]).label
   })
@@ -253,24 +264,21 @@ export function useSessionListQuery() {
   // "Tag: #linear" rather than the bare slug.
   const tagLabels = ref({})
 
-  const FILTER_LABELS = {
-    kind: { test: 'Tests only', all: 'Real + tests' },
-  }
-
   // One entry per narrowing axis that is off its default — same six axes
   // `filterCount` counts, so the chip row and the Filters badge can never
   // disagree about how narrowed the list is.
   const activeFilters = computed(() => {
+    const { t } = formatter()
     const out = []
     if (range.value !== DEFAULTS.range) out.push({ key: 'range', label: rangeLabel.value })
-    if (kind.value !== DEFAULTS.kind) out.push({ key: 'kind', label: FILTER_LABELS.kind[kind.value] })
+    if (kind.value !== DEFAULTS.kind) out.push({ key: 'kind', label: t(`sessions.use_session_list_query.chip.kind_${kind.value}`) })
     if (statusFilter.value.length) out.push(statusChip(statusFilter.value))
     if (tagFilter.value !== DEFAULTS.tag) {
-      out.push({ key: 'tag', label: `Tag: ${tagLabels.value[tagFilter.value] || tagFilter.value}` })
+      out.push({ key: 'tag', label: t('sessions.use_session_list_query.chip.tag', { label: tagLabels.value[tagFilter.value] || tagFilter.value }) })
     }
-    if (repoFilter.value !== DEFAULTS.repo) out.push({ key: 'repo', label: `Repo: ${repoFilter.value}` })
+    if (repoFilter.value !== DEFAULTS.repo) out.push({ key: 'repo', label: t('sessions.use_session_list_query.chip.repo', { repo: repoFilter.value }) })
     if (featureFilter.value) out.push({ key: 'feature', label: featureChipLabel(featureFilter.value, featureRow.value) })
-    if (activeTraceId.value) out.push({ key: 'trace', label: `Trace: ${activeTraceId.value}` })
+    if (activeTraceId.value) out.push({ key: 'trace', label: t('sessions.use_session_list_query.chip.trace', { id: activeTraceId.value }) })
     return out
   })
 

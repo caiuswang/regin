@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, watch, provide, toRef, onMounted, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ConversationToc from './conversation/ConversationToc.vue'
 import ConversationSpineCard from './conversation/ConversationSpineCard.vue'
 import ConversationPromptCard from './conversation/ConversationPromptCard.vue'
@@ -103,6 +104,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select-span', 'fetch-content', 'load-subtree', 'load-subtrees', 'jump-live', 'enter-scope', 'present', 'follow-latest', 'resumed'])
+
+const { t } = useI18n()
 
 // Active-scope highlight signal for the descendant SubagentCards (≥xl split):
 // provided rather than prop-threaded through the ConversationSpanCard
@@ -972,7 +975,7 @@ function revealFolds(entry) {
                 type="button"
                 class="absolute -left-4 top-1 z-10 w-5 h-5 flex items-center justify-center rounded text-[11px] leading-none transition-opacity focus-visible:outline-2 focus-visible:outline-amber-400"
                 :class="pinnedSpanId === entry.span.span_id ? 'opacity-100' : 'opacity-0 group-hover/pin:opacity-100 grayscale'"
-                :title="pinnedSpanId === entry.span.span_id ? 'Unpin from view' : 'Pin to view (hold position across updates)'"
+                :title="pinnedSpanId === entry.span.span_id ? t('sessions.session_conversation_view.unpin_title') : t('sessions.session_conversation_view.pin_title')"
                 :aria-pressed="pinnedSpanId === entry.span.span_id"
                 @click.stop="togglePin(entry.span.span_id)"
               >📌</button>
@@ -998,22 +1001,22 @@ function revealFolds(entry) {
           <div
             v-if="entries.length"
             class="text-center pt-3.5 pb-[30px] font-mono text-[11px] uppercase tracking-[0.1em] text-slate-400"
-          >End of timeline</div>
+          >{{ t('sessions.session_conversation_view.end') }}</div>
 
           <!-- Empty state. While scoped, "no spans ever captured" (server
                span_count 0) and "spans exist but the subtree fetch is in flight"
                are different states — never flash a false empty for the latter. -->
           <div v-if="!entries.length" class="text-slate-400 text-center py-8">
-            <span v-if="scopeAgent && !scopeAgent.spanCount && !scopeAgent.running" data-testid="trace-scope-empty">no spans captured for this agent</span>
+            <span v-if="scopeAgent && !scopeAgent.spanCount && !scopeAgent.running" data-testid="trace-scope-empty">{{ t('sessions.session_conversation_view.scope_empty') }}</span>
             <span v-else-if="scopeAgent && (scopeLoading || scopeAgent.running)" data-testid="trace-scope-loading" class="inline-flex items-center gap-2">
               <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-opacity="0.25"/>
                 <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               </svg>
-              Loading agent spans…
+              {{ t('sessions.session_conversation_view.scope_loading') }}
             </span>
-            <span v-else-if="scopeAgent" data-testid="trace-scope-unreachable">agent spans not loaded — load earlier history to view</span>
-            <template v-else>No events recorded for this session.</template>
+            <span v-else-if="scopeAgent" data-testid="trace-scope-unreachable">{{ t('sessions.session_conversation_view.scope_unreachable') }}</span>
+            <template v-else>{{ t('sessions.session_conversation_view.empty') }}</template>
           </div>
       </div>
 
@@ -1030,11 +1033,11 @@ function revealFolds(entry) {
           :class="followTail
             ? 'bg-orange-500 border-orange-600 text-white hover:bg-orange-600'
             : 'bg-white border-orange-300 text-orange-700 hover:bg-orange-50'"
-          :title="followTail ? 'Stop following the latest activity' : 'Jump to and follow the latest activity'"
+          :title="followTail ? t('sessions.session_conversation_view.follow_stop_title') : t('sessions.session_conversation_view.follow_jump_title')"
           @click="onFollowPill"
         >
           <span aria-hidden="true">⤓</span>
-          <span>{{ followTail ? 'Following' : 'Follow latest' }}</span>
+          <span>{{ followTail ? t('sessions.session_conversation_view.following') : t('sessions.session_conversation_view.follow_latest') }}</span>
           <span
             v-if="!followTail && newSinceScroll > 0"
             class="inline-flex items-center justify-center min-w-[1rem] h-4 px-1 rounded-full bg-orange-500 text-white text-[10px] tabular-nums"

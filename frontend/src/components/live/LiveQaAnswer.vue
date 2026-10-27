@@ -14,6 +14,7 @@
 //  - chat about this   → {option_index: chatIndex, text?, chat:true}  navigates
 //                        to the "Chat about this" entry, dismissing the menu
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import LiveQaGrowInput from './LiveQaGrowInput.vue'
@@ -27,6 +28,7 @@ const props = defineProps({
   sessionId: { type: String, required: true },
 })
 const emit = defineEmits(['answered'])
+const { t } = useI18n()
 
 const q0 = computed(() => (props.span?.attributes?.questions || [])[0] || null)
 const options = computed(() => q0.value?.options || [])
@@ -86,7 +88,7 @@ function stageFree() {
 }
 function stageChat() {
   if (sending.value) return
-  staged.value = { kind: 'chat', index: chatIndex.value, label: 'Chat about this' }
+  staged.value = { kind: 'chat', index: chatIndex.value, get label() { return t('sessions.live_qa_answer.chat_label') } }
 }
 
 const canConfirm = computed(() => {
@@ -133,7 +135,7 @@ async function confirm() {
     emit('answered')
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_qa_answer.send_failed')
   }
 }
 </script>
@@ -166,7 +168,7 @@ async function confirm() {
           </span>
         </component>
         <details v-if="opt && opt.preview" class="live-qa-preview" data-testid="live-qa-preview">
-          <summary>Preview</summary>
+          <summary>{{ t('sessions.live_qa_answer.preview') }}</summary>
           <pre>{{ opt.preview }}</pre>
         </details>
       </div>
@@ -176,21 +178,26 @@ async function confirm() {
       <Button
         variant="ghost" size="sm" :disabled="sending"
         data-testid="live-qa-stage-free" @click="stageFree"
-      >✎ Type your own</Button>
+      >{{ t('sessions.live_qa_answer.type_own') }}</Button>
       <Button
         variant="ghost" size="sm" :disabled="sending"
         data-testid="live-qa-stage-chat" @click="stageChat"
-      >💬 Chat about this</Button>
+      >{{ t('sessions.live_qa_answer.chat_about') }}</Button>
     </div>
 
     <div v-if="staged" class="live-qa-confirm" data-testid="live-qa-confirm">
       <div class="live-qa-confirm-hd">
-        <template v-if="staged.kind === 'option'">Send answer: <b>{{ staged.label }}</b></template>
+        <i18n-t v-if="staged.kind === 'option'" keypath="sessions.live_qa_answer.send_answer" scope="global">
+          <template #label><b>{{ staged.label }}</b></template>
+        </i18n-t>
         <template v-else-if="staged.kind === 'multi'">
-          Send {{ staged.indices.length }} selected: <b>{{ multiLabels }}</b>
+          <i18n-t keypath="sessions.live_qa_answer.send_selected" scope="global">
+            <template #n>{{ staged.indices.length }}</template>
+            <template #labels><b>{{ multiLabels }}</b></template>
+          </i18n-t>
         </template>
-        <template v-else-if="staged.kind === 'free'">Type your own answer</template>
-        <template v-else>Chat about this — the menu closes and your message goes to the agent</template>
+        <template v-else-if="staged.kind === 'free'">{{ t('sessions.live_qa_answer.type_own_answer') }}</template>
+        <template v-else>{{ t('sessions.live_qa_answer.chat_hint') }}</template>
       </div>
       <!-- No @enter here: a note is optional garnish on an already-staged
            pick, and the send is irreversible — only the explicit Confirm
@@ -198,24 +205,26 @@ async function confirm() {
       <LiveQaGrowInput
         v-if="staged.kind === 'option'"
         v-model="note"
-        placeholder="Add a note to this choice (optional)…"
-        aria-label="Add a note to this choice" :disabled="sending"
+        :placeholder="t('sessions.live_qa_answer.note_placeholder')"
+        :aria-label="t('sessions.live_qa_answer.note_aria')" :disabled="sending"
         testid="live-qa-note-input"
       />
       <p v-if="staged.kind === 'option' && note.trim()" class="live-qa-confirm-hint">
-        The terminal has no note field, so this is sent as a typed answer: “{{ staged.label }} — {{ note.trim() }}”.
+        {{ t('sessions.live_qa_answer.note_hint', { label: staged.label, note: note.trim() }) }}
       </p>
       <LiveQaGrowInput
         v-else-if="staged.kind === 'free'"
         v-model="freeText"
-        placeholder="Type your own answer…" aria-label="Type your own answer"
+        :placeholder="t('sessions.live_qa_answer.free_placeholder')"
+        :aria-label="t('sessions.live_qa_answer.type_own_answer')"
         :disabled="sending" testid="live-qa-free-input"
         @enter="confirm"
       />
       <LiveQaGrowInput
         v-else
         v-model="chatText"
-        placeholder="Message for the agent (optional)…" aria-label="Chat message"
+        :placeholder="t('sessions.live_qa_answer.chat_placeholder')"
+        :aria-label="t('sessions.live_qa_answer.chat_aria')"
         :disabled="sending" testid="live-qa-chat-input"
         @enter="confirm"
       />
@@ -223,20 +232,20 @@ async function confirm() {
         <Button
           variant="ghost" size="sm" :disabled="sending"
           data-testid="live-qa-cancel" @click="reset"
-        >Cancel</Button>
+        >{{ t('common.actions.cancel') }}</Button>
         <Button
           variant="primary" size="sm" :disabled="!canConfirm"
           data-testid="live-qa-confirm-send" @click="confirm"
-        >Confirm & send</Button>
+        >{{ t('sessions.live_qa_answer.confirm_send') }}</Button>
       </div>
     </div>
 
     <p class="live-qa-answer-meta" :class="{ 'live-qa-failed': phase === 'failed' }">
-      <template v-if="phase === 'sending'">sending answer to the live agent…</template>
+      <template v-if="phase === 'sending'">{{ t('sessions.live_qa_answer.sending') }}</template>
       <template v-else-if="phase === 'failed'">✗ {{ detail }}</template>
-      <template v-else-if="staged">confirm to deliver via the bridge, or cancel</template>
-      <template v-else-if="multiSelect">tap every option that applies, then confirm before it's sent</template>
-      <template v-else>pick an option, type your own, or chat — then confirm before it's sent</template>
+      <template v-else-if="staged">{{ t('sessions.live_qa_answer.hint_staged') }}</template>
+      <template v-else-if="multiSelect">{{ t('sessions.live_qa_answer.hint_multi') }}</template>
+      <template v-else>{{ t('sessions.live_qa_answer.hint_single') }}</template>
     </p>
   </div>
 </template>

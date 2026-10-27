@@ -17,6 +17,7 @@
 // copy-mode) — never "idle". Saying so and pointing at the raw terminal is
 // the honest render; inventing a state here would reintroduce exactly the
 // bug this feature removes.
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -35,6 +36,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['open-terminal'])
 
+const { t } = useI18n()
 const busy = computed(() => props.screen?.busy === true)
 
 const elapsed = computed(() => {
@@ -45,7 +47,9 @@ const elapsed = computed(() => {
 const tokens = computed(() => {
   const n = props.screen?.tokens
   if (typeof n !== 'number') return ''
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`
+  return n >= 1000
+    ? t('sessions.live_screen_status.tokens_k', { n: (n / 1000).toFixed(1) })
+    : t('sessions.live_screen_status.tokens', { n })
 })
 </script>
 
@@ -53,7 +57,7 @@ const tokens = computed(() => {
   <div v-if="bridgePane || screen" class="live-screen" data-testid="live-screen">
     <div class="live-screen-1">
       <template v-if="busy">
-        <span class="live-screen-verb">{{ screen.verb || 'working' }}…</span>
+        <span class="live-screen-verb">{{ screen.verb || t('sessions.live_screen_status.working') }}…</span>
         <span v-if="tokens" class="live-screen-meta">{{ tokens }}</span>
         <span v-if="elapsed" class="live-screen-elapsed">{{ elapsed }}</span>
       </template>
@@ -61,7 +65,7 @@ const tokens = computed(() => {
         v-else-if="!screen"
         class="live-screen-meta"
         data-testid="live-screen-none"
-      >status unavailable</span>
+      >{{ t('sessions.live_screen_status.unavailable') }}</span>
       <Button
         v-if="bridgePane"
         variant="ghost"
@@ -70,8 +74,7 @@ const tokens = computed(() => {
         data-testid="live-screen-peek"
         @click="emit('open-terminal')"
       >
-        <Icon name="terminal" :size="12" />
-        terminal
+        <Icon name="terminal" :size="12" /> <span>{{ t('sessions.live_screen_status.terminal') }}</span>
       </Button>
     </div>
     <div v-if="busy && showTool && screen.tool" class="live-screen-tool">

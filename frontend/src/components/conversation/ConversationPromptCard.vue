@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PromptBody from '../PromptBody.vue'
 import Icon from '../ui/Icon.vue'
 import PresentButton from '../present/PresentButton.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
 })
 defineEmits(['click', 'toggle-pin', 'present', 'reveal-folds'])
 
+const { t } = useI18n()
 const { copyText, isCopied } = useCopy()
 
 // A surviving `promptlive-` placeholder is only "stranded" once the session
@@ -51,42 +53,42 @@ const unresolved = computed(() => props.sessionEnded && isUnresolvedPrompt(props
       type="button"
       class="absolute -left-4 top-1.5 z-10 w-5 h-5 flex items-center justify-center rounded text-[11px] leading-none transition-opacity focus-visible:outline-2 focus-visible:outline-amber-400"
       :class="pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 grayscale'"
-      :title="pinned ? 'Unpin from view' : 'Pin to view (hold position across updates)'"
+      :title="pinned ? t('sessions.conversation_prompt_card.unpin') : t('sessions.conversation_prompt_card.pin')"
       :aria-pressed="pinned"
       @click.stop="$emit('toggle-pin')"
     >📌</button>
     <span
       class="shrink-0 w-[30px] h-[30px] rounded-[9px] bg-gradient-to-br from-purple-600 to-violet-700 text-white text-[11px] font-bold flex items-center justify-center select-none"
       aria-hidden="true"
-    >You</span>
+    >{{ t('sessions.conversation_prompt_card.you') }}</span>
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-[3px]">
         <span
           data-testid="conversation-prompt-label"
           class="font-bold uppercase tracking-[0.08em] text-[10px] text-purple-700 shrink-0"
-        >Prompt<template v-if="meta.turnNumber"> · Turn {{ meta.turnNumber }}</template></span>
+        >{{ t('sessions.conversation_prompt_card.prompt') }}<template v-if="meta.turnNumber"> · {{ t('sessions.conversation_prompt_card.turn', { n: meta.turnNumber }) }}</template></span>
         <span
           v-if="unresolved"
           class="px-1 rounded bg-amber-200/70 text-amber-800 text-[9px] font-semibold uppercase tracking-wider not-italic"
-          title="Unresolved — a live prompt placeholder whose real anchor never landed. Usually a scheduled/loop wakeup (delivered as a plain prompt, never anchored) or an interrupted final prompt, not a turn the user typed."
-        >unresolved</span>
+          :title="t('sessions.conversation_prompt_card.unresolved_title')"
+        >{{ t('sessions.conversation_prompt_card.unresolved') }}</span>
         <span class="font-mono text-[11px] text-purple-500 shrink-0">{{ fmtClock(prompt.start_time) }}</span>
         <div class="ml-auto flex items-center gap-2 min-w-0">
           <button
             v-if="prompt.attributes?.text && folding.isPromptBodyExpanded(prompt.span_id)"
             type="button"
             class="inline-flex items-center gap-1 transition-colors px-1.5 py-0.5 rounded text-[10px] text-purple-600 hover:bg-purple-200/60 focus-visible:outline-2 focus-visible:outline-purple-400"
-            title="Collapse full prompt"
+            :title="t('sessions.conversation_prompt_card.collapse_title')"
             @click.stop="folding.togglePromptBodyExpanded(prompt.span_id)"
-          ><Icon name="chevron-down" :size="12" class="rotate-180" />Collapse</button>
+          ><Icon name="chevron-down" :size="12" class="rotate-180" />{{ t('sessions.conversation_prompt_card.collapse') }}</button>
           <button
             v-if="prompt.attributes?.text"
             type="button"
             class="opacity-0 group-hover:opacity-100 transition-opacity px-1.5 py-0.5 rounded text-[10px] text-purple-600 hover:bg-purple-200/60 focus-visible:outline-2 focus-visible:outline-purple-400"
             :class="isCopied(prompt.attributes.text) && 'opacity-100'"
-            title="Copy"
+            :title="t('common.actions.copy')"
             @click.stop="copyText(prompt.attributes.text)"
-          >{{ isCopied(prompt.attributes.text) ? 'Copied' : 'Copy' }}</button>
+          >{{ isCopied(prompt.attributes.text) ? t('common.status.copied') : t('common.actions.copy') }}</button>
           <PresentButton @click="$emit('present')" />
           <!-- How much work this turn drove, and whether it's open — the
                same affordance as the `show detail ▾` trigger below. The
@@ -111,11 +113,11 @@ const unresolved = computed(() => props.sessionEnded && isUnresolvedPrompt(props
                 type="button"
                 data-testid="turn-set-aside"
                 class="rounded px-0.5 text-fg-subtle underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :title="meta.latest
-                  ? 'Put the rest of this turn back on the spine'
-                  : 'Reveal this turn\'s set-aside spans in place'"
+:title="meta.latest
+                  ? t('sessions.conversation_prompt_card.put_back_title')
+                  : t('sessions.conversation_prompt_card.reveal_title')"
                 @click.stop="$emit('reveal-folds')"
-              >{{ meta.foldOpen ? 'all spans shown' : 'set aside' }}</button>
+              >{{ meta.foldOpen ? t('sessions.conversation_prompt_card.all_shown') : t('sessions.conversation_prompt_card.set_aside') }}</button>
               ·
             </template>
             <!-- The `</template\n>` break is load-bearing. Vue's `condense`
@@ -125,7 +127,7 @@ const unresolved = computed(() => props.sessionEnded && isUnresolvedPrompt(props
                  leaves no text node at all. Wrapping the glyph in its own
                  element fixes the spacing too, but then it answers the header's
                  own `/^(\d+ events? · )?[▴▾]$/` locator twice. -->
-            <template v-else-if="meta.eventCount">{{ meta.eventCount }} event<template v-if="meta.eventCount !== 1">s</template> · </template
+            <template v-else-if="meta.eventCount">{{ t('sessions.conversation_prompt_card.events', { n: meta.eventCount }, meta.eventCount) }} · </template
             >{{ meta.expanded ? '▴' : '▾' }}</span>
         </div>
       </div>
@@ -156,19 +158,19 @@ const unresolved = computed(() => props.sessionEnded && isUnresolvedPrompt(props
           v-if="promptPreviewMeta(prompt).truncated"
           type="button"
           class="inline-flex items-center gap-1 rounded border border-purple-200 bg-white/70 px-1.5 py-0.5 text-purple-600 hover:bg-purple-200/60 hover:border-purple-300 focus-visible:outline-2 focus-visible:outline-purple-400 transition-colors"
-          title="Show full prompt"
+          :title="t('sessions.conversation_prompt_card.show_full')"
           @click.stop="folding.togglePromptBodyExpanded(prompt.span_id)"
-        ><Icon name="chevron-down" :size="12" />Show full prompt</button>
+        ><Icon name="chevron-down" :size="12" />{{ t('sessions.conversation_prompt_card.show_full') }}</button>
         <span
           v-if="promptPreviewMeta(prompt).imageCount"
           class="inline-flex items-center rounded border border-purple-200 bg-white/70 px-1.5 py-0.5"
           :title="promptPreviewMeta(prompt).imageTokens
-            ? `Estimated image cost: ~${promptPreviewMeta(prompt).imageTokens} tokens (rolled into the next turn's input_tokens / cache_creation_input_tokens by Anthropic)`
+            ? t('sessions.conversation_prompt_card.image_cost_title', { tokens: promptPreviewMeta(prompt).imageTokens })
             : null"
-        >{{ promptPreviewMeta(prompt).imageCount }} image<span v-if="promptPreviewMeta(prompt).imageCount > 1">s</span><span
+        >{{ t('sessions.conversation_prompt_card.images', { n: promptPreviewMeta(prompt).imageCount }, promptPreviewMeta(prompt).imageCount) }}<span
           v-if="promptPreviewMeta(prompt).imageTokens"
           class="ml-1 text-purple-600/80"
-        >· ~{{ promptPreviewMeta(prompt).imageTokens }} tok</span></span>
+        >{{ t('sessions.conversation_prompt_card.image_tokens', { n: promptPreviewMeta(prompt).imageTokens }) }}</span></span>
       </div>
       <span v-if="!prompt.attributes?.text" class="text-purple-700">{{ fullLabel(prompt) }}</span>
     </div>

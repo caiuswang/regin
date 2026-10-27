@@ -12,6 +12,7 @@
 // `@`), and a row carrying a file/directory `kind` swaps the kind pill for the
 // matching icon. `loading` is distinct from an empty list on purpose — the
 // catalog handshake is slow enough that "no match" during it would be a lie.
+import { useI18n } from 'vue-i18n'
 import { ref, watch, nextTick } from 'vue'
 import Icon from '../ui/Icon.vue'
 
@@ -21,8 +22,8 @@ const props = defineProps({
   query: { type: String, default: '' },
   anchorStyle: { type: Object, default: () => ({}) },
   prefix: { type: String, default: '/' },
-  ariaLabel: { type: String, default: 'Slash commands and skills' },
-  emptyText: { type: String, default: 'no command matches' },
+  ariaLabel: { type: String, default: '' },
+  emptyText: { type: String, default: '' },
   loading: { type: Boolean, default: false },
   // The rows on screen answer a superseded query, so an accept will be refused
   // until the live one lands: dim them, or a click that does nothing looks like
@@ -31,6 +32,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'hover'])
 
+const { t } = useI18n()
 const listEl = ref(null)
 
 const rowName = (item) => item.name ?? item.path ?? ''
@@ -54,19 +56,19 @@ watch(() => props.activeIndex, async () => {
     :class="{ 'live-cmd-menu-stale': stale }"
     :style="anchorStyle"
     role="listbox"
-    :aria-label="ariaLabel"
+    :aria-label="ariaLabel || t('sessions.live_command_menu.aria')"
     data-testid="live-command-menu"
   >
     <div v-if="loading" class="live-cmd-loading" data-testid="live-command-loading">
       <span class="live-spinner live-spinner-sm" aria-hidden="true"></span>
-      <span>loading…</span>
+      <span>{{ t('sessions.live_command_menu.loading') }}</span>
     </div>
     <div
       v-else-if="items.length === 0"
       class="live-cmd-empty"
       data-testid="live-command-empty"
     >
-      {{ emptyText }} “{{ query }}”
+      {{ emptyText || t('sessions.live_command_menu.empty') }} “{{ query }}”
     </div>
     <div
       v-for="(item, i) in items"

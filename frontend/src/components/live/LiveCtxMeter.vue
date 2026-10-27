@@ -6,19 +6,21 @@
 // two places (header meta line, composer bridge row); `verbose` adds the
 // "— nearing compaction" tail once past the amber threshold.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   pct: { type: Number, default: null },
   verbose: { type: Boolean, default: false },
 })
+const { t } = useI18n()
 
 const shown = computed(() => Number.isFinite(props.pct))
 const rounded = computed(() => Math.round(props.pct))
 const warn = computed(() => shown.value && props.pct > 80)
 const fillWidth = computed(() => `${Math.min(100, Math.max(0, props.pct))}%`)
 const label = computed(() => (props.verbose && warn.value
-  ? `ctx ${rounded.value}% — nearing compaction`
-  : `ctx ${rounded.value}%`))
+  ? t('sessions.live_ctx_meter.label_warn', { pct: rounded.value })
+  : t('sessions.live_ctx_meter.label', { pct: rounded.value })))
 </script>
 
 <template>

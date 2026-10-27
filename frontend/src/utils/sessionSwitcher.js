@@ -13,6 +13,7 @@
 
 import { parseLocalIso, serverAgeMs } from './sessionActivity.js'
 import { statusFromPhase, statusMeta } from './sessionStatus.js'
+import { formatter } from '../i18n/active.js'
 import { fmtAge, fmtDuration, fmtDurationAgo } from './time.js'
 
 export function stateOf(row) {
@@ -31,7 +32,12 @@ export function stateMeta(row) {
 // wedged a minute ago. Listing those as active drowns the ones that are.
 export const ACTIVE_STATES = new Set(['working', 'retrying', 'idle', 'awaiting'])
 
-export const GROUP_LABEL = { needs_you: 'Needs you', active: 'Active', recent: 'Recent' }
+// Getters, so a lookup reads the active locale at render time.
+export const GROUP_LABEL = Object.freeze({
+  get needs_you() { return formatter().t('sessions.session_switcher.group.needs_you') },
+  get active() { return formatter().t('sessions.session_switcher.group.active') },
+  get recent() { return formatter().t('sessions.session_switcher.group.recent') },
+})
 
 // R4: "needs you" is `awaiting` and nothing else. `retrying` is a run stalled
 // on the network, not on a human, so it groups with the working — the same
@@ -60,7 +66,7 @@ export function paletteRowOf(row) {
   return {
     kind: 'session',
     ref: `#${id.slice(0, ID_PREFIX_LEN)}`,
-    title: row?.title || 'untitled · no prompts',
+    title: row?.title || formatter().t('sessions.session_switcher.untitled'),
     status: { word: meta.label, bucket: fallbackBucket(row) },
     owners: [],
     context: lastLine(row),
@@ -79,7 +85,7 @@ const ID_PREFIX_LEN = 8
 export function rowName(row) {
   if (row?.title) return row.title
   const id = row?.trace_id
-  if (!id) return 'session'
+  if (!id) return formatter().t('sessions.session_switcher.session')
   return id.length > ID_PREFIX_LEN ? `${id.slice(0, ID_PREFIX_LEN)}…` : id
 }
 
@@ -108,8 +114,11 @@ export function sessionAge(iso, clock) {
 }
 
 export function rosterMeta(row, clock) {
-  const parts = [`t${row?.turn ?? 0}`]
-  if (row?.context_pct != null) parts.push(`ctx ${Math.round(row.context_pct)}%`)
+  const { t } = formatter()
+  const parts = [t('sessions.session_switcher.turn', { n: row?.turn ?? 0 })]
+  if (row?.context_pct != null) {
+    parts.push(t('sessions.session_switcher.ctx', { pct: Math.round(row.context_pct) }))
+  }
   parts.push(sessionElapsedText(row, clock))
   return parts.join(' · ')
 }
@@ -117,8 +126,9 @@ export function rosterMeta(row, clock) {
 export function tokensLabel(row) {
   const total = (row?.input_tokens || 0) + (row?.output_tokens || 0)
   if (!total) return '—'
-  if (total < 1000) return `${total} tok`
-  return `${Math.round(total / 1000)}k tok`
+  const { t } = formatter()
+  if (total < 1000) return t('sessions.session_switcher.tokens', { n: total })
+  return t('sessions.session_switcher.tokens_k', { n: Math.round(total / 1000) })
 }
 
 // The last span the session emitted — the row's "current activity" line.

@@ -11,6 +11,7 @@
 // carries neither the toggles nor ~180 lines of list markup — `.vue`
 // template-binding headroom on SessionTraceHeader is what pays for this.
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens } from '../../utils/traceFormatters.js'
 import { badgeScopeOf, badgeTasks, countTasks, taskAgentSections } from '../../utils/taskScope.js'
 import Icon from '../ui/Icon.vue'
@@ -24,6 +25,8 @@ const props = defineProps({
   workflowParentTo: { type: [Object, null], default: null },
 })
 defineEmits(['jump-to-task'])
+
+const { t, n } = useI18n()
 
 const plansExpanded = ref(false)
 const workflowRunsExpanded = ref(false)
@@ -97,14 +100,15 @@ const taskSections = computed(
 
 // Only worth saying once a second agent kept a list; the wording has to stay
 // honest about a session whose main agent never wrote one.
-const TASK_SCOPE_NOTE = { main: " (main agent's list)", all: ' (all agents)' }
 const taskBadgeScope = computed(() => badgeScopeOf(taskSections.value))
 const taskBadgeTitle = computed(() => {
   const s = taskSummary.value
   if (!s) return ''
-  const note = TASK_SCOPE_NOTE[taskBadgeScope.value] || ''
-  return `session task list${note} — ${s.completed} done · ${s.inProgress} in progress`
-    + ` · ${s.pending} open. Click to expand.`
+  const scope = taskBadgeScope.value
+  const key = scope === 'main' || scope === 'all' ? `badge_title_${scope}` : 'badge_title'
+  return t(`sessions.session_header_pivots.${key}`, {
+    done: s.completed, inProgress: s.inProgress, open: s.pending,
+  })
 })
 
 // An empty row is not a thin row: it is `mt-1.5` of dead space above the
@@ -130,8 +134,8 @@ const hasAny = computed(() => Boolean(
     <span
       v-if="snapshotStaleAt"
       class="hdr-chip hdr-chip-warning"
-      :title="`This run resumed and is still in flight. The Workflow runtime writes its progress snapshot only at pause/completion, so the phases and agent counts shown are frozen as of ${fmtTime(snapshotStaleAt)} and can't be refreshed live from disk. Pause the run (or let it finish) to update.`"
-    ><Icon name="pause" :size="10" class="shrink-0" />snapshot {{ fmtTime(snapshotStaleAt) }}</span>
+      :title="t('sessions.session_header_pivots.snapshot_title', { at: fmtTime(snapshotStaleAt) })"
+    ><Icon name="pause" :size="10" class="shrink-0" />{{ t('sessions.session_header_pivots.snapshot', { at: fmtTime(snapshotStaleAt) }) }}</span>
     <!-- No workflow-name chip here: the session title already *is* the
          workflow name (title_source=workflow_name), so a chip repeating it
          would be redundant. The backlink stays. -->
@@ -139,15 +143,15 @@ const hasAny = computed(() => Boolean(
       v-if="workflowParentTo"
       :to="workflowParentTo"
       class="hdr-chip"
-      title="Open the Claude Code session that launched this workflow run"
-    ><Icon name="arrow-up" :size="10" class="shrink-0" />launched from</router-link>
+      :title="t('sessions.session_header_pivots.launched_from_title')"
+    ><Icon name="arrow-up" :size="10" class="shrink-0" />{{ t('sessions.session_header_pivots.launched_from') }}</router-link>
     <!-- The headline ctx% lives in the vitals strip; only the two divergence
          markers stay here, because each says something the gauge cannot. -->
     <span
       v-if="showsContextMarkers && contextPeakPct != null"
       class="hdr-chip"
-      :title="`peaked at ${(session.peak_main_context_tokens || session.peak_context_tokens || 0).toLocaleString()} tokens (${contextPeakPct}% of window) before /compact; the headline ctx% tracks the live context since the most recent compaction.`"
-    >peaked {{ contextPeakPct }}%</span>
+      :title="t('sessions.session_header_pivots.peaked_title', { tokens: n(session.peak_main_context_tokens || session.peak_context_tokens || 0, 'decimal'), pct: contextPeakPct })"
+    >{{ t('sessions.session_header_pivots.peaked', { pct: contextPeakPct }) }}</span>
     <!-- All-inclusive peak only when it diverges (advisor turns). Shown as an
          absolute token count, not a % of window: it can exceed the window
          (server-side sub-call tokens are summed into one turn's bill), so a
@@ -155,8 +159,8 @@ const hasAny = computed(() => Boolean(
     <span
       v-if="showsContextMarkers && contextSubDiverges"
       class="hdr-chip"
-      :title="`all-inclusive peak turn: ${(session.peak_context_tokens || 0).toLocaleString()} tokens (vs ${(session.context_window_tokens || 0).toLocaleString()} window). Includes advisor/server-side sub-call tokens that Anthropic rolls into the parent turn's usage, so it can exceed the window — the headline ctx% excludes these.`"
-    >+sub {{ fmtTokens(session.peak_context_tokens) }}</span>
+      :title="t('sessions.session_header_pivots.sub_title', { tokens: n(session.peak_context_tokens || 0, 'decimal'), window: n(session.context_window_tokens || 0, 'decimal') })"
+    >{{ t('sessions.session_header_pivots.sub', { tokens: fmtTokens(session.peak_context_tokens) }) }}</span>
     <!-- Plan chips: each PlanSession row this session authored or edited lets
          the reader pivot session → plan from the header. N=1 renders inline as
          a direct link; N≥2 collapses to a `plans N` chip with click-to-expand,
@@ -165,14 +169,14 @@ const hasAny = computed(() => Boolean(
       v-if="plans.length === 1"
       :to="`/plans/${encodeURIComponent(plans[0].plan_filename)}`"
       class="hdr-chip hdr-chip-info"
-      :title="`plan: ${plans[0].plan_filename}`"
-    >plan <span class="hdr-chip-clip">{{ plans[0].plan_filename }}</span></router-link>
+      :title="t('sessions.session_header_pivots.plan_title', { file: plans[0].plan_filename })"
+    >{{ t('sessions.session_header_pivots.plan') }} <span class="hdr-chip-clip">{{ plans[0].plan_filename }}</span></router-link>
     <span
       v-else-if="plans.length > 1"
       class="hdr-chip hdr-chip-info hdr-chip-action"
-      title="plan files this session authored or edited — click to expand"
+      :title="t('sessions.session_header_pivots.plans_title')"
       @click="plansExpanded = !plansExpanded"
-    >plans {{ plans.length }}
+    >{{ t('sessions.session_header_pivots.plans', { n: plans.length }) }}
       <Icon :name="plansExpanded ? 'chevron-down' : 'chevron-right'" :size="10" class="shrink-0 opacity-70" />
     </span>
     <!-- Workflow run chips: dynamic-workflow runs this session launched, so
@@ -181,14 +185,14 @@ const hasAny = computed(() => Boolean(
       v-if="workflowRuns.length === 1"
       :to="`/trace/sessions/${workflowRuns[0].run_id}`"
       class="hdr-chip hdr-chip-success"
-      :title="`workflow run: ${workflowRuns[0].name || workflowRuns[0].run_id}`"
-    ><Icon name="workflow" :size="10" class="shrink-0" /><span class="hdr-chip-clip">{{ workflowRuns[0].name || 'workflow run' }}</span></router-link>
+      :title="t('sessions.session_header_pivots.workflow_run_title', { name: workflowRuns[0].name || workflowRuns[0].run_id })"
+    ><Icon name="workflow" :size="10" class="shrink-0" /><span class="hdr-chip-clip">{{ workflowRuns[0].name || t('sessions.session_header_pivots.workflow_run') }}</span></router-link>
     <span
       v-else-if="workflowRuns.length > 1"
       class="hdr-chip hdr-chip-success hdr-chip-action"
-      title="dynamic-workflow runs launched from this session — click to expand"
+      :title="t('sessions.session_header_pivots.workflows_title')"
       @click="workflowRunsExpanded = !workflowRunsExpanded"
-    ><Icon name="workflow" :size="10" class="shrink-0" />workflows {{ workflowRuns.length }}
+    ><Icon name="workflow" :size="10" class="shrink-0" />{{ t('sessions.session_header_pivots.workflows', { n: workflowRuns.length }) }}
       <Icon :name="workflowRunsExpanded ? 'chevron-down' : 'chevron-right'" :size="10" class="shrink-0 opacity-70" />
     </span>
     <!-- Tasks summary badge: the final task-list state across the session, so
@@ -199,7 +203,7 @@ const hasAny = computed(() => Boolean(
       data-testid="trace-tasks-badge"
       :title="taskBadgeTitle"
       @click="tasksExpanded = !tasksExpanded"
-    >tasks {{ taskSummary.completed }}<span class="opacity-50">/</span>{{ taskSummary.total }}
+    >{{ t('sessions.session_header_pivots.tasks') }} {{ taskSummary.completed }}<span class="opacity-50">/</span>{{ taskSummary.total }}
       <span class="inline-block h-1 w-[34px] shrink-0 overflow-hidden rounded-full bg-agent-line">
         <span class="block h-full rounded-full bg-agent" :style="{ width: taskSummary.pct }"></span>
       </span>
@@ -239,7 +243,7 @@ const hasAny = computed(() => Boolean(
           class="break-all text-success-strong hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           :title="r.run_id"
         >{{ r.name || r.run_id }}</router-link>
-        <span v-if="r.agent_count" class="shrink-0 font-mono text-[11px] text-fg-subtle">{{ r.agent_count }} agent<span v-if="r.agent_count !== 1">s</span><template v-if="r.phase_count"> · {{ r.phase_count }} phase<span v-if="r.phase_count !== 1">s</span></template><template v-if="r.tokens"> · {{ fmtTokens(r.tokens) }} tok</template></span>
+        <span v-if="r.agent_count" class="shrink-0 font-mono text-[11px] text-fg-subtle">{{ t('sessions.session_header_pivots.agents', { n: r.agent_count }, r.agent_count) }}<template v-if="r.phase_count"> · {{ t('sessions.session_header_pivots.phases', { n: r.phase_count }, r.phase_count) }}</template><template v-if="r.tokens"> · {{ t('sessions.session_header_pivots.tok', { tokens: fmtTokens(r.tokens) }) }}</template></span>
         <span class="shrink-0 font-mono text-[11px] text-fg-faint">{{ r.run_id }}</span>
       </li>
     </ul>
@@ -262,9 +266,9 @@ const hasAny = computed(() => Boolean(
       class="mb-1 flex items-baseline gap-2 text-[11px] font-medium text-agent"
       data-testid="trace-task-total"
     >
-      <span>all agents</span>
+      <span>{{ t('sessions.session_header_pivots.all_agents') }}</span>
       <span class="font-mono tabular-nums text-fg-subtle">{{ taskSummary.completed }}/{{ taskSummary.total }}</span>
-      <span class="font-normal text-fg-faint">counted in the badge</span>
+      <span class="font-normal text-fg-faint">{{ t('sessions.session_header_pivots.counted') }}</span>
     </p>
     <template v-for="s in taskSections" :key="s.agent_id">
       <p
@@ -274,21 +278,21 @@ const hasAny = computed(() => Boolean(
       >
         <span class="truncate">{{ s.label }}</span>
         <span class="font-mono tabular-nums text-fg-subtle">{{ s.summary.done }}/{{ s.summary.total }}</span>
-        <span v-if="s.isMain" class="font-normal text-fg-faint">counted in the badge</span>
+        <span v-if="s.isMain" class="font-normal text-fg-faint">{{ t('sessions.session_header_pivots.counted') }}</span>
       </p>
       <ul class="text-[13px] leading-snug text-fg">
         <li
-          v-for="t in s.tasks"
-          :key="t.task_id"
+          v-for="task in s.tasks"
+          :key="task.task_id"
           tabindex="0"
           class="-mx-1 flex cursor-pointer items-baseline gap-2 rounded px-1 py-0.5 hover:bg-agent-line focus-visible:outline-2 focus-visible:outline-agent"
-          :title="(t.current_span_id || t.created_span_id) ? `jump to the ${t.status === 'pending' ? 'creation' : t.status === 'in_progress' ? 'in-progress moment' : 'completion'} of this task` : ''"
-          @click="$emit('jump-to-task', t)"
-          @keydown.enter.prevent="$emit('jump-to-task', t)"
+          :title="(task.current_span_id || task.created_span_id) ? t(`sessions.session_header_pivots.jump.${task.status === 'pending' ? 'creation' : task.status === 'in_progress' ? 'in_progress' : 'completion'}`) : ''"
+          @click="$emit('jump-to-task', task)"
+          @keydown.enter.prevent="$emit('jump-to-task', task)"
         >
-          <span class="font-mono text-[12px]" :class="t.status === 'completed' ? 'text-success' : t.status === 'in_progress' ? 'text-warning' : 'text-fg-faint'">{{ t.status === 'completed' ? '☑' : t.status === 'in_progress' ? '◐' : '☐' }}</span>
-          <span class="shrink-0 font-mono text-[11px] text-fg-faint">#{{ t.task_id }}</span>
-          <span class="min-w-0 flex-1 break-words" :class="t.status === 'completed' ? 'text-fg-subtle line-through decoration-slate-300' : ''">{{ t.subject || '(no subject)' }}</span>
+          <span class="font-mono text-[12px]" :class="task.status === 'completed' ? 'text-success' : task.status === 'in_progress' ? 'text-warning' : 'text-fg-faint'">{{ task.status === 'completed' ? '☑' : task.status === 'in_progress' ? '◐' : '☐' }}</span>
+          <span class="shrink-0 font-mono text-[11px] text-fg-faint">#{{ task.task_id }}</span>
+          <span class="min-w-0 flex-1 break-words" :class="task.status === 'completed' ? 'text-fg-subtle line-through decoration-slate-300' : ''">{{ task.subject || t('sessions.session_header_pivots.no_subject') }}</span>
         </li>
       </ul>
     </template>

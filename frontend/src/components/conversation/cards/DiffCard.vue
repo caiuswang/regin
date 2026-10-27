@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DiffBlock from '../../DiffBlock.vue'
 import Button from '../../ui/Button.vue'
 import { fmtDuration } from '../../../utils/time.js'
@@ -18,6 +19,7 @@ const props = defineProps({
   folding: { type: Object, required: true },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 // The file as it is on disk now, not as this edit left it: a session source.
 const fileSource = computed(() => spanPathSource(props.span))
@@ -56,7 +58,7 @@ const fileSource = computed(() => spanPathSource(props.span))
           size="sm"
           class="font-mono font-normal text-[11.5px] min-w-0 max-w-full justify-start"
           :class="folding.diffExpanded(span.span_id) ? 'text-orange-800 hover:text-orange-900' : 'text-slate-500 hover:text-slate-700'"
-          :title="`Open ${span.attributes.file_path}`"
+          :title="t('sessions.diff_card.open_file', { path: span.attributes.file_path })"
           data-testid="diff-card-file"
           @click.stop="openFilePreview(fileSource)"
           @keydown.enter.stop
@@ -87,13 +89,14 @@ const fileSource = computed(() => spanPathSource(props.span))
         <span class="font-mono text-[11px] text-slate-300">
           <span class="font-semibold">{{ diffOpLabel(span.attributes?.edit_op) }}</span><span class="text-slate-500">({{ span.attributes?.file_path }})</span>
         </span>
-        <span class="font-mono text-[11px] text-slate-400">
-          Added <span class="text-emerald-300">{{ span.attributes?.added_lines || 0 }}</span> lines, removed <span class="text-red-300">{{ span.attributes?.removed_lines || 0 }}</span> lines
-        </span>
+        <i18n-t keypath="sessions.diff_card.added_removed" tag="span" class="font-mono text-[11px] text-slate-400">
+          <template #added><span class="text-emerald-300">{{ span.attributes?.added_lines || 0 }}</span></template>
+          <template #removed><span class="text-red-300">{{ span.attributes?.removed_lines || 0 }}</span></template>
+        </i18n-t>
         <span
           v-if="span.attributes?.diff_truncated_bytes"
           class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-        >truncated {{ fmtBytes(span.attributes.diff_truncated_bytes) }}</span>
+        >{{ t('sessions.diff_card.truncated_size', { size: fmtBytes(span.attributes.diff_truncated_bytes) }) }}</span>
         <CopyButton :text="span.attributes.diff" />
       </div>
       <DiffBlock :diff="span.attributes.diff" :file-path="span.attributes?.file_path || ''" />

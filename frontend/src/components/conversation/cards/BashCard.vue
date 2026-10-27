@@ -1,5 +1,6 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { fmtBytes, fullLabel, bashEditSummary, hasBashEdits, backgroundShell } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
@@ -16,6 +17,7 @@ const props = defineProps({
   folding: { type: Object, required: true },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const bg = computed(() => backgroundShell(props.span?.attributes))
 
@@ -100,7 +102,7 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
       ]"
       @click="$emit('activate', span); hasBody && folding.toggleBashExpanded(span.span_id)"
     >
-      <span class="text-[12px] font-semibold text-slate-600 shrink-0">Shell</span>
+      <span class="text-[12px] font-semibold text-slate-600 shrink-0">{{ t('sessions.bash_card.shell') }}</span>
       <span
         class="font-mono text-[11.5px] flex-1 min-w-0 truncate"
         :class="folding.bashExpanded(span.span_id) ? 'text-slate-900' : 'text-slate-500'"
@@ -108,21 +110,21 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
       <span
         v-if="span.attributes?.interrupted"
         class="text-[10px] bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded shrink-0"
-      >interrupted</span>
+      >{{ t('sessions.bash_card.interrupted') }}</span>
       <span
         v-if="bg"
         class="text-[10px] border px-1 rounded shrink-0"
         :class="bgTint"
         data-bash-background
-        :title="bg.summary || `background task ${bg.taskId || '(not yet assigned)'}`"
-      >background · {{ bg.status }}</span>
+        :title="bg.summary || t('sessions.bash_card.background_task', { id: bg.taskId || t('sessions.bash_card.not_yet_assigned') })"
+      >{{ t('sessions.bash_card.background_status', { status: bg.status }) }}</span>
       <!-- The shell's own elapsed time, not the call's: `duration_ms` beside it
            is the milliseconds the tool took to hand back. -->
       <span
         v-if="bg && bgElapsed"
         class="font-mono text-[10.5px] text-sky-600 shrink-0"
         data-bash-background-elapsed
-        :title="bgUnfinished ? 'running for this long' : 'the shell ran for this long'"
+        :title="bgUnfinished ? t('sessions.bash_card.running_for') : t('sessions.bash_card.shell_ran_for')"
       >{{ bgElapsed }}</span>
       <span
         v-if="span.attributes?.return_code_interpretation"
@@ -139,8 +141,7 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
         v-if="span.duration_ms"
         class="font-mono text-[10.5px] text-slate-400 shrink-0"
         data-tool-duration
-        :title="bg ? 'the tool call itself — how long before the shell was handed back'
-          : 'how long the command took'"
+        :title="bg ? t('sessions.bash_card.tool_call_duration') : t('sessions.bash_card.command_duration')"
       >{{ fmtDuration(span.duration_ms) }}</span>
       <!-- Only when there is a body to reveal: an `interrupted`-only Bash span
            carries no command or output, and its caret opened an empty box. -->
@@ -161,11 +162,11 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
             data-bash-output-toggle
             :aria-expanded="outputOpen"
             @click.stop="toggleOutput"
-          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>command</button>
+          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>{{ t('sessions.bash_card.command') }}</button>
           <span
             v-if="span.attributes.command_truncated_bytes"
             class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-          >truncated {{ fmtBytes(span.attributes.command_truncated_bytes) }}</span>
+          >{{ t('sessions.bash_card.truncated_size', { size: fmtBytes(span.attributes.command_truncated_bytes) }) }}</span>
           <CopyButton :text="commandText" />
         </div>
         <pre
@@ -186,11 +187,11 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
             data-bash-output-toggle
             :aria-expanded="outputOpen"
             @click.stop="toggleOutput"
-          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>stdout</button>
+          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>{{ t('sessions.bash_card.stdout') }}</button>
           <span
             v-if="span.attributes.stdout_truncated_bytes"
             class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-          >truncated {{ fmtBytes(span.attributes.stdout_truncated_bytes) }}</span>
+          >{{ t('sessions.bash_card.truncated_size', { size: fmtBytes(span.attributes.stdout_truncated_bytes) }) }}</span>
           <CopyButton :text="span.attributes.stdout" />
         </div>
         <pre
@@ -211,11 +212,11 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
             data-bash-output-toggle
             :aria-expanded="outputOpen"
             @click.stop="toggleOutput"
-          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>stderr</button>
+          ><span class="w-2 text-center select-none">{{ outputOpen ? '▾' : '▸' }}</span>{{ t('sessions.bash_card.stderr') }}</button>
           <span
             v-if="span.attributes.stderr_truncated_bytes"
             class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-          >truncated {{ fmtBytes(span.attributes.stderr_truncated_bytes) }}</span>
+          >{{ t('sessions.bash_card.truncated_size', { size: fmtBytes(span.attributes.stderr_truncated_bytes) }) }}</span>
           <CopyButton :text="span.attributes.stderr" tint="text-red-400 hover:bg-red-900/40" />
         </div>
         <pre
@@ -229,10 +230,10 @@ function toggleOutput() { outputOverride.value = !outputOpen.value }
         class="px-3 py-2 border-t border-slate-800"
         data-bash-background-detail
       >
-        <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-400 mb-1">background shell</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-400 mb-1">{{ t('sessions.bash_card.background_shell') }}</div>
         <div class="text-[12px] text-slate-300 font-mono leading-snug break-words">
           <div v-if="bg.summary">{{ bg.summary }}</div>
-          <div v-else class="text-slate-500">no completion reported yet</div>
+          <div v-else class="text-slate-500">{{ t('sessions.bash_card.no_completion') }}</div>
           <div v-if="bg.outputFile" class="mt-1 flex items-center gap-2">
             <span class="text-slate-400 break-all">{{ bg.outputFile }}</span>
             <CopyButton :text="bg.outputFile" />

@@ -12,6 +12,7 @@
 // the trace in view or opens a new one is the server's answer, carried on the
 // row — a stopped run regin launched is resumed as itself, while a session the
 // user drove in a terminal is reopened by id under a fresh trace.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -47,6 +48,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['launched'])
 
+const { t } = useI18n()
 const opts = ref(null)
 const loading = ref(true)
 const error = ref(null)
@@ -108,7 +110,7 @@ const cwdOptions = computed(() => {
   const extra = [resume.value?.cwd, props.initialCwd].filter(
     (p, i, all) => p && !known.includes(p) && all.indexOf(p) === i)
   return [
-    { value: '', label: 'server working directory' },
+    { value: '', label: t('sessions.live_launch_sheet.server_cwd') },
     ...[...known, ...extra].map(p => ({ value: p, label: p })),
   ]
 })
@@ -119,7 +121,12 @@ const cwdOptions = computed(() => {
 const modeOptions = computed(() => {
   const cfg = opts.value?.default_permission_mode || 'default'
   return [
-    { value: '', label: cfg === 'default' ? 'use server setting' : `use server setting (${cfg})` },
+    {
+      value: '',
+      label: cfg === 'default'
+        ? t('sessions.live_launch_sheet.use_server_setting')
+        : t('sessions.live_launch_sheet.use_server_setting_of', { cfg }),
+    },
     ...(opts.value?.permission_modes || []).map(m => ({ value: m, label: m })),
   ]
 })
@@ -196,7 +203,7 @@ const isTerminal = computed(() => kind.value === 'terminal')
 const shadowWarning = computed(() => (
   !isTerminal.value && shows('permission_mode') && opts.value?.gating_active
     && ['acceptEdits', 'bypassPermissions'].includes(mode.value)
-    ? `${mode.value} skips the permission callback — nothing will be held for approval.`
+    ? t('sessions.live_launch_sheet.shadow_warning', { mode: mode.value })
     : null
 ))
 
@@ -242,7 +249,7 @@ onMounted(async () => {
     settleKind()
     settleProvider()
   } catch (e) {
-    error.value = e?.message || 'Failed to load launch options.'
+    error.value = e?.message || t('sessions.live_launch_sheet.load_failed')
   } finally {
     loading.value = false
   }
@@ -300,7 +307,7 @@ async function launch() {
   try {
     const data = await api.post('/agent-runs', launchBody())
     if (!data.launched) {
-      refusal.value = data.detail || 'Launch refused.'
+      refusal.value = data.detail || t('sessions.live_launch_sheet.refused')
       return
     }
     // A resumed run comes back under its own `sdk-…` id, which is not the id
@@ -325,7 +332,7 @@ async function launch() {
     }
     emit('launched', launched)
   } catch (e) {
-    refusal.value = e?.message || 'Launch failed.'
+    refusal.value = e?.message || t('sessions.live_launch_sheet.failed')
   } finally {
     launching.value = false
   }
@@ -335,15 +342,16 @@ async function launch() {
 <template>
   <div class="live-launch">
     <div v-if="error" class="live-empty" data-testid="live-launch-error">{{ error }}</div>
-    <div v-else-if="loading" class="live-empty">loading…</div>
+    <div v-else-if="loading" class="live-empty">{{ t('sessions.live_launch_sheet.loading') }}</div>
     <div
       v-else-if="!opts.enabled && !opts.terminal_available"
       class="live-empty"
       data-testid="live-launch-disabled"
     >
-      The agent SDK tier is off. Enable <code>agent_sdk.enabled</code> in settings to
-      launch sessions from here, or turn on the bridge terminal
-      ({{ opts.terminal_detail }}).
+      <i18n-t keypath="sessions.live_launch_sheet.disabled" scope="global">
+        <template #code><code>agent_sdk.enabled</code></template>
+        <template #detail>{{ opts.terminal_detail }}</template>
+      </i18n-t>
     </div>
     <template v-else-if="held">
       <p class="live-launch-warn" data-testid="live-launch-held">{{ held.warning }}</p>
@@ -352,7 +360,7 @@ async function launch() {
         data-testid="live-launch-open"
         @click="emit('launched', held.launched)"
       >
-        Open the run anyway
+        {{ t('sessions.live_launch_sheet.open_anyway') }}
       </Button>
     </template>
 
@@ -373,19 +381,19 @@ async function launch() {
         data-testid="live-launch-prompt"
         rows="4"
         :placeholder="resume
-          ? 'What next? — optional, leave blank to just reopen the session'
-          : 'What should the agent do? — optional, leave blank to just start the session'"
-        aria-label="Prompt for the new run (optional)"
+          ? t('sessions.live_launch_sheet.resume_placeholder')
+          : t('sessions.live_launch_sheet.prompt_placeholder')"
+        :aria-label="t('sessions.live_launch_sheet.prompt_aria')"
       />
 
-      <label class="live-launch-lbl" for="live-launch-cwd">working directory</label>
+      <label class="live-launch-lbl" for="live-launch-cwd">{{ t('sessions.live_launch_sheet.cwd') }}</label>
       <Select
         id="live-launch-cwd"
         v-model="cwd"
         block
         :options="cwdOptions"
         data-testid="live-launch-cwd"
-        aria-label="Working directory"
+        :aria-label="t('sessions.live_launch_sheet.cwd_aria')"
       />
 
       <LaunchWorktreeFields
@@ -397,7 +405,7 @@ async function launch() {
       />
 
       <template v-if="!isTerminal && providerOptions.length">
-        <label class="live-launch-lbl" for="live-launch-provider">agent</label>
+        <label class="live-launch-lbl" for="live-launch-provider">{{ t('sessions.live_launch_sheet.agent') }}</label>
         <Select
           id="live-launch-provider"
           v-model="providerPick"
@@ -405,11 +413,11 @@ async function launch() {
           :options="providerOptions"
           :disabled="resumeApplies"
           data-testid="live-launch-provider"
-          aria-label="Agent provider"
+          :aria-label="t('sessions.live_launch_sheet.agent_aria')"
         />
       </template>
 
-      <label v-if="shows('permission_mode')" class="live-launch-lbl" for="live-launch-mode">permission mode</label>
+      <label v-if="shows('permission_mode')" class="live-launch-lbl" for="live-launch-mode">{{ t('sessions.live_launch_sheet.mode') }}</label>
       <Select
         v-if="shows('permission_mode')"
         id="live-launch-mode"
@@ -417,13 +425,13 @@ async function launch() {
         block
         :options="modeOptions"
         data-testid="live-launch-mode"
-        aria-label="Permission mode"
+        :aria-label="t('sessions.live_launch_sheet.mode_aria')"
       />
       <p v-if="shadowWarning" class="live-launch-warn" data-testid="live-launch-shadow">
         {{ shadowWarning }}
       </p>
 
-      <label v-if="shows('model')" class="live-launch-lbl" for="live-launch-model">model</label>
+      <label v-if="shows('model')" class="live-launch-lbl" for="live-launch-model">{{ t('sessions.live_launch_sheet.model') }}</label>
       <Select
         v-if="shows('model')"
         id="live-launch-model"
@@ -431,26 +439,25 @@ async function launch() {
         block
         :options="modelOptions"
         data-testid="live-launch-model"
-        aria-label="Model"
+        :aria-label="t('sessions.live_launch_sheet.model_aria')"
       />
       <Input
         v-if="shows('model') && model === CUSTOM_MODEL"
         v-model="modelCustom"
         class="live-launch-model-custom"
         data-testid="live-launch-model-custom"
-        placeholder="e.g. claude-opus-4-8"
-        aria-label="Custom model id"
+        :placeholder="t('sessions.live_launch_sheet.custom_model_placeholder')"
+        :aria-label="t('sessions.live_launch_sheet.custom_model_aria')"
       />
       <p
         v-if="customModelIsBlank"
         class="live-launch-warn"
         data-testid="live-launch-model-hint"
       >
-        name the model, or pick one above — a blank custom id would launch on
-        the server default.
+        {{ t('sessions.live_launch_sheet.custom_model_blank') }}
       </p>
 
-      <label v-if="shows('effort')" class="live-launch-lbl" for="live-launch-effort">effort</label>
+      <label v-if="shows('effort')" class="live-launch-lbl" for="live-launch-effort">{{ t('sessions.live_launch_sheet.effort') }}</label>
       <Select
         v-if="shows('effort')"
         id="live-launch-effort"
@@ -458,26 +465,25 @@ async function launch() {
         block
         :options="effortOptions"
         data-testid="live-launch-effort"
-        aria-label="Reasoning effort"
+        :aria-label="t('sessions.live_launch_sheet.effort_aria')"
       />
 
       <label class="live-launch-check">
         <Checkbox v-model="oneShot" :disabled="isTerminal" data-testid="live-launch-oneshot" />
-        <span>end after the first turn</span>
+        <span>{{ t('sessions.live_launch_sheet.one_shot') }}</span>
       </label>
       <p v-if="isTerminal" class="live-launch-kind-note" data-testid="live-launch-terminal-note">
-        a terminal session stays open until you exit claude — one-shot is an
-        SDK-run option.
+        {{ t('sessions.live_launch_sheet.terminal_note') }}
       </p>
       <p
         v-if="oneShotNeedsPrompt"
         class="live-launch-warn"
         data-testid="live-launch-oneshot-hint"
       >
-        a one-shot run needs a prompt — it ends with its first turn.
+        {{ t('sessions.live_launch_sheet.one_shot_needs_prompt') }}
       </p>
 
-      <label class="live-launch-lbl">continue a session</label>
+      <label class="live-launch-lbl">{{ t('sessions.live_launch_sheet.continue') }}</label>
       <div v-if="resume" class="live-launch-resumed" data-testid="live-launch-resumed">
         <span class="live-launch-resumed-txt" data-testid="live-launch-resume-label">
           <span class="live-launch-resumed-title">{{ resumeTitle }}</span>
@@ -486,7 +492,7 @@ async function launch() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Start a fresh session instead"
+          :aria-label="t('sessions.live_launch_sheet.clear_resume_aria')"
           data-testid="live-launch-resume-clear"
           @click="clearResume"
         >
@@ -499,7 +505,7 @@ async function launch() {
         class="live-launch-pick"
         data-testid="live-launch-resume-open"
         @click="picking = true"
-      >Pick a session to continue…</Button>
+      >{{ t('sessions.live_launch_sheet.pick_session') }}</Button>
 
       <p v-if="refusal" class="live-launch-warn" data-testid="live-launch-refusal">
         {{ refusal }}
@@ -510,7 +516,7 @@ async function launch() {
         data-testid="live-launch-go"
         @click="launch"
       >
-        {{ launching ? 'launching…' : 'Launch' }}
+        {{ launching ? t('sessions.live_launch_sheet.launching') : t('sessions.live_launch_sheet.launch') }}
       </Button>
     </template>
   </div>

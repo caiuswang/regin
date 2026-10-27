@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { isEmptyThinkingSpan } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
@@ -10,6 +11,7 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate', 'present'])
+const { t } = useI18n()
 
 const empty = computed(() => isEmptyThinkingSpan(props.span))
 const selected = computed(() =>
@@ -32,7 +34,7 @@ const selected = computed(() =>
     @keydown.enter="$emit('activate', span)"
     @keydown.space.prevent="$emit('activate', span)"
   >
-    <span class="text-[12px] text-slate-400">thought</span>
+    <span class="text-[12px] text-slate-400">{{ t('sessions.thinking_card.thought') }}</span>
     <span
       v-if="span.duration_ms"
       class="ml-auto shrink-0 font-mono text-[10.5px] text-slate-500"
@@ -45,7 +47,7 @@ const selected = computed(() =>
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-[5px]">
-      <span class="font-bold uppercase tracking-[0.07em] text-[10px] text-amber-700">Thinking</span>
+      <span class="font-bold uppercase tracking-[0.07em] text-[10px] text-amber-700">{{ t('sessions.thinking_card.title') }}</span>
       <CopyButton
         v-if="span.attributes?.thinking_text"
         :text="span.attributes.thinking_text"
@@ -58,7 +60,7 @@ const selected = computed(() =>
     </div>
     <ProseClamp
       :text="span.attributes.thinking_text"
-      label="Read full reasoning"
+      :label="t('sessions.thinking_card.read_full')"
       @present="$emit('present', span)"
     >
       <div

@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { formatter } from '../i18n/active.js'
 
 // Sentinel for "not one of the offered aliases". The launch routes accept any
 // model string, so an operator pinning an exact id must stay able to say so —
@@ -25,7 +26,11 @@ export function launchDeclared(row, mode) {
 export function deferOption(configured, noun) {
   return {
     value: '',
-    label: configured ? `use server setting (${configured})` : `${noun} default`,
+    get label() {
+      return configured
+        ? formatter().t('common.launch.use_server_setting_of', { configured })
+        : formatter().t('common.launch.noun_default', { noun })
+    },
   }
 }
 
@@ -64,7 +69,7 @@ export function useLaunchProviders(options) {
     return [
       deferOption(configured, 'CLI'),
       ...providerModels(id).map(m => ({ value: m, label: m })),
-      { value: CUSTOM_MODEL, label: 'custom…' },
+      { value: CUSTOM_MODEL, get label() { return formatter().t('common.launch.custom_model') } },
     ]
   }
 

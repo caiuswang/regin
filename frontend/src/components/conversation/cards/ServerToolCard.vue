@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from '../../MarkdownContent.vue'
 import CopyButton from './CopyButton.vue'
 
@@ -7,6 +8,7 @@ defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -19,8 +21,8 @@ defineEmits(['activate'])
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-1.5">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-violet-700">{{ span.attributes?.tool_name || 'tool' }}</span>
-      <span v-if="span.attributes?.response_truncated" class="text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded text-[10px]">truncated</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-violet-700">{{ span.attributes?.tool_name || t('sessions.server_tool_card.tool') }}</span>
+      <span v-if="span.attributes?.response_truncated" class="text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded text-[10px]">{{ t('sessions.server_tool_card.truncated') }}</span>
       <CopyButton
         :text="span.attributes.response_text"
         tint="text-violet-600 hover:bg-violet-200/60"

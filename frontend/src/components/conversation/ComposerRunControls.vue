@@ -14,6 +14,7 @@
 // confirm there is friction in exactly the wrong place, whereas Stop ends the
 // very session this composer exists to write into.
 import { ref, computed, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -28,19 +29,22 @@ const props = defineProps({
 // every successful stop as a red failure. Each action therefore states its own
 // reading of "it took" — the same split `useLiveShutdown.js` makes for the
 // trace list's Close.
+const { t } = useI18n()
+
 const CANCEL = {
   path: 'bridge-interrupt',
   pending: 'cancelling',
   done: 'cancelled',
-  noun: 'cancel',
+  failedKey: 'sessions.composer_run_controls.cancel_failed',
   took: (res) => res.delivered === true,
   say: (res) => res.detail,
+  saidKey: () => 'sessions.composer_run_controls.cancelled',
 }
 const STOP = {
   path: 'shutdown',
   pending: 'stopping',
   done: 'stopped',
-  noun: 'stop',
+  failedKey: 'sessions.composer_run_controls.stop_failed',
   // A null tier means nothing was holding the session by the time the server
   // looked — it ended between this bar opening and the click. Nothing failed,
   // so reporting it as a refusal would be a false alarm on a clean close. The
@@ -55,12 +59,17 @@ const STOP = {
   // …but the server's sentence for a clean null tier ("no manageable tier holds
   // this session") is worded as a refusal, and a tick on it reads as a tick on
   // nothing having happened. Say what is true for the operator instead.
-  say: (res) => (res.closed ? res.detail : 'already stopped'),
+  say: (res) => (res.closed ? res.detail : ''),
+  saidKey: (res) => (res.closed
+    ? 'sessions.composer_run_controls.stopped'
+    : 'sessions.composer_run_controls.already_stopped'),
 }
 
 // ready | cancelling | arming | stopping | cancelled | stopped | failed
 const phase = ref('ready')
 const detail = ref('')
+const detailKey = ref('')
+const shownDetail = computed(() => (detailKey.value ? t(detailKey.value) : detail.value))
 let resetTimer = null
 let alive = true
 
@@ -79,6 +88,7 @@ onUnmounted(() => { alive = false; clearResetTimer() })
 function reset() {
   clearResetTimer()
   detail.value = ''
+  detailKey.value = ''
   phase.value = 'ready'
 }
 
@@ -87,6 +97,7 @@ function reset() {
 function arm() {
   clearResetTimer()
   detail.value = ''
+  detailKey.value = ''
   phase.value = 'arming'
   resetTimer = setTimeout(reset, 6000)
 }
@@ -102,7 +113,8 @@ async function run(act) {
   if (!alive) return
   if (res && act.took(res)) {
     phase.value = act.done
-    detail.value = act.say(res) || act.done
+    detail.value = act.say(res) || ''
+    detailKey.value = detail.value ? '' : act.saidKey(res)
     // Back to buttons only for a cancel: nothing about it is terminal and a
     // second one is a legitimate thing to want, whereas a stopped session has
     // no next state this bar can offer.
@@ -112,7 +124,8 @@ async function run(act) {
     // disabled", or a tmux quit that did not land after the turn was already
     // cancelled — is what the operator needs to read, not a silent no-op.
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || `${act.noun} failed`
+    detail.value = res?.detail || res?.msg || ''
+    detailKey.value = detail.value ? '' : act.failedKey
   }
 }
 
@@ -127,43 +140,43 @@ const stop = () => run(STOP)
         variant="ghost"
         size="sm"
         class="composer-run-btn"
-        aria-label="Cancel the turn the agent is running"
-        title="Cancel this turn — the session stays open for the next prompt"
+        :aria-label="t('sessions.composer_run_controls.cancel_aria')"
+        :title="t('sessions.composer_run_controls.cancel_title')"
         data-testid="composer-cancel"
         @click="cancel"
-      ><Icon name="square" :size="12" /><span class="composer-run-label">Cancel</span></Button>
+      ><Icon name="square" :size="12" /><span class="composer-run-label">{{ t('common.actions.cancel') }}</span></Button>
       <Button
         variant="ghost"
         size="sm"
         class="composer-run-btn is-stop"
-        aria-label="Stop this agent session"
-        title="End this session — the agent process is shut down"
+        :aria-label="t('sessions.composer_run_controls.stop_aria')"
+        :title="t('sessions.composer_run_controls.stop_title')"
         data-testid="composer-stop-arm"
         @click="arm"
-      ><Icon name="power" :size="13" /><span class="composer-run-label">Stop</span></Button>
+      ><Icon name="power" :size="13" /><span class="composer-run-label">{{ t('common.actions.stop') }}</span></Button>
     </template>
 
     <template v-else-if="phase === 'arming'">
-      <span class="composer-run-ask">Stop the agent?</span>
+      <span class="composer-run-ask">{{ t('sessions.composer_run_controls.stop_ask') }}</span>
       <Button
         variant="ghost"
         size="sm"
         class="composer-run-btn is-stop"
         data-testid="composer-stop-confirm"
         @click="stop"
-      >End it</Button>
+      >{{ t('sessions.composer_run_controls.end_it') }}</Button>
       <Button
         variant="ghost"
         size="sm"
         class="composer-run-btn"
         data-testid="composer-stop-keep"
         @click="reset"
-      >Keep</Button>
+      >{{ t('sessions.composer_run_controls.keep') }}</Button>
     </template>
 
     <template v-else-if="busy">
       <span class="composer-run-spinner" aria-hidden="true"></span>
-      <span class="composer-run-meta">{{ phase === 'cancelling' ? 'cancelling…' : 'stopping…' }}</span>
+      <span class="composer-run-meta">{{ phase === 'cancelling' ? t('sessions.composer_run_controls.cancelling') : t('sessions.composer_run_controls.stopping') }}</span>
     </template>
 
     <template v-else>
@@ -171,7 +184,7 @@ const stop = () => run(STOP)
         class="composer-run-meta"
         :class="{ 'is-failed': phase === 'failed' }"
         data-testid="composer-run-detail"
-      >{{ phase === 'failed' ? `✗ ${detail}` : `✓ ${detail}` }}</span>
+      >{{ phase === 'failed' ? `✗ ${shownDetail}` : `✓ ${shownDetail}` }}</span>
       <!-- A refusal must not be terminal: a dropped request, or a session this
            process briefly couldn't reach, would otherwise leave the operator
            with no way back to the buttons short of reloading the view. -->
@@ -182,7 +195,7 @@ const stop = () => run(STOP)
         class="composer-run-btn"
         data-testid="composer-run-retry"
         @click="reset"
-      >Try again</Button>
+      >{{ t('sessions.composer_run_controls.try_again') }}</Button>
     </template>
   </div>
 </template>

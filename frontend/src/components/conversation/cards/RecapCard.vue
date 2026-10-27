@@ -3,11 +3,14 @@
 // harness writes when the session goes idle. Short enough to show inline — a
 // muted note block under a "recap" header, no folding. Click selects the span
 // so the detail panel can show the full (untruncated) attributes.
+import { useI18n } from 'vue-i18n'
+
 defineProps({
   span: { type: Object, required: true },
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -18,11 +21,11 @@ defineEmits(['activate'])
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-indigo-500 shrink-0">Recap</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-indigo-500 shrink-0">{{ t('sessions.recap_card.title') }}</span>
       <span
         v-if="span.attributes?.content_truncated"
         class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded shrink-0"
-      >truncated</span>
+      >{{ t('sessions.recap_card.truncated') }}</span>
     </div>
     <p
       v-if="span.attributes?.content"

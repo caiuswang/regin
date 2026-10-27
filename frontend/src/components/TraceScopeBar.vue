@@ -5,6 +5,7 @@
 // instead and this bar is not shown. The header above keeps showing
 // MAIN-session truth; this bar is the scope's own signal. The agent identity
 // (glyph/type/desc/status/count/not-found) is the shared TraceScopeIdentity.
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import Icon from './ui/Icon.vue'
 import TraceScopeIdentity from './TraceScopeIdentity.vue'
@@ -20,6 +21,7 @@ defineProps({
   canCollapse: { type: Boolean, default: false },
 })
 const emit = defineEmits(['exit', 'collapse'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -39,7 +41,7 @@ const emit = defineEmits(['exit', 'collapse'])
       size="icon"
       class="h-6 w-6 shrink-0 text-violet-500 hover:bg-violet-100 hover:text-violet-800"
       data-testid="trace-scope-collapse"
-      aria-label="Back to split view"
+      :aria-label="t('sessions.trace_scope_bar.collapse')"
       @click="emit('collapse')"
     >
       <Icon name="minimize-2" :size="12" />
@@ -49,7 +51,7 @@ const emit = defineEmits(['exit', 'collapse'])
       size="icon"
       class="h-6 w-6 shrink-0 text-violet-500 hover:bg-violet-100 hover:text-violet-800"
       data-testid="trace-scope-exit"
-      aria-label="Back to main view"
+      :aria-label="t('sessions.trace_scope_bar.exit')"
       @click="emit('exit')"
     >
       <Icon name="x" :size="13" />

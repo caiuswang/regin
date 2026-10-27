@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AGENT_RESULT_PREVIEW_CHARS } from '../../../composables/useAgentLaunchMerge.js'
 import { prettyJson, jsonFence } from '../../../utils/jsonBody.js'
 import MarkdownContent from '../../MarkdownContent.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
   // useConversationFolding: { isAgentResultExpanded, toggleAgentResult }
   folding: { type: Object, required: true },
 })
+const { t } = useI18n()
 
 const resultText = computed(() => String(props.agentMerge.agentResultText(props.span) ?? ''))
 const expanded = computed(() => props.folding.isAgentResultExpanded(props.span.span_id))
@@ -43,14 +45,14 @@ const clipped = computed(() => (jsonText.value
     data-testid="agent-result"
   >
     <div class="flex items-center justify-between gap-2 mb-1">
-      <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">result</span>
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">{{ t('sessions.agent_result_card.result') }}</span>
       <Button
         v-if="clipped"
         variant="link"
         size="sm"
         class="min-w-0 max-w-full text-[11px] font-medium text-emerald-700 hover:text-emerald-900"
         @click.stop="folding.toggleAgentResult(span.span_id)"
-      ><span class="truncate">{{ expanded ? 'Collapse' : `Show full · ${resultText.length} chars` }}</span></Button>
+      ><span class="truncate">{{ expanded ? t('sessions.agent_result_card.collapse') : t('sessions.agent_result_card.show_full', { n: resultText.length }) }}</span></Button>
     </div>
     <!-- An agent's result is markdown, and a char-sliced preview showed it as
          source ("## Verdict", "**1."). Render it, and collapse by height behind

@@ -2,6 +2,7 @@
 // card, group headers). Kept out of the SFCs so each stays under the Vue
 // complexity thresholds and so the desktop and mobile renderings can never
 // disagree about what a row *says*.
+import { formatter } from '../i18n/active.js'
 import { parseLocalIso } from './sessionActivity.js'
 import { taskTitle } from './taskTitle.js'
 import { fmtLocalDateTime } from './time.js'
@@ -63,7 +64,8 @@ export function totalMs(s) {
 }
 
 export function timeTitle(s) {
-  return `Started ${fmtDate(s.started_at)}\nLast seen ${fmtDate(s.last_seen)}`
+  return formatter().t('sessions.session_row_format.time_title',
+    { started: fmtDate(s.started_at), seen: fmtDate(s.last_seen) })
 }
 
 // The context meter's fill colour tracks headroom, not identity: green under
@@ -78,55 +80,54 @@ export function contextTone(pct) {
 // The 7 per-session counts collapse to one Activity cell: spans + edits stay
 // visible, the rest fold behind a "+N more" hint whose tooltip enumerates the
 // non-zero ones.
-const FOLDED_METRICS = [
-  { key: 'tool_calls', label: 'tools' },
-  { key: 'skill_reads', label: 'reads' },
-  { key: 'rule_checks', label: 'rules' },
-  { key: 'plans', label: 'plans' },
-  { key: 'prompts', label: 'prompts' },
-]
+const FOLDED_METRICS = ['tool_calls', 'skill_reads', 'rule_checks', 'plans', 'prompts']
 
 function foldedNonzero(s) {
-  return FOLDED_METRICS.filter(m => (s[m.key] || 0) > 0)
+  return FOLDED_METRICS.filter(key => (s[key] || 0) > 0)
 }
 
 export function activityMoreLabel(s) {
   const n = foldedNonzero(s).length
-  return n ? `+${n} more` : ''
+  return n ? formatter().t('sessions.session_row_format.more', { n }) : ''
 }
 
 export function activityMoreTitle(s) {
-  const parts = foldedNonzero(s).map(m => `${s[m.key]} ${m.label}`)
-  return parts.length ? parts.join(' · ') : 'no other activity'
+  const { t } = formatter()
+  const parts = foldedNonzero(s).map(key => t(`sessions.session_row_format.metric.${key}`, { n: s[key] }))
+  return parts.length ? parts.join(' · ') : t('sessions.session_row_format.no_other')
 }
 
 // One presentation entry per non-interactive run origin (the origins the
 // server's workflow=hide toggle filters). Adding a run origin means one entry
 // here plus its icon branch in SessionAgentIcon.
 const RUN_ORIGIN_META = {
-  workflow: { label: 'Workflow run', tone: 'workflow' },
-  'llm-stage': { label: 'LLM stage', tone: 'llm-stage' },
+  workflow: { labelKey: 'sessions.session_row_format.run.workflow', tone: 'workflow' },
+  'llm-stage': { labelKey: 'sessions.session_row_format.run.llm_stage', tone: 'llm-stage' },
 }
 
-const AGENT_KIND_LABEL = {
-  claude: 'Claude Code session',
-  codex: 'OpenAI Codex session',
-  kimi: 'Kimi Code session',
-  codebuddy: 'CodeBuddy Code session',
-  workbuddy: 'WorkBuddy session',
+const AGENT_KIND_LABEL_KEY = {
+  claude: 'sessions.session_row_format.agent.claude',
+  codex: 'sessions.session_row_format.agent.codex',
+  kimi: 'sessions.session_row_format.agent.kimi',
+  codebuddy: 'sessions.session_row_format.agent.codebuddy',
+  workbuddy: 'sessions.session_row_format.agent.workbuddy',
 }
 
 export function agentTypeLabel(s) {
+  const { t } = formatter()
   const run = RUN_ORIGIN_META[s.origin]
-  if (run) return run.label
-  return AGENT_KIND_LABEL[s.agent_kind]
-    || (s.agent_type ? `Agent session: ${s.agent_type}` : 'Agent session')
+  if (run) return t(run.labelKey)
+  const kindKey = AGENT_KIND_LABEL_KEY[s.agent_kind]
+  if (kindKey) return t(kindKey)
+  return s.agent_type
+    ? t('sessions.session_row_format.agent_type', { type: s.agent_type })
+    : t('sessions.session_row_format.agent_generic')
 }
 
 export function agentTypeTone(s) {
   const run = RUN_ORIGIN_META[s.origin]
   if (run) return run.tone
-  return AGENT_KIND_LABEL[s.agent_kind] ? s.agent_kind : 'generic'
+  return AGENT_KIND_LABEL_KEY[s.agent_kind] ? s.agent_kind : 'generic'
 }
 
 export function primaryRepo(s) {
@@ -135,5 +136,6 @@ export function primaryRepo(s) {
 }
 
 export function otherRepoTitle(s) {
-  return `Also touched: ${(s.repos || []).filter(r => !r.is_primary).map(r => r.name).join(', ')}`
+  const repos = (s.repos || []).filter(r => !r.is_primary).map(r => r.name).join(', ')
+  return formatter().t('sessions.session_row_format.also_touched', { repos })
 }

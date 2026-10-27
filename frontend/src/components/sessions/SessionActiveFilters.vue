@@ -3,7 +3,10 @@
 // Filters trigger says HOW MANY axes are on; only this row says WHICH — and
 // gives each one its own dismiss, so undoing a single facet doesn't mean
 // reopening the popover to hunt for it.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
+
+const { t } = useI18n()
 
 defineProps({
   // [{ key, label, title? }] — one entry per axis off its default.
@@ -14,16 +17,16 @@ const emit = defineEmits(['clear', 'clear-all'])
 </script>
 
 <template>
-  <div v-if="filters.length" class="afilters" role="group" aria-label="Active filters">
-    <span class="afilters__label">Filtered by</span>
+  <div v-if="filters.length" class="afilters" role="group" :aria-label="t('sessions.session_active_filters.aria')">
+    <span class="afilters__label">{{ t('sessions.session_active_filters.filtered_by') }}</span>
     <span v-for="f in filters" :key="f.key" class="afilter">
       <span class="afilter__text" :title="f.title || f.label">{{ f.label }}</span>
       <Button
         variant="ghost"
         size="sm"
         class="afilter__x focus-visible:outline-2 focus-visible:outline-blue-500"
-        :aria-label="`Clear filter: ${f.label}`"
-        :title="`Clear filter: ${f.label}`"
+        :aria-label="t('sessions.session_active_filters.clear_filter', { label: f.label })"
+        :title="t('sessions.session_active_filters.clear_filter', { label: f.label })"
         @click="emit('clear', f.key)"
       >×</Button>
     </span>
@@ -33,7 +36,7 @@ const emit = defineEmits(['clear', 'clear-all'])
       size="sm"
       class="afilters__reset focus-visible:outline-2 focus-visible:outline-blue-500"
       @click="emit('clear-all')"
-    >Clear all</Button>
+    >{{ t('sessions.session_active_filters.clear_all') }}</Button>
   </div>
 </template>
 

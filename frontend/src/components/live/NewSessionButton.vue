@@ -12,6 +12,7 @@
 // The form is not `v-if`'d — Reka's portal already unmounts closed content,
 // which is what `useLaunchDraft` is built around: the draft outlives the
 // unmount, so a dismissed dialog keeps what was typed for the reopen.
+import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -29,6 +30,7 @@ defineProps({
 })
 const emit = defineEmits(['launched'])
 
+const { t } = useI18n()
 const open = ref(false)
 
 function onLaunched(payload) {
@@ -40,12 +42,12 @@ function onLaunched(payload) {
 <template>
   <Dialog
     v-model:open="open"
-    title="New agent session"
-    description="Starts a claude session regin owns — an SDK run, or an interactive claude in the browser terminal — optionally in a fresh git worktree."
+    :title="t('sessions.new_session_button.title')"
+    :description="t('sessions.new_session_button.description')"
   >
     <template #trigger>
       <Button size="sm" :variant="variant" data-testid="new-session-open">
-        New session
+        {{ t('sessions.new_session_button.open') }}
       </Button>
     </template>
     <LiveLaunchSheet

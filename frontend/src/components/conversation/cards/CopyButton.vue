@@ -4,6 +4,7 @@
 // clipboard call; callers pass only the copied `text` and a `tint` (the card's
 // own fg/hover-bg palette, since cards render on light and dark surfaces).
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useCopy } from '../../../composables/useCopy.js'
 import Button from '../../ui/Button.vue'
 import { cn } from '../../../utils/cn.js'
@@ -13,6 +14,7 @@ const props = defineProps({
   tint: { type: String, default: 'text-slate-400 hover:bg-slate-700/60' },
 })
 const { copyText, isCopied } = useCopy()
+const { t } = useI18n()
 const copied = computed(() => isCopied(props.text))
 </script>
 
@@ -25,8 +27,8 @@ const copied = computed(() => isCopied(props.text))
       tint,
       copied && 'opacity-100 text-success hover:text-success',
     )"
-    :title="copied ? 'Copied' : 'Copy'"
+    :title="copied ? t('common.status.copied') : t('common.actions.copy')"
     data-testid="copy-button"
     @click.stop="copyText(text)"
-  >{{ copied ? 'Copied' : 'Copy' }}</Button>
+  >{{ copied ? t('common.status.copied') : t('common.actions.copy') }}</Button>
 </template>

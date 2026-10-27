@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../utils/time.js'
 import { fmtTime, fmtCost } from '../../utils/traceFormatters.js'
 import ConversationTurnMeta from './ConversationTurnMeta.vue'
@@ -15,6 +16,8 @@ const props = defineProps({
   // The hovered chip's live getBoundingClientRect(), flattened.
   anchor: { type: Object, required: true },
 })
+
+const { t } = useI18n()
 
 const WIDTH = 262
 const GAP = 8
@@ -55,21 +58,21 @@ watch(() => props.item.promptSpanId, measure)
     <div class="mb-2 flex items-center gap-2">
       <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-purple-100 text-[10px] font-bold tabular-nums text-purple-700">{{ item.idx + 1 }}</span>
       <span class="font-mono text-[11px] text-slate-400">{{ fmtTime(item.timestamp) }}</span>
-      <span class="ml-auto rounded-md bg-slate-100 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500">{{ expanded ? 'Expanded' : 'Collapsed' }}</span>
+      <span class="ml-auto rounded-md bg-slate-100 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500">{{ expanded ? t('sessions.conversation_turn_flyout.expanded') : t('sessions.conversation_turn_flyout.collapsed') }}</span>
     </div>
     <div class="line-clamp-4 text-[12.5px] leading-[1.45] text-slate-700">{{ item.promptText }}</div>
     <div class="mt-2.5 grid grid-cols-2 gap-1.5">
       <div class="rounded-lg bg-slate-50 px-2 py-1.5">
-        <div class="text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-400">Cost</div>
+        <div class="text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-400">{{ t('sessions.conversation_turn_flyout.cost') }}</div>
         <div class="text-[13px] font-bold tabular-nums text-emerald-600">{{ metrics.costUsd != null ? fmtCost(metrics.costUsd) : '—' }}</div>
       </div>
       <div class="rounded-lg bg-slate-50 px-2 py-1.5">
-        <div class="text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-400">Duration</div>
+        <div class="text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-400">{{ t('sessions.conversation_turn_flyout.duration') }}</div>
         <div class="text-[13px] font-semibold tabular-nums text-slate-800">{{ item.durationMs ? fmtDuration(item.durationMs) : '—' }}</div>
       </div>
     </div>
     <ConversationTurnMeta :metrics="metrics" class="mt-2 text-[10.5px]" chip-class="rounded-md px-1.5 py-px" />
-    <div class="mt-2 text-[10.5px] text-slate-400">click to jump to this turn</div>
+    <div class="mt-2 text-[10.5px] text-slate-400">{{ t('sessions.conversation_turn_flyout.click_to_jump') }}</div>
   </div>
   </Teleport>
 </template>

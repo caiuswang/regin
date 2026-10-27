@@ -18,6 +18,7 @@ import { searchText } from '../../utils/plainText.js'
 import { isSendToUserSpan } from '../../utils/spanAttributes.js'
 import { hasBashEdits, rendersAsBashCard } from '../../utils/traceFormatters.js'
 import { spanBody } from '../../utils/spanBody.js'
+import { formatter } from '../../i18n/active.js'
 
 const EXACT_NAMES = new Set([
   'task.notification',
@@ -291,21 +292,28 @@ export function foldCategory(span) {
 }
 
 // Every label is written out per category rather than derived: the obvious
-// derivation, `s.replace(/s$/, '')`, yields "harnes".
-export const FOLD_CATEGORY_LABELS = {
-  rule: 'rule checks',
+// derivation, `s.replace(/s$/, '')`, yields "harnes". Getters, so a locale
+// switch re-renders every reader of the table.
+const FOLD_CATEGORY_KEYS = {
+  rule: 'rule',
   context: 'context',
   thinking: 'thinking',
   harness: 'harness',
-  tools: 'tool search',
+  tools: 'tools',
   memory: 'memory',
-  skills: 'skill reads',
+  skills: 'skills',
   edits: 'edits',
   replies: 'replies',
   failures: 'failures',
   agents: 'agents',
-  'tool calls': 'tool calls',
+  'tool calls': 'tool_calls',
 }
+export const FOLD_CATEGORY_LABELS = Object.defineProperties({}, Object.fromEntries(
+  Object.entries(FOLD_CATEGORY_KEYS).map(([category, slug]) => [category, {
+    enumerable: true,
+    get: () => formatter().t(`sessions.fold_categories.${slug}`),
+  }]),
+))
 
 // Inline body a condensed row can open. A Tier 2 span with nothing here gets
 // no disclosure caret at all — 60 rows of dead chevrons is exactly the per-row
@@ -317,7 +325,7 @@ export const FOLD_CATEGORY_LABELS = {
 const CONDENSED_MAX = 4000
 const cap = (text) => (text.length <= CONDENSED_MAX
   ? text
-  : `${text.slice(0, CONDENSED_MAX)}\n… ${text.length - CONDENSED_MAX} more characters — open the reader (⤢) for the whole document.`)
+  : `${text.slice(0, CONDENSED_MAX)}\n${formatter().t('sessions.fold_categories.condensed_more', { n: text.length - CONDENSED_MAX })}`)
 
 export function condensedBody(span) {
   const a = span?.attributes || {}

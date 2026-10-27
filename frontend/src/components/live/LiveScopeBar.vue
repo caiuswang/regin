@@ -4,6 +4,7 @@
 // the tail itself stays untinted. "◈ <agent_type> — <description>" +
 // running/finished status + a ✕ back to main. The header above keeps showing
 // MAIN-session truth (status dot, chips); this bar is the scope's own signal.
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -16,6 +17,7 @@ const props = defineProps({
   serverNowAt: { type: Number, default: 0 },
 })
 const emit = defineEmits(['exit'])
+const { t } = useI18n()
 
 const elapsed = useAgentElapsed(
   () => props.agent.startTime,
@@ -42,7 +44,7 @@ const status = computed(() => agentStatusLabel(props.agent, elapsed.value))
       size="icon"
       class="live-scope-x"
       data-testid="live-scope-exit"
-      aria-label="Back to main scope"
+      :aria-label="t('sessions.live_scope_bar.exit_aria')"
       @click="emit('exit')"
     >
       <Icon name="x" :size="13" />

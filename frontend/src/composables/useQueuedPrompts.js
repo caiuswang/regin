@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // Queued / steering prompts for the /live card — a pure render of the
 // server's `queued_prompts`. Every row is server-authoritative from the
@@ -116,7 +117,7 @@ export function useQueuedPrompts(getQueued, getSessionId = () => '',
     try { res = await request() } catch { res = null }
     setBusy(id, false)
     if (accepted(res)) return true
-    fail(id, res?.detail || res?.msg || 'the queue did not accept that')
+    fail(id, res?.detail || res?.msg || formatter().t('sessions.use_queued_prompts.queue_refused'))
     return false
   }
 
@@ -183,7 +184,7 @@ export function useQueuedPrompts(getQueued, getSessionId = () => '',
     } catch { res = null }
     sending.value = false
     if (res?.delivered) return true
-    fail('', res?.detail || 'the session did not take send now')
+    fail('', res?.detail || formatter().t('sessions.use_queued_prompts.send_now_refused'))
     probeModListener()
     return false
   }

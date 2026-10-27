@@ -4,6 +4,7 @@
 // scroll, which a hand-rolled absolutely-positioned panel would have to
 // re-solve.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
@@ -32,6 +33,7 @@ const feature = defineModel('feature', { type: String, default: '' })
 const traceId = defineModel('traceId', { type: String, default: '' })
 
 const open = ref(false)
+const { t } = useI18n()
 
 const statusModel = computed({
   get: () => status.value,
@@ -59,7 +61,7 @@ const tagChips = computed(() => props.tagOptions
   <Popover v-model:open="open" align="end">
     <template #trigger>
       <Button class="filters-trigger" :class="{ 'filters-trigger--on': activeCount > 0 }">
-        Filters
+        {{ t('sessions.session_filters_popover.filters') }}
         <span v-if="activeCount" class="filters-trigger__count">{{ activeCount }}</span>
         <Icon name="chevron-down" :size="12" class="filters-trigger__chevron" :class="{ 'filters-trigger__chevron--open': open }" />
       </Button>
@@ -68,64 +70,64 @@ const tagChips = computed(() => props.tagOptions
     <div class="filters-panel">
       <SessionFilterChips
         v-model="kind"
-        label="Kind"
+        :label="t('sessions.session_filters_popover.kind')"
         all-value="real"
-        all-label="Real only"
+        :all-label="t('sessions.session_filters_popover.real_only')"
         :options="kindOptions.filter(o => o.value !== 'real')"
         :visible="4"
       />
       <SessionFilterChips
         v-model="statusModel"
-        label="Status"
-        all-label="Any"
+        :label="t('sessions.session_filters_popover.status')"
+        :all-label="t('sessions.session_filters_popover.any')"
         :options="statusOptions"
         :visible="statusOptions.length"
       />
       <SessionFilterChips
         v-model="repo"
-        label="Repo"
+        :label="t('sessions.session_filters_popover.repo')"
         all-value="all"
-        all-label="All"
+        :all-label="t('sessions.session_filters_popover.all')"
         :options="repoChips"
-        search-placeholder="Search repos…"
+        :search-placeholder="t('sessions.session_filters_popover.search_repos')"
       />
       <SessionFilterChips
         v-model="tag"
-        label="Tag"
+        :label="t('sessions.session_filters_popover.tag')"
         all-value=""
-        all-label="All"
+        :all-label="t('sessions.session_filters_popover.all')"
         :options="tagChips"
-        search-placeholder="Search tags…"
+        :search-placeholder="t('sessions.session_filters_popover.search_tags')"
       />
 
       <!-- Not a <label>: a label re-clicks its first labelable descendant, which after a pick is the chip's clear button. -->
       <div class="facet">
-        <span class="facet__label">Feature</span>
+        <span class="facet__label">{{ t('sessions.session_filters_popover.feature') }}</span>
         <FeaturePicker
           v-model="feature"
           :current="featureCurrent"
-          label="Filter by feature"
-          placeholder="Search features…"
+          :label="t('sessions.session_filters_popover.filter_by_feature')"
+          :placeholder="t('sessions.session_filters_popover.search_features')"
           testid="session-filter-feature"
           @picked="(row) => emit('feature-picked', row)"
         />
       </div>
 
       <div class="facet">
-        <label class="facet__label" for="filters-trace-id">Trace ID</label>
+        <label class="facet__label" for="filters-trace-id">{{ t('sessions.session_filters_popover.trace_id') }}</label>
         <Input
           id="filters-trace-id"
           v-model="traceId"
           type="search"
           class="trace-input focus-visible:outline-2 focus-visible:outline-blue-500"
-          placeholder="prefix…"
-          title="Case-insensitive prefix match on trace_id (press Enter to apply)"
+          :placeholder="t('sessions.session_filters_popover.prefix')"
+          :title="t('sessions.session_filters_popover.trace_title')"
           @keyup.enter="emit('commit-trace-id')"
         />
       </div>
 
       <div class="filters-panel__foot">
-        <Button variant="ghost" size="sm" @click="emit('reset')">Reset all</Button>
+        <Button variant="ghost" size="sm" @click="emit('reset')">{{ t('sessions.session_filters_popover.reset_all') }}</Button>
       </div>
     </div>
   </Popover>

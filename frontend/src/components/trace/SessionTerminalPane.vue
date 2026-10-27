@@ -7,7 +7,8 @@
 // Frame type IS the protocol: binary frames carry raw bytes in both
 // directions, text frames carry JSON control messages (resize). So no
 // keystroke can ever be mistaken for a command.
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -29,7 +30,10 @@ const props = defineProps({
 
 const host = ref(null)
 const status = ref('connecting')
-const detail = ref('')
+const { t: tr } = useI18n()
+// A message key, or the server's own close reason shown verbatim.
+const detail = ref({ key: '', text: '' })
+const detailText = computed(() => (detail.value.key ? tr(detail.value.key) : detail.value.text))
 const terminalFocus = useTerminalFocus()
 
 // Read-only until the operator asks for control. Watching a pane and driving
@@ -73,14 +77,14 @@ function sendResize() {
 async function connect() {
   const claimed = ++generation
   status.value = 'connecting'
-  detail.value = ''
+  detail.value = { key: '', text: '' }
   let ticket
   try {
     ticket = (await api.post('/auth/stream-ticket', null)).ticket
   } catch {
     if (claimed !== generation) return
     status.value = 'error'
-    detail.value = 'Could not authenticate.'
+    detail.value = { key: 'sessions.session_terminal_pane.auth_failed', text: '' }
     return
   }
   if (closing || claimed !== generation) return
@@ -112,9 +116,9 @@ async function connect() {
     status.value = 'closed'
     // 1008 is the server's single refusal code; its reason is the only
     // explanation the operator gets, so surface it verbatim.
-    detail.value = ev.code === 1008
-      ? (ev.reason || 'Refused.')
-      : 'Terminal disconnected.'
+    detail.value = ev.code === 1008 && ev.reason
+      ? { key: '', text: ev.reason }
+      : { key: ev.code === 1008 ? 'sessions.session_terminal_pane.refused' : 'sessions.session_terminal_pane.disconnected', text: '' }
   }
 }
 
@@ -209,15 +213,15 @@ function setInteractive(on) {
       class="flex items-center gap-2 border-b border-slate-200 px-3 py-1.5
              text-[11px] text-slate-600"
     >
-      <span v-if="status === 'connecting'">Connecting to the pane…</span>
+      <span v-if="status === 'connecting'">{{ tr('sessions.session_terminal_pane.connecting') }}</span>
       <template v-else>
-        <span class="text-red-700">{{ detail }}</span>
+        <span class="text-red-700">{{ detailText }}</span>
         <Button
           variant="secondary"
           size="sm"
           class="h-auto px-1.5 py-0.5 text-[11px]"
           @click="retry"
-        >Reconnect</Button>
+        >{{ tr('sessions.session_terminal_pane.reconnect') }}</Button>
       </template>
     </div>
     <div ref="host" class="min-h-0 flex-1 bg-slate-900 p-1" data-terminal-pane />
@@ -232,13 +236,21 @@ function setInteractive(on) {
           class="h-auto shrink-0 px-2 py-0.5 text-[10px]"
           :aria-pressed="interactive"
           @click="setInteractive(!interactive)"
-        >{{ interactive ? 'Release control' : 'Take control' }}</Button>
-        <span v-if="interactive" class="truncate text-slate-500">
-          Every key goes to the pane — <kbd>⌘K</kbd>, <kbd>Ctrl-C</kbd>,
-          <kbd>Esc</kbd>. Not {{ RESERVED.join(', ') }}; the browser keeps those.
-        </span>
+        >{{ interactive ? tr('sessions.session_terminal_pane.release') : tr('sessions.session_terminal_pane.take') }}</Button>
+        <i18n-t
+          v-if="interactive"
+          keypath="sessions.session_terminal_pane.keys_hint"
+          tag="span"
+          class="truncate text-slate-500"
+          scope="global"
+        >
+          <template #cmdk><kbd>⌘K</kbd></template>
+          <template #ctrlc><kbd>Ctrl-C</kbd></template>
+          <template #esc><kbd>Esc</kbd></template>
+          <template #reserved>{{ RESERVED.join(', ') }}</template>
+        </i18n-t>
         <span v-else class="truncate">
-          Read-only: live output, no input. Take control to type.
+          {{ tr('sessions.session_terminal_pane.read_only') }}
         </span>
       </div>
       <RouterLink
@@ -247,7 +259,7 @@ function setInteractive(on) {
         class="shrink-0 underline decoration-dotted hover:text-slate-600
                focus-visible:outline-none focus-visible:ring-2
                focus-visible:ring-blue-500 rounded"
-      >Open full page ↗</RouterLink>
+      >{{ tr('sessions.session_terminal_pane.open_full') }}</RouterLink>
     </div>
   </div>
 </template>

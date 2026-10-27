@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Button from '../components/ui/Button.vue'
@@ -58,6 +59,7 @@ import { useQueuedPrompts } from '../composables/useQueuedPrompts.js'
 import TraceQueuedPrompts from '../components/TraceQueuedPrompts.vue'
 import { restoreToComposer, cancelComposerRestore } from '../composables/useComposerRestore.js'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = ref(null)
@@ -1473,11 +1475,11 @@ const headerDigest = computed(() => {
   const ctx = Number.isFinite(s.context_pct) ? s.context_pct : null
   const spend = Number.isFinite(spendUsd) ? spendUsd : null
   return [
-    { key: 'spans', value: String(s.span_count_total ?? allSpans.value.length), label: 'spans', tone: 'text-slate-700' },
+    { key: 'spans', value: String(s.span_count_total ?? allSpans.value.length), label: t('sessions.session_trace_view.digest_spans'), tone: 'text-slate-700' },
     { key: 'duration', value: fmtDuration(Math.round(traceDuration.value)) || '—', label: '', tone: 'text-slate-700' },
-    { key: 'tokens', value: orDash(totalTok, fmtTokens), label: 'tok', tone: 'text-slate-700' },
+    { key: 'tokens', value: orDash(totalTok, fmtTokens), label: t('sessions.session_trace_view.digest_tok'), tone: 'text-slate-700' },
     { key: 'cost', value: orDash(spend, fmtCost), label: '', tone: 'text-emerald-600' },
-    { key: 'ctx', value: orDash(ctx, p => `${p}%`), label: 'ctx', tone: ctxTone(ctx) },
+    { key: 'ctx', value: orDash(ctx, p => `${p}%`), label: t('sessions.session_trace_view.digest_ctx'), tone: ctxTone(ctx) },
   ]
 })
 
@@ -1597,13 +1599,13 @@ watch(turnsSidebarShown, (shown) => {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading session…</div>
+  <div v-if="loading" class="empty-state">{{ t('sessions.session_trace_view.loading') }}</div>
   <div v-else-if="loadFailed" class="empty-state" data-testid="trace-load-error">
     <!-- Retry is what takes focus, so it must carry the message: on its own its
          accessible name is just "Retry", which announces the control and not
          the failure. -->
     <p id="trace-load-error-msg" class="alert alert-error" role="alert">
-      Couldn’t load this session.
+      {{ t('sessions.session_trace_view.load_failed') }}
       <!-- break-all, not break-words: a 500 body is often one unbroken token
            (compact JSON, base64) with no break opportunity of its own. -->
       <span v-if="loadErrorDetail" class="block mt-1 text-[12px] opacity-80 break-all">{{ loadErrorDetail }}</span>
@@ -1613,10 +1615,10 @@ watch(turnsSidebarShown, (shown) => {
       variant="secondary"
       aria-describedby="trace-load-error-msg"
       @click="runInitialLoad"
-    >Retry</Button>
+    >{{ t('common.actions.retry') }}</Button>
   </div>
   <div v-else-if="!sessionKnown" class="empty-state">
-    No spans found for this session.
+    {{ t('sessions.session_trace_view.no_spans') }}
   </div>
   <div
     v-else
@@ -1665,7 +1667,7 @@ watch(turnsSidebarShown, (shown) => {
         ></span>
       </span>
       <span class="whitespace-nowrap font-mono text-[10.5px] leading-none tracking-wide text-slate-400">
-        keep pulling for session details · or press H
+        {{ t('sessions.session_trace_view.pull_hint') }}
       </span>
     </div>
     <SessionTraceHeader
@@ -1779,9 +1781,9 @@ watch(turnsSidebarShown, (shown) => {
           <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-opacity="0.25"/>
           <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
-        <span>Loading older</span>
+        <span>{{ t('sessions.session_trace_view.loading_older') }}</span>
       </span>
-      <span v-else class="text-[11px] tracking-wider uppercase">↑ More history above</span>
+      <span v-else class="text-[11px] tracking-wider uppercase">{{ t('sessions.session_trace_view.more_history') }}</span>
     </div>
     </div>
     <!-- /page header (sticky ≥lg only) -->
@@ -1797,7 +1799,7 @@ watch(turnsSidebarShown, (shown) => {
     >
       <div class="flex items-center gap-2">
         <div class="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800" :title="session.title || ''">
-          {{ session.title || 'Session timeline' }}
+          {{ session.title || t('sessions.session_trace_view.fallback_title') }}
         </div>
         <!-- The only way back to the session details below lg, and only once
              the full header has actually gone: it is not sticky at this width,
@@ -1811,7 +1813,7 @@ watch(turnsSidebarShown, (shown) => {
           variant="ghost"
           size="sm"
           class="h-auto shrink-0 gap-1 border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-500"
-          :title="headerCollapsed ? 'Show session details' : 'Collapse header for more transcript'"
+          :title="headerCollapsed ? t('sessions.session_trace_view.show_details_title') : t('sessions.session_trace_view.hide_details_title')"
           :aria-expanded="!headerCollapsed"
           data-testid="compact-details-toggle"
           @click="onCompactDetailsToggle"
@@ -1819,7 +1821,7 @@ watch(turnsSidebarShown, (shown) => {
           aria-hidden="true"
           class="inline-block leading-none transition-transform"
           :class="headerCollapsed ? 'rotate-180' : ''"
-        >⌃</span>{{ headerCollapsed ? 'Details' : 'Hide' }}</Button>
+        >⌃</span>{{ headerCollapsed ? t('sessions.session_trace_view.details') : t('sessions.session_trace_view.hide') }}</Button>
       </div>
       <!-- A scroller, not a wrapping row: a second line of tabs costs ~32px of
            transcript on every scrolled screen. The edge fade is what stops the
@@ -1951,8 +1953,8 @@ watch(turnsSidebarShown, (shown) => {
         variant="ghost"
         class="sticky self-start shrink-0 z-10 h-7 w-7 p-0 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 transition-colors"
         :style="{ top: stickyHeaderHeight ? `calc(${stickyHeaderHeight}px - 1rem)` : '5rem' }"
-        title="Show span details"
-        aria-label="Show span details"
+        :title="t('sessions.session_trace_view.show_span_details')"
+        :aria-label="t('sessions.session_trace_view.show_span_details')"
         @click="detailRailOpen = true"
       >
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1978,17 +1980,17 @@ watch(turnsSidebarShown, (shown) => {
             v-if="selectedSpan"
             variant="ghost"
             class="gap-1 px-2 py-1 h-auto rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-500 hover:text-slate-700 hover:border-slate-300 transition-colors"
-            aria-label="Open full content"
-            title="Read this span in full (P)"
+            :aria-label="t('sessions.session_trace_view.open_full')"
+            :title="t('sessions.session_trace_view.present_title')"
             @click="openPresent(selectedSpan)"
-          >⤢ Present</Button>
+          >{{ t('sessions.session_trace_view.present') }}</Button>
           <Button
             variant="ghost"
             class="gap-1 px-2 py-1 h-auto rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-500 hover:text-slate-700 hover:border-slate-300 transition-colors"
-            aria-label="Hide span details"
+            :aria-label="t('sessions.session_trace_view.hide_span_details')"
             @click="detailRailOpen = false"
           >
-            Hide
+            {{ t('sessions.session_trace_view.hide') }}
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="9 18 15 12 9 6" />
             </svg>
@@ -2036,11 +2038,11 @@ watch(turnsSidebarShown, (shown) => {
       >
         <div class="absolute inset-x-0 bottom-0 flex max-h-[75vh] cursor-auto flex-col rounded-t-xl bg-surface shadow-2xl">
           <div class="flex items-center justify-between border-b border-slate-200 px-4 py-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Span details</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ t('sessions.session_trace_view.span_details') }}</span>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close span details"
+              :aria-label="t('sessions.session_trace_view.close_span_details')"
               @click="sheetOpen = false"
             >
               <Icon name="x" />
@@ -2081,7 +2083,7 @@ watch(turnsSidebarShown, (shown) => {
              bottom of the feed COLUMN (where the design puts it); printing this
              page-wide one too would show the reader two of them. The row itself
              stays so the fixed footer height survives. -->
-        {{ viewMode === 'conversation' ? '' : 'End of timeline' }}
+        {{ viewMode === 'conversation' ? '' : t('sessions.session_trace_view.end_of_timeline') }}
       </span>
     </div>
 
@@ -2104,11 +2106,11 @@ watch(turnsSidebarShown, (shown) => {
       variant="ghost"
       class="fixed bottom-[calc(var(--corner-fab-inset)+max(var(--trace-rail-h,0px),var(--trace-dock-h,0px),var(--blocker-bar-h,0px)))] left-[var(--corner-fab-inset)] lg:left-auto lg:right-[var(--corner-fab-inset)] lg:bottom-[calc(var(--corner-fab-inset)+var(--corner-fab-size)+var(--corner-fab-gap)+max(var(--trace-rail-h,0px),var(--trace-dock-h,0px),var(--blocker-bar-h,0px)))] z-20 h-auto gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-600 shadow-lg hover:border-slate-400 hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-500"
       data-testid="trace-back-to-top"
-      title="Back to the top of this session"
+      :title="t('sessions.session_trace_view.back_to_top')"
       @click="scrollToTop"
     >
       <span aria-hidden="true">↑</span>
-      <span>Top</span>
+      <span>{{ t('sessions.session_trace_view.top') }}</span>
     </Button>
   </div>
 </template>

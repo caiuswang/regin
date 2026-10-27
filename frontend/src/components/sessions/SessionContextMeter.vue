@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens } from '../../utils/traceFormatters.js'
 import { contextTone } from '../../utils/sessionRowFormat.js'
 
 const props = defineProps({
   s: { type: Object, required: true },
 })
+const { t } = useI18n()
 
 const peak = computed(() => props.s.peak_main_context_tokens || props.s.peak_context_tokens)
 const tone = computed(() => contextTone(props.s.context_pct))
@@ -32,15 +34,15 @@ const subPct = computed(() => {
       <span
         v-if="subPct != null"
         class="ctx__sub"
-        :title="`includes advisor/sub-call tokens — peak ${fmtTokens(s.peak_context_tokens)} / ${fmtTokens(s.context_window_tokens)}`"
-      >+sub {{ subPct }}%</span>
+        :title="t('sessions.session_context_meter.sub_title', { peak: fmtTokens(s.peak_context_tokens), window: fmtTokens(s.context_window_tokens) })"
+      >{{ t('sessions.session_context_meter.sub', { pct: subPct }) }}</span>
     </div>
     <div
       class="ctx__tokens"
-      :title="`main-conversation peak ${fmtTokens(peak)} / ${fmtTokens(s.context_window_tokens)} tokens`"
+      :title="t('sessions.session_context_meter.tokens_title', { peak: fmtTokens(peak), window: fmtTokens(s.context_window_tokens) })"
     >{{ fmtTokens(peak) }} <span class="ctx__slash">/</span> {{ fmtTokens(s.context_window_tokens) }}</div>
   </div>
-  <span v-else class="ctx__empty" title="No usage recorded for this session">-</span>
+  <span v-else class="ctx__empty" :title="t('sessions.session_context_meter.empty_title')">-</span>
 </template>
 
 <style scoped>

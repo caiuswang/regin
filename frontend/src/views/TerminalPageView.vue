@@ -3,11 +3,13 @@
 // rail — a full-viewport terminal, which is what it is for. Rendered outside
 // AppLayout (route meta `chromeless`), so nothing competes for the width or
 // the keyboard.
+import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import api from '../api'
 import SessionTerminalPane from '../components/trace/SessionTerminalPane.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const traceId = route.params.id
 const title = ref('')
@@ -33,10 +35,10 @@ onMounted(async () => {
         class="shrink-0 rounded px-1.5 py-0.5 text-xs text-slate-500
                hover:bg-slate-50 hover:text-slate-700 focus-visible:outline-none
                focus-visible:ring-2 focus-visible:ring-blue-500"
-      >← Trace</RouterLink>
+      >← {{ t('sessions.terminal_page_view.back_to_trace') }}</RouterLink>
       <div class="min-w-0 flex-1">
         <div class="truncate text-xs font-medium text-slate-700">
-          {{ title || 'Terminal' }}
+          {{ title || t('sessions.terminal_page_view.title_fallback') }}
         </div>
         <div class="truncate font-mono text-[10px] text-slate-400">{{ traceId }}</div>
       </div>

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
 import CursorControls from '../components/CursorControls.vue'
@@ -13,6 +14,7 @@ import { fmtDuration, fmtLocalDateTime } from '../utils/time.js'
 const MCP_CALL = { empty: '-', zeroEmpty: false, largest: 'second', decimals: () => 2 }
 
 const TEST_TOGGLE_KEY = 'regin_mcpcalls_show_tests'
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const showTests = ref(localStorage.getItem(TEST_TOGGLE_KEY) === '1')
@@ -67,7 +69,7 @@ function shortTestName(nodeid) {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading MCP calls…</div>
+  <div v-if="loading" class="empty-state">{{ t('sessions.mcp_calls_view.loading') }}</div>
   <div
     v-else
     class="sticky-page-root"
@@ -80,24 +82,26 @@ function shortTestName(nodeid) {
       ref="stickyHeaderEl"
       class="sticky -top-4 lg:-top-6 z-20 bg-white -mx-4 -mt-4 px-4 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6 pb-3 mb-4 border-b border-slate-200 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.06)]"
     >
-    <p class="page-subtitle mb-4">Traces from the PostToolUse hook (matcher <code class="cell-code">mcp__.*</code>). Every MCP tool Claude actually invoked.</p>
+    <i18n-t keypath="sessions.mcp_calls_view.subtitle" tag="p" class="page-subtitle mb-4" scope="global">
+      <template #matcher><code class="cell-code">mcp__.*</code></template>
+    </i18n-t>
 
     <div class="toolbar">
-      <Checkbox v-model="showTests" label="Show test sessions" aria-label="Show test sessions" />
+      <Checkbox v-model="showTests" :label="t('sessions.mcp_calls_view.show_tests')" :aria-label="t('sessions.mcp_calls_view.show_tests')" />
       <span class="toolbar-divider"></span>
       <button type="button"
         class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="{ active: !toolFilter && !sessionFilter }"
-        @click="clearFilters">All</button>
+        @click="clearFilters">{{ t('sessions.mcp_calls_view.all') }}</button>
       <Badge v-if="toolFilter" color="yellow">
-        tool = {{ toolFilter }}
+        {{ t('sessions.mcp_calls_view.tool_filter', { tool: toolFilter }) }}
         <button type="button" class="badge-x focus-visible:outline-2 focus-visible:outline-blue-500"
-          aria-label="Clear tool filter" @click="filterBy('tool', null)">&times;</button>
+          :aria-label="t('sessions.mcp_calls_view.clear_tool')" @click="filterBy('tool', null)">&times;</button>
       </Badge>
       <Badge v-if="sessionFilter" color="blue">
-        session = {{ shortTraceId(sessionFilter) }}…
+        {{ t('sessions.mcp_calls_view.session_filter', { id: shortTraceId(sessionFilter) }) }}
         <button type="button" class="badge-x focus-visible:outline-2 focus-visible:outline-blue-500"
-          aria-label="Clear session filter" @click="filterBy('session', null)">&times;</button>
+          :aria-label="t('sessions.mcp_calls_view.clear_session')" @click="filterBy('session', null)">&times;</button>
       </Badge>
     </div>
     </div>
@@ -105,20 +109,20 @@ function shortTestName(nodeid) {
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
       <Card :no-padding="true">
-        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">Sessions <span class="text-gray-400 font-normal">(recent 50)</span></div>
+        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">{{ t('sessions.mcp_calls_view.sessions') }} <span class="text-gray-400 font-normal">{{ t('sessions.mcp_calls_view.recent_50') }}</span></div>
         <div class="overflow-x-auto lg:overflow-x-clip">
         <table v-if="sessions.length" class="tbl">
-          <thead><tr><th>Session</th><th class="text-right">Calls</th><th class="text-right">Tools</th><th>Last</th></tr></thead>
+          <thead><tr><th>{{ t('sessions.mcp_calls_view.col.session') }}</th><th class="text-right">{{ t('sessions.mcp_calls_view.col.calls') }}</th><th class="text-right">{{ t('sessions.mcp_calls_view.col.tools') }}</th><th>{{ t('sessions.mcp_calls_view.col.last') }}</th></tr></thead>
           <tbody>
             <tr v-for="s in sessions" :key="s.session_id" :class="{ 'bg-blue-50': sessionFilter === s.session_id }">
               <td>
                 <span v-if="s.session_id" class="text-blue-600 hover:underline cursor-pointer" @click="filterBy('session', s.session_id)"><code class="text-xs">{{ shortTraceId(s.session_id) }}...</code></span>
-                <span v-else class="text-gray-400 text-xs">unknown</span>
+                <span v-else class="text-gray-400 text-xs">{{ t('sessions.mcp_calls_view.unknown') }}</span>
                 <template v-if="s.is_test">
                   <span
                     class="ml-2 inline-block rounded bg-amber-100 text-amber-800 text-[10px] font-semibold px-1.5 py-0.5 uppercase tracking-wide"
-                    title="Test session (sessions.is_test = 1)"
-                  >test</span>
+                    :title="t('sessions.mcp_calls_view.test_title')"
+                  >{{ t('sessions.mcp_calls_view.test') }}</span>
                   <span
                     v-if="s.test_name"
                     class="ml-1 text-xs text-gray-600 font-mono"
@@ -132,15 +136,15 @@ function shortTestName(nodeid) {
             </tr>
           </tbody>
         </table>
-        <p v-else class="p-4 text-sm text-gray-400">No sessions yet.</p>
+        <p v-else class="p-4 text-sm text-gray-400">{{ t('sessions.mcp_calls_view.no_sessions') }}</p>
         </div>
       </Card>
 
       <Card :no-padding="true">
-        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">Per-tool summary</div>
+        <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">{{ t('sessions.mcp_calls_view.per_tool') }}</div>
         <div class="overflow-x-auto lg:overflow-x-clip">
         <table v-if="stats.length" class="tbl">
-          <thead><tr><th>Tool</th><th class="text-right">Calls</th><th>Last seen</th></tr></thead>
+          <thead><tr><th>{{ t('sessions.mcp_calls_view.col.tool') }}</th><th class="text-right">{{ t('sessions.mcp_calls_view.col.calls') }}</th><th>{{ t('sessions.mcp_calls_view.col.last_seen') }}</th></tr></thead>
           <tbody>
             <tr v-for="s in stats" :key="s.tool_name" :class="{ 'bg-blue-50': toolFilter === s.tool_name }">
               <td>
@@ -153,16 +157,16 @@ function shortTestName(nodeid) {
             </tr>
           </tbody>
         </table>
-        <p v-else class="p-4 text-sm text-gray-400">No MCP calls yet.</p>
+        <p v-else class="p-4 text-sm text-gray-400">{{ t('sessions.mcp_calls_view.no_calls') }}</p>
         </div>
       </Card>
     </div>
 
     <Card :no-padding="true">
-      <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">Recent calls</div>
+      <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 font-semibold text-sm">{{ t('sessions.mcp_calls_view.recent') }}</div>
       <div class="overflow-x-auto lg:overflow-x-clip">
       <table v-if="items.length" class="tbl hidden sm:table">
-        <thead><tr><th>When</th><th>Tool</th><th>Session</th><th class="text-right">Duration</th><th>Input keys</th></tr></thead>
+        <thead><tr><th>{{ t('sessions.mcp_calls_view.col.when') }}</th><th>{{ t('sessions.mcp_calls_view.col.tool') }}</th><th>{{ t('sessions.mcp_calls_view.col.session') }}</th><th class="text-right">{{ t('sessions.mcp_calls_view.col.duration') }}</th><th>{{ t('sessions.mcp_calls_view.col.input_keys') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in items" :key="r.id">
             <td class="text-gray-400 text-xs whitespace-nowrap">{{ fmtDate(r.called_at) }}</td>
@@ -191,18 +195,18 @@ function shortTestName(nodeid) {
           </div>
           <div class="text-xs text-gray-500 flex flex-wrap gap-x-3">
             <span>{{ fmtDuration(r.duration_ms, MCP_CALL) }}</span>
-            <span v-if="r.session_id" class="text-blue-600 hover:underline cursor-pointer" @click="filterBy('session', r.session_id)">session <code>{{ shortTraceId(r.session_id) }}</code></span>
+            <span v-if="r.session_id" class="text-blue-600 hover:underline cursor-pointer" @click="filterBy('session', r.session_id)">{{ t('sessions.mcp_calls_view.session') }} <code>{{ shortTraceId(r.session_id) }}</code></span>
           </div>
           <code v-if="r.tool_input_keys" class="block mt-1 text-xs text-gray-500 break-all">{{ r.tool_input_keys }}</code>
         </li>
       </ul>
-      <p v-if="!items.length" class="p-4 text-sm text-gray-400">No events match the current filter.</p>
+      <p v-if="!items.length" class="p-4 text-sm text-gray-400">{{ t('sessions.mcp_calls_view.no_match') }}</p>
       <CursorControls
         v-if="items.length"
         :count="items.length"
         :has-next="hasNext"
         :loading-more="loadingMore"
-        label="calls"
+        :label="t('sessions.mcp_calls_view.calls')"
         @load-more="loadMore"
       />
     </Card>

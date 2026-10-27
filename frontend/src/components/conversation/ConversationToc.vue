@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch, nextTick, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../utils/time.js'
 import { fmtTime, fmtTokens, fmtCost, fmtModel, truncate } from '../../utils/traceFormatters.js'
 import { useStickyMaxHeight } from '../../composables/useStickyMaxHeight.js'
@@ -29,6 +30,7 @@ const props = defineProps({
   expandedPromptIds: { type: Object, default: () => new Set() },
 })
 const emit = defineEmits(['select-turn', 'select-workflow-row', 'jump-live'])
+const { t } = useI18n()
 
 // `autoFolded` (the viewport, not the user, forcing the mini form) comes from
 // the composable so the chevron and the `T` shortcut share one guard.
@@ -67,12 +69,12 @@ const activeTurnIdx = computed(() => {
   if (!props.selectedSpan || !props.turnItems.length) return -1
   const direct = props.turnItems.findIndex(t => t.promptSpanId === props.selectedSpan.span_id)
   if (direct >= 0) return direct
-  const t = props.selectedSpan.start_time
+  const ts = props.selectedSpan.start_time
     ? new Date(props.selectedSpan.start_time).getTime() : null
-  if (t == null) return -1
+  if (ts == null) return -1
   for (let i = 0; i < props.turnItems.length; i++) {
     const item = props.turnItems[i]
-    if (t >= item.startMs && t <= item.endMs) return i
+    if (ts >= item.startMs && ts <= item.endMs) return i
   }
   return -1
 })
@@ -186,8 +188,8 @@ function jumpToLive() {
       v-if="!railMini"
       type="button"
       class="absolute top-0 -right-1.5 w-3 h-full p-0 bg-transparent border-0 cursor-col-resize group z-10 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded"
-      title="Drag (or ←/→) to resize panel"
-      aria-label="Resize panel"
+      :title="t('sessions.conversation_toc.resize_title')"
+      :aria-label="t('sessions.conversation_toc.resize_aria')"
       @mousedown="onRailResizeStart"
       @keydown="onRailResizeKey"
     >
@@ -195,7 +197,7 @@ function jumpToLive() {
     </button>
     <div class="flex items-center gap-[7px] mb-2.5 shrink-0" :class="railMini ? 'justify-center' : ''">
       <template v-if="!railMini">
-        <h3 class="text-[10px] uppercase tracking-[0.08em] text-slate-400 font-semibold">{{ isWorkflow ? 'Phases' : 'Turns' }}</h3>
+        <h3 class="text-[10px] uppercase tracking-[0.08em] text-slate-400 font-semibold">{{ isWorkflow ? t('sessions.conversation_toc.phases') : t('sessions.conversation_toc.turns') }}</h3>
         <span class="text-[10px] font-bold text-slate-500 bg-slate-100 rounded-md px-1.5 tabular-nums">{{ isWorkflow ? (hasPhaseSpans ? phaseItems.length : (phasePlan.length || phaseItems.length)) : turnItems.length }}</span>
       </template>
       <Button
@@ -204,9 +206,9 @@ function jumpToLive() {
         class="shrink-0 w-[26px] h-[26px] rounded-lg text-slate-400"
         :class="{ 'ml-auto': !railMini }"
         :disabled="autoFolded"
-        :title="autoFolded ? 'Window too narrow for the full rail'
-          : railMini ? 'Show turns (T)' : 'Collapse turns (T)'"
-        :aria-label="railMini ? 'Show turns' : 'Collapse turns'"
+        :title="autoFolded ? t('sessions.conversation_toc.too_narrow')
+          : railMini ? t('sessions.conversation_toc.show_turns_key') : t('sessions.conversation_toc.collapse_turns_key')"
+        :aria-label="railMini ? t('sessions.conversation_toc.show_turns') : t('sessions.conversation_toc.collapse_turns')"
         :aria-expanded="!railMini"
         data-testid="toc-rail-toggle"
         @click="toggleRailCollapsed"
@@ -242,7 +244,7 @@ function jumpToLive() {
         type="button"
         class="mb-0.5 flex w-full cursor-pointer flex-col items-center gap-1 rounded-[10px] border-0 py-[5px] transition-colors focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="activeTurnIdx === item.idx ? 'bg-slate-100' : 'bg-transparent hover:bg-slate-50'"
-        :aria-label="`Turn ${item.idx + 1}`"
+        :aria-label="t('sessions.conversation_toc.turn_aria', { n: item.idx + 1 })"
         data-testid="toc-mini-chip"
         @click="$emit('select-turn', item)"
         @mouseenter="openFlyout(item)"
@@ -273,7 +275,7 @@ function jumpToLive() {
         v-if="!hasPhaseSpans && phasePlan.length"
         class="rounded-md border border-dashed border-slate-200 bg-slate-50/60 px-2 py-1.5"
       >
-        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Planned phases</div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">{{ t('sessions.conversation_toc.planned_phases') }}</div>
         <div class="space-y-1">
           <div v-for="(ph, i) in phasePlan" :key="i" class="flex items-start gap-1.5">
             <span class="mt-px inline-flex items-center justify-center shrink-0 w-4 h-4 rounded bg-slate-200 text-slate-500 text-[10px] font-bold tabular-nums">{{ i + 1 }}</span>
@@ -282,15 +284,15 @@ function jumpToLive() {
             </div>
           </div>
         </div>
-        <div class="text-[10px] text-slate-400 italic mt-1">agents grouped by phase on completion</div>
+        <div class="text-[10px] text-slate-400 italic mt-1">{{ t('sessions.conversation_toc.grouped_on_completion') }}</div>
       </div>
       <div v-for="p in phaseItems" :key="p.phaseSpanId">
         <!-- Running band header (live: agents not yet phase-mapped) -->
         <div v-if="p.running" class="px-1.5 py-1">
           <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
             <span class="inline-block w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse shrink-0"></span>
-            <span>Running</span>
-            <span class="ml-auto normal-case tracking-normal tabular-nums" title="finished / total agents">{{ p.doneCount }}/{{ p.agentCount }} agents</span>
+            <span>{{ t('sessions.conversation_toc.running') }}</span>
+            <span class="ml-auto normal-case tracking-normal tabular-nums" :title="t('sessions.conversation_toc.agents_title')">{{ t('sessions.conversation_toc.agents_done', { done: p.doneCount, total: p.agentCount }) }}</span>
           </div>
         </div>
         <!-- Phase header (completed runs: real phases) -->
@@ -312,16 +314,16 @@ function jumpToLive() {
                 <span
                   v-if="p.inProgress"
                   class="inline-block w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse shrink-0"
-                  title="phase in progress"
+                  :title="t('sessions.conversation_toc.phase_in_progress')"
                 ></span>
               </div>
               <div v-if="p.detail" class="text-[10px] text-slate-400 leading-snug truncate" :title="p.detail">{{ p.detail }}</div>
               <div class="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400 leading-tight">
-                <span v-if="p.agentCount" class="font-medium tabular-nums" title="finished / total agents">{{ p.doneCount }}/{{ p.agentCount }} agents</span>
-                <span v-else class="font-medium text-slate-300">pending</span>
+                <span v-if="p.agentCount" class="font-medium tabular-nums" :title="t('sessions.conversation_toc.agents_title')">{{ t('sessions.conversation_toc.agents_done', { done: p.doneCount, total: p.agentCount }) }}</span>
+                <span v-else class="font-medium text-slate-300">{{ t('sessions.conversation_toc.pending') }}</span>
                 <template v-if="p.tokens">
                   <span class="text-slate-300">·</span>
-                  <span class="tabular-nums" title="total output tokens across this phase's agents">{{ fmtTokens(p.tokens) }}</span>
+                  <span class="tabular-nums" :title="t('sessions.conversation_toc.phase_tokens_title')">{{ fmtTokens(p.tokens) }}</span>
                 </template>
               </div>
             </div>
@@ -343,17 +345,17 @@ function jumpToLive() {
               <span
                 v-if="a.done"
                 class="shrink-0 w-2 inline-flex justify-center text-emerald-500"
-                title="done"
+                :title="t('sessions.conversation_toc.done')"
               ><Icon name="check" :size="11" /></span>
               <span
                 v-else-if="a.running"
                 class="inline-block w-2 h-2 rounded-full shrink-0 bg-blue-500 ring-2 ring-blue-200 animate-pulse"
-                title="running"
+                :title="t('sessions.conversation_toc.running_title')"
               ></span>
               <span
                 v-else
                 class="inline-block w-2 h-2 rounded-full border border-slate-300 shrink-0"
-                :title="a.state || 'queued'"
+                :title="a.state || t('sessions.conversation_toc.queued')"
               ></span>
               <span class="truncate">{{ a.label }}</span>
             </div>
@@ -366,10 +368,10 @@ function jumpToLive() {
                 class="inline-flex items-center rounded bg-slate-100 text-slate-500 px-1 font-medium"
                 :title="a.model"
               >{{ fmtModel(a.model) }}</span>
-              <span v-if="a.tokens" class="tabular-nums" title="output tokens">{{ fmtTokens(a.tokens) }}</span>
+              <span v-if="a.tokens" class="tabular-nums" :title="t('sessions.conversation_toc.output_tokens')">{{ fmtTokens(a.tokens) }}</span>
               <template v-if="a.toolCalls">
                 <span class="text-slate-300">·</span>
-                <span class="tabular-nums">{{ a.toolCalls }} tool<span v-if="a.toolCalls !== 1">s</span></span>
+                <span class="tabular-nums">{{ t('sessions.conversation_toc.tools', { n: a.toolCalls }, a.toolCalls) }}</span>
               </template>
             </div>
           </div>
@@ -377,7 +379,7 @@ function jumpToLive() {
       </div>
     </div>
     <div v-else-if="!turnItems.length" class="text-xs text-slate-400">
-      No prompts found.
+      {{ t('sessions.conversation_toc.no_prompts') }}
     </div>
     <div
       v-else
@@ -433,7 +435,7 @@ function jumpToLive() {
           data-testid="toc-turn-reveal"
         >
           <ConversationTurnMeta :metrics="turnMetrics(item)" chip-class="rounded-[5px] px-1.5" />
-          <span class="ml-auto shrink-0 text-slate-400">{{ expandedPromptIds.has(item.promptSpanId) ? 'click to jump' : 'click to open' }}</span>
+          <span class="ml-auto shrink-0 text-slate-400">{{ expandedPromptIds.has(item.promptSpanId) ? t('sessions.conversation_toc.click_to_jump') : t('sessions.conversation_toc.click_to_open') }}</span>
         </div>
       </div>
     </div>
@@ -442,10 +444,10 @@ function jumpToLive() {
       size="sm"
       class="shrink-0 mt-2 pt-2 border-t border-slate-100 text-[11px]"
       :class="railMini ? 'justify-center' : ''"
-      title="Scroll to the most recent turn"
-      aria-label="Jump to live"
+      :title="t('sessions.conversation_toc.jump_live_title')"
+      :aria-label="t('sessions.conversation_toc.jump_live')"
       @click="jumpToLive"
-    ><Icon name="chevron-down" :size="12" /><template v-if="!railMini">Jump to live</template></Button>
+    ><Icon name="chevron-down" :size="12" /><template v-if="!railMini">{{ t('sessions.conversation_toc.jump_live') }}</template></Button>
     <ConversationTurnFlyout
       v-if="flyoutItem && flyoutAnchor"
       :item="flyoutItem"

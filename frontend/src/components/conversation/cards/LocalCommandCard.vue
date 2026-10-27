@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { fullLabel } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
@@ -14,6 +15,7 @@ defineProps({
   folding: { type: Object, required: true },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -24,7 +26,7 @@ defineEmits(['activate'])
       :class="selectedSpan && selectedSpan.span_id === span.span_id ? 'event-selected' : ''"
       @click="$emit('activate', span); folding.toggleBashExpanded(span.span_id)"
     >
-      <span class="text-[12.5px] font-semibold text-teal-700 shrink-0">Command</span>
+      <span class="text-[12.5px] font-semibold text-teal-700 shrink-0">{{ t('sessions.local_command_card.command') }}</span>
       <span class="font-mono text-[12.5px] text-slate-500 flex-1 min-w-0 truncate">{{ span.attributes?.command_name || fullLabel(span) }}</span>
       <span v-if="span.duration_ms" class="font-mono text-[10.5px] text-slate-400 shrink-0">{{ fmtDuration(span.duration_ms) }}</span>
       <span
@@ -38,11 +40,11 @@ defineEmits(['activate'])
     >
       <div v-if="span.attributes?.stdout" class="px-3 py-2">
         <div class="flex items-center gap-2 mb-1">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">stdout</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{{ t('sessions.local_command_card.stdout') }}</span>
           <span
             v-if="span.attributes?.stdout_truncated"
             class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-          >truncated</span>
+          >{{ t('sessions.local_command_card.truncated') }}</span>
           <CopyButton :text="span.attributes.stdout" />
         </div>
         <pre class="text-[12px] text-slate-100 whitespace-pre-wrap break-words font-mono leading-snug max-h-96 overflow-auto">{{ span.attributes.stdout }}</pre>
@@ -53,11 +55,11 @@ defineEmits(['activate'])
         :class="span.attributes?.stdout ? 'border-t border-slate-800' : ''"
       >
         <div class="flex items-center gap-2 mb-1">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-red-400">stderr</span>
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-red-400">{{ t('sessions.local_command_card.stderr') }}</span>
           <span
             v-if="span.attributes?.stderr_truncated"
             class="text-[10px] text-amber-300 bg-amber-900/40 border border-amber-700/60 px-1 rounded"
-          >truncated</span>
+          >{{ t('sessions.local_command_card.truncated') }}</span>
           <CopyButton :text="span.attributes.stderr" tint="text-red-400 hover:bg-red-900/40" />
         </div>
         <pre class="text-[12px] text-red-300 whitespace-pre-wrap break-words font-mono leading-snug max-h-64 overflow-auto">{{ span.attributes.stderr }}</pre>

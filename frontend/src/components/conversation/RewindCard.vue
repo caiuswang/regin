@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { fmtClock } from '../../utils/traceFormatters.js'
 import PromptBody from '../PromptBody.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   loaded: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select', 'toggle', 'activate', 'enter-scope'])
+const { t } = useI18n()
 
 const selected = computed(() => {
   const sel = props.ctx?.selectedSpan
@@ -83,14 +85,14 @@ function baseName(p) {
     <div class="flex items-center gap-2 text-rose-700">
       <div class="flex-1 border-t border-dashed border-rose-300"></div>
       <span class="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider whitespace-nowrap px-2 py-0.5 rounded bg-rose-50 border border-rose-200">
-        <span>↩ rewound</span>
+        <span>{{ t('sessions.rewind_card.rewound') }}</span>
         <template v-if="promptCount">
           <span class="text-rose-400">·</span>
-          <span class="lowercase">{{ promptCount }} prompt{{ promptCount === 1 ? '' : 's' }} discarded</span>
+          <span class="lowercase">{{ t('sessions.rewind_card.prompts_discarded', { n: promptCount }, promptCount) }}</span>
         </template>
         <template v-if="fileCount">
           <span class="text-rose-400">·</span>
-          <span class="lowercase">{{ fileCount }} file{{ fileCount === 1 ? '' : 's' }} rolled back</span>
+          <span class="lowercase">{{ t('sessions.rewind_card.files_rolled_back', { n: fileCount }, fileCount) }}</span>
         </template>
         <span class="text-rose-400">·</span>
         <span class="text-rose-600 normal-case">{{ fmtClock(span.start_time) }}</span>
@@ -104,17 +106,17 @@ function baseName(p) {
         type="button"
         class="text-[11px] text-rose-600 hover:text-rose-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-rose-400 rounded"
         @click.stop="emit('toggle')"
-      >{{ expanded ? 'hide discarded turns ▴' : 'show discarded turns ▾' }}</button>
+      >{{ expanded ? t('sessions.rewind_card.hide_turns') : t('sessions.rewind_card.show_turns') }}</button>
       <button
         v-if="fileCount"
         type="button"
         class="text-[11px] text-rose-600 hover:text-rose-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-rose-400 rounded"
         @click.stop="toggleFiles"
-      >{{ showFiles ? 'hide rolled-back files ▴' : 'show rolled-back files ▾' }}</button>
+      >{{ showFiles ? t('sessions.rewind_card.hide_files') : t('sessions.rewind_card.show_files') }}</button>
     </div>
 
     <div v-if="showFiles" class="mt-1 px-4 text-[11px]">
-      <div v-if="loading" class="text-slate-400 text-center py-1">loading…</div>
+      <div v-if="loading" class="text-slate-400 text-center py-1">{{ t('sessions.rewind_card.loading') }}</div>
       <div v-else-if="error" class="text-red-500 text-center py-1">{{ error }}</div>
       <div v-else class="space-y-1">
         <div v-for="f in files" :key="f.path" class="border border-rose-100 rounded">
@@ -129,12 +131,12 @@ function baseName(p) {
           </button>
           <div v-if="openPath === f.path" class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 border-t border-rose-100">
             <div>
-              <div class="text-rose-600 mb-0.5">before (discarded)</div>
-              <pre class="whitespace-pre-wrap break-words bg-rose-50/40 rounded px-2 py-1 max-h-[40vh] overflow-y-auto">{{ f.before_text ?? '(file absent)' }}</pre>
+              <div class="text-rose-600 mb-0.5">{{ t('sessions.rewind_card.before') }}</div>
+              <pre class="whitespace-pre-wrap break-words bg-rose-50/40 rounded px-2 py-1 max-h-[40vh] overflow-y-auto">{{ f.before_text ?? t('sessions.rewind_card.file_absent') }}</pre>
             </div>
             <div>
-              <div class="text-emerald-700 mb-0.5">after (restored)</div>
-              <pre class="whitespace-pre-wrap break-words bg-emerald-50/40 rounded px-2 py-1 max-h-[40vh] overflow-y-auto">{{ f.after_text ?? '(file absent)' }}</pre>
+              <div class="text-emerald-700 mb-0.5">{{ t('sessions.rewind_card.after') }}</div>
+              <pre class="whitespace-pre-wrap break-words bg-emerald-50/40 rounded px-2 py-1 max-h-[40vh] overflow-y-auto">{{ f.after_text ?? t('sessions.rewind_card.file_absent') }}</pre>
             </div>
           </div>
         </div>
@@ -151,14 +153,14 @@ function baseName(p) {
     class="mt-2 ml-3 pl-3 border-l-2 border-dashed border-rose-200 space-y-1 opacity-80"
   >
     <div v-if="!descendants.length" class="text-slate-400 text-[11px] py-1">
-      {{ loaded ? 'discarded turns were not captured in the trace' : 'loading discarded turns…' }}
+      {{ loaded ? t('sessions.rewind_card.not_captured') : t('sessions.rewind_card.loading_turns') }}
     </div>
     <template v-for="d in descendants" :key="d.span.span_id">
       <div
         v-if="d.span.name === 'prompt'"
         class="rounded border border-rose-200 bg-rose-50/40 px-2 py-1"
       >
-        <div class="text-rose-600 font-mono uppercase tracking-wider text-[10px] mb-0.5">discarded prompt</div>
+        <div class="text-rose-600 font-mono uppercase tracking-wider text-[10px] mb-0.5">{{ t('sessions.rewind_card.discarded_prompt') }}</div>
         <PromptBody
           v-if="d.span.attributes?.text"
           :text="d.span.attributes.text"

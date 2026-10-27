@@ -10,6 +10,7 @@
 // the run's teardown lands a poll or two later — so this reports what the
 // route said and then gets out of the way; the session going quiet is the
 // real confirmation, exactly as with a sent prompt.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onUnmounted } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
   sessionId: { type: String, required: true },
 })
 
+const { t } = useI18n()
 const phase = ref('ready') // ready | confirming | stopping | stopped | failed
 const detail = ref('')
 let resetTimer = null
@@ -53,13 +55,13 @@ async function stop() {
   } catch { res = null }
   if (res && res.delivered) {
     phase.value = 'stopped'
-    detail.value = res.detail || 'stopping'
+    detail.value = res.detail || t('sessions.live_stop_control.stopping_detail')
   } else {
     // A refusal is the informative case — "no live agent session" means this
     // process no longer holds the run, which is what the operator needs to
     // read rather than a silent success.
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'stop failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_stop_control.failed')
   }
 }
 </script>
@@ -71,34 +73,34 @@ async function stop() {
         variant="link"
         size="sm"
         class="live-stop-btn"
-        aria-label="Stop this agent session"
-        title="End this run — the current turn is interrupted"
+        :aria-label="t('sessions.live_stop_control.aria')"
+        :title="t('sessions.live_stop_control.title')"
         data-testid="live-stop-arm"
         @click="arm"
-      >■ stop agent</Button>
+      >■ {{ t('sessions.live_stop_control.stop_agent') }}</Button>
     </template>
 
     <template v-else-if="phase === 'confirming'">
-      <span class="live-stop-ask">stop this agent?</span>
+      <span class="live-stop-ask">{{ t('sessions.live_stop_control.ask') }}</span>
       <Button
         variant="link"
         size="sm"
         class="live-stop-btn live-stop-confirm"
         data-testid="live-stop-confirm"
         @click="stop"
-      >yes, stop</Button>
+      >{{ t('sessions.live_stop_control.confirm') }}</Button>
       <Button
         variant="link"
         size="sm"
         class="live-stop-cancel"
         data-testid="live-stop-cancel"
         @click="cancel"
-      >cancel</Button>
+      >{{ t('sessions.live_stop_control.cancel') }}</Button>
     </template>
 
     <template v-else-if="phase === 'stopping'">
       <span class="live-spinner live-spinner-sm" aria-hidden="true"></span>
-      <span class="live-stop-meta">stopping…</span>
+      <span class="live-stop-meta">{{ t('sessions.live_stop_control.stopping') }}</span>
     </template>
 
     <span
@@ -117,6 +119,6 @@ async function stop() {
       class="live-stop-cancel"
       data-testid="live-stop-retry"
       @click="cancel"
-    >try again</Button>
+    >{{ t('sessions.live_stop_control.try_again') }}</Button>
   </div>
 </template>

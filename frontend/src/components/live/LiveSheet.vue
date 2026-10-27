@@ -9,6 +9,7 @@
 // Copy action (spec v7.1): every sheet header carries a Copy button when a
 // payload is provided — flips to a green "✓ Copied" for 1.5s;
 // navigator.clipboard with an execCommand fallback.
+import { useI18n } from 'vue-i18n'
 import { ref, watch, onUnmounted } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -19,6 +20,7 @@ defineProps({
   copyPayload: { type: String, default: null },
 })
 
+const { t } = useI18n()
 const copied = ref(false)
 let copyTimer = null
 
@@ -74,7 +76,7 @@ async function onCopy(payload) {
     <Button
       variant="ghost"
       class="live-scrim"
-      aria-label="Dismiss"
+      :aria-label="t('sessions.live_sheet.dismiss')"
       @click="close"
     />
     <div class="live-sheet" role="dialog" :aria-label="title" data-testid="live-sheet">
@@ -88,17 +90,17 @@ async function onCopy(payload) {
           class="live-sheet-copy"
           :class="{ 'live-sheet-copy-done': copied }"
           data-testid="live-sheet-copy"
-          aria-label="Copy to clipboard"
+          :aria-label="t('sessions.live_sheet.copy_aria')"
           @click="onCopy(copyPayload)"
         >
           <Icon :name="copied ? 'check' : 'copy'" :size="12" />
-          {{ copied ? 'Copied' : 'Copy' }}
+          {{ copied ? t('common.status.copied') : t('common.actions.copy') }}
         </Button>
         <Button
           variant="ghost"
           size="icon"
           class="live-sheet-x"
-          aria-label="Close"
+          :aria-label="t('common.actions.close')"
           @click="close"
         >
           <Icon name="x" :size="14" />

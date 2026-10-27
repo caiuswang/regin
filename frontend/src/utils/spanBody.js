@@ -42,8 +42,9 @@
 // that looks like a mark.
 import { isSendToUserSpan } from './spanAttributes.js'
 import { prettyJson } from './jsonBody.js'
+import { formatter } from '../i18n/active.js'
 
-// name → { label, keys: [preferred, …fallbacks], verbatim?, verbatimKeys? }
+// name → { labelKey, labelKeys?, keys: [preferred, …fallbacks], verbatim?, verbatimKeys? }
 export const SPAN_BODY_SPEC = {
   // What the user typed, byte for byte — the one body on this table that is
   // the INPUT rather than a model's output. Rendered as markdown, pasted
@@ -51,15 +52,15 @@ export const SPAN_BODY_SPEC = {
   // `import java.util.*;` painted as `import java.util.;` and a `/* … */`
   // comment collapsed into emphasis. The conversation card has always
   // rendered it plain (`PromptBody`); this is the reader agreeing.
-  prompt: { label: 'Prompt', keys: ['expanded_text', 'text'], verbatim: true },
-  assistant_response: { label: 'Response', keys: ['text'] },
-  'assistant.thinking': { label: 'Reasoning', keys: ['thinking_text'] },
-  'harness.recap': { label: 'Recap', keys: ['content'] },
-  'harness.skill_listing': { label: 'Skills', keys: ['content'], verbatim: true },
+  prompt: { labelKey: 'sessions.span_body.prompt', keys: ['expanded_text', 'text'], verbatim: true },
+  assistant_response: { labelKey: 'sessions.span_body.response', keys: ['text'] },
+  'assistant.thinking': { labelKey: 'sessions.span_body.reasoning', keys: ['thinking_text'] },
+  'harness.recap': { labelKey: 'sessions.span_body.recap', keys: ['content'] },
+  'harness.skill_listing': { labelKey: 'sessions.span_body.skills', keys: ['content'], verbatim: true },
   // `result` is the finished agent's whole report (median 5.6 KB); `summary`
   // is the one-line "Agent X finished" that used to be the only body here.
-  'task.notification': { label: 'Agent report', keys: ['result', 'summary'] },
-  'tool.failure': { label: 'Failure', keys: ['error'], verbatim: true },
+  'task.notification': { labelKey: 'sessions.span_body.agent_report', keys: ['result', 'summary'] },
+  'tool.failure': { labelKey: 'sessions.span_body.failure', keys: ['error'], verbatim: true },
   // Key order is preference, and every key here is one the ingest really
   // writes — a spec key that exists on zero spans is the silent-render-nothing
   // bug this module was extracted to end. Counts against the live store:
@@ -71,12 +72,12 @@ export const SPAN_BODY_SPEC = {
   // `result_preview` on the stop marker is a whitespace-flattened 200-char cut
   // and never the document a reader should show.
   'subagent.start': {
-    label: 'Agent brief',
+    labelKey: 'sessions.span_body.agent_brief',
     keys: ['agent_segment_result', 'agent_result_preview',
            'prompt', 'prompt_preview', 'description'],
-    labels: {
-      agent_segment_result: 'Agent result',
-      agent_result_preview: 'Agent result',
+    labelKeys: {
+      agent_segment_result: 'sessions.span_body.agent_result',
+      agent_result_preview: 'sessions.span_body.agent_result',
     },
     // Split by key, not by span: the result keys are the agent's own markdown
     // report, but the brief keys are the INPUT text handed to the agent —
@@ -86,19 +87,19 @@ export const SPAN_BODY_SPEC = {
     // eaten.
     verbatimKeys: ['prompt', 'prompt_preview', 'description'],
   },
-  'subagent.stop': { label: 'Agent result', keys: ['result_preview'] },
+  'subagent.stop': { labelKey: 'sessions.span_body.agent_result', keys: ['result_preview'] },
   'tool.Agent': {
-    label: 'Agent brief',
+    labelKey: 'sessions.span_body.agent_brief',
     keys: ['prompt', 'prompt_preview', 'description'],
     verbatimKeys: ['prompt', 'prompt_preview', 'description'],
   },
-  'workflow.agent_result': { label: 'Agent result', keys: ['result', 'result_preview', 'text'] },
-  'tool.Read': { label: 'File', keys: ['content'], verbatim: true },
-  'compact.post': { label: 'Compaction summary', keys: ['summary'] },
-  'memory.recall': { label: 'Injected block', keys: ['block'], verbatim: true },
-  'environment.git_status': { label: 'Git status', keys: ['block'], verbatim: true },
-  'skill.invoke': { label: 'Arguments', keys: ['command_args'], verbatim: true },
-  'proposal.agent.stdout': { label: 'Output', keys: ['chunk'], verbatim: true },
+  'workflow.agent_result': { labelKey: 'sessions.span_body.agent_result', keys: ['result', 'result_preview', 'text'] },
+  'tool.Read': { labelKey: 'sessions.span_body.file', keys: ['content'], verbatim: true },
+  'compact.post': { labelKey: 'sessions.span_body.compaction_summary', keys: ['summary'] },
+  'memory.recall': { labelKey: 'sessions.span_body.injected_block', keys: ['block'], verbatim: true },
+  'environment.git_status': { labelKey: 'sessions.span_body.git_status', keys: ['block'], verbatim: true },
+  'skill.invoke': { labelKey: 'sessions.span_body.arguments', keys: ['command_args'], verbatim: true },
+  'proposal.agent.stdout': { labelKey: 'sessions.span_body.output', keys: ['chunk'], verbatim: true },
 }
 
 const EMPTY = { label: '', key: '', text: '', verbatim: false }
@@ -124,20 +125,20 @@ function asJsonBody(body) {
 export function spanBody(span) {
   const a = span?.attributes || {}
   if (isSendToUserSpan(span)) {
-    return { label: 'Message body', key: 'user_message', text: a.user_message || '', verbatim: false }
+    return { label: formatter().t('sessions.span_body.message_body'), key: 'user_message', text: a.user_message || '', verbatim: false }
   }
   const spec = SPAN_BODY_SPEC[span?.name]
   if (spec) {
     const key = spec.keys.find(k => typeof a[k] === 'string' && a[k])
     return asJsonBody({
-      label: (key && spec.labels?.[key]) || spec.label,
+      label: formatter().t((key && spec.labelKeys?.[key]) || spec.labelKey),
       key: key || spec.keys[spec.keys.length - 1],
       text: key ? a[key] : '',
       verbatim: !!spec.verbatim || !!(key && spec.verbatimKeys?.includes(key)),
     })
   }
   if (a.server_side && typeof a.response_text === 'string' && a.response_text) {
-    return { label: 'Result', key: 'response_text', text: a.response_text, verbatim: false }
+    return { label: formatter().t('sessions.span_body.result'), key: 'response_text', text: a.response_text, verbatim: false }
   }
   return EMPTY
 }

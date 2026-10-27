@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { denyBadgeLabel, mcpParts, rowParts, toolRowTextClass } from '../../../utils/traceFormatters.js'
 import { condensedBody } from '../dispatch.js'
@@ -19,6 +20,7 @@ const props = defineProps({
   dim: { type: Boolean, default: false },
 })
 const emit = defineEmits(['activate', 'toggle'])
+const { t } = useI18n()
 
 const parts = computed(() => rowParts(props.span))
 // Spans whose full card carried the subject (Bash's command, ToolSearch's
@@ -78,7 +80,7 @@ function onClick(e) {
       <span
         v-if="mcp"
         class="inline-block shrink-0 rounded bg-cyan-100 px-1 py-px text-[9px] font-semibold uppercase tracking-wider text-cyan-800"
-      >MCP</span>
+      >{{ t('sessions.condensed_row.mcp') }}</span>
       <span
         class="min-w-0 shrink truncate text-[12.5px] font-semibold"
         :class="dim ? 'text-fg-faint' : toolRowTextClass(span)"
@@ -98,7 +100,7 @@ function onClick(e) {
       <span
         v-else-if="span.attributes?.rejected"
         class="shrink-0 rounded border border-red-200 bg-red-100 px-1 font-sans text-[10px] uppercase tracking-wider text-red-800"
-      >Rejected</span>
+      >{{ t('sessions.condensed_row.rejected') }}</span>
       <!-- No boxed chevron: a bordered control on every row is the striping
            this tier exists to avoid. Present only when there IS a body. -->
       <span

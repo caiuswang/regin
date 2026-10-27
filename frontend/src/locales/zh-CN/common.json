@@ -14,14 +14,18 @@
     "reset": "重置",
     "close": "关闭",
     "retry": "重试",
-    "clear": "清除"
+    "clear": "清除",
+    "stop": "停止",
+    "send": "发送"
   },
   "status": {
     "loading": "加载中…",
     "saving": "保存中…",
     "saved": "已保存",
     "enabled": "已启用",
-    "disabled": "已停用"
+    "disabled": "已停用",
+    "copied": "已复制",
+    "refreshing": "正在刷新…"
   },
   "confirm": {
     "title": "确认",
@@ -103,5 +107,17 @@
       "count_of": "{total} / {population} 个缺陷",
       "sort_head": "缺陷排序方式"
     }
+  },
+  "cursor_controls": {
+    "showing": "显示 {count} 条{label}",
+    "showing_of": "显示 {count} / {total} 条{label}",
+    "events": "事件",
+    "load_more": "加载更多",
+    "end_of_results": "已到底"
+  },
+  "launch": {
+    "use_server_setting_of": "使用服务器设置（{configured}）",
+    "noun_default": "{noun} 默认",
+    "custom_model": "自定义…"
   }
 }

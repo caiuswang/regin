@@ -11,6 +11,7 @@
 // The parent mounts this only for a session that is both live and bridgeable,
 // so there is no disabled state to render.
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -40,7 +41,7 @@ const props = defineProps({
   // What the follow-up is *about*, when the host has a narrower subject than
   // the session as a whole (the span reader: "about prompt").
   contextLabel: { type: String, default: '' },
-  placeholder: { type: String, default: 'Ask for a change, or send the next instruction…' },
+  placeholder: { type: String, default: '' },
   // A host that already owns a Reply affordance passes false: the resting
   // bubble would then be a second, redundant way in — and that host owns
   // dismissal too, since its own Escape has to be sequenced against ours.
@@ -51,11 +52,14 @@ const props = defineProps({
 // this component — and therefore the draft — stays mounted across the flip.
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['sent', 'resumed'])
+const { t } = useI18n()
 const { jumpTo } = useSuccessorJump()
 const bubbleWide = ref(false)
 const draft = ref('')
 const phase = ref('ready') // ready | delivering | delivered | failed
 const detail = ref('')
+const detailKey = ref('')
+const shownDetail = computed(() => (detailKey.value ? t(detailKey.value) : detail.value))
 const rootEl = ref(null)
 const taComp = ref(null)
 const fileEl = ref(null)
@@ -187,7 +191,8 @@ async function send() {
   if (res && res.delivered) {
     refused.clear()
     phase.value = 'delivered'
-    detail.value = res.detail || 'delivered'
+    detail.value = res.detail || ''
+    detailKey.value = res.detail ? '' : 'sessions.follow_up_composer.delivered'
     draft.value = ''
     images.clear()
     closeMenus()
@@ -204,8 +209,9 @@ async function send() {
     }, 2000)
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
-    if (refused.take(res)) detail.value = 'not sent — this task run has finished'
+    detail.value = res?.detail || res?.msg || ''
+    detailKey.value = detail.value ? '' : 'sessions.follow_up_composer.send_failed'
+    if (refused.take(res)) detailKey.value = 'sessions.follow_up_composer.not_sent_finished'
   }
 }
 
@@ -217,7 +223,7 @@ async function resumeRefused() {
   draft.value = ''
   images.clear()
   phase.value = 'delivered'
-  detail.value = 'session resumed — your message is its next prompt'
+  detailKey.value = 'sessions.follow_up_composer.session_resumed'
   emit('resumed')
 }
 
@@ -396,8 +402,8 @@ onUnmounted(() => {
       :loading="menuLoading"
       :stale="menuStale"
       :prefix="fileMode ? '@' : '/'"
-      :aria-label="fileMode ? 'Project files and directories' : 'Slash commands and skills'"
-      :empty-text="fileMode ? 'no file matches' : 'no command matches'"
+      :aria-label="fileMode ? t('sessions.follow_up_composer.menu_files') : t('sessions.follow_up_composer.menu_commands')"
+      :empty-text="fileMode ? t('sessions.follow_up_composer.no_file_matches') : t('sessions.follow_up_composer.no_command_matches')"
       :anchor-style="menuStyle"
       @select="onMenuSelect"
       @hover="onMenuHover"
@@ -410,8 +416,8 @@ onUnmounted(() => {
         size="md"
         class="followup-bubble"
         :class="{ 'is-open': bubbleWide }"
-        title="Send a follow-up turn (⌘⏎)"
-        aria-label="Open follow-up composer"
+:title="t('sessions.follow_up_composer.bubble_title')"
+        :aria-label="t('sessions.follow_up_composer.bubble_aria')"
         data-testid="followup-pill"
         @click="expand"
         @mouseenter="bubbleWide = true"
@@ -424,7 +430,7 @@ onUnmounted(() => {
           <Icon name="message-square" :size="19" />
         </span>
         <span class="followup-bubble-label">
-          Follow up
+          {{ t('sessions.follow_up_composer.follow_up') }}
           <kbd class="rounded-[5px] bg-white/[0.16] px-1.5 py-0.5 font-mono text-[10px] font-medium text-white/[0.78]">⌘⏎</kbd>
         </span>
         <span class="followup-bubble-dot"></span>
@@ -433,21 +439,21 @@ onUnmounted(() => {
     <div v-else-if="open" class="followup-panel">
       <div class="flex items-center gap-2 px-3.5 pt-2.5">
         <span class="followup-dot"></span>
-        <span class="shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">Continue session</span>
+        <span class="shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">{{ t('sessions.follow_up_composer.continue_session') }}</span>
         <!-- min-w-0 + truncate, not a wrap: the row's three labels and the
              dismiss × are each single-line by intent, and at 375px their
              natural widths plus the gaps exceed the panel — the second line
              that bought read as a collision with the ×. -->
         <span class="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-400">
-          turn #{{ turnNumber }}<template v-if="contextLabel"> · {{ contextLabel }}</template><template v-if="context.ctxPct != null"> · ctx {{ Math.round(context.ctxPct) }}% used</template>
+          {{ t('sessions.follow_up_composer.turn_no', { n: turnNumber }) }}<template v-if="contextLabel"> · {{ contextLabel }}</template><template v-if="context.ctxPct != null"> · {{ t('sessions.follow_up_composer.ctx_used', { pct: Math.round(context.ctxPct) }) }}</template>
         </span>
         <TraceTerminalPeek :session="context.bridgeSession" />
         <Button
           variant="ghost"
           size="icon"
           class="ml-auto h-6 w-6 shrink-0 rounded-[7px] text-slate-400"
-          title="Dismiss (esc)"
-          aria-label="Dismiss composer"
+          :title="t('sessions.follow_up_composer.dismiss_title')"
+          :aria-label="t('sessions.follow_up_composer.dismiss_aria')"
           @click="collapse"
         ><Icon name="x" :size="14" /></Button>
       </div>
@@ -459,8 +465,8 @@ onUnmounted(() => {
         v-model="draft"
         :rows="3"
         class="followup-ta"
-        :placeholder="placeholder"
-        aria-label="Follow-up prompt for this session"
+        :placeholder="placeholder || t('sessions.follow_up_composer.placeholder')"
+        :aria-label="t('sessions.follow_up_composer.textarea_aria')"
         :disabled="delivering"
         role="combobox"
         aria-autocomplete="list"
@@ -494,7 +500,7 @@ onUnmounted(() => {
             variant="ghost"
             size="icon"
             class="live-attach-x"
-            :aria-label="`Remove image ${img.idx}`"
+            :aria-label="t('sessions.follow_up_composer.remove_image', { n: img.idx })"
             @click="dropImage(img)"
           >&times;</Button>
         </span>
@@ -515,8 +521,8 @@ onUnmounted(() => {
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-lg text-slate-400"
-          title="Attach files"
-          aria-label="Attach files"
+          :title="t('sessions.follow_up_composer.attach_files')"
+          :aria-label="t('sessions.follow_up_composer.attach_files')"
           data-testid="followup-attach"
           @click="attach"
         ><Icon name="paperclip" :size="16" /></Button>
@@ -524,8 +530,8 @@ onUnmounted(() => {
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-lg text-slate-400"
-          title="Attach an image"
-          aria-label="Attach an image"
+          :title="t('sessions.follow_up_composer.attach_image')"
+          :aria-label="t('sessions.follow_up_composer.attach_image')"
           :disabled="delivering || imgUploading"
           data-testid="followup-attach-image"
           @click="fileEl?.click()"
@@ -545,20 +551,20 @@ onUnmounted(() => {
           'text-slate-300': phase === 'ready' || phase === 'delivering',
           'followup-hint': phase === 'ready',
         }" data-testid="followup-status">
-          <template v-if="phase === 'delivering'">delivering via bridge…</template>
-          <template v-else-if="phase === 'delivered'">✓ {{ detail }}</template>
-          <template v-else-if="phase === 'failed'">✗ {{ detail }}</template>
-          <template v-else>⌘⏎ to send</template>
+          <template v-if="phase === 'delivering'">{{ t('sessions.follow_up_composer.delivering') }}</template>
+          <template v-else-if="phase === 'delivered'">✓ {{ shownDetail }}</template>
+          <template v-else-if="phase === 'failed'">✗ {{ shownDetail }}</template>
+          <template v-else>{{ t('sessions.follow_up_composer.send_hint') }}</template>
         </span>
         <Button
           variant="primary"
           size="sm"
           class="ml-auto h-8 shrink-0 gap-1.5 rounded-[10px] px-3.5"
-          aria-label="Send follow-up via bridge"
+          :aria-label="t('sessions.follow_up_composer.send_aria')"
           :disabled="!canSend"
           data-testid="followup-send"
           @click="send"
-        >Send<Icon name="arrow-right" :size="15" /></Button>
+        >{{ t('common.actions.send') }}<Icon name="arrow-right" :size="15" /></Button>
       </div>
     </div>
   </div>

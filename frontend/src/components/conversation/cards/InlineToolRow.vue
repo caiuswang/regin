@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { denyBadgeLabel, mcpParts, rowParts, toolRowTextClass, taskRowStatus, taskRowIcon, taskRowIconClass } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
@@ -19,6 +20,7 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const parts = computed(() => rowParts(props.span))
 const selected = computed(() =>
@@ -40,12 +42,12 @@ const readSource = computed(() => readSpanSource(props.span))
     <span
       v-if="mcpParts(span.name)"
       class="inline-block text-[9px] font-semibold uppercase tracking-wider px-1 py-px rounded bg-cyan-100 text-cyan-800 shrink-0"
-    >MCP</span>
+    >{{ t('sessions.inline_tool_row.mcp') }}</span>
     <span
       v-if="taskRowStatus(span)"
       class="font-mono text-[13px] shrink-0 leading-none"
       :class="taskRowIconClass(taskRowStatus(span))"
-      :title="`task ${taskRowStatus(span)}`"
+      :title="t('sessions.inline_tool_row.task_status', { status: taskRowStatus(span) })"
     >{{ taskRowIcon(taskRowStatus(span)) }}</span>
     <!-- The title must be allowed to shrink. As `shrink-0` a long one (an MCP
          tool's `server · method`) pushed the whole row past the pane on a
@@ -71,23 +73,23 @@ const readSource = computed(() => readSpanSource(props.span))
     <span
       v-else-if="span.attributes?.rejected"
       class="font-sans uppercase tracking-wider text-[10px] bg-red-100 border border-red-200 text-red-800 px-1 rounded shrink-0"
-    >Rejected</span>
+    >{{ t('sessions.inline_tool_row.rejected') }}</span>
     <!-- User interrupted a non-Bash tool mid-run (Bash gets its badge in
          BashCard). Synth span from turn_trace carries `interrupted`/`is_interrupt`. -->
     <span
       v-else-if="span.attributes?.interrupted || span.attributes?.is_interrupt"
       class="font-sans uppercase tracking-wider text-[10px] bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded shrink-0"
-    >Interrupted</span>
+    >{{ t('sessions.inline_tool_row.interrupted') }}</span>
     <Button
       v-if="readSource"
       variant="link"
       size="sm"
       class="text-[11px] shrink-0 self-center"
-      aria-label="View the content this Read captured"
+      :aria-label="t('sessions.inline_tool_row.view_read_aria')"
       data-testid="read-row-view"
       @click.stop="openFilePreview(readSource)"
       @keydown.enter.stop
-    >View</Button>
+    >{{ t('sessions.inline_tool_row.view') }}</Button>
     <span
       v-if="span.duration_ms"
       class="font-mono text-[10.5px] text-slate-400 shrink-0"

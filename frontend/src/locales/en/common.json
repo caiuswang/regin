@@ -14,14 +14,18 @@
     "reset": "Reset",
     "close": "Close",
     "retry": "Retry",
-    "clear": "Clear"
+    "clear": "Clear",
+    "stop": "Stop",
+    "send": "Send"
   },
   "status": {
     "loading": "Loading…",
     "saving": "Saving…",
     "saved": "Saved",
     "enabled": "Enabled",
-    "disabled": "Disabled"
+    "disabled": "Disabled",
+    "copied": "Copied",
+    "refreshing": "Refreshing…"
   },
   "confirm": {
     "title": "Confirm",
@@ -103,5 +107,17 @@
       "count_of": "{total} of {population} defect | {total} of {population} defects",
       "sort_head": "Sort defects by"
     }
+  },
+  "cursor_controls": {
+    "showing": "Showing {count} {label}",
+    "showing_of": "Showing {count} of {total} {label}",
+    "events": "events",
+    "load_more": "Load more",
+    "end_of_results": "End of results"
+  },
+  "launch": {
+    "use_server_setting_of": "use server setting ({configured})",
+    "noun_default": "{noun} default",
+    "custom_model": "custom…"
   }
 }

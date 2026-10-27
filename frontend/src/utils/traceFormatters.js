@@ -14,6 +14,10 @@ import { plainText, searchText } from './plainText.js'
 // parseLocalIso, which handles both naive and explicitly-zoned inputs.
 import { parseLocalIso } from './sessionActivity.js'
 import { fmtElapsedSeconds } from './time.js'
+import { formatter } from '../i18n/active.js'
+
+// Every label below renders through the active locale at call time.
+const ft = (...args) => formatter().t(...args)
 
 export function fmtTime(iso) {
   const d = parseLocalIso(iso)
@@ -159,12 +163,12 @@ export function toolFilePath(span) {
 // can't kick in.
 export function ruleCheckOneLiner(span) {
   const a = span.attributes || {}
-  const file = a.relative_path ? a.relative_path.split('/').pop() : 'rule check'
-  if (a.status === 'no_applicable_rules') return `rule · ${file} — no applicable rules`
+  const file = a.relative_path ? a.relative_path.split('/').pop() : ft('sessions.trace_formatters.rule_check')
+  if (a.status === 'no_applicable_rules') return ft('sessions.trace_formatters.rule_no_applicable', { file })
   const total = a.applicable_rule_count ?? 0
   const violations = a.violating_rule_count ?? 0
-  if (violations > 0) return `rule · ${file} — ${violations} of ${total} violated`
-  return `rule · ${file} — ${total} passed`
+  if (violations > 0) return ft('sessions.trace_formatters.rule_violated', { file, violations, total })
+  return ft('sessions.trace_formatters.rule_passed', { file, total })
 }
 
 // One-liner for a `memory.recall` span: how many memories were injected
@@ -175,13 +179,14 @@ export function ruleCheckOneLiner(span) {
 export function memoryRecallOneLiner(span) {
   const a = span.attributes || {}
   const n = a.hit_count ?? (a.hits ? a.hits.length : 0)
-  const noun = n === 1 ? 'memory' : 'memories'
   // A `memory.recall` span marked source='skill_experience' is the
   // <skill_experience> block injected for an invoked skill, not generic recall.
   if (a.source === 'skill_experience') {
-    return `skill experience${a.skill_id ? ` (${a.skill_id})` : ''} · ${n} ${noun}`
+    return a.skill_id
+      ? ft('sessions.trace_formatters.skill_experience_id', { skill: a.skill_id, n }, n)
+      : ft('sessions.trace_formatters.skill_experience', { n }, n)
   }
-  return `recalled ${n} ${noun}`
+  return ft('sessions.trace_formatters.recalled', { n }, n)
 }
 
 // A `tool.ScheduleWakeup` call is always turn-final: the agent yields control
@@ -194,7 +199,7 @@ export function memoryRecallOneLiner(span) {
 export function scheduleWakeupParts(a) {
   a = a || {}
   if (a.stop === true || a.stop === 'true') {
-    return { finished: true, main: 'agent finished — loop stopped' }
+    return { finished: true, main: ft('sessions.trace_formatters.wakeup_finished') }
   }
   const resume = typeof a.resume_action === 'string' ? a.resume_action.trim() : ''
   // Idle poll-loop: a run of wakeups that each just reschedule (wakeup_links
@@ -202,17 +207,20 @@ export function scheduleWakeupParts(a) {
   // the run's LAST member (round === total) exited into real work, so name it.
   if (a.poll_total > 1) {
     const total = a.poll_total
-    const tail = a.poll_round === total && resume ? ` → resumed: ${resume}` : ''
-    return { finished: false, poll: true, main: `waiting… (${a.poll_round}/${total})${tail}` }
+    const waiting = ft('sessions.trace_formatters.wakeup_waiting', { round: a.poll_round, total })
+    const main = a.poll_round === total && resume
+      ? ft('sessions.trace_formatters.wakeup_resumed', { main: waiting, resume })
+      : waiting
+    return { finished: false, poll: true, main }
   }
   const delay = Number(a.delay_seconds)
   const when = Number.isFinite(delay) && delay > 0 ? fmtElapsedSeconds(delay) : ''
   const reason = typeof a.reason === 'string' ? a.reason.trim() : ''
-  let main = 'scheduled wakeup'
-  if (when && reason) main = `paused ${when} — ${reason}`
-  else if (when) main = `paused ${when}`
-  else if (reason) main = `paused — ${reason}`
-  if (resume) main += ` → resumed: ${resume}`
+  let main = ft('sessions.trace_formatters.wakeup_scheduled')
+  if (when && reason) main = ft('sessions.trace_formatters.wakeup_paused_when_reason', { when, reason })
+  else if (when) main = ft('sessions.trace_formatters.wakeup_paused_when', { when })
+  else if (reason) main = ft('sessions.trace_formatters.wakeup_paused_reason', { reason })
+  if (resume) main = ft('sessions.trace_formatters.wakeup_resumed', { main, resume })
   return { finished: false, main }
 }
 
@@ -220,18 +228,23 @@ export function scheduleWakeupParts(a) {
 // the load-bearing half — an operator reading a nine-minute turn needs to know
 // it is on attempt 7, not merely that something errored once.
 export function apiRetryLabel(a) {
-  const label = a.label || 'API error'
+  const label = a.label || ft('sessions.trace_formatters.api_error')
   const attempt = Number(a.attempt)
   const max = Number(a.max_attempts)
-  const wait = a.retry_in ? `, retrying in ${a.retry_in}` : ''
+  const wait = a.retry_in ? '_wait' : ''
   // `retrying once` — claude's last attempt, which names no number. Saying
   // "final attempt" is what the screen said; inventing `attempt 10/10` here
   // would be reporting a count nothing ever counted.
   if (!Number.isFinite(attempt)) {
-    return a.final ? `${label} — final attempt${wait}` : label
+    if (!a.final) return label
+    return wait
+      ? ft('sessions.trace_formatters.retry_final_wait', { label, in: a.retry_in })
+      : ft('sessions.trace_formatters.retry_final', { label })
   }
   const of = Number.isFinite(max) ? `/${max}` : ''
-  return `${label} — attempt ${attempt}${of}${wait}`
+  return wait
+    ? ft('sessions.trace_formatters.retry_attempt_wait', { label, attempt: `${attempt}${of}`, in: a.retry_in })
+    : ft('sessions.trace_formatters.retry_attempt', { label, attempt: `${attempt}${of}` })
 }
 
 // ── Resumed-agent segments ────────────────────────────────────
@@ -271,15 +284,15 @@ export function agentRosterEntryFor(attributes, agentById) {
 export function fullLabel(span) {
   const a = span.attributes || {}
   const name = span.name || ''
-  if (name === 'prompt') return plainText(a.text) || 'prompt'
-  if (name === 'task.notification') return plainText(a.summary) || 'background task'
-  if (name === 'assistant_response') return plainText(a.text) || 'response'
-  if (name === 'harness.recap') return plainText(a.content) || 'recap'
+  if (name === 'prompt') return plainText(a.text) || ft('sessions.trace_formatters.prompt')
+  if (name === 'task.notification') return plainText(a.summary) || ft('sessions.trace_formatters.background_task')
+  if (name === 'assistant_response') return plainText(a.text) || ft('sessions.trace_formatters.response')
+  if (name === 'harness.recap') return plainText(a.content) || ft('sessions.trace_formatters.recap')
   if (name === 'harness.api_retry') return apiRetryLabel(a)
   if (name === 'tool.failure') {
     const tool = toolDisplayLabel(a.tool_name || 'tool')
-    const bits = [`failed: ${tool}`]
-    if (a.is_interrupt) bits.push('(user interrupt)')
+    const bits = [ft('sessions.trace_formatters.failed_tool', { tool })]
+    if (a.is_interrupt) bits.push(ft('sessions.trace_formatters.user_interrupt'))
     if (a.error) bits.push(`— ${a.error}`)
     return bits.join(' ')
   }
@@ -331,20 +344,20 @@ export function fullLabel(span) {
     }
     if (a.query) return `${tool}: ${a.query}`
     if (a.url) return `${tool}: ${a.url}`
-    if (a.pattern && fp) return `${tool}: ${a.pattern} in ${fp.split('/').pop()}`
+    if (a.pattern && fp) return `${tool}: ${ft('sessions.trace_formatters.pattern_in', { pattern: a.pattern, file: fp.split('/').pop() })}`
     if (a.pattern) return `${tool}: ${a.pattern}`
     if (fp) return `${tool}: ${fp.split('/').pop()}`
     return tool
   }
   switch (name) {
-    case 'skill.read': return `read: ${a.skill_id || ''}`
-    case 'skill.invoke': return `invoke: ${a.skill_id || ''}`
-    case 'file.edit': return `edit: ${a.file_path ? a.file_path.split('/').pop() : ''}`
-    case 'plan.edit': return `plan edit: ${a.file_path ? a.file_path.split('/').pop() : ''}`
+    case 'skill.read': return ft('sessions.trace_formatters.skill_read', { id: a.skill_id || '' })
+    case 'skill.invoke': return ft('sessions.trace_formatters.skill_invoke', { id: a.skill_id || '' })
+    case 'file.edit': return ft('sessions.trace_formatters.file_edit', { file: a.file_path ? a.file_path.split('/').pop() : '' })
+    case 'plan.edit': return ft('sessions.trace_formatters.plan_edit', { file: a.file_path ? a.file_path.split('/').pop() : '' })
     case 'rule.check': return ruleCheckOneLiner(span)
     case 'memory.recall': return memoryRecallOneLiner(span)
-    case 'subagent.start': return `subagent: ${a.agent_type || ''}`
-    case 'subagent.stop': return 'subagent done'
+    case 'subagent.start': return ft('sessions.trace_formatters.subagent', { tag: a.agent_type || '' })
+    case 'subagent.stop': return ft('sessions.trace_formatters.subagent_done')
   }
   return name
 }
@@ -372,8 +385,10 @@ function agentLaunchLabel(a, tool) {
 // already-large `spanLabel` switch doesn't grow another branch.
 function compactPostLabel(a) {
   const tr = a.trigger ? ` (${a.trigger})` : ''
-  const freed = a.reclaimed_tokens ? ` · freed ~${fmtTokens(a.reclaimed_tokens)}` : ''
-  return `context compacted${tr}${freed}`
+  const label = ft('sessions.trace_formatters.compacted', { trigger: tr })
+  return a.reclaimed_tokens
+    ? ft('sessions.trace_formatters.freed', { label, tokens: fmtTokens(a.reclaimed_tokens) })
+    : label
 }
 
 // Row label for a `/rewind` marker. Counts come from the shallow map's
@@ -382,9 +397,9 @@ function rewindLabel(a) {
   const p = a.abandoned_prompt_count || 0
   const f = a.rolled_back_count || 0
   const parts = []
-  if (p) parts.push(`${p} prompt${p === 1 ? '' : 's'}`)
-  if (f) parts.push(`${f} file${f === 1 ? '' : 's'}`)
-  return parts.length ? `↩ rewound — ${parts.join(', ')}` : '↩ rewound'
+  if (p) parts.push(ft('sessions.trace_formatters.prompts', { n: p }, p))
+  if (f) parts.push(ft('sessions.trace_formatters.files', { n: f }, f))
+  return parts.length ? ft('sessions.trace_formatters.rewound_parts', { parts: parts.join(', ') }) : ft('sessions.trace_formatters.rewound')
 }
 
 // Row label for a `tool.*` span (or any tool-shaped attribute bag `a` with a
@@ -421,7 +436,7 @@ function toolLabel(a, fallback) {
   }
   if (a.query) return `${tool}: ${a.query}`
   if (a.url) return `${tool}: ${a.url}`
-  if (a.pattern && a.file_path) return `${tool}: ${a.pattern} in ${a.file_path.split('/').pop()}`
+  if (a.pattern && a.file_path) return `${tool}: ${ft('sessions.trace_formatters.pattern_in', { pattern: a.pattern, file: a.file_path.split('/').pop() })}`
   if (a.pattern) return `${tool}: ${a.pattern}`
   if (a.file_path) return `${tool}: ${a.file_path.split('/').pop()}`
   return tool
@@ -433,50 +448,50 @@ function toolLabel(a, fallback) {
 export function spanLabel(span) {
   const a = span.attributes || {}
   switch (span.name) {
-    case 'skill.read': return `read: ${a.skill_id || ''}`
-    case 'skill.invoke': return `invoke: ${a.skill_id || ''}`
-    case 'file.edit': return `edit: ${a.file_path ? a.file_path.split('/').pop() : ''}`
-    case 'plan.edit': return `plan edit: ${a.file_path ? a.file_path.split('/').pop() : ''}`
+    case 'skill.read': return ft('sessions.trace_formatters.skill_read', { id: a.skill_id || '' })
+    case 'skill.invoke': return ft('sessions.trace_formatters.skill_invoke', { id: a.skill_id || '' })
+    case 'file.edit': return ft('sessions.trace_formatters.file_edit', { file: a.file_path ? a.file_path.split('/').pop() : '' })
+    case 'plan.edit': return ft('sessions.trace_formatters.plan_edit', { file: a.file_path ? a.file_path.split('/').pop() : '' })
     case 'rule.check': return ruleCheckOneLiner(span)
     case 'memory.recall': return memoryRecallOneLiner(span)
-    case 'plan.session': return `plan session: ${a.plan_filename || ''}`
-    case 'plan.draft': return `plan draft: ${a.plan_filename || ''}`
-    case 'plan.review': return `plan review: ${a.plan_filename || ''}`
-    case 'plan.decision': return `plan decision: ${a.decision || ''}`
-    case 'plan.enter': return `plan: ${a.plan_filename || ''}`
-    case 'plan.exit': return 'plan exit'
+    case 'plan.session': return ft('sessions.trace_formatters.plan_session', { file: a.plan_filename || '' })
+    case 'plan.draft': return ft('sessions.trace_formatters.plan_draft', { file: a.plan_filename || '' })
+    case 'plan.review': return ft('sessions.trace_formatters.plan_review', { file: a.plan_filename || '' })
+    case 'plan.decision': return ft('sessions.trace_formatters.plan_decision', { decision: a.decision || '' })
+    case 'plan.enter': return ft('sessions.trace_formatters.plan_enter', { file: a.plan_filename || '' })
+    case 'plan.exit': return ft('sessions.trace_formatters.plan_exit')
     case 'compact.pre': {
       const tr = a.trigger ? ` (${a.trigger})` : ''
       const ci = a.custom_instructions ? `: ${a.custom_instructions.slice(0, 60)}` : ''
-      return `context compacting${tr}${ci}`
+      return ft('sessions.trace_formatters.compacting', { trigger: tr, instructions: ci })
     }
     case 'compact.post': return compactPostLabel(a)
     case 'rewind': return rewindLabel(a)
-    case 'prompt': return a.text ? plainText(a.text).slice(0, 60) : 'prompt'
-    case 'conversation': return 'conversation start'
+    case 'prompt': return a.text ? plainText(a.text).slice(0, 60) : ft('sessions.trace_formatters.prompt')
+    case 'conversation': return ft('sessions.trace_formatters.conversation_start')
     case 'harness.local_command': {
-      const cmd = a.command_name || 'command'
+      const cmd = a.command_name || ft('sessions.trace_formatters.command')
       return a.args ? `${cmd} ${a.args}` : cmd
     }
     case 'harness.recap':
-      return a.content ? `recap: ${a.content.slice(0, 60)}` : 'recap'
+      return a.content ? ft('sessions.trace_formatters.recap_text', { text: a.content.slice(0, 60) }) : ft('sessions.trace_formatters.recap')
     case 'harness.api_retry':
       return apiRetryLabel(a)
     case 'workflow.phase':
-      return a.title ? `phase: ${a.title}` : 'phase'
+      return a.title ? ft('sessions.trace_formatters.phase_title', { title: a.title }) : ft('sessions.trace_formatters.phase')
     case 'subagent.start': {
       const tag = subagentTag(a)
-      return tag ? `subagent: ${tag}` : 'subagent'
+      return tag ? ft('sessions.trace_formatters.subagent', { tag }) : ft('sessions.trace_formatters.subagent_bare')
     }
     case 'subagent.stop': {
       const tag = subagentTag(a)
-      return tag ? `subagent done: ${tag}` : 'subagent done'
+      return tag ? ft('sessions.trace_formatters.subagent_done_tag', { tag }) : ft('sessions.trace_formatters.subagent_done')
     }
     default:
       if (span.name === 'tool.failure') {
         const tool = toolDisplayLabel(a.tool_name || 'tool')
-        const bits = [`failed: ${tool}`]
-        if (a.is_interrupt) bits.push('(user interrupt)')
+        const bits = [ft('sessions.trace_formatters.failed_tool', { tool })]
+        if (a.is_interrupt) bits.push(ft('sessions.trace_formatters.user_interrupt'))
         if (a.error) bits.push(`— ${a.error}`)
         return bits.join(' ')
       }
@@ -484,7 +499,7 @@ export function spanLabel(span) {
         return toolLabel(a, span.name.slice(5))
       }
       if (span.name.startsWith('pre_tool.')) {
-        return `pre: ${toolDisplayLabel(a.tool_name || span.name.slice(9))}`
+        return ft('sessions.trace_formatters.pre_tool', { tool: toolDisplayLabel(a.tool_name || span.name.slice(9)) })
       }
       return span.name
   }
@@ -516,8 +531,8 @@ export function terminalAskQuestionPreview(a) {
   if (!qs.length) return ''
   const answers = a.answers || {}
   return qs.map(q => {
-    const mode = q?.multiSelect ? ' [multi-select]' : ''
-    const text = (q?.question || q?.header || '') + mode
+    const base = q?.question || q?.header || ''
+    const text = q?.multiSelect ? ft('sessions.trace_formatters.multi_select_tag', { text: base }) : base
     const ans = answers[q?.question]
     return ans ? `${text} → ${ans}` : text
   }).join('\n')
@@ -555,7 +570,10 @@ const _TERMINAL_DETAIL_BUILDERS = {
   'skill.read': (a) => a.skill_id || '',
   'skill.invoke': (a) => a.skill_id || '',
   'skill.launch': (a) => a.skill_id || '',
-  'rule.check': (a) => (a.rule_id ? `${a.rule_id}${a.findings === 0 ? ' (no findings)' : ''}` : ''),
+  'rule.check': (a) => {
+    if (!a.rule_id) return ''
+    return a.findings === 0 ? ft('sessions.trace_formatters.no_findings', { rule: a.rule_id }) : a.rule_id
+  },
   'subagent.start': (a) => a.agent_type || (a.agent_id ? a.agent_id.slice(0, 8) : ''),
   'subagent.stop': (a) => a.agent_type || '',
   'session.start': (a) => a.cwd || a.model || '',
@@ -563,7 +581,7 @@ const _TERMINAL_DETAIL_BUILDERS = {
   'environment.git_status': (a) => {
     const br = a.branch ? `[${a.branch}]` : ''
     const n = a.changed_count
-    const changes = n ? `${n} change${n === 1 ? '' : 's'}` : 'clean'
+    const changes = n ? ft('sessions.trace_formatters.changes', { n }, n) : ft('sessions.trace_formatters.clean')
     return `${br} ${changes}`.trim()
   },
   'compact.pre': (a) => {
@@ -573,8 +591,8 @@ const _TERMINAL_DETAIL_BUILDERS = {
   },
   'compact.post': (a) => {
     const tr = a.trigger ? `[${a.trigger}]` : ''
-    const sum = a.summary ? ` summary: ${_terminalTruncate(a.summary, 70)}` : ''
-    return `${tr}${sum}`.trim()
+    if (!a.summary) return tr
+    return ft('sessions.trace_formatters.compact_summary', { trigger: tr, summary: _terminalTruncate(a.summary, 70) }).trim()
   },
   rewind: (a) => {
     const parts = []
@@ -600,11 +618,11 @@ function _terminalTaskDetail(n, a) {
 
 // File / pattern tail of the tool detail (the lowest-priority attributes).
 function _terminalToolFile(a) {
-  if (a.pattern && a.file_path) return `${a.pattern} in ${a.file_path.split('/').pop()}`
+  if (a.pattern && a.file_path) return ft('sessions.trace_formatters.pattern_in', { pattern: a.pattern, file: a.file_path.split('/').pop() })
   if (a.pattern) return a.pattern
   if (a.file_path) {
     const fname = a.file_path.split('/').pop()
-    if (a.lines) return `${fname} (${a.lines} lines)`
+    if (a.lines) return ft('sessions.trace_formatters.file_lines', { file: fname, n: a.lines })
     return fname
   }
   return ''
@@ -643,15 +661,22 @@ export function terminalSpanDetail(span) {
 
 // ── Tool group badges (sidebar token rollup) ────────────────
 
-const _TOOL_BADGE_FS = { label: 'FS', classes: 'bg-amber-100 text-amber-800', group: 'Read / write', order: 1 }
-const _TOOL_BADGE_SH = { label: 'SH', classes: 'bg-slate-200 text-slate-700', group: 'Shell', order: 2 }
-const _TOOL_BADGE_AGT = { label: 'AGT', classes: 'bg-pink-100 text-pink-800', group: 'Agents & skills', order: 3 }
-const _TOOL_BADGE_BG = { label: 'BG', classes: 'bg-orange-100 text-orange-800', group: 'Background tasks', order: 4 }
-const _TOOL_BADGE_NET = { label: 'NET', classes: 'bg-purple-100 text-purple-800', group: 'Network', order: 5 }
-const _TOOL_BADGE_MCP = { label: 'MCP', classes: 'bg-cyan-100 text-cyan-800', group: 'MCP tools', order: 6 }
-const _TOOL_BADGE_AI = { label: 'AI', classes: 'bg-emerald-100 text-emerald-800', group: 'Model output', order: 7 }
-const _TOOL_BADGE_TH = { label: 'TH', classes: 'bg-amber-200 text-amber-900', group: 'Thinking', order: 8 }
-const _TOOL_BADGE_SYS = { label: 'SYS', classes: 'bg-slate-100 text-slate-600', group: 'System', order: 9 }
+function toolGroupBadge(entry) {
+  return Object.defineProperty(entry, 'group', {
+    get() { return ft(`sessions.trace_formatters.tool_groups.${this.groupKey}`) },
+    enumerable: true,
+  })
+}
+
+const _TOOL_BADGE_FS = toolGroupBadge({ label: 'FS', classes: 'bg-amber-100 text-amber-800', groupKey: 'read_write', order: 1 })
+const _TOOL_BADGE_SH = toolGroupBadge({ label: 'SH', classes: 'bg-slate-200 text-slate-700', groupKey: 'shell', order: 2 })
+const _TOOL_BADGE_AGT = toolGroupBadge({ label: 'AGT', classes: 'bg-pink-100 text-pink-800', groupKey: 'agents_skills', order: 3 })
+const _TOOL_BADGE_BG = toolGroupBadge({ label: 'BG', classes: 'bg-orange-100 text-orange-800', groupKey: 'background', order: 4 })
+const _TOOL_BADGE_NET = toolGroupBadge({ label: 'NET', classes: 'bg-purple-100 text-purple-800', groupKey: 'network', order: 5 })
+const _TOOL_BADGE_MCP = toolGroupBadge({ label: 'MCP', classes: 'bg-cyan-100 text-cyan-800', groupKey: 'mcp', order: 6 })
+const _TOOL_BADGE_AI = toolGroupBadge({ label: 'AI', classes: 'bg-emerald-100 text-emerald-800', groupKey: 'model_output', order: 7 })
+const _TOOL_BADGE_TH = toolGroupBadge({ label: 'TH', classes: 'bg-amber-200 text-amber-900', groupKey: 'thinking', order: 8 })
+const _TOOL_BADGE_SYS = toolGroupBadge({ label: 'SYS', classes: 'bg-slate-100 text-slate-600', groupKey: 'system', order: 9 })
 
 export function toolBadge(fullName) {
   if (!fullName) return _TOOL_BADGE_SYS
@@ -715,8 +740,8 @@ export function isErrorToolSpan(span) {
 // unclassified deny falls back to Claude Code's own terminal wording.
 export function denyBadgeLabel(span) {
   const kind = span?.attributes?.deny_kind
-  if (kind === 'chat') return 'chat instead'
-  return kind === 'deny' ? 'Denied' : 'Interrupted'
+  if (kind === 'chat') return ft('sessions.trace_formatters.chat_instead')
+  return kind === 'deny' ? ft('sessions.trace_formatters.denied') : ft('sessions.trace_formatters.interrupted')
 }
 
 export function toolRowDotClass(span) {
@@ -749,26 +774,27 @@ export function toolRowTextClass(span) {
 // by stripping the title `fullLabel` already emitted rather than re-deriving
 // every attribute branch here.
 
+// Message keys; `rowParts` renders them through the active locale.
 const _ROW_TITLES = {
   // Focus's fold strip renders these as bare rows, where the raw span name is
   // the only thing the reader would see. Their full cards carry their own
   // headings, so these titles never showed up before.
-  'assistant.thinking': 'Thinking',
-  'rule.check': 'Rule check',
-  'memory.recall': 'Recall',
-  'harness.recap': 'Recap',
-  'harness.local_command': 'Command',
-  'harness.api_retry': 'API retry',
-  'skill.read': 'Skill read',
-  'skill.invoke': 'Skill',
-  'file.edit': 'Edit',
-  'plan.edit': 'Plan edit',
-  'subagent.start': 'Subagent',
-  'subagent.stop': 'Subagent done',
-  'task.notification': 'Notification',
-  'workflow.phase': 'Phase',
-  'workflow.agent_result': 'Agent result',
-  'assistant_response': 'Response',
+  'assistant.thinking': 'sessions.row_titles.thinking',
+  'rule.check': 'sessions.row_titles.rule_check',
+  'memory.recall': 'sessions.row_titles.recall',
+  'harness.recap': 'sessions.row_titles.recap',
+  'harness.local_command': 'sessions.row_titles.command',
+  'harness.api_retry': 'sessions.row_titles.api_retry',
+  'skill.read': 'sessions.row_titles.skill_read',
+  'skill.invoke': 'sessions.row_titles.skill',
+  'file.edit': 'sessions.row_titles.edit',
+  'plan.edit': 'sessions.row_titles.plan_edit',
+  'subagent.start': 'sessions.row_titles.subagent',
+  'subagent.stop': 'sessions.row_titles.subagent_done',
+  'task.notification': 'sessions.row_titles.notification',
+  'workflow.phase': 'sessions.row_titles.phase',
+  'workflow.agent_result': 'sessions.row_titles.agent_result',
+  'assistant_response': 'sessions.row_titles.response',
 }
 
 // Last resort for a span the table above has no entry for. Focus's condensed
@@ -792,7 +818,8 @@ export function rowParts(span) {
   const name = span?.name || ''
   const a = span?.attributes || {}
   if (name === 'tool.failure') {
-    return { title: 'Failed', subject: _stripTitle(fullLabel(span), 'failed:') }
+    const prefix = ft('sessions.trace_formatters.failed_tool', { tool: '' }).trim()
+    return { title: ft('sessions.row_titles.failed'), subject: _stripTitle(fullLabel(span), prefix) }
   }
   if (name.startsWith('tool.')) {
     const title = toolDisplayLabel(name.slice(5))
@@ -800,46 +827,46 @@ export function rowParts(span) {
   }
   switch (name) {
     case 'assistant.thinking':
-      return { title: _ROW_TITLES[name], subject: '' }
+      return { title: ft(_ROW_TITLES[name]), subject: '' }
     case 'rule.check':
-      return { title: _ROW_TITLES[name], subject: a.file_path ? a.file_path.split('/').pop() : (a.rule_id || '') }
+      return { title: ft(_ROW_TITLES[name]), subject: a.file_path ? a.file_path.split('/').pop() : (a.rule_id || '') }
     case 'memory.recall':
       // These spans carry no `query` — the attribute set is block/hit_count/
       // hits/mode/topic — so keying off one rendered a bare "Recall" for all
       // 672 of them. `memoryRecallOneLiner` is the existing resolver.
-      return { title: _ROW_TITLES[name], subject: memoryRecallOneLiner(span) }
+      return { title: ft(_ROW_TITLES[name]), subject: memoryRecallOneLiner(span) }
     case 'harness.recap':
     case 'harness.local_command':
-      return { title: _ROW_TITLES[name], subject: plainText(a.content) || a.command || '' }
+      return { title: ft(_ROW_TITLES[name]), subject: plainText(a.content) || a.command || '' }
     case 'harness.api_retry':
-      return { title: _ROW_TITLES[name], subject: apiRetryLabel(a) }
+      return { title: ft(_ROW_TITLES[name]), subject: apiRetryLabel(a) }
     case 'skill.read':
     case 'skill.invoke':
-      return { title: _ROW_TITLES[name], subject: a.skill_id || '' }
+      return { title: ft(_ROW_TITLES[name]), subject: a.skill_id || '' }
     case 'file.edit':
     case 'plan.edit':
-      return { title: _ROW_TITLES[name], subject: a.file_path ? a.file_path.split('/').pop() : '' }
+      return { title: ft(_ROW_TITLES[name]), subject: a.file_path ? a.file_path.split('/').pop() : '' }
     case 'subagent.start':
-      return { title: _ROW_TITLES[name], subject: a.agent_type || '' }
+      return { title: ft(_ROW_TITLES[name]), subject: a.agent_type || '' }
     case 'subagent.stop':
       return {
-        title: _ROW_TITLES[name],
+        title: ft(_ROW_TITLES[name]),
         subject: [a.agent_type, plainText(a.result_preview)].filter(Boolean).join(' — '),
       }
     case 'task.notification':
       // `text` is the raw <task-notification> harness envelope; `summary` is
       // the sentence a human wrote. `fullLabel` already picks the latter.
-      return { title: _ROW_TITLES[name], subject: plainText(a.summary) || '' }
+      return { title: ft(_ROW_TITLES[name]), subject: plainText(a.summary) || '' }
     case 'workflow.phase':
       return {
-        title: _ROW_TITLES[name],
+        title: ft(_ROW_TITLES[name]),
         subject: [a.index != null ? `${a.index}.` : '', a.title || '', a.detail || '']
           .filter(Boolean).join(' '),
       }
     case 'workflow.agent_result':
-      return { title: _ROW_TITLES[name], subject: a.label || a.agent_type || '' }
+      return { title: ft(_ROW_TITLES[name]), subject: a.label || a.agent_type || '' }
     case 'assistant_response':
-      return { title: _ROW_TITLES[name], subject: plainText(a.text) }
+      return { title: ft(_ROW_TITLES[name]), subject: plainText(a.text) }
   }
   return { title: humanizeSpanName(name), subject: '' }
 }
@@ -877,18 +904,22 @@ export function categoryOf(span) {
 
 // Chip palette mirrors the dot color used per row. Soft tints for the
 // chip background, saturated dots — matches the sketch.
+// `label` is a getter so the chip renders in the active locale.
 export const SPAN_CATEGORIES = [
-  { id: 'all',       label: 'All',       dotClass: 'bg-slate-400' },
-  { id: 'prompt',    label: 'prompt',    dotClass: 'bg-purple-500' },
-  { id: 'assistant', label: 'assistant', dotClass: 'bg-emerald-500' },
-  { id: 'thinking',  label: 'thinking',  dotClass: 'bg-amber-400' },
-  { id: 'tool',      label: 'tool',      dotClass: 'bg-blue-500' },
-  { id: 'advisor',   label: 'advisor',   dotClass: 'bg-violet-500' },
-  { id: 'skill',     label: 'skill',     dotClass: 'bg-green-500' },
-  { id: 'edit',      label: 'edit',      dotClass: 'bg-orange-500' },
-  { id: 'rule',      label: 'rule',      dotClass: 'bg-red-500' },
-  { id: 'other',     label: 'other',     dotClass: 'bg-slate-400' },
-]
+  { id: 'all', dotClass: 'bg-slate-400' },
+  { id: 'prompt', dotClass: 'bg-purple-500' },
+  { id: 'assistant', dotClass: 'bg-emerald-500' },
+  { id: 'thinking', dotClass: 'bg-amber-400' },
+  { id: 'tool', dotClass: 'bg-blue-500' },
+  { id: 'advisor', dotClass: 'bg-violet-500' },
+  { id: 'skill', dotClass: 'bg-green-500' },
+  { id: 'edit', dotClass: 'bg-orange-500' },
+  { id: 'rule', dotClass: 'bg-red-500' },
+  { id: 'other', dotClass: 'bg-slate-400' },
+].map(c => Object.defineProperty(c, 'label', {
+  get() { return ft(`sessions.session_terminal_log.categories.${this.id}`) },
+  enumerable: true,
+}))
 
 export function spanMatchesSearch(span, q) {
   if (!q) return true
@@ -945,9 +976,9 @@ export function taskRowIconClass(status) {
 // ── Diff op labels ──────────────────────────────────────────
 
 export function diffOpLabel(op) {
-  if (op === 'write' || op === 'create') return 'Create'
-  if (op === 'delete') return 'Delete'
-  return 'Update'
+  if (op === 'write' || op === 'create') return ft('sessions.trace_formatters.op_create')
+  if (op === 'delete') return ft('sessions.trace_formatters.op_delete')
+  return ft('sessions.trace_formatters.op_update')
 }
 
 // A file-mutating Bash call's headline: how many files the command changed
@@ -963,7 +994,7 @@ export function bashEditSummary(attributes) {
   const count = Math.max(edits.length + (a.bash_edit_more || 0), (a.bash_edit_files || []).length)
   return {
     count,
-    label: `${count} ${count === 1 ? 'file' : 'files'}`,
+    label: ft('sessions.trace_formatters.edited_files', { n: count }, count),
     added: edits.reduce((n, e) => n + (e.added_lines || 0), 0),
     removed: edits.reduce((n, e) => n + (e.removed_lines || 0), 0),
   }
@@ -1104,7 +1135,7 @@ export function askNote(span, q) {
 // whenever the question carried no header. Every ask surface states the mode
 // on its own line and marks options with the matching control glyph.
 export function askModeLabel(multi) {
-  return multi ? 'Multi-select — choose any' : 'Single-select — choose one'
+  return multi ? ft('sessions.trace_formatters.multi_select') : ft('sessions.trace_formatters.single_select')
 }
 
 export function askModeMark(multi) {

@@ -14,6 +14,7 @@ import SpineDot from './SpineDot.vue'
 import SpanRunningTag from '../SpanRunningTag.vue'
 import PresentButton from '../present/PresentButton.vue'
 import Button from '../ui/Button.vue'
+import { useI18n } from 'vue-i18n'
 import { runStateOf } from '../../utils/liveRows.js'
 import { presentTintFor } from '../../utils/spanColors.js'
 import { TIER_CONDENSED, TIER_FOLDED } from './dispatch.js'
@@ -32,6 +33,7 @@ defineEmits(['activate', 'present', 'toggle-body', 'toggle-pin', 'enter-scope'])
 // The span's OWN in-flight state picks the card kind (a PENDING tool has no
 // result to render); `row.runState` may be the agent roster's verdict and
 // drives the marks around the card, never the card itself.
+const { t } = useI18n()
 const running = () => runStateOf(props.row.span) === 'running'
 const pinned = () => props.ctx.pinnedSpanId === props.row.span.span_id
 </script>
@@ -52,7 +54,7 @@ const pinned = () => props.ctx.pinnedSpanId === props.row.span.span_id
     size="sm"
     class="spine-pin absolute -left-[30px] top-0 z-10 h-5 w-5 rounded p-0 text-[11px] leading-none transition-opacity hover:bg-transparent"
     :class="pinned() ? 'opacity-100' : 'opacity-0 group-hover/pin:opacity-100 grayscale'"
-    :title="pinned() ? 'Unpin from view' : 'Pin to view (hold position across updates)'"
+    :title="pinned() ? t('sessions.conversation_prompt_card.unpin') : t('sessions.conversation_prompt_card.pin')"
     :aria-pressed="pinned()"
     @click.stop="$emit('toggle-pin', row.span.span_id)"
   >📌</Button>

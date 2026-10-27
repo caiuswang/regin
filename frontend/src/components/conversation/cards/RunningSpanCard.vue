@@ -8,6 +8,7 @@
 // So: the pill, what is being run, and a ticking clock. No output panel, no
 // token count, no duration — duration is only written when the span closes.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAgentElapsed } from '../../../composables/useAgentElapsed.js'
 import { fullLabel, toolDisplayLabel } from '../../../utils/traceFormatters.js'
 
@@ -16,6 +17,7 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 // No server clock reaches a conversation card, so this is the phone-clock
 // branch of the shared formula — the same one every other elapsed readout in
@@ -26,10 +28,10 @@ const elapsed = useAgentElapsed(
 
 const kind = computed(() => {
   const name = props.span.name || ''
-  if (name === 'tool.Bash') return 'SHELL'
+  if (name === 'tool.Bash') return t('sessions.running_span_card.kind_shell')
   if (name.startsWith('tool.')) return toolDisplayLabel(name.slice(5)).toUpperCase()
-  if (name === 'assistant.thinking') return 'THINKING'
-  return (name.split('.').pop() || 'SPAN').toUpperCase()
+  if (name === 'assistant.thinking') return t('sessions.running_span_card.kind_thinking')
+  return name.split('.').pop()?.toUpperCase() || t('sessions.running_span_card.kind_span')
 })
 
 // The command as typed beats a rendered label: for the one span still moving,
@@ -52,7 +54,7 @@ const selected = computed(() => props.selectedSpan?.span_id === props.span.span_
   >
     <div class="flex items-center gap-2">
       <span class="running-card-pill">
-        <span class="span-running-pip" aria-hidden="true"></span>running
+        <span class="span-running-pip" aria-hidden="true"></span>{{ t('sessions.running_span_card.running') }}
       </span>
       <span class="flex-1"></span>
       <span v-if="elapsed" class="font-mono text-[11px] text-success" data-testid="running-elapsed">{{ elapsed }}</span>

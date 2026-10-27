@@ -12,6 +12,7 @@
 // (its own ≥32px target) opens a curated agent-detail sheet built from the
 // ROSTER entry alone (prompt/time/status) — every row gets one, since the
 // roster is window-independent and the start span may not be loaded yet.
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch, onUnmounted } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -30,6 +31,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['view-agent', 'scope'])
 
+const { t } = useI18n()
 const finishedOpen = ref(false)
 const isEmpty = computed(() =>
   !props.runningAgents.length && !props.finishedAgents.length)
@@ -55,18 +57,18 @@ function elapsedOf(agent) {
 <template>
   <div data-testid="live-agent-sheet">
     <div v-if="isEmpty" class="live-sheet-empty" data-testid="live-agent-empty">
-      no agents launched this session
+      {{ t('sessions.live_agent_sheet.empty') }}
     </div>
 
     <template v-else>
-      <p class="live-sheet-hint">Tap an agent to scope the tail to its spans · › opens agent detail</p>
-      <div v-if="!runningAgents.length" class="live-sheet-empty">no agents running</div>
+      <p class="live-sheet-hint">{{ t('sessions.live_agent_sheet.hint') }}</p>
+      <div v-if="!runningAgents.length" class="live-sheet-empty">{{ t('sessions.live_agent_sheet.none_running') }}</div>
       <div v-for="a in runningAgents" :key="a.spanId" class="live-agent-row">
         <Button
           variant="ghost"
           class="live-agent-card"
           data-testid="live-agent-card"
-          :aria-label="`Scope the tail to ${a.agentType}`"
+          :aria-label="t('sessions.live_agent_sheet.scope_aria', { agent: a.agentType })"
           @click="emit('scope', a)"
         >
           <span
@@ -92,7 +94,7 @@ function elapsedOf(agent) {
           size="icon"
           class="live-agent-info"
           data-testid="live-agent-info"
-          :aria-label="`Agent details for ${a.agentType}`"
+          :aria-label="t('sessions.live_agent_sheet.details_aria', { agent: a.agentType })"
           @click="emit('view-agent', a)"
         >
           <Icon name="chevron-right" :size="16" />
@@ -108,7 +110,7 @@ function elapsedOf(agent) {
           @click="finishedOpen = !finishedOpen"
         >
           <span class="live-disclosure-tw" :class="{ 'live-disclosure-open': finishedOpen }">▸</span>
-          Finished ({{ finishedAgents.length }})
+          {{ t('sessions.live_agent_sheet.finished_n', { n: finishedAgents.length }) }}
         </Button>
         <div v-if="finishedOpen" data-testid="live-agent-finished">
           <div v-for="a in finishedAgents" :key="a.spanId" class="live-agent-row">
@@ -116,7 +118,7 @@ function elapsedOf(agent) {
               variant="ghost"
               class="live-agent-card live-agent-card-done"
               data-testid="live-agent-card"
-              :aria-label="`Scope the tail to ${a.agentType}`"
+              :aria-label="t('sessions.live_agent_sheet.scope_aria', { agent: a.agentType })"
               @click="emit('scope', a)"
             >
               <span class="live-agent-dot" aria-hidden="true"></span>
@@ -135,7 +137,7 @@ function elapsedOf(agent) {
                    events (duration_ms 0), so a falsy derived duration still
                    reads "finished", never an empty slot. -->
               <span v-else class="live-agent-time" data-testid="live-agent-status">
-                {{ fmtDuration(a.durationMs) || 'finished' }}
+                {{ fmtDuration(a.durationMs) || t('sessions.live_agent_sheet.finished') }}
               </span>
             </Button>
             <Button
@@ -143,7 +145,7 @@ function elapsedOf(agent) {
               size="icon"
               class="live-agent-info"
               data-testid="live-agent-info"
-              :aria-label="`Agent details for ${a.agentType}`"
+              :aria-label="t('sessions.live_agent_sheet.details_aria', { agent: a.agentType })"
               @click="emit('view-agent', a)"
             >
               <Icon name="chevron-right" :size="16" />

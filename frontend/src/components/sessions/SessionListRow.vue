@@ -5,6 +5,7 @@
 // track definition — the grid template lives once in `--session-cols`
 // (SessionsView) and both the header and every row read it.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { shortTraceId } from '../../utils/traceFormatters.js'
 import { sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
 import { AGO_SESSION, fmtAge, fmtDuration } from '../../utils/time.js'
@@ -34,6 +35,7 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle', 'delete', 'close', 'add-tag', 'remove-tag'])
 
+const { t } = useI18n()
 const { copyText, isCopied } = useCopy()
 // The list is where you go looking for "which one needs me". A blocker that
 // only lives in a banner you dismissed leaves that question unanswered here.
@@ -60,22 +62,31 @@ const statusTitle = computed(() => {
   // session nobody is holding and would be wrong here.
   if (props.s.runner_phase && !['ended', 'closed'].includes(status.value)) {
     return status.value === 'idle'
-      ? 'regin is holding this run and it is waiting for your prompt'
-      : `reported by the runner regin launched: ${phaseLabel(props.s.runner_phase)}`
+      ? t('sessions.session_list_row.status_title.held_idle')
+      : t('sessions.session_list_row.status_title.runner', { phase: phaseLabel(props.s.runner_phase) })
   }
-  if (status.value === 'idle') return 'Its last turn ended — waiting at the prompt'
-  if (liveness.value === 'closed') return 'Manually closed'
+  if (status.value === 'idle') return t('sessions.session_list_row.status_title.idle')
+  if (liveness.value === 'closed') return t('sessions.session_list_row.status_title.closed')
   if (liveness.value === 'ended') {
-    return props.s.ended_reason ? `reason: ${props.s.ended_reason}` : 'SessionEnd fired'
+    return props.s.ended_reason
+      ? t('sessions.session_list_row.status_title.reason', { reason: props.s.ended_reason })
+      : t('sessions.session_list_row.status_title.session_end')
   }
   if (liveness.value === 'active') {
     return props.s.status === 'active'
-      ? 'SessionStart fired without a matching SessionEnd'
-      : 'No explicit lifecycle — last span within 10 minutes'
+      ? t('sessions.session_list_row.status_title.start_no_end')
+      : t('sessions.session_list_row.status_title.recent')
   }
   return props.s.status === 'active'
-    ? 'Claims active, but nothing ingested for over 10 minutes — its SessionEnd was probably lost'
-    : 'No lifecycle marker and no recent spans'
+    ? t('sessions.session_list_row.status_title.lost_end')
+    : t('sessions.session_list_row.status_title.none')
+})
+
+const workTitle = computed(() => {
+  const idle = fmtDuration(props.s.idle_ms, 'units')
+  return props.s.active_pct != null
+    ? t('sessions.session_list_row.work_title_pct', { pct: props.s.active_pct, idle })
+    : t('sessions.session_list_row.work_title', { idle })
 })
 </script>
 
@@ -88,7 +99,7 @@ const statusTitle = computed(() => {
       <Checkbox
         :model-value="selected"
         @update:model-value="(v, mods) => emit('toggle', v, Boolean(mods?.shiftKey))"
-        :aria-label="`Select session ${shortTraceId(s.trace_id)}`"
+        :aria-label="t('sessions.session_list_row.select', { id: shortTraceId(s.trace_id) })"
       />
     </div>
 
@@ -103,18 +114,18 @@ const statusTitle = computed(() => {
       </div>
       <router-link :to="`/trace/sessions/${s.trace_id}`" class="srow__title" :title="rowTitleFull(s)">
         <span v-if="rowTitle(s)" class="srow__title-text">{{ rowTitle(s) }}</span>
-        <span v-else class="srow__title-empty">no prompt</span>
+        <span v-else class="srow__title-empty">{{ t('sessions.session_list_row.no_prompt') }}</span>
       </router-link>
       <div class="srow__meta">
         <span
           v-if="awaiting"
           class="srow__awaiting"
-          :title="`The agent is paused, waiting ${waitedForTrace(s.trace_id)} for your answer`"
+          :title="t('sessions.session_list_row.awaiting_title', { wait: waitedForTrace(s.trace_id) })"
         >
           <span class="srow__awaiting-dot" aria-hidden="true"></span>
-          awaiting decision · {{ waitedForTrace(s.trace_id) }}
+          {{ t('sessions.session_list_row.awaiting', { wait: waitedForTrace(s.trace_id) }) }}
         </span>
-        <span v-else-if="resumed" class="srow__resumed">resumed</span>
+        <span v-else-if="resumed" class="srow__resumed">{{ t('sessions.session_list_row.resumed') }}</span>
         <span class="srow__status" :class="`srow__status--${status}`" :title="statusTitle">
           <span class="srow__status-dot" aria-hidden="true"></span>{{ statusLabel }}
         </span>
@@ -124,8 +135,8 @@ const statusTitle = computed(() => {
           size="sm"
           :class="['srow__copy focus-visible:outline-2 focus-visible:outline-blue-500',
                    { 'srow__copy--done': isCopied(s.trace_id) }]"
-          title="Copy session id"
-          :aria-label="`Copy session id ${s.trace_id}`"
+          :title="t('sessions.session_list_row.copy_id')"
+          :aria-label="t('sessions.session_list_row.copy_id_aria', { id: s.trace_id })"
           @click.stop="copyText(s.trace_id)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -133,7 +144,7 @@ const statusTitle = computed(() => {
             <path d="M3.5 10.5h-1a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1" />
           </svg>
         </Button>
-        <span v-if="s.is_test" class="srow__test" title="Span attributes carry is_test=true">test</span>
+        <span v-if="s.is_test" class="srow__test" :title="t('sessions.session_list_row.test_title')">{{ t('sessions.session_list_row.test') }}</span>
         <span v-if="s.is_test && s.test_name" class="srow__test-name" :title="s.test_name">{{ shortTestName(s.test_name) }}</span>
         <SessionTags
           :tags="s.tags || []"
@@ -149,14 +160,14 @@ const statusTitle = computed(() => {
         <span class="srow__repo-chip" :title="s.cwd || repo">{{ repo }}</span>
         <span v-if="s.is_multi_repo" class="srow__repo-more" :title="otherRepoTitle(s)">+{{ s.repos.length - 1 }}</span>
       </template>
-      <span v-else class="srow__dash" title="No registered repo matched">-</span>
+      <span v-else class="srow__dash" :title="t('sessions.session_list_row.no_repo_title')">-</span>
     </div>
 
     <div class="srow__cell srow__activity">
       <div class="srow__activity-main">
-        <span class="srow__num">{{ s.span_count }}</span> <span class="srow__unit">spans</span>
+        <span class="srow__num">{{ s.span_count }}</span> <span class="srow__unit">{{ t('sessions.session_list_row.spans') }}</span>
         <span class="srow__dot">·</span>
-        <span class="srow__num">{{ s.file_edits }}</span> <span class="srow__unit">edits</span>
+        <span class="srow__num">{{ s.file_edits }}</span> <span class="srow__unit">{{ t('sessions.session_list_row.edits') }}</span>
       </div>
       <div v-if="activityMoreLabel(s)" class="srow__activity-more" :title="activityMoreTitle(s)">{{ activityMoreLabel(s) }}</div>
     </div>
@@ -171,7 +182,7 @@ const statusTitle = computed(() => {
         <span class="srow__slash">/</span>
         <span
           class="srow__work"
-          :title="`agent work time${s.active_pct != null ? ` (${s.active_pct}%)` : ''}, idle ${fmtDuration(s.idle_ms, 'units')} excluded`"
+          :title="workTitle"
         >{{ fmtDuration(s.active_work_ms, 'units') }}</span>
       </template>
     </div>
@@ -184,25 +195,25 @@ const statusTitle = computed(() => {
       <router-link
         :to="`/live/${s.trace_id}`"
         class="srow__action srow__action--live"
-        :title="`Watch session ${shortTraceId(s.trace_id, 12)}… in the live view`"
-      >Live</router-link>
+        :title="t('sessions.session_list_row.live_title', { id: shortTraceId(s.trace_id, 12) })"
+      >{{ t('sessions.session_list_row.live') }}</router-link>
       <Button
         v-if="s.status !== 'ended'"
         variant="link"
         size="sm"
         class="srow__action focus-visible:outline-2 focus-visible:outline-blue-500"
         :disabled="isClosing"
-        :title="`Mark session ${shortTraceId(s.trace_id, 12)}… as closed (keeps its trace data)`"
+        :title="t('sessions.session_list_row.close_title', { id: shortTraceId(s.trace_id, 12) })"
         @click.stop="emit('close', s)"
-      >{{ isClosing ? 'Closing…' : 'Close' }}</Button>
+      >{{ isClosing ? t('sessions.session_list_row.closing') : t('common.actions.close') }}</Button>
       <Button
         variant="link"
         size="sm"
         class="srow__action srow__action--danger focus-visible:outline-2 focus-visible:outline-blue-500"
         :disabled="isDeleting"
-        :title="`Delete session ${shortTraceId(s.trace_id, 12)}… and all its trace data`"
+        :title="t('sessions.session_list_row.delete_title', { id: shortTraceId(s.trace_id, 12) })"
         @click.stop="emit('delete', s)"
-      >{{ isDeleting ? 'Deleting…' : 'Delete' }}</Button>
+      >{{ isDeleting ? t('sessions.session_list_row.deleting') : t('common.actions.delete') }}</Button>
     </div>
   </div>
 </template>

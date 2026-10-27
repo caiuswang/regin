@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { fmtClock, fmtTokens } from '../../utils/traceFormatters.js'
 
 // The PreCompact / PostCompact boundary: a dashed rule across the feed with a
@@ -11,6 +12,7 @@ defineProps({
   selected: { type: Boolean, default: false },
 })
 defineEmits(['select'])
+const { t, n } = useI18n()
 </script>
 
 <template>
@@ -30,14 +32,14 @@ defineEmits(['select'])
            phone's content pane, and `whitespace-nowrap` turned that into
            a sideways scroll of the whole feed. -->
       <span class="inline-flex min-w-0 max-w-full flex-wrap items-center justify-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.05em] px-2.5 py-[3px] rounded-[7px] bg-amber-50 border border-amber-200">
-        <span>{{ span.name === 'compact.pre' ? '▼ context compacting' : '▲ context compacted' }}</span>
+        <span>{{ span.name === 'compact.pre' ? t('sessions.compaction_divider.compacting') : t('sessions.compaction_divider.compacted') }}</span>
         <span v-if="span.attributes?.trigger" class="text-amber-500">·</span>
         <span v-if="span.attributes?.trigger" class="lowercase">{{ span.attributes.trigger }}</span>
         <span
           v-if="span.attributes?.reclaimed_tokens"
           class="text-emerald-700 normal-case"
-          :title="'context tokens reclaimed: last turn before compaction minus first turn after (measured from turn_usage.context_used_tokens)'"
-        >· freed ~{{ fmtTokens(span.attributes.reclaimed_tokens) }}</span>
+          :title="t('sessions.compaction_divider.reclaimed_title')"
+        >{{ t('sessions.compaction_divider.freed', { tokens: fmtTokens(span.attributes.reclaimed_tokens) }) }}</span>
         <span class="text-amber-400">·</span>
         <span class="text-amber-600 normal-case">{{ fmtClock(span.start_time) }}</span>
       </span>
@@ -54,24 +56,24 @@ defineEmits(['select'])
       class="mt-1 text-[11px] text-slate-500 px-4"
     >
       <div v-if="!folding.isPromptBodyExpanded(span.span_id)" class="text-center break-words">
-        <span class="text-slate-600">summary:</span>
+        <span class="text-slate-600">{{ t('sessions.compaction_divider.summary_label') }}</span>
         {{ span.attributes.summary.slice(0, 180) }}{{ span.attributes.summary.length > 180 ? '…' : '' }}
-        <span v-if="span.attributes.summary_chars" class="text-slate-400">({{ span.attributes.summary_chars.toLocaleString() }} chars)</span>
+        <span v-if="span.attributes.summary_chars" class="text-slate-400">{{ t('sessions.compaction_divider.chars', { n: n(span.attributes.summary_chars, 'decimal') }) }}</span>
         <button
           v-if="span.attributes.summary.length > 180"
           type="button"
           class="ml-1 text-amber-600 hover:text-amber-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 rounded"
           @click.stop="folding.togglePromptBodyExpanded(span.span_id)"
-        >show full ▾</button>
+        >{{ t('sessions.compaction_divider.show_full') }}</button>
       </div>
       <div v-else>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-slate-600 font-medium">summary <span v-if="span.attributes.summary_chars" class="text-slate-400 font-normal">({{ span.attributes.summary_chars.toLocaleString() }} chars)</span></span>
+          <span class="text-slate-600 font-medium">{{ t('sessions.compaction_divider.summary') }} <span v-if="span.attributes.summary_chars" class="text-slate-400 font-normal">{{ t('sessions.compaction_divider.chars', { n: n(span.attributes.summary_chars, 'decimal') }) }}</span></span>
           <button
             type="button"
             class="text-amber-600 hover:text-amber-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 rounded"
             @click.stop="folding.togglePromptBodyExpanded(span.span_id)"
-          >collapse ▴</button>
+          >{{ t('sessions.compaction_divider.collapse') }}</button>
         </div>
         <pre class="whitespace-pre-wrap break-words text-slate-600 bg-amber-50/30 border border-amber-100 rounded px-3 py-2 max-h-[60vh] overflow-y-auto font-sans">{{ span.attributes.summary }}</pre>
       </div>

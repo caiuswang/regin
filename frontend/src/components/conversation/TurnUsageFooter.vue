@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { fmtClock, fmtCost, fmtTokens } from '../../utils/traceFormatters.js'
 
@@ -20,6 +21,7 @@ const props = defineProps({
   // trigger is absent rather than present-and-inert.
 })
 defineEmits(['toggle-detail'])
+const { t } = useI18n()
 
 const expanded = ref(false)
 const agg = computed(() => props.item?.turnAgg || null)
@@ -46,25 +48,25 @@ function turnCtxPct(turn) {
   >
     <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
       <template v-if="agg">
-        <span class="uppercase tracking-[0.06em] text-[10px] font-semibold text-slate-400">Turn usage</span>
+        <span class="uppercase tracking-[0.06em] text-[10px] font-semibold text-slate-400">{{ t('sessions.turn_usage_footer.title') }}</span>
         <Button
           variant="ghost"
           class="h-auto px-1 -mx-1 py-0 font-mono text-[11px] font-normal text-slate-500 hover:bg-transparent hover:text-slate-700"
-          :title="'API turns #' + turns[0].turn_index + '–#' + agg.lastTurn.turn_index + ' answered this prompt — click to list them'"
+          :title="t('sessions.turn_usage_footer.turns_title', { first: turns[0].turn_index, last: agg.lastTurn.turn_index })"
           :aria-expanded="expanded"
           @click="expanded = !expanded"
-        >{{ agg.count }} {{ agg.count === 1 ? 'turn' : 'turns' }} {{ expanded ? '▴' : '▾' }}</Button>
-        <span>in {{ fmtTokens(agg.inputTokens) }}</span>
-        <span>out {{ fmtTokens(agg.outputTokens) }}</span>
+        >{{ t('sessions.turn_usage_footer.turns', { n: agg.count }, agg.count) }} {{ expanded ? '▴' : '▾' }}</Button>
+        <span>{{ t('sessions.turn_usage_footer.in', { tokens: fmtTokens(agg.inputTokens) }) }}</span>
+        <span>{{ t('sessions.turn_usage_footer.out', { tokens: fmtTokens(agg.outputTokens) }) }}</span>
         <span
           v-if="turnCtxPct(agg.lastTurn) != null"
-          title="context occupancy after this prompt's last turn"
-        >ctx {{ Math.round(turnCtxPct(agg.lastTurn)) }}%</span>
+          :title="t('sessions.turn_usage_footer.ctx_title')"
+        >{{ t('sessions.turn_usage_footer.ctx', { pct: Math.round(turnCtxPct(agg.lastTurn)) }) }}</span>
         <span v-if="agg.costUsd != null" class="text-emerald-600 font-semibold">{{ fmtCost(agg.costUsd) }}</span>
         <span
           v-if="agg.lastTurn.effort_level"
           class="inline-flex items-center px-1 rounded text-[10px] bg-violet-100 text-violet-700"
-          :title="'reasoning effort level on this prompt\'s last turn: ' + agg.lastTurn.effort_level"
+          :title="t('sessions.turn_usage_footer.effort_title', { level: agg.lastTurn.effort_level })"
         >{{ agg.lastTurn.effort_level }}</span>
       </template>
       <!-- Only while open: the collapsed turn's `show detail ▾` sits with its
@@ -75,22 +77,22 @@ function turnCtxPct(turn) {
         class="ml-auto h-auto px-1 -mr-1 py-0 font-mono text-[11px] font-normal text-slate-400 hover:bg-transparent hover:text-slate-700"
         :aria-expanded="detailOpen"
         @click="$emit('toggle-detail')"
-      >hide detail ▴</Button>
+      >{{ t('sessions.turn_usage_footer.hide_detail') }}</Button>
     </div>
     <div
       v-if="expanded && agg"
       class="mt-1.5 space-y-0.5 text-[10px]"
     >
       <div
-        v-for="t in turns"
-        :key="t.turn_uuid"
+        v-for="turn in turns"
+        :key="turn.turn_uuid"
         class="flex items-center gap-2"
       >
-        <span class="w-8 text-right shrink-0">#{{ t.turn_index }}</span>
-        <span>{{ fmtClock(t.timestamp) }}</span>
-        <span>↑{{ fmtTokens((t.input_tokens || 0) + (t.cache_creation_tokens || 0)) }}</span>
-        <span>↓{{ fmtTokens(t.output_tokens || 0) }}</span>
-        <span v-if="turnCtxPct(t) != null">ctx {{ Math.round(turnCtxPct(t)) }}%</span>
+        <span class="w-8 text-right shrink-0">#{{ turn.turn_index }}</span>
+        <span>{{ fmtClock(turn.timestamp) }}</span>
+        <span>↑{{ fmtTokens((turn.input_tokens || 0) + (turn.cache_creation_tokens || 0)) }}</span>
+        <span>↓{{ fmtTokens(turn.output_tokens || 0) }}</span>
+        <span v-if="turnCtxPct(turn) != null">{{ t('sessions.turn_usage_footer.ctx', { pct: Math.round(turnCtxPct(turn)) }) }}</span>
       </div>
     </div>
   </div>
