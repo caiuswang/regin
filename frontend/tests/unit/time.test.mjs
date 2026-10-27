@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { createReginI18n } from '../../src/i18n/instance.js'
 import { bindFormatter } from '../../src/i18n/active.js'
 import { datetimeFormats } from '../../src/i18n/formats.js'
-import { AGO_COMPACT, fmtAge, fmtAgo, fmtDate, fmtDuration, localDay, localStamp } from '../../src/utils/time.js'
+import { money, num, percent } from '../../src/utils/ledgerFormat.js'
+import { AGO_COMPACT, AGO_SESSION, fmtAge, fmtAgo, fmtDate, fmtDuration, localDay, localStamp } from '../../src/utils/time.js'
 
 const FRONTEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = path.join(FRONTEND, 'src')
@@ -66,7 +67,20 @@ test('test_dates_follow_locale', () => {
   }
 })
 
-test('the English shapes the existing UI and E2E suite print are unchanged', () => {
+// The en strings existing Playwright specs assert (local-day, sessions-list,
+// task-notification-report, live-screen-status, pipeline-theme-scope,
+// pipeline-redesign-shell) and the shapes of the deleted implementations.
+test('test_existing_e2e_assertions_unchanged', () => {
+  assert.equal(money(1284.6), '$1,284.60')
+  assert.equal(money(null), 'none declared')
+  assert.equal(i18n.global.n(412, 'usd_whole'), '$412')
+  assert.equal(percent(1, 8), '12.5%')
+  assert.equal(num(1234567), '1,234,567')
+  assert.equal(fmtAge(60 * MIN, AGO_SESSION), '1h ago')
+  assert.equal(fmtAge(2 * 60 * MIN, AGO_SESSION), '2h ago')
+  assert.equal(fmtDate(new Date(2026, 8, 1, 20, 30), 'stamp'), 'Sep 1, 20:30')
+  assert.equal(fmtDate(new Date(2026, 8, 1, 20, 30), 'day'), 'Sep 1')
+
   const zoneless = '2026-10-27 09:05:00'
   const local = new Date(Date.parse(zoneless.replace(' ', 'T') + 'Z'))
   assert.equal(localDay(zoneless), new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(local))
