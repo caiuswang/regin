@@ -32,9 +32,9 @@
   },
   "pixel_projects_panel": {
     "title": "项目",
-    "counts": "{active} 个活跃 · {quiet} 个沉寂",
+    "counts": "{active} 个活跃 · {quiet} 个静默",
     "all_link": "全部 {n} 个项目 →",
-    "all_quiet": "全部 {n} 个项目均无动静",
+    "all_quiet": "全部 {n} 个项目都很安静",
     "no_activity": "暂无活动",
     "shipped": "已交付 {shipped}/{total}",
     "tasks": "{n} 个任务",
@@ -45,11 +45,12 @@
     "no_project": "无项目"
   },
   "pixel_project_scope_panel": {
+    "all_projects": "全部项目",
     "breadcrumb_aria": "面包屑导航",
     "features": "{n} 个功能",
     "settings": "项目设置",
     "shipped_pct": "已交付 {pct}",
-    "nothing_live": "暂无进行中的功能",
+    "nothing_live": "暂无实时内容",
     "open_tasks": "未完成任务",
     "open_defects": "未关闭缺陷",
     "spent": "花费",
@@ -101,7 +102,7 @@
   "pixel_defects_head": {
     "back": "功能",
     "title": "全部缺陷",
-    "sub": "无论开启或关闭、是否已分诊",
+    "sub": "无论未关闭或已关闭、是否已分诊",
     "count": "{n} 个缺陷"
   },
   "pixel_feature_stats": {
@@ -264,7 +265,7 @@
   },
   "stage_row": {
     "label_aria": "阶段 {key} 的名称",
-    "key_title": "步骤的键——阶段创建后不可更改",
+    "key_title": "步骤的键——阶段创建后便固定",
     "role_aria": "阶段 {key} 的角色",
     "builtin": "内置",
     "archived": "已归档",
@@ -322,7 +323,7 @@
       "assignee": "负责人"
     },
     "open_chains_only": "仅未完成的链",
-    "no_feature_only": "仅无功能",
+    "no_feature_only": "仅限无功能",
     "archived": "已归档"
   },
   "scope_head": {
@@ -347,7 +348,7 @@
     "task_name": "#{id}“{title}”",
     "refused": "服务器拒绝了此操作。",
     "stop_title": "停止运行",
-    "stop_body": "停止 {name} 的运行？代理将被中断，其会话也会关闭。",
+    "stop_body": "停止 {name} 的运行？智能体将被中断，其会话也会关闭。",
     "mark_done_title": "标记为已完成",
     "mark_done_body": "将 {name} 标记为已完成？排在它后面的已就绪任务将开始运行。",
     "mark_done_fixes_note": "它是缺陷 {list} 的修复任务，这些缺陷仍未关闭。将其标记为已完成并不会关闭缺陷——关闭需要本应发现它的那项检查。",
@@ -361,7 +362,7 @@
   "task_arm_sheet": {
     "base_note": "该功能在 {name} 上集成；工作树将从 {base} 分叉。",
     "default_base": "默认基线分支",
-    "cwd_mismatch": "归档在 {name} 下，但将在 {cwd} 中运行。",
+    "cwd_mismatch": "归入 {name} 下，但将在 {cwd} 中运行。",
     "server_cwd": "服务器工作目录",
     "armed_flash": "#{id} 已就绪",
     "title": "将此任务设为就绪",
@@ -434,7 +435,7 @@
   "task_composer_dialog": {
     "title": "新建任务",
     "description": "记下一个想法。在有人将其设为就绪之前，什么都不会运行。",
-    "kicker": "新任务 · 进入想法",
+    "kicker": "新任务 · 归入想法",
     "hint": "Enter 记录 · Esc 关闭",
     "title_label": "标题",
     "title_placeholder": "要做什么？（最多 {max} 个字符）",
@@ -493,7 +494,7 @@
     },
     "chip": {
       "off": "定时已关闭",
-      "starts": "{countdown}开始",
+      "starts": "开始于 {countdown}",
       "repeats": "重复 · {countdown}",
       "scheduled": "已定时",
       "window": "时间窗口"
@@ -588,7 +589,7 @@
     "captured_flash": "想法 #{id} 已记录",
     "capture": "记录一个想法",
     "fab_title": "记录一个想法（⌘K，然后 ⌃I）",
-    "description": "进入任务的想法列表。在有人将其设为就绪之前，什么都不会运行。",
+    "description": "归入任务下的想法列表。在有人将其设为就绪之前，什么都不会运行。",
     "title_aria": "想法标题",
     "body_aria": "想法详情",
     "paste_or_drop": "（粘贴或拖放）",
@@ -942,8 +943,8 @@
       "skipped_blocked": "已跳过 · 依赖尚未完成",
       "refused": "启动被拒绝"
     },
-    "live": "活跃",
-    "not_live": "未活跃",
+    "live": "实时",
+    "not_live": "非实时",
     "title": "运行历史",
     "loading": "正在读取尝试记录…",
     "empty": "此任务从未运行过。",
@@ -1013,7 +1014,7 @@
   },
   "task_facts": {
     "fixes": "修复 D-{id}",
-    "live": "运行中 · {for}"
+    "live": "实时 · {for}"
   },
   "task_image_gallery": {
     "open_full": "查看 {name} 原图",
@@ -1057,9 +1058,10 @@
     "add": "+ 添加项目…"
   },
   "project_scope_panel": {
+    "all_projects": "全部项目",
     "breadcrumb_aria": "面包屑导航",
     "settings": "项目设置",
-    "nothing_live": "暂无上线内容",
+    "nothing_live": "暂无实时内容",
     "shipped_pct": "已交付 {pct}%",
     "open_tasks": "未完成任务",
     "open_defects": "未关闭缺陷",
@@ -1270,7 +1272,7 @@
     }
   },
   "task_board_card": {
-    "live": "运行中 · {span}",
+    "live": "实时 · {span}",
     "attempts": "{n} 次尝试"
   },
   "next_step_list": {
@@ -1327,8 +1329,8 @@
     "select_aria": "选择 {ref}",
     "run_history_aria": "{ref} 的运行历史",
     "attempts": "{n} 次尝试",
-    "live": "运行中",
-    "not_live": "未运行",
+    "live": "实时",
+    "not_live": "非实时",
     "images": "{n} 张图片",
     "stale": "{ref}——这次运行背后已没有任何进程；运行器已不在，可以重新启动。"
   },
@@ -1472,7 +1474,7 @@
     "started": "#{id} 已启动",
     "watch": "查看",
     "not_taken": {
-      "run": "运行未接受此次运行请求",
+      "run": "运行未接受启动请求",
       "stop": "运行未接受停止请求",
       "interrupt": "运行未接受中断请求"
     },

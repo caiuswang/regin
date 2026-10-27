@@ -45,6 +45,7 @@
     "no_project": "No project"
   },
   "pixel_project_scope_panel": {
+    "all_projects": "All projects",
     "breadcrumb_aria": "Breadcrumb",
     "features": "{n} features",
     "settings": "Project settings",
@@ -1057,6 +1058,7 @@
     "add": "+ Add project…"
   },
   "project_scope_panel": {
+    "all_projects": "All projects",
     "breadcrumb_aria": "Breadcrumb",
     "settings": "Project settings",
     "nothing_live": "nothing live",

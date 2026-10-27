@@ -50,7 +50,7 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
             data-pl-part="panel-link"
             data-testid="project-head-all"
             @click="emit('all')"
-          >{{ head.breadcrumb[0] }}</Button>
+          >{{ t('pipeline.pixel_project_scope_panel.all_projects') }}</Button>
           <span aria-hidden="true">/</span>
         </nav>
         <h2 id="px-ps-title" class="pl-panel__title px-ps__name" data-pl-part="panel-title">{{ head.breadcrumb[1] }}</h2>

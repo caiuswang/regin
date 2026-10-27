@@ -24,7 +24,7 @@ const { t } = useI18n()
       <div class="ps-crumb">
         <nav class="ps-trail" :aria-label="t('pipeline.project_scope_panel.breadcrumb_aria')">
           <Button variant="link" size="sm" class="ps-trail__all" data-testid="project-head-all" @click="emit('all')">
-            {{ head.breadcrumb[0] }}
+            {{ t('pipeline.project_scope_panel.all_projects') }}
           </Button>
           <span aria-hidden="true">/</span>
         </nav>
