@@ -20,7 +20,7 @@
     "done": "完成",
     "create": "创建",
     "download": "下载",
-    "dismiss": "关闭",
+    "dismiss": "忽略",
     "confirm": "确认"
   },
   "status": {
@@ -63,7 +63,7 @@
   },
   "list_status": {
     "loading_aria": "加载中",
-    "past_end": "第 {page} 页超出了末尾（共 {total} 条）。",
+    "past_end": "第 {page} 页已超出范围（共 {total} 页）。",
     "first_page": "第一页",
     "task": {
       "error": "无法读取任务。",
@@ -118,11 +118,11 @@
     "showing_of": "显示 {count} / {total} 条{label}",
     "events": "事件",
     "load_more": "加载更多",
-    "end_of_results": "已到底"
+    "end_of_results": "已无更多结果"
   },
   "launch": {
     "use_server_setting_of": "使用服务器设置（{configured}）",
-    "noun_default": "{noun} 默认",
+    "noun_default": "{noun}（默认）",
     "custom_model": "自定义…",
     "not_on_path": "{name} — PATH 中找不到 {binary}"
   },

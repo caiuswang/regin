@@ -3,7 +3,7 @@
     "agent_memory": {
       "enabled": "启用记忆引擎",
       "auto_inject": "自动注入召回经验",
-      "dense_enabled": "长驻入口启用稠密召回",
+      "dense_enabled": "在常驻界面启用稠密召回",
       "scope_policy": "作用域策略",
       "distill_min_importance": "低于此重要度则丢弃",
       "auto_approve_importance": "不低于此重要度自动批准",
@@ -20,7 +20,7 @@
       "inject_server_timeout_seconds": "注入召回超时（秒）",
       "trace_recall": "追踪注入",
       "inject_skip_commands": "这些命令跳过自动注入",
-      "topic_route_inject": "注入路由到的主题上下文",
+      "topic_route_inject": "为路由到的主题注入上下文",
       "topic_context_max_chars": "主题上下文预算（字符）",
       "topic_route_querylog_min_queries": "查询日志加权最少提示数",
       "topic_route_querylog_floor": "查询日志加权下限",
@@ -58,7 +58,7 @@
     "topic_evolution": {
       "evolution_enabled": "启用主题演化",
       "mechanical_autoapply": "自动应用机械漂移（跟随重命名）",
-      "auto_spawn_agents": "为刷新提议自动启动起草 agent",
+      "auto_spawn_agents": "为刷新提议自动启动起草智能体",
       "content_drift_cosine": "内容漂移余弦下限",
       "drift_proposal_batch_max": "每轮演化最多提议数",
       "auto_proposal_expire_days": "未审阅提议自动过期（天）",
@@ -133,7 +133,7 @@
     "tiers": {
       "interrupt": {
         "label": "打断",
-        "blurb": "横幅常驻直到处理——agent 已暂停。"
+        "blurb": "横幅常驻直到处理——智能体已暂停。"
       },
       "toast": {
         "label": "弹窗",
@@ -149,7 +149,7 @@
       "title": "收件箱",
       "unread_count": "{count} 条未读",
       "needs_decision_count": "{n} 项待决策",
-      "subtitle": "你的 agent 通过 {code} 推送的消息，涵盖所有会话。",
+      "subtitle": "你的智能体通过 {code} 推送的消息，涵盖所有会话。",
       "mark_all_read": "全部标为已读",
       "search_placeholder": "搜索标题、正文、会话…",
       "search_aria": "搜索消息",
@@ -158,15 +158,15 @@
       "all": "全部",
       "loading": "正在加载收件箱…",
       "empty_unread": "没有未读消息。",
-      "empty": "暂无消息。agent 会通过 send_to_user 在此发布消息。",
+      "empty": "暂无消息。智能体会通过 send_to_user 在此发布消息。",
       "no_match": "没有符合当前筛选条件的消息。",
       "clear_filters": "清除筛选",
       "messages": "消息",
       "message": "消息详情",
       "latest": "最新",
       "needs_decision": "需要你决策",
-      "offpage_page": "另有 {n} 个 agent 在本页之外等待。",
-      "offpage_filter": "另有 {n} 个 agent 在当前筛选之外等待。",
+      "offpage_page": "另有 {n} 个智能体在本页之外等待。",
+      "offpage_filter": "另有 {n} 个智能体在当前筛选之外等待。",
       "show_them": "查看"
     }
   },
@@ -227,7 +227,7 @@
     "account": "账户 — {name}"
   },
   "login": {
-    "tagline": "面向 AI agent 的模式参考",
+    "tagline": "面向 AI 智能体的模式参考",
     "sign_in": "登录",
     "register": "注册",
     "create_admin": "创建管理员账户",
@@ -263,32 +263,32 @@
     },
     "blocks": {
       "agent_memory": {
-        "title": "Agent 记忆",
+        "title": "智能体记忆",
         "description": "会话如何提炼为记忆、召回如何排序，以及过时记忆何时退役。保存到共享的 agent_memory 配置；在下一次记忆操作时生效（无需重启）。"
       },
       "agent_messages": {
-        "title": "Agent 消息",
-        "description": "send_to_user → 人工的通道。webhook 会推送高严重级别消息（ntfy / Slack / 手机），在设置 URL 之前保持关闭。仅保存在本机，因为该 URL 可能携带密钥 token。"
+        "title": "智能体消息",
+        "description": "send_to_user 直达人工的通道。webhook 会推送高严重级别消息（ntfy / Slack / 手机），在设置 URL 之前保持关闭。仅保存在本机，因为该 URL 可能携带私密令牌。"
       },
       "agent_bridge": {
-        "title": "Agent 桥接",
-        "description": "进入 regin 仅观察的实时会话的两条通道。消息引导是受保护的那条，位于 /live 输入框之后——文本经过清洗、仅允许一个白名单按键、并有速率限制。窗格终端则完全不受保护：它是 trace 页面上的真实 shell，默认关闭，且在开关之外还仅限管理员使用。仅保存在本机，因为此区块保存着桥接 token，而纳入 git 的终端开关会让每个拉取代码的人都拿到一个 shell。"
+        "title": "智能体桥接",
+        "description": "通往 regin 仅作观测的实时会话有两条通道。消息引导是受保护的那条，位于 /live 输入区之后——文本经过清洗、仅放行一个白名单按键、并受速率限制。窗格终端则完全不受保护：它是 trace 页面上的真实 shell，默认关闭，且除开关外还仅限管理员使用。仅保存在本机，因为此区块持有桥接令牌，而纳入 git 的终端开关会让每个拉取仓库的人都能拿到一个 shell。"
       },
       "agent_sdk": {
         "title": "Agent SDK",
-        "description": "由 regin 通过 Claude Agent SDK 启动并拥有的会话——其能力严格大于 regin 的其余部分（后者只观察你驱动的会话）。启用前保持关闭；仅保存在本机，因为 CLI 路径与机器相关，而共享的启用开关会让每个拉取代码的人都具备启动进程的能力。"
+        "description": "由 regin 通过 Claude Agent SDK 启动并拥有的会话——其能力严格强于 regin 的其余部分（后者只观察你驱动的会话）。默认关闭，启用后才生效；仅保存在本机，因为 CLI 路径与机器相关，而共享的启用开关会让每个拉取仓库的人都具备启动进程的能力。"
       },
       "tasks": {
         "title": "任务收集",
-        "description": "POST /api/tasks/capture——唯一一个通过 API 密钥而非登录进行认证的路由，以便从手机或第三方工具提交想法。收集的任务总是以想法的形式进入，且不能携带任何执行参数，因此泄露的收集密钥最多只能添加待办行。启用前保持关闭；仅保存在本机，因为纳入 git 的开关会为每个拉取代码的人启用该路由。"
+        "description": "POST /api/tasks/capture——唯一一个用 API 密钥而非登录来认证的路由，便于从手机或第三方工具提交想法。被采集的任务始终以想法形式进入，不能携带任何执行参数，因此即便采集密钥泄露，最坏也只是新增待办行。默认关闭，启用后才生效；仅保存在本机，因为纳入 git 的开关会给每个拉取仓库的人启用该路由。"
       },
       "task_integrations": {
         "title": "任务集成",
-        "description": "将任务关联到团队已在使用的问题跟踪系统，并在任务上读取该问题的状态、负责人和标签。每个平台都是 lib/tasks/integrations 中的一个适配器，因此新增平台只需追加；Linear 是第一个。只读——regin 从不回写——关联的快照只在你请求时刷新，从不定时刷新。仅保存在本机，因为此区块保存着第三方 API 密钥。"
+        "description": "将任务关联到团队已在用的问题跟踪系统，并在任务上读取该问题的状态、负责人和标签。每个平台都是 lib/tasks/integrations 中的一个适配器，因此新增平台只需追加；Linear 是第一个。只读——regin 从不回写——关联的快照只在你请求时刷新，从不定时刷新。仅保存在本机，因为此区块持有第三方 API 密钥。"
       },
       "topic_evolution": {
         "title": "主题演化",
-        "description": "由代码驱动的主题图与 agent 记忆协同演化：跟踪 git 重命名、标记内容漂移、提出 wiki 刷新建议、将过时状态级联到关联记忆，并使过时的提议过期。启用前全部关闭；保存到共享的 topic_evolution 配置（无需重启）。"
+        "description": "由代码驱动的主题图与智能体记忆协同演化：跟踪 git 重命名、标记内容漂移、提出 wiki 刷新建议、将过时状态级联到关联记忆，并使过期提议失效。全部默认关闭，启用后才生效；保存到共享的 topic_evolution 配置（无需重启）。"
       }
     },
     "reset_options": {
@@ -379,8 +379,8 @@
     "revoke_aria": "吊销 {name}"
   },
   "settings_hook_installers": {
-    "title": "Hook 安装",
-    "desc": "请为每个 provider 分别安装 Hook Manager。调试 hook 是可选的，只记录原始负载。标记为 {needs_repair} 的卡片指向 regin 已不再写入的命令——{refresh} 会重写它（对应的 CLI 命令是 {repair_cmd}）。标记为 {other_checkout} 的卡片指向另一个 regin 目录——{adopt} 会接管它（{adopt_cmd}）。",
+    "title": "Hook 安装器",
+    "desc": "请为每个提供方分别安装 Hook Manager。调试 hook 是可选的，只记录原始负载。标记为 {needs_repair} 的卡片指向 regin 已不再写入的命令——{refresh} 会重写它（对应的 CLI 命令是 {repair_cmd}）。标记为 {other_checkout} 的卡片指向另一个 regin 目录——{adopt} 会接管它（{adopt_cmd}）。",
     "needs_repair": "需要修复",
     "other_checkout": "其他检出",
     "adopt": "接管",
@@ -400,8 +400,8 @@
     }
   },
   "settings_providers": {
-    "title": "Agent Provider",
-    "desc": "启用 regin 要部署 skills 和 hooks 的 provider。当前激活的 provider 始终处于启用状态；启用其他 provider 后，{push} 等操作会一次性部署到所有已启用的 provider。",
+    "title": "Agent 提供方",
+    "desc": "启用 regin 要部署 skills 和 hooks 的提供方。当前激活的提供方始终处于启用状态；启用其他提供方后，{push} 等操作会一次性部署到所有已启用的提供方。",
     "push_to_project": "推送到项目",
     "pill_active": "激活",
     "pill_enabled": "已启用",
@@ -411,23 +411,23 @@
       "sessions": "会话",
       "transcript": "transcript"
     },
-    "active_provider": "当前 provider",
+    "active_provider": "当前提供方",
     "path_overrides": "路径覆盖",
     "default_placeholder": "默认",
-    "path_hint": "留空则使用 provider 默认值。",
-    "handler_overrides": "Hook handler 覆盖",
-    "handler_overrides_desc": "这些设置会合并到 provider 的 hook-manager-config.json 之上。被禁用的 handler 即使在文件中启用也会被跳过；优先级覆盖优先生效。",
-    "disabled_handlers": "已禁用的 handler",
+    "path_hint": "留空则使用提供方默认值。",
+    "handler_overrides": "Hook 处理器覆盖",
+    "handler_overrides_desc": "这些设置会合并到提供方的 hook-manager-config.json 之上。被禁用的处理器即使在文件中启用也会被跳过；优先级覆盖优先生效。",
+    "disabled_handlers": "已禁用的处理器",
     "remove_aria": "移除 {name}",
-    "add_handler_placeholder": "添加 handler…",
+    "add_handler_placeholder": "添加处理器…",
     "priority_overrides": "优先级覆盖",
-    "col_handler": "Handler",
+    "col_handler": "处理器",
     "col_priority": "优先级",
-    "handler_placeholder": "Handler…",
+    "handler_placeholder": "处理器…",
     "handler_default_option": "{label}（默认 {priority}）",
     "priority_placeholder": "优先级",
-    "save": "保存 provider 设置",
-    "saved": "Provider 设置已保存。"
+    "save": "保存提供方设置",
+    "saved": "提供方设置已保存。"
   },
   "settings_rule_triggers": {
     "title": "规则触发",

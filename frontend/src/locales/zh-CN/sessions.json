@@ -112,11 +112,11 @@
     "you": "你",
     "prompt": "提示词",
     "turn": "第 {n} 轮",
-    "unresolved_title": "未解析——一个实时提示词占位符，其真实锚点始终未落地。通常是定时/循环唤醒（以普通提示词投递，从未锚定）或被中断的最后一条提示词，而不是用户输入的一轮。",
+    "unresolved_title": "未解析——一个实时提示词占位符，没有对应到真实的轮次。通常是定时/循环唤醒（以普通提示词形式送达，未锚定到任何轮次）或被中断的最后一条提示词，而非用户实际输入的一轮。",
     "unresolved": "未解析",
     "collapse_title": "折叠完整提示词",
     "collapse": "折叠",
-    "put_back_title": "把这一轮的其余部分放回主干",
+    "put_back_title": "把这一轮的其余部分放回主线",
     "reveal_title": "原地显示这一轮被搁置的跨度",
     "all_shown": "已显示全部跨度",
     "set_aside": "已搁置",
@@ -149,7 +149,7 @@
     "categories": {
       "all": "全部",
       "prompt": "提示词",
-      "assistant": "回复",
+      "assistant": "助手",
       "thinking": "思考",
       "tool": "工具",
       "advisor": "顾问",
@@ -189,12 +189,12 @@
     "hint": "每次 API 调用的 token 用量。点击加载以获取。",
     "empty": "此会话尚未记录任何轮次用量。",
     "duration_title": "距上一轮的时间——包含工具调用的往返",
-    "bar_title": "本轮新输入 + 输出（条长按会话最大值缩放）",
+    "bar_title": "本轮新输入 + 输出（长度按会话最大值缩放）",
     "fresh_in_title": "本轮新输入 = input_tokens + cache_creation_tokens\n（新计费的输入字节；cache_read 回放约为 10%）",
     "output_title": "output_tokens——本轮模型生成",
     "server_side_title": "顾问 / 服务端子调用汇总——不属于主对话上下文（本轮计入 {tokens} token）",
     "ctx_pct_title": "本轮之后已用的上下文窗口：{tokens} token",
-    "sub": "子",
+    "sub": "子调用",
     "effort_title": "本轮的推理强度：{level}",
     "collapse_details_aria": "折叠轮次详情",
     "expand_details_aria": "展开轮次详情",
@@ -241,7 +241,7 @@
       "calls": "调用"
     },
     "peak": "峰值",
-    "peak_title": "本会话 token 消耗最多",
+    "peak_title": "本会话 token 消耗最高",
     "thinking": "思考"
   },
   "trace_spend_panel": {
@@ -494,8 +494,8 @@
     "effort": "推理强度",
     "effort_aria": "推理强度",
     "one_shot": "第一轮后结束",
-    "terminal_note": "终端会话会一直打开，直到你退出 claude — 单次运行是 SDK 运行的选项。",
-    "one_shot_needs_prompt": "单次运行需要提示词 — 它在第一轮后结束。",
+    "terminal_note": "终端会话会一直打开，直到你退出 claude ——「第一轮后结束」仅适用于 SDK 运行。",
+    "one_shot_needs_prompt": "「第一轮后结束」需要一条提示词——它会在第一轮后结束。",
     "continue": "继续一个会话",
     "clear_resume_aria": "改为开始一个新会话",
     "pick_session": "选择要继续的会话…",
@@ -623,7 +623,7 @@
   },
   "spine_fold_toggle": {
     "title": {
-      "turn": "把这一轮折叠回标签",
+      "turn": "把这一轮折叠回其标签",
       "expand": "显示这一轮的跨度"
     }
   },
@@ -822,7 +822,7 @@
     "task_id": "任务 {id}"
   },
   "thinking_card": {
-    "thought": "已思考",
+    "thought": "思考内容",
     "title": "思考",
     "read_full": "阅读完整推理"
   },
@@ -1209,7 +1209,7 @@
       "prompt": "提示词",
       "both": "标题或提示词"
     },
-    "no_match": "没有会话的{scope}匹配 {query}。",
+    "no_match": "没有会话匹配 {scope} “{query}”。",
     "empty": "还没有会话追踪。请在设置中安装 File Edit Trace 钩子，然后启动一个 Claude Code 会话。",
     "cursor_label": "个会话"
   },
@@ -1264,7 +1264,7 @@
   "live_now_zone": {
     "now_tag": "当前",
     "scope_status": "智能体 {status}",
-    "back_to_main": "返回主会话 ↩",
+    "back_to_main": "返回主视图 ↩",
     "perm_label": "⚠ 等待权限：{tool}",
     "decide": "决定 ▾",
     "details": "详情 ▾",
@@ -1462,7 +1462,7 @@
       "title": "此会话中的用户提示词数"
     },
     "tool_calls": "{n} 次工具调用",
-    "in_subagents": "{n} 个在子智能体中",
+    "in_subagents": "{n} 个来自子智能体",
     "active": "{pct}% 活跃",
     "tokens_sub": "输入 + 输出 + 缓存",
     "incl_sub_model": "含子模型",
@@ -1590,7 +1590,7 @@
     "title": "追踪",
     "pill_off": "重新显示所有状态",
     "pill_on": "只显示活跃的会话",
-    "active_now": "{n} 个正在活跃",
+    "active_now": "{n} 个活跃",
     "subtitle": "按智能体会话统一汇总技能读取、文件编辑、规则检查和计划模式进入的遥测数据。",
     "refresh_aria": "刷新列表",
     "tabs": {
@@ -1683,7 +1683,7 @@
   "trace_formatters": {
     "rule_check": "规则检查",
     "rule_no_applicable": "规则 · {file} — 无适用规则",
-    "rule_violated": "规则 · {file} — {total} 条中 {violations} 条违反",
+    "rule_violated": "规则 · {file} — 违反 {violations}/{total} 条",
     "rule_passed": "规则 · {file} — {total} 条通过",
     "recalled": "召回了 {n} 条记忆",
     "skill_experience": "技能经验 · {n} 条记忆",

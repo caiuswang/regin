@@ -51,7 +51,7 @@
     "no_errors": "未记录任何错误。",
     "by_error_type": "按错误类型",
     "col_error_type": "错误类型",
-    "col_count": "次数",
+    "col_count": "数量",
     "recent_entries": "最近条目",
     "col_when": "时间",
     "col_attempt": "尝试",
@@ -166,7 +166,7 @@
     "col_kind": "类型",
     "col_sample": "样例",
     "col_version": "版本",
-    "col_count": "次数",
+    "col_count": "数量",
     "col_actions": "操作",
     "ratify_title": "将此字段加入本地覆盖层",
     "ratify": "批准",
@@ -195,7 +195,7 @@
     "events_routed": "已路由 {n} 个事件",
     "show_commands": "显示命令",
     "hide_commands": "隐藏命令",
-    "foreign_note": "{preview} 运行自 {where} —— {adopt} 会将其接管。{install} 会在旁边添加当前检出目录，之后两者都会触发。",
+    "foreign_note": "{preview} 运行于 {where} —— {adopt} 会将其接管。{install} 会在旁边添加当前检出目录，之后两者都会触发。",
     "stale_note": "已安装的命令与 regin 当前写入的不一致。刷新即可重写。",
     "adopt": "接管",
     "install": "安装",
@@ -235,7 +235,7 @@
     "missing": "缺失",
     "merged": "已合并",
     "not_merged": "未合并",
-    "runs_empty": "此功能没有任何运行是在工作树分支上启动的。",
+    "runs_empty": "此功能没有任何运行在工作树分支上被启动。",
     "from": "基于 {base}",
     "task_run": "#{task} · 运行 {run}",
     "no_worktree": "无工作树"
@@ -251,7 +251,7 @@
     "empty": "没有缺陷归咎于此功能。",
     "select": "选择缺陷 #{id} 加入同一个修复任务",
     "blocking": "阻塞中",
-    "truncated": "显示 {total} 条中的 {count} 条 —— {link}查看其余部分。",
+    "truncated": "显示 {total} 条中的 {count} 条 —— {link}查看其余。",
     "full_list": "打开完整列表",
     "all_link": "归咎于 {title} 的全部缺陷 →"
   },
@@ -375,7 +375,7 @@
     "range_all": "全部",
     "sort": "排序",
     "raw_link": "原始事件日志 →",
-    "noise_marks_title": "在此时间范围内至少有一个被用户标记为噪声的事件的规则",
+    "noise_marks_title": "此范围内至少有一个被用户标记为噪声事件的规则",
     "with_noise_marks": "🔇 有噪声标记",
     "status": {
       "all": "全部",
@@ -424,7 +424,7 @@
     "suppressed": "· 已抑制 {n} 个",
     "never_fired": "↑ 在 {checks} 次检查中从未触发 —",
     "open_rule_editor": "打开规则编辑器 →",
-    "top": "最多："
+    "top": "Top："
   },
   "rule_drawer": {
     "aria": "规则详情",
@@ -432,8 +432,8 @@
     "load_failed": "加载失败",
     "guide_heading": "向智能体展示的指引",
     "no_guide": "没有记录指引文本。",
-    "top_files": "主要文件",
-    "top_sessions": "主要会话",
+    "top_files": "Top 文件",
+    "top_sessions": "Top 会话",
     "col": {
       "file": "文件",
       "checks": "检查",
@@ -626,7 +626,7 @@
   "use_tasks": {
     "title_required": "标题为必填项。",
     "title_too_long": "标题不能超过 {max} 个字符 —— 当前为 {n} 个。",
-    "server_refused": "服务器拒绝了这个想法。",
+    "server_refused": "服务器拒绝了该请求。",
     "update_failed": "无法更新该任务",
     "bulk_update_failed": "无法更新这些任务",
     "schedule_failed": "无法为这些任务排期",
@@ -975,7 +975,7 @@
     "none_declared": "未声明",
     "no_session_declared": "未声明会话 —— 不是 {'$'}0.00",
     "attributed": "{n} 个已归属",
-    "recalled": "{n} 个已召回",
+    "recalled": "{n} 个已收回",
     "shared": "{n} 个共享",
     "work_time": "工作时长",
     "work_sub": "活跃跨度时间，按整个会话计",
@@ -1041,7 +1041,7 @@
       "restored": "#{id} 已恢复到队列。",
       "unsnoozed": "#{id} 已回到分诊队列。",
       "snoozed": "#{id} 已暂缓，直到有相关改动。",
-      "merged": "#{id} 已合并到 #{into}。",
+      "merged": "#{id} 已并入 #{into}。",
       "fix_created": "#{id} 将由任务 #{task} 修复。",
       "fix_reopened": "已为 #{id} 重新打开任务 #{task}。",
       "unlinked": "#{id} 已取消与任务的关联。",
@@ -1113,7 +1113,7 @@
     "missing_check": "缺失的检查",
     "declined_because": "拒绝原因",
     "fix_state": "修复状态",
-    "blamed_against": "归咎依据",
+    "blamed_against": "归咎对象",
     "fix_states": {
       "idea": "构想",
       "armed": "待命",
@@ -1153,7 +1153,7 @@
     "refused": "报告被拒绝",
     "title": "新建缺陷",
     "description": "出了什么问题。如果不知道是哪个功能导致的，请将功能留空——报告会进入分诊。",
-    "kicker": "野生 bug · 进入分诊",
+    "kicker": "未归类缺陷 · 进入分诊",
     "symptom": "症状",
     "symptom_aria": "缺陷症状 Markdown",
     "symptom_placeholder": "你看到了什么，在哪里",
@@ -1286,7 +1286,7 @@
     "new_tab": "新标签页",
     "its_tasks": "其任务",
     "latest_run": "最近一次运行",
-    "reporter": "报告来源",
+    "reporter": "报告人",
     "copy_id": "复制 ID"
   },
   "use_ref_mentions": {
@@ -1564,7 +1564,7 @@
     "refused": "该功能被拒绝",
     "adopt_issue": "采纳追踪器 issue",
     "title_declare": "声明功能",
-    "kicker": "新层级 · 进入规格阶段",
+    "kicker": "新建 · 归入规格",
     "modes_aria": "此功能的创建方式",
     "declare_new": "新声明",
     "issue_ref": "Issue 引用",
@@ -1686,7 +1686,7 @@
   "search_entity_session": {
     "latest_prompts": "最新提示词",
     "no_prompts": "还没有提示词",
-    "tail": "最近活动"
+    "tail": "尾部"
   },
   "search_file_preview": {
     "open_file": "打开文件",
@@ -1751,7 +1751,7 @@
     "prev_hit": "上一个命中",
     "next_hit": "下一个命中",
     "explainer_title": "全文搜索",
-    "explainer_body": "一个面板回答两个问题。{session} 搜索本会话的跨度 —— 正文、思考、差异、Shell 输出和规则检查 —— 以及它涉及的文件；{everywhere} 搜索 Wiki 页面、其他所有会话以及任何地方涉及的文件。",
+    "explainer_body": "同一个搜索面板覆盖两类范围。{session} 搜索本会话的跨度 —— 正文、思考、差异、Shell 输出和规则检查 —— 以及它涉及的文件；{everywhere} 搜索 Wiki 页面、其他所有会话以及任何地方涉及的文件。",
     "legend": {
       "move": "在结果之间移动",
       "open": "打开高亮的结果",
@@ -1771,7 +1771,7 @@
     "offline_title": "无法连接 regin",
     "offline_body": "所有索引请求都失败了，因此没有执行任何搜索。请检查连接；查询已保留。",
     "no_matches": "没有匹配“{query}”的结果",
-    "no_matches_session": "本会话中没有匹配项。跨度正文、差异、Shell 输出和正文均已索引，该词可能在别处。",
+    "no_matches_session": "本会话中没有匹配项。跨度正文、差异、Shell 输出和叙述文本均已索引，该词可能在别处。",
     "no_matches_global": "已搜索功能、任务、缺陷、每个会话的提示词、Wiki 模式和涉及的文件。",
     "widen": "搜索所有会话",
     "matching": "匹配“{query}”",
