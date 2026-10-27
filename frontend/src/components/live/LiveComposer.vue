@@ -19,6 +19,7 @@
 // text typed mid-draft survives this component unmounting — a reachability
 // blip for one poll, or the state flipping to question/permission — and is
 // restored on remount.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -42,6 +43,7 @@ const props = defineProps({
   ctxPct: { type: Number, default: null },
 })
 
+const { t } = useI18n()
 const draft = defineModel('draft', { type: String, default: '' })
 const phase = ref('ready') // ready | delivering | delivered | failed
 const detail = ref('')
@@ -106,12 +108,12 @@ function closeMenus() {
 
 const delivering = computed(() => phase.value === 'delivering')
 const canSend = computed(() => !!draft.value.trim() && !delivering.value)
-const placeholder = computed(() => (props.steer
-  ? 'Steer the agent — lands mid-turn…'
-  : 'Send a prompt to this session…'))
-const idleMeta = computed(() => (props.steer
-  ? 'queues into the running turn'
-  : 'starts the next turn'))
+const placeholder = computed(() => t(props.steer
+  ? 'sessions.live_composer.steer_placeholder'
+  : 'sessions.live_composer.placeholder'))
+const idleMeta = computed(() => t(props.steer
+  ? 'sessions.live_composer.steer_meta'
+  : 'sessions.live_composer.idle_meta'))
 
 // Autogrow: height follows content up to the 88px cap. The parent view's
 // ResizeObserver on the NOW zone re-pins the tail on every height change.
@@ -162,7 +164,7 @@ async function send() {
   if (res && res.delivered) {
     refused.clear()
     phase.value = 'delivered'
-    detail.value = res.detail || 'delivered'
+    detail.value = res.detail || t('sessions.live_composer.delivered')
     // No optimistic chip: a delivered steer is represented server-side from
     // the moment of delivery (SDK queue entry or pending bridge row), so the
     // next poll serves the real thing; the "delivered" flash covers the gap.
@@ -176,8 +178,8 @@ async function send() {
     // Structured refusal or HTTP failure: surface the server detail and
     // keep the draft so the user can retry.
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
-    if (refused.take(res)) detail.value = 'not sent — this task run has finished'
+    detail.value = res?.detail || res?.msg || t('sessions.live_composer.send_failed')
+    if (refused.take(res)) detail.value = t('sessions.live_composer.refused')
   }
 }
 
@@ -189,7 +191,7 @@ async function resumeRefused() {
   draft.value = ''
   images.clear()
   phase.value = 'delivered'
-  detail.value = 'session resumed — your message is its next prompt'
+  detail.value = t('sessions.live_composer.resumed')
 }
 
 async function postRefusedAsComment() {
@@ -213,11 +215,11 @@ async function sendEsc() {
   } catch { res = null }
   if (res && res.delivered) {
     phase.value = 'delivered'
-    detail.value = res.detail || 'Esc sent'
+    detail.value = res.detail || t('sessions.live_composer.esc_sent')
     confirmTimer = setTimeout(() => { phase.value = 'ready' }, 2000)
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'Esc failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_composer.esc_failed')
   }
 }
 
@@ -351,8 +353,8 @@ function onKeydown(e) {
       :loading="menuLoading"
       :stale="menuStale"
       :prefix="fileMode ? '@' : '/'"
-      :aria-label="fileMode ? 'Project files and directories' : 'Slash commands and skills'"
-      :empty-text="fileMode ? 'no file matches' : 'no command matches'"
+      :aria-label="fileMode ? t('sessions.live_composer.files_aria') : t('sessions.live_composer.commands_aria')"
+      :empty-text="fileMode ? t('sessions.live_composer.no_file') : t('sessions.live_composer.no_command')"
       :anchor-style="menuStyle"
       @select="onMenuSelect"
       @hover="onMenuHover"
@@ -373,7 +375,7 @@ function onKeydown(e) {
           variant="ghost"
           size="icon"
           class="live-attach-x"
-          :aria-label="`Remove image ${img.idx}`"
+          :aria-label="t('sessions.live_composer.remove_image', { idx: img.idx })"
           @click="dropImage(img)"
         >&times;</Button>
       </span>
@@ -386,7 +388,7 @@ function onKeydown(e) {
       class="live-composer-ta"
       rows="1"
       :placeholder="placeholder"
-      :aria-label="steer ? 'Steering message for the running turn' : 'Prompt to send to this session'"
+      :aria-label="steer ? t('sessions.live_composer.steer_aria') : t('sessions.live_composer.prompt_aria')"
       :disabled="delivering"
       role="combobox"
       aria-autocomplete="list"
@@ -419,8 +421,8 @@ function onKeydown(e) {
       variant="ghost"
       size="icon"
       class="live-attach-btn"
-      aria-label="Attach an image"
-      title="Attach an image"
+      :aria-label="t('sessions.live_composer.attach')"
+      :title="t('sessions.live_composer.attach')"
       :disabled="delivering || imgUploading"
       data-testid="live-composer-attach"
       @click="fileEl?.click()"
@@ -432,17 +434,17 @@ function onKeydown(e) {
       variant="ghost"
       size="sm"
       class="live-esc-btn"
-      aria-label="Send Escape to dismiss a stuck terminal overlay"
-      title="Dismiss a stuck overlay (sends Esc to the terminal)"
+      :aria-label="t('sessions.live_composer.esc_aria')"
+      :title="t('sessions.live_composer.esc_title')"
       :disabled="delivering"
       data-testid="live-composer-esc"
       @click="sendEsc"
-    >esc</Button>
+    >{{ t('sessions.live_composer.esc') }}</Button>
     <Button
       variant="primary"
       size="icon"
       class="live-send-btn"
-      aria-label="Send via bridge"
+      :aria-label="t('sessions.live_composer.send_aria')"
       :disabled="!canSend"
       data-testid="live-composer-send"
       @click="send"
@@ -463,13 +465,13 @@ function onKeydown(e) {
     >
       <template v-if="phase === 'delivering'">
         <span class="live-spinner live-spinner-sm" aria-hidden="true"></span>
-        <span>delivering via bridge…</span>
+        <span>{{ t('sessions.live_composer.delivering') }}</span>
       </template>
       <span v-else-if="phase === 'delivered'">✓ {{ detail }}</span>
       <span v-else-if="phase === 'failed'">✗ {{ detail }}</span>
       <span v-else>
-        <template v-if="pane">bridge · <span class="live-mono">{{ pane }}</span></template>
-        <template v-else>agent session</template>
+        <template v-if="pane">{{ t('sessions.live_composer.bridge') }} · <span class="live-mono">{{ pane }}</span></template>
+        <template v-else>{{ t('sessions.live_composer.agent_session') }}</template>
         · {{ idleMeta }}
       </span>
     </div>

@@ -11,6 +11,7 @@
 // taskScope.js), while every agent's list stays visible below it under its own
 // heading, so the chip's number maps onto a section rather than disagreeing
 // with the sheet it opens.
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { taskSummaryOf } from '../../utils/liveRows.js'
 import { badgeScopeOf, taskAgentSections } from '../../utils/taskScope.js'
@@ -20,6 +21,7 @@ const props = defineProps({
   agents: { type: Array, default: () => [] },
 })
 
+const { t } = useI18n()
 const RANK = { in_progress: 0, pending: 1, completed: 2 }
 const MARK = { in_progress: '◔', completed: '✓', pending: '○' }
 const CLS = { in_progress: 'doing', completed: 'done', pending: 'pending' }
@@ -33,8 +35,14 @@ const sections = computed(() => taskAgentSections(props.tasks, props.agents)
 
 // The strip sits above every agent's rows, so once there is a second list it
 // has to name the one it counts.
-const SCOPE_NOTE = { main: 'main agent', all: 'all agents' }
-const scopeNote = computed(() => SCOPE_NOTE[badgeScopeOf(sections.value)] || '')
+const SCOPE_NOTE = {
+  main: 'sessions.live_task_sheet.main_agent',
+  all: 'sessions.live_task_sheet.all_agents',
+}
+const scopeNote = computed(() => {
+  const key = SCOPE_NOTE[badgeScopeOf(sections.value)]
+  return key ? t(key) : ''
+})
 
 function markOf(t) { return MARK[t.status] || '○' }
 function clsOf(t) { return CLS[t.status] || 'pending' }
@@ -43,10 +51,12 @@ function clsOf(t) { return CLS[t.status] || 'pending' }
 <template>
   <div data-testid="live-task-sheet">
     <p v-if="summary" class="live-task-counts" data-testid="live-task-counts">
-      {{ summary.inProgress }} in progress · {{ summary.open }} open · {{ summary.done }} done<template
+      {{ t('sessions.live_task_sheet.counts', {
+        in_progress: summary.inProgress, open: summary.open, done: summary.done,
+      }) }}<template
         v-if="scopeNote"> · {{ scopeNote }}</template>
     </p>
-    <div v-else class="live-sheet-empty">no tasks yet</div>
+    <div v-else class="live-sheet-empty">{{ t('sessions.live_task_sheet.empty') }}</div>
     <template v-for="s in sections" :key="s.agent_id">
       <p
         v-if="sections.length > 1"

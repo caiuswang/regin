@@ -6,6 +6,7 @@
 // Reka's radio-group menu also states "one of four" more plainly than four
 // `aria-pressed` buttons did.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
@@ -27,6 +28,7 @@ const props = defineProps({
   counts: { type: Object, default: () => ({}) },
 })
 defineEmits(['update:viewMode'])
+const { t } = useI18n()
 
 const current = computed(
   () => props.modes.find((m) => m.id === props.viewMode) || props.modes[0],
@@ -41,7 +43,7 @@ const current = computed(
         size="sm"
         data-testid="view-mode-menu"
         class="h-auto shrink-0 gap-1.5 border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-        :title="`View mode — showing ${current.label}. Opens the other panes.`"
+        :title="t('sessions.trace_view_mode_menu.title', { mode: current.label })"
       >{{ current.label }}<!-- aria-hidden: the count is a density hint, and
         folding it into the accessible name would make the trigger's name a
         moving target ("Terminal" → "Terminal 38"). --><span

@@ -30,6 +30,7 @@
 // neither a decidable `kind` nor any real options at all — and one that isn't
 // pending / reachable — stays the plain read-only status line.
 import { computed, ref, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import LiveQaAnswer from './LiveQaAnswer.vue'
 import LiveQaAnswerMulti from './LiveQaAnswerMulti.vue'
 import LiveQaDecision from './LiveQaDecision.vue'
@@ -49,6 +50,7 @@ const props = defineProps({
   sdkOwned: { type: Boolean, default: false },
 })
 defineEmits(['answered'])
+const { t } = useI18n()
 
 const a = computed(() => props.span?.attributes || {})
 // Not the span name: a parked ask arrives as a `permission.request` whose
@@ -108,8 +110,8 @@ const heldCard = computed(() => !isAsk.value && pending.value && !!props.session
 const canDecide = computed(() => canDecideSdk.value || canDecideTmux.value
   || heldCard.value)
 const permEyebrow = computed(() => (isPlan.value
-  ? 'plan · your approval'
-  : `requested · ${toolDisplayName(a.value.tool_name || 'tool')}`))
+  ? t('sessions.live_qa_sheet.plan_eyebrow')
+  : t('sessions.live_qa_sheet.requested', { tool: toolDisplayName(a.value.tool_name || 'tool') })))
 
 function chosen(q, opt) {
   return !pending.value && askIsChosen(props.span, q, opt)
@@ -132,10 +134,10 @@ function chosen(q, opt) {
     />
     <template v-else>
       <p v-if="pending" class="live-qa-pending-note">
-        Waiting for your answer in the agent session — this card is read-only.
+        {{ t('sessions.live_qa_sheet.readonly_note') }}
       </p>
       <p v-if="!questions.length" class="live-qa-pending-note">
-        Loading question…
+        {{ t('sessions.live_qa_sheet.loading_question') }}
       </p>
       <div v-for="(q, qi) in questions" :key="qi" class="live-qa-card">
         <div class="live-qa-card-hd">
@@ -159,7 +161,7 @@ function chosen(q, opt) {
               {{ askOptDescription(opt) }}
             </span>
             <details v-if="opt && opt.preview" class="live-qa-preview" @click.stop>
-              <summary>Preview</summary>
+              <summary>{{ t('sessions.live_qa_answer.preview') }}</summary>
               <pre>{{ opt.preview }}</pre>
             </details>
           </span>
@@ -168,10 +170,10 @@ function chosen(q, opt) {
           <span class="live-qa-optmark">✎</span>
           <span class="live-qa-optbody">
             <span class="live-qa-optlbl">{{ askFreeText(span, q) }}</span>
-            <span class="live-qa-optdesc">typed answer (Other)</span>
+            <span class="live-qa-optdesc">{{ t('sessions.live_qa_sheet.typed_other') }}</span>
           </span>
         </div>
-        <div v-if="askNote(span, q)" class="live-qa-note">Note: {{ askNote(span, q) }}</div>
+        <div v-if="askNote(span, q)" class="live-qa-note">{{ t('sessions.live_qa_sheet.note', { note: askNote(span, q) }) }}</div>
       </div>
     </template>
 
@@ -182,7 +184,7 @@ function chosen(q, opt) {
     />
 
     <div v-if="a.denied && a.denial_reason" class="live-qa-deny">
-      <div class="live-qa-h">Denied (agent-injected prompt)</div>
+      <div class="live-qa-h">{{ t('sessions.live_qa_sheet.denied_injected') }}</div>
       {{ a.denial_reason }}
     </div>
   </div>
@@ -204,7 +206,8 @@ function chosen(q, opt) {
         <span class="live-qa-optmark">{{ pending ? '…' : (permDenied ? '✗' : '✓') }}</span>
         <span class="live-qa-optbody">
           <span class="live-qa-optlbl">
-            {{ pending ? 'Waiting for your decision' : (permDenied ? 'Denied' : 'Granted') }}
+            {{ pending ? t('sessions.live_qa_sheet.waiting_decision')
+              : t(permDenied ? 'sessions.live_qa_sheet.denied' : 'sessions.live_qa_sheet.granted') }}
           </span>
           <span v-if="a.reason || a.denial_reason" class="live-qa-optdesc">
             {{ a.reason || a.denial_reason }}

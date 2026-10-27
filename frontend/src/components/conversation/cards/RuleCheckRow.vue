@@ -9,11 +9,14 @@
 // newline between flex items — pasting into the find bar then matches nothing.
 // `{{ ' ' }}` text nodes put literal spaces in the DOM (the template compiler
 // otherwise strips whitespace between sibling tags).
+import { useI18n } from 'vue-i18n'
+
 const props = defineProps({
   span: { type: Object, required: true },
   selectedSpan: { type: Object, default: null },
 })
 const emit = defineEmits(['activate'])
+const { t } = useI18n()
 
 // Skip the row-select side effect when the click ended a drag-selection —
 // otherwise the highlighted text would vanish as `selectedSpan` re-rendered.
@@ -38,7 +41,7 @@ function onRowClick() {
     <span
       class="text-[12px] font-semibold shrink-0"
       :class="span.attributes?.status === 'violation' ? 'text-red-700' : 'text-emerald-800'"
-    >Rule check</span>
+    >{{ t('sessions.rule_check_row.title') }}</span>
     <div class="flex-1 min-w-0 truncate cursor-text select-text whitespace-nowrap text-[12.5px]">
       <span
         class="font-mono text-slate-500"
@@ -47,7 +50,7 @@ function onRowClick() {
       {{ ' ' }}<template v-for="(tag, ti) in (span.attributes?.engine_tags || [])" :key="ti"
         ><span
           class="hidden sm:inline font-mono text-[10px] text-slate-600 bg-slate-100 border border-slate-200 px-1 rounded"
-          :title="`engine: ${tag.engine}, language: ${tag.language}`"
+          :title="t('sessions.rule_check_row.engine_language', { engine: tag.engine, language: tag.language })"
         >{{ tag.engine }}·{{ tag.language }}</span>{{ ' ' }}</template
       ><span
         v-if="span.attributes?.status === 'violation'"
@@ -58,18 +61,18 @@ function onRowClick() {
           || span.attributes?.status === 'all_rules_out_of_scope'"
         class="text-slate-500 italic"
         :title="span.attributes?.status === 'no_applicable_rules'
-          ? 'no rules applied to this file (check passed)'
-          : 'all configured rules are out of scope (check passed)'"
-      >ok·n/a</span
+          ? t('sessions.rule_check_row.no_applicable')
+          : t('sessions.rule_check_row.out_of_scope')"
+      >{{ t('sessions.rule_check_row.ok_na') }}</span
       ><span
         v-else
         class="text-emerald-700 bg-emerald-100 px-[7px] py-px rounded-md text-[10px] font-bold uppercase tracking-[0.05em]"
-        title="all applicable rules passed"
-      >ok</span>
+        :title="t('sessions.rule_check_row.all_passed')"
+      >{{ t('sessions.rule_check_row.ok') }}</span>
     </div>
     <span
       class="font-mono text-[10.5px] text-slate-400 shrink-0 tabular-nums cursor-text select-text"
-      :title="`${span.attributes?.applicable_rule_count || 0} applicable of ${span.attributes?.total_rules || 0} configured rules`"
+      :title="t('sessions.rule_check_row.applicable_of', { applicable: span.attributes?.applicable_rule_count || 0, total: span.attributes?.total_rules || 0 })"
     >{{ span.attributes?.applicable_rule_count || 0 }}/{{ span.attributes?.total_rules || 0 }}</span>
   </div>
 </template>

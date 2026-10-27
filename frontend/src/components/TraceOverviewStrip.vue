@@ -8,6 +8,7 @@
 // window + the current selection/turn highlight as props, and emits the
 // clicked node back to the parent (which owns selection + tree expansion).
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { spanLabel } from '../utils/traceFormatters.js'
 import Button from './ui/Button.vue'
 import { fmtDuration } from '../utils/time.js'
@@ -22,6 +23,7 @@ const props = defineProps({
   traceEnd: { type: Number, default: 0 },
   traceDuration: { type: Number, default: 0 },
 })
+const { t } = useI18n()
 
 defineEmits(['select-node'])
 
@@ -32,15 +34,15 @@ defineEmits(['select-node'])
 // meant the strip could never carry a legend — the one thing that turns a row
 // of colored blocks into something readable at a glance.
 const KINDS = [
-  { key: 'prompt', label: 'Prompt', bar: 'bg-purple-500', dot: 'bg-purple-500' },
-  { key: 'read', label: 'Reads', bar: 'bg-blue-500', dot: 'bg-blue-500' },
-  { key: 'write', label: 'Writes', bar: 'bg-orange-500', dot: 'bg-orange-500' },
-  { key: 'shell', label: 'Shell', bar: 'bg-teal-500', dot: 'bg-teal-500' },
-  { key: 'check', label: 'Checks', bar: 'bg-red-500', dot: 'bg-red-500' },
-  { key: 'agent', label: 'Subagent', bar: 'bg-violet-500', dot: 'bg-violet-500' },
-  { key: 'model', label: 'Model', bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
-  { key: 'system', label: 'System', bar: 'bg-slate-300', dot: 'bg-slate-300' },
-  { key: 'other', label: 'Other', bar: 'bg-slate-400', dot: 'bg-slate-400' },
+  { key: 'prompt', bar: 'bg-purple-500', dot: 'bg-purple-500' },
+  { key: 'read', bar: 'bg-blue-500', dot: 'bg-blue-500' },
+  { key: 'write', bar: 'bg-orange-500', dot: 'bg-orange-500' },
+  { key: 'shell', bar: 'bg-teal-500', dot: 'bg-teal-500' },
+  { key: 'check', bar: 'bg-red-500', dot: 'bg-red-500' },
+  { key: 'agent', bar: 'bg-violet-500', dot: 'bg-violet-500' },
+  { key: 'model', bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+  { key: 'system', bar: 'bg-slate-300', dot: 'bg-slate-300' },
+  { key: 'other', bar: 'bg-slate-400', dot: 'bg-slate-400' },
 ]
 const KIND_BAR = Object.fromEntries(KINDS.map(k => [k.key, k.bar]))
 
@@ -233,10 +235,10 @@ const placedFlags = computed(() => {
 <template>
   <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 pt-2.5 pb-3.5">
     <div class="mb-2 flex items-baseline justify-between gap-3">
-      <h3 class="m-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Activity</h3>
+      <h3 class="m-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">{{ t('sessions.trace_overview_strip.activity') }}</h3>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
         <span v-for="l in legend" :key="l.key" class="inline-flex items-center gap-1.5">
-          <span class="h-[7px] w-[7px] rounded-sm" :class="l.dot"></span>{{ l.label }}
+          <span class="h-[7px] w-[7px] rounded-sm" :class="l.dot"></span>{{ t(`sessions.trace_overview_strip.kinds.${l.key}`) }}
         </span>
       </div>
     </div>
@@ -253,7 +255,7 @@ const placedFlags = computed(() => {
         :style="b.left != null
           ? { left: b.left + 'px' }
           : { left: b.pct + '%', transform: b.pct === 0 ? 'translateX(0)' : 'translateX(-50%)' }"
-        :title="`user prompt · start of turn ${b.num}`"
+        :title="t('sessions.trace_overview_strip.prompt_flag', { n: b.num })"
         @click="b.node && $emit('select-node', b.node)"
       >⚐{{ b.num }}</Button>
     </div>

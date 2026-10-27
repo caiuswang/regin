@@ -5,6 +5,7 @@
 // an inline slug input. Purely presentational — mutations are emitted up to
 // SessionsView, which owns the API calls and row patching.
 import { ref, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import Icon from './ui/Icon.vue'
 
@@ -13,6 +14,7 @@ defineProps({
   traceId: { type: String, required: true },
 })
 const emit = defineEmits(['add', 'remove'])
+const { t } = useI18n()
 
 // Per-builtin tone. Custom tags share one neutral tone so they read as a
 // distinct class from the intrinsic categories.
@@ -20,11 +22,6 @@ const BUILTIN_TONE = {
   user: 'tag-chip--user',
   'topic-proposal': 'tag-chip--proposal',
   system: 'tag-chip--system',
-}
-const BUILTIN_LABEL = {
-  user: 'user',
-  'topic-proposal': 'proposal',
-  system: 'system',
 }
 
 function chipClass(tag) {
@@ -35,14 +32,15 @@ function chipClass(tag) {
 }
 
 function chipLabel(tag) {
-  return tag.builtin ? (BUILTIN_LABEL[tag.slug] || tag.slug) : tag.slug
+  if (!tag.builtin || !BUILTIN_TONE[tag.slug]) return tag.slug
+  return t(`sessions.session_tags.builtin.${tag.slug.replace(/-/g, '_')}`)
 }
 
 function chipTitle(tag) {
-  if (tag.builtin) return `${tag.slug} (builtin category)`
+  if (tag.builtin) return t('sessions.session_tags.builtin_title', { slug: tag.slug })
   return tag.source === 'auto'
-    ? `auto tag from prompt: ${tag.slug}`
-    : `custom tag: ${tag.slug}`
+    ? t('sessions.session_tags.auto_title', { slug: tag.slug })
+    : t('sessions.session_tags.custom_title', { slug: tag.slug })
 }
 
 const adding = ref(false)
@@ -81,8 +79,8 @@ function submitAdd() {
         v-if="!tag.builtin"
         variant="ghost"
         class="tag-chip__x h-auto hover:bg-transparent focus-visible:outline-2 focus-visible:outline-blue-500"
-        :aria-label="`Remove tag ${tag.slug}`"
-        :title="`Remove tag ${tag.slug}`"
+        :aria-label="t('sessions.session_tags.remove', { slug: tag.slug })"
+        :title="t('sessions.session_tags.remove', { slug: tag.slug })"
         @click.stop="emit('remove', tag.slug)"
       >
         <Icon name="x" :size="10" />
@@ -95,8 +93,8 @@ function submitAdd() {
         v-model="draft"
         type="text"
         class="tag-add__input focus-visible:outline-2 focus-visible:outline-blue-500"
-        placeholder="tag…"
-        aria-label="New tag slug"
+        :placeholder="t('sessions.session_tags.placeholder')"
+        :aria-label="t('sessions.session_tags.new_aria')"
         maxlength="40"
         @keydown.enter.prevent="submitAdd"
         @keydown.esc.prevent="cancelAdd"
@@ -109,8 +107,8 @@ function submitAdd() {
       <Button
         variant="ghost"
         class="tag-add__confirm h-auto p-0 focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="Save tag"
-        title="Save tag"
+        :aria-label="t('sessions.session_tags.save')"
+        :title="t('sessions.session_tags.save')"
         @mousedown.prevent="submitAdd"
       >
         <Icon name="check" :size="12" />
@@ -120,10 +118,10 @@ function submitAdd() {
       v-else
       variant="ghost"
       class="tag-add__btn h-auto hover:bg-transparent focus-visible:outline-2 focus-visible:outline-blue-500"
-      aria-label="Add a tag to this session"
-      title="Add a tag"
+      :aria-label="t('sessions.session_tags.add_aria')"
+      :title="t('sessions.session_tags.add_title')"
       @click.stop="openAdd"
-    >+ tag</Button>
+    >{{ t('sessions.session_tags.add') }}</Button>
   </span>
 </template>
 

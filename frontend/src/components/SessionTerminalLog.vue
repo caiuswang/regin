@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   terminalSpanLabel, terminalSpanDetail,
   EDIT_TOOL_NAMES, categoryOf, SPAN_CATEGORIES, spanMatchesSearch,
@@ -18,6 +19,7 @@ const props = defineProps({
 
 // eslint-disable-next-line no-unused-vars
 const emit = defineEmits(['select-span', 'fetch-content', 'load-subtree'])
+const { t } = useI18n()
 
 // ── Filter state ──────────────────────────────────────────────
 
@@ -243,15 +245,15 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
   <div class="text-sm">
     <!-- Filter bar -->
     <div class="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-3 flex-wrap">
-      <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold shrink-0">Filter</span>
+      <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold shrink-0">{{ t('sessions.session_terminal_log.filter') }}</span>
       <div class="relative flex-1 min-w-[14rem] max-w-md">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">⌕</span>
         <input
           ref="searchInputRef"
           v-model="searchQuery"
           type="text"
-          aria-label="Search spans"
-          placeholder="search spans, files, attrs…  ( / to focus )"
+          :aria-label="t('sessions.session_terminal_log.search_aria')"
+          :placeholder="t('sessions.session_terminal_log.search_placeholder')"
           class="w-full pl-7 pr-2 py-1 text-xs border border-slate-200 rounded bg-slate-50 focus:bg-white focus:border-blue-400 focus:outline-none placeholder:text-slate-400"
         />
       </div>
@@ -267,7 +269,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
           @click="setFilter(f.id)"
         >
           <span class="inline-block w-2 h-2 rounded-full" :class="f.dotClass"></span>
-          <span>{{ f.label }}</span>
+          <span>{{ t(`sessions.session_terminal_log.categories.${f.id}`) }}</span>
           <span class="text-slate-400 tabular-nums">{{ counts[f.id] }}</span>
         </button>
       </div>
@@ -277,10 +279,10 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
         :class="followTail
           ? 'text-blue-700 bg-blue-50 border border-blue-200'
           : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50 border border-transparent'"
-        :title="followTail ? 'Auto-scroll to newest row (on)' : 'Auto-scroll to newest row (off)'"
+        :title="followTail ? t('sessions.session_terminal_log.follow_on_title') : t('sessions.session_terminal_log.follow_off_title')"
         :aria-pressed="followTail"
         @click="toggleFollowTail"
-      >▼ Follow tail <span class="opacity-60">⌥+T</span></button>
+      >{{ t('sessions.session_terminal_log.follow_tail') }} <span class="opacity-60">⌥+T</span></button>
     </div>
 
     <!-- Log table -->
@@ -288,10 +290,10 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
       <table class="w-full text-xs border-collapse">
         <thead>
           <tr class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold border-b border-slate-200">
-            <th class="text-left font-semibold px-4 py-1.5 w-[7.5rem]">Time</th>
-            <th class="text-left font-semibold px-2 py-1.5 w-[13rem]">Span</th>
-            <th class="text-left font-semibold px-2 py-1.5">Detail</th>
-            <th class="text-right font-semibold px-4 py-1.5 w-[6rem]">Duration</th>
+            <th class="text-left font-semibold px-4 py-1.5 w-[7.5rem]">{{ t('sessions.session_terminal_log.col.time') }}</th>
+            <th class="text-left font-semibold px-2 py-1.5 w-[13rem]">{{ t('sessions.session_terminal_log.col.span') }}</th>
+            <th class="text-left font-semibold px-2 py-1.5">{{ t('sessions.session_terminal_log.col.detail') }}</th>
+            <th class="text-right font-semibold px-4 py-1.5 w-[6rem]">{{ t('sessions.session_terminal_log.col.duration') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -335,13 +337,13 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
 
       <!-- Empty / footer states -->
       <div v-if="!orderedSpans.length" class="text-slate-400 text-center py-8 text-xs">
-        No spans recorded for this session.
+        {{ t('sessions.session_terminal_log.empty') }}
       </div>
       <div v-else-if="!filteredSpans.length" class="text-slate-400 text-center py-8 text-xs">
-        No spans match the current filter.
+        {{ t('sessions.session_terminal_log.no_match') }}
       </div>
       <div v-else-if="hiddenCount > 0" class="text-slate-400 text-center py-3 text-[11px] border-b border-slate-100">
-        + {{ hiddenCount }} more spans · scroll to load
+        {{ t('sessions.session_terminal_log.more', { n: hiddenCount }) }}
       </div>
 
       <!-- Keyboard hints: only meaningful when there's something to navigate. -->
@@ -349,9 +351,9 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
         v-if="visibleSpans.length"
         class="flex items-center justify-end gap-3 px-4 py-2 text-[10px] text-slate-400 font-mono"
       >
-        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">j</kbd>/<kbd class="px-1 rounded border border-slate-200 bg-slate-50">k</kbd> navigate</span>
-        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">/</kbd> search</span>
-        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">G</kbd> end</span>
+        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">j</kbd>/<kbd class="px-1 rounded border border-slate-200 bg-slate-50">k</kbd> {{ t('sessions.session_terminal_log.hint.navigate') }}</span>
+        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">/</kbd> {{ t('sessions.session_terminal_log.hint.search') }}</span>
+        <span><kbd class="px-1 rounded border border-slate-200 bg-slate-50">G</kbd> {{ t('sessions.session_terminal_log.hint.end') }}</span>
       </div>
     </div>
   </div>

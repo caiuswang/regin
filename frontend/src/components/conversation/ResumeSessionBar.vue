@@ -21,7 +21,8 @@
 // `resumed`, and the host reloads: the server clears `ended_at` before it
 // answers, which is what re-arms the suspended live poll and swaps this bar
 // for the composer in place.
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -34,13 +35,15 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['resumed'])
+const { t } = useI18n()
 const busy = ref(false)
-const refusal = ref('')
+const refusal = ref(null)
+const refusalText = computed(() => refusal.value && (refusal.value.text || t(refusal.value.key)))
 
 async function resume() {
   if (busy.value) return
   busy.value = true
-  refusal.value = ''
+  refusal.value = null
   try {
     const data = await api.post('/agent-runs', {
       resume: props.sessionId,
@@ -48,7 +51,7 @@ async function resume() {
       model: props.context.model || undefined,
     })
     if (!data.launched) {
-      refusal.value = data.detail || 'Resume refused.'
+      refusal.value = { text: data.detail, key: 'sessions.resume_session_bar.refused' }
       busy.value = false
       return
     }
@@ -57,7 +60,7 @@ async function resume() {
     // would offer a second launch of a session that is now live.
     emit('resumed')
   } catch (e) {
-    refusal.value = e?.message || 'Resume failed.'
+    refusal.value = { text: e?.message, key: 'sessions.resume_session_bar.failed' }
     busy.value = false
   }
 }
@@ -68,9 +71,7 @@ async function resume() {
     <div class="resume-bar-copy">
       <Icon name="refresh-cw" :size="16" class="shrink-0 opacity-70" />
       <span>
-        This session is no longer running<template v-if="context.endedReason">
-          — {{ context.endedReason }}</template>. Resume it to keep the same
-        conversation.
+        {{ context.endedReason ? t('sessions.resume_session_bar.ended_reason', { reason: context.endedReason }) : t('sessions.resume_session_bar.ended') }}
       </span>
     </div>
     <Button
@@ -79,8 +80,8 @@ async function resume() {
       :disabled="busy"
       data-testid="resume-session-button"
       @click="resume"
-    >{{ busy ? 'Resuming…' : 'Resume session' }}</Button>
-    <p v-if="refusal" class="resume-bar-refusal" role="alert">{{ refusal }}</p>
+    >{{ busy ? t('sessions.resume_session_bar.resuming') : t('sessions.resume_session_bar.resume') }}</Button>
+    <p v-if="refusal" class="resume-bar-refusal" role="alert">{{ refusalText }}</p>
   </div>
 </template>
 

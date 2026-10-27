@@ -2,6 +2,7 @@
 // One-row toolbar: what to match (search + scope), how to arrange (grouping),
 // and how to narrow (range + the filters popover). Everything that narrows the
 // result set lives behind `Filters` so the resting state stays a single line.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
@@ -46,6 +47,7 @@ const tag = defineModel('tag', { type: String, default: '' })
 const repo = defineModel('repo', { type: String, default: 'all' })
 const feature = defineModel('feature', { type: String, default: '' })
 const traceId = defineModel('traceId', { type: String, default: '' })
+const { t } = useI18n()
 </script>
 
 <template>
@@ -55,20 +57,20 @@ const traceId = defineModel('traceId', { type: String, default: '' })
         v-model="search"
         type="search"
         class="stoolbar__input focus-visible:outline-2 focus-visible:outline-blue-500"
-        placeholder="Search sessions…"
-        aria-label="Search sessions"
+        :placeholder="t('sessions.session_toolbar.search_placeholder')"
+        :aria-label="t('sessions.session_toolbar.search_aria')"
         @keyup.enter="emit('search')"
       />
       <Select
         v-model="scope"
         :options="scopeOptions"
         class="stoolbar__scope"
-        aria-label="What to search"
-        title="What `Search` matches against"
+        :aria-label="t('sessions.session_toolbar.scope_aria')"
+        :title="t('sessions.session_toolbar.scope_title')"
       />
     </div>
 
-    <div class="segmented stoolbar__group" role="group" aria-label="Group sessions by">
+    <div class="segmented stoolbar__group" role="group" :aria-label="t('sessions.session_toolbar.group_aria')">
       <Button
         v-for="opt in GROUP_OPTIONS"
         :key="opt.value"
@@ -117,30 +119,30 @@ const traceId = defineModel('traceId', { type: String, default: '' })
          exists, so the two share the auto margin instead of competing. -->
     <div v-if="$slots.actions" class="stoolbar__actions"><slot name="actions" /></div>
 
-    <div v-if="selectionCount" class="stoolbar__batch" role="group" aria-label="Selected sessions">
-      <span class="stoolbar__selcount">{{ selectionCount }} selected</span>
+    <div v-if="selectionCount" class="stoolbar__batch" role="group" :aria-label="t('sessions.session_toolbar.selected_aria')">
+      <span class="stoolbar__selcount">{{ t('sessions.session_toolbar.selected', { n: selectionCount }) }}</span>
       <Button
         variant="ghost"
         size="sm"
         class="stoolbar__clearsel focus-visible:outline-2 focus-visible:outline-blue-500"
         :disabled="batchDeleting || batchClosing"
         @click="emit('clear-selection')"
-      >Clear</Button>
+      >{{ t('common.actions.clear') }}</Button>
       <Button
         v-if="closableCount || batchClosing"
         variant="secondary"
         size="sm"
         class="stoolbar__close"
         :disabled="batchDeleting || batchClosing"
-        :title="`Mark the ${closableCount} selected session(s) that have not ended as closed`"
+        :title="t('sessions.session_toolbar.close_title', { n: closableCount })"
         @click="emit('batch-close')"
-      >{{ batchClosing ? 'Closing…' : `Close ${closableCount}` }}</Button>
+      >{{ batchClosing ? t('sessions.session_toolbar.closing') : t('sessions.session_toolbar.close_n', { n: closableCount }) }}</Button>
       <Button
         variant="danger"
         size="sm"
         :disabled="batchDeleting || batchClosing"
         @click="emit('batch-delete')"
-      >{{ batchDeleting ? 'Deleting…' : 'Delete selected' }}</Button>
+      >{{ batchDeleting ? t('sessions.session_toolbar.deleting') : t('sessions.session_toolbar.delete_selected') }}</Button>
     </div>
   </div>
 </template>

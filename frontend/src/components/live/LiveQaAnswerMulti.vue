@@ -22,6 +22,7 @@
 // `payloadFor` will deliver per question, so the operator confirms what they
 // see, not what they remember.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import LiveQaGrowInput from './LiveQaGrowInput.vue'
@@ -34,6 +35,7 @@ const props = defineProps({
   sessionId: { type: String, required: true },
 })
 const emit = defineEmits(['answered'])
+const { t } = useI18n()
 
 const questions = computed(() => props.span?.attributes?.questions || [])
 const total = computed(() => questions.value.length)
@@ -54,7 +56,7 @@ const cur = computed(() => answers.value[idx.value] || null)
 
 const phase = ref('ready') // ready | sending | failed
 const detail = ref('')
-const sendingLabel = ref('')
+const sendingCount = ref(0)
 const sending = computed(() => phase.value === 'sending')
 
 const multiSelect = computed(() => !!q.value?.multiSelect)
@@ -151,7 +153,7 @@ async function sendAll() {
   if (!allAnswered.value || sending.value) return
   phase.value = 'sending'
   detail.value = ''
-  sendingLabel.value = `Sending ${total.value} answers to the terminal…`
+  sendingCount.value = total.value
   const payload = questions.value.map((_, i) => payloadFor(i))
   let res = null
   try {
@@ -161,7 +163,7 @@ async function sendAll() {
     emit('answered')
   } else {
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'send failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_qa_answer.send_failed')
   }
 }
 </script>
@@ -170,7 +172,7 @@ async function sendAll() {
   <div data-testid="live-qa-answer-multi">
     <div class="live-qa-card">
       <div class="live-qa-card-hd">
-        <div class="live-qa-step" data-testid="live-qa-step">Question {{ idx + 1 }} of {{ total }}</div>
+        <div class="live-qa-step" data-testid="live-qa-step">{{ t('sessions.live_qa_answer_multi.step', { n: idx + 1, total }) }}</div>
         <div v-if="q?.header" class="live-qa-h">{{ q.header }}</div>
         <div class="live-qa-title">{{ q?.question }}</div>
         <div class="live-qa-mode" :class="{ 'live-qa-mode-multi': multiSelect }">
@@ -205,9 +207,9 @@ async function sendAll() {
       >
         <span class="live-qa-optmark">✎</span>
         <span class="live-qa-optbody">
-          <span class="live-qa-optlbl">Type your own</span>
+          <span class="live-qa-optlbl">{{ t('sessions.live_qa_answer_multi.type_own') }}</span>
           <span v-if="cur && cur.kind !== 'free' && (cur.text || '').trim()" class="live-qa-optdesc">
-            draft kept: “{{ cur.text.trim() }}”
+            {{ t('sessions.live_qa_answer_multi.draft_kept', { text: cur.text.trim() }) }}
           </span>
         </span>
       </component>
@@ -216,8 +218,8 @@ async function sendAll() {
     <LiveQaGrowInput
       v-if="cur && cur.kind === 'option'"
       v-model="cur.note"
-      placeholder="Add a note to this choice (optional)…"
-      aria-label="Add a note to this choice"
+      :placeholder="t('sessions.live_qa_answer.note_placeholder')"
+      :aria-label="t('sessions.live_qa_answer.note_aria')"
       :disabled="sending"
       testid="live-qa-note-input"
       @enter="onFieldEnter"
@@ -225,15 +227,15 @@ async function sendAll() {
     <LiveQaGrowInput
       v-else-if="cur && cur.kind === 'free'"
       v-model="cur.text"
-      placeholder="Type your own answer…"
-      aria-label="Type your own answer"
+      :placeholder="t('sessions.live_qa_answer.free_placeholder')"
+      :aria-label="t('sessions.live_qa_answer.type_own_answer')"
       :disabled="sending"
       testid="live-qa-free-input"
       @enter="onFieldEnter"
     />
 
     <div v-if="allAnswered" class="live-qa-summary" data-testid="live-qa-summary">
-      <div class="live-qa-summary-hd">Send all will deliver:</div>
+      <div class="live-qa-summary-hd">{{ t('sessions.live_qa_answer_multi.summary_hd') }}</div>
       <component
         :is="'button'"
         v-for="(qq, i) in questions"
@@ -253,25 +255,25 @@ async function sendAll() {
       <Button
         variant="ghost" size="sm" :disabled="sending || idx === 0"
         data-testid="live-qa-prev" @click="go(-1)"
-      >← Previous</Button>
+      >{{ t('sessions.live_qa_answer_multi.prev') }}</Button>
       <Button
         v-if="idx < total - 1"
         variant="ghost" size="sm" :disabled="sending || !curAnswered"
         data-testid="live-qa-next" @click="go(1)"
-      >Next →</Button>
+      >{{ t('sessions.live_qa_answer_multi.next') }}</Button>
       <Button
         variant="primary" size="sm" class="live-qa-send" :disabled="sending || !allAnswered"
         data-testid="live-qa-send-all" @click="sendAll"
-      >Send all answers</Button>
+      >{{ t('sessions.live_qa_answer_multi.send_all') }}</Button>
     </div>
 
     <p class="live-qa-answer-meta" :class="{ 'live-qa-failed': phase === 'failed' }">
-      <template v-if="phase === 'sending'">{{ sendingLabel }}</template>
+      <template v-if="phase === 'sending'">{{ t('sessions.live_qa_answer_multi.sending', { n: sendingCount }) }}</template>
       <template v-else-if="phase === 'failed'">
-        ✗ {{ detail }} · the ask is mid-way in the terminal — finish it directly there
+        {{ t('sessions.live_qa_answer_multi.failed_hint', { detail }) }}
       </template>
-      <template v-else-if="allAnswered">review the summary above, then Send all delivers in order</template>
-      <template v-else>answer each question, then Send all — go back to change any before sending</template>
+      <template v-else-if="allAnswered">{{ t('sessions.live_qa_answer_multi.hint_review') }}</template>
+      <template v-else>{{ t('sessions.live_qa_answer_multi.hint_answer') }}</template>
     </p>
   </div>
 </template>

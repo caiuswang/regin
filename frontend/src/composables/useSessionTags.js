@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // Custom-tag state + mutations for the Sessions list. Builtin category tags
 // (user / topic-proposal / system) are derived server-side and ride each
@@ -49,9 +50,9 @@ export function useSessionTags() {
     try {
       const res = await api.post(`/sessions/${traceId}/tags`, { tag: slug })
       if (res && res.ok && Array.isArray(res.tags)) return { tags: res.tags }
-      return { error: (res && res.msg) || 'Could not add tag' }
+      return { error: (res && res.msg) || formatter().t('sessions.use_session_tags.add_failed') }
     } catch {
-      return { error: 'Could not add tag (network error)' }
+      return { error: formatter().t('sessions.use_session_tags.add_network') }
     }
   }
 
@@ -59,9 +60,9 @@ export function useSessionTags() {
     try {
       const res = await api.del(`/sessions/${traceId}/tags/${encodeURIComponent(slug)}`)
       if (res && res.ok && Array.isArray(res.tags)) return { tags: res.tags }
-      return { error: (res && res.msg) || 'Could not remove tag' }
+      return { error: (res && res.msg) || formatter().t('sessions.use_session_tags.remove_failed') }
     } catch {
-      return { error: 'Could not remove tag (network error)' }
+      return { error: formatter().t('sessions.use_session_tags.remove_network') }
     }
   }
 

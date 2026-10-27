@@ -3,17 +3,18 @@
 // popover. The presets cover the common case in a click; the calendar exists
 // because "the Tuesday that broke CI" is not a rolling window.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Popover from '../ui/Popover.vue'
 import {
-  WEEKDAY_INITIALS, formatDay, formatSpan, monthGrid, monthLabel, shiftMonth, todayDay,
+  weekdayInitials, formatDay, formatSpan, monthGrid, monthLabel, shiftMonth, todayDay,
 } from '../../utils/dateRange.js'
 
 const props = defineProps({
   presets: { type: Array, required: true },
   value: { type: String, default: 'all' },
-  label: { type: String, default: 'All time' },
+  label: { type: String, default: '' },
   narrowed: { type: Boolean, default: false },
   start: { type: Object, default: null },
   end: { type: Object, default: null },
@@ -22,6 +23,7 @@ const props = defineProps({
 const emit = defineEmits(['preset', 'pick', 'clear'])
 
 const open = ref(false)
+const { t } = useI18n()
 // Re-read on every open rather than once at setup: this view is left open for
 // hours, and a stale "today" would disable the new day as a future date.
 const today = ref(todayDay())
@@ -44,8 +46,8 @@ const atCurrentMonth = computed(() =>
   cursor.value.year === today.value.y && cursor.value.month === today.value.m)
 
 const hint = computed(() => {
-  if (!props.start) return 'Pick a start date'
-  if (!props.end) return 'Pick an end date'
+  if (!props.start) return t('sessions.session_range_picker.pick_start')
+  if (!props.end) return t('sessions.session_range_picker.pick_end')
   return formatSpan(props.start, props.end)
 })
 
@@ -79,7 +81,7 @@ function chooseDay(cell) {
       <Button
         class="range-trigger"
         :class="{ 'range-trigger--on': narrowed }"
-        aria-label="Filter by last activity time range"
+        :aria-label="t('sessions.session_range_picker.trigger_aria')"
       >
         {{ label }}
         <Icon
@@ -92,7 +94,7 @@ function chooseDay(cell) {
     </template>
 
     <div class="range-panel">
-      <div class="range-presets" role="group" aria-label="Preset time ranges">
+      <div class="range-presets" role="group" :aria-label="t('sessions.session_range_picker.presets_aria')">
         <Button
           v-for="p in presets"
           :key="p.value"
@@ -111,7 +113,7 @@ function chooseDay(cell) {
             variant="ghost"
             size="sm"
             class="range-cal__nav focus-visible:outline-2 focus-visible:outline-blue-500"
-            aria-label="Previous month"
+            :aria-label="t('sessions.session_range_picker.prev_month')"
             @click="page(-1)"
           ><Icon name="chevron-left" :size="14" /></Button>
           <span class="range-cal__month">{{ heading }}</span>
@@ -119,7 +121,7 @@ function chooseDay(cell) {
             variant="ghost"
             size="sm"
             class="range-cal__nav focus-visible:outline-2 focus-visible:outline-blue-500"
-            aria-label="Next month"
+            :aria-label="t('sessions.session_range_picker.next_month')"
             :disabled="atCurrentMonth"
             @click="page(1)"
           ><Icon name="chevron-right" :size="14" /></Button>
@@ -127,7 +129,7 @@ function chooseDay(cell) {
 
         <div class="range-cal__grid" role="grid">
           <span
-            v-for="(d, i) in WEEKDAY_INITIALS"
+            v-for="(d, i) in weekdayInitials()"
             :key="`dow-${i}`"
             class="range-cal__dow"
             aria-hidden="true"
@@ -158,7 +160,7 @@ function chooseDay(cell) {
             size="sm"
             class="range-cal__clear focus-visible:outline-2 focus-visible:outline-blue-500"
             @click="emit('clear')"
-          >Clear</Button>
+          >{{ t('common.actions.clear') }}</Button>
         </div>
       </div>
     </div>

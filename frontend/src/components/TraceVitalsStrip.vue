@@ -12,6 +12,7 @@
 // source value is missing renders an em-dash rather than disappearing (a
 // vanishing cell would reflow the grid on every live poll).
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens, fmtCost } from '../utils/traceFormatters.js'
 import { DURATION, fmtDuration } from '../utils/time.js'
 
@@ -25,6 +26,7 @@ const props = defineProps({
   turnCount: { type: [Number, null], default: null },
   agentCount: { type: Number, default: 0 },
 })
+const { t } = useI18n()
 
 const EMPTY = '—'
 
@@ -96,9 +98,9 @@ const ctxSub = computed(() => {
 // nothing was delegated.
 const spansSub = computed(() => {
   const parts = []
-  if (toolCalls.value != null) parts.push(`${toolCalls.value} tool calls`)
+  if (toolCalls.value != null) parts.push(t('sessions.trace_vitals_strip.tool_calls', { n: toolCalls.value }))
   const delegated = props.session?.span_count_delegated
-  if (delegated) parts.push(`${delegated} in subagents`)
+  if (delegated) parts.push(t('sessions.trace_vitals_strip.in_subagents', { n: delegated }))
   return parts.join(' · ')
 })
 
@@ -109,52 +111,52 @@ const ctxGauge = computed(() => (ctxPct.value == null
 const cells = computed(() => [
   {
     key: 'spans',
-    label: 'Spans',
+    label: t('sessions.trace_vitals_strip.spans.label'),
     value: shown(spanCount.value, String),
     sub: spansSub.value,
     tone: 'text-slate-900',
-    title: 'spans captured for this session',
+    title: t('sessions.trace_vitals_strip.spans.title'),
   },
   {
     key: 'duration',
-    label: 'Duration',
+    label: t('sessions.trace_vitals_strip.duration.label'),
     value: fmtDuration(Math.round(props.traceDuration), { ...DURATION.units, empty: EMPTY }),
-    sub: subOf(activePct.value, p => `${p}% active`),
+    sub: subOf(activePct.value, p => t('sessions.trace_vitals_strip.active', { pct: p })),
     tone: 'text-slate-900',
-    title: 'wall-clock from first to last span — includes user-idle gaps between turns',
+    title: t('sessions.trace_vitals_strip.duration.title'),
   },
   {
     key: 'context',
-    label: 'Context peak',
+    label: t('sessions.trace_vitals_strip.context.label'),
     value: shown(ctxPct.value, p => `${p}%`),
     sub: ctxSub.value,
     tone: ctxTone.value.text,
     gauge: ctxGauge.value,
-    title: 'live context peak since the last /compact, as a share of the model window',
+    title: t('sessions.trace_vitals_strip.context.title'),
   },
   {
     key: 'tokens',
-    label: 'Tokens',
+    label: t('sessions.trace_vitals_strip.tokens.label'),
     value: shown(totalTokens.value, fmtTokens),
-    sub: 'in + out + cache',
+    sub: t('sessions.trace_vitals_strip.tokens_sub'),
     tone: 'text-slate-900',
-    title: 'every token billed for this session, including cache reads and writes',
+    title: t('sessions.trace_vitals_strip.tokens.title'),
   },
   {
     key: 'cost',
-    label: 'Cost',
+    label: t('sessions.trace_vitals_strip.cost.label'),
     value: shown(spend.value, fmtCost),
-    sub: props.rollupData?.subagent_cost_usd ? 'incl. sub-model' : 'main model',
+    sub: props.rollupData?.subagent_cost_usd ? t('sessions.trace_vitals_strip.incl_sub_model') : t('sessions.trace_vitals_strip.main_model'),
     tone: 'text-emerald-600',
-    title: 'true spend: the main-model bill plus server-side sub-model (advisor) calls',
+    title: t('sessions.trace_vitals_strip.cost.title'),
   },
   {
     key: 'turns',
-    label: 'Turns',
+    label: t('sessions.trace_vitals_strip.turns.label'),
     value: shown(props.turnCount, String),
-    sub: props.agentCount ? `${props.agentCount} agent${props.agentCount === 1 ? '' : 's'}` : '',
+    sub: props.agentCount ? t('sessions.trace_vitals_strip.agents', { n: props.agentCount }, props.agentCount) : '',
     tone: 'text-slate-900',
-    title: 'user prompts in this session',
+    title: t('sessions.trace_vitals_strip.turns.title'),
   },
 ])
 </script>

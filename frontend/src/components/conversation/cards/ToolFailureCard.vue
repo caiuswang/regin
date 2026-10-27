@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { toolDisplayName } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
 
@@ -10,6 +11,7 @@ defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -19,12 +21,12 @@ defineEmits(['activate'])
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-1.5">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-red-700">Tool failure</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-red-700">{{ t('sessions.tool_failure_card.title') }}</span>
       <span class="font-mono text-[12.5px] text-slate-500">{{ toolDisplayName(span.attributes?.tool_name || 'tool') }}</span>
       <span
         v-if="span.attributes?.is_interrupt"
         class="text-[10px] bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded font-sans"
-      >user interrupt</span>
+      >{{ t('sessions.tool_failure_card.user_interrupt') }}</span>
       <CopyButton
         v-if="span.attributes?.error"
         :text="span.attributes.error"
@@ -57,6 +59,6 @@ defineEmits(['activate'])
     <div
       v-else
       class="text-[12.5px] text-red-700/70 italic"
-    >no error message recorded</div>
+    >{{ t('sessions.tool_failure_card.no_error') }}</div>
   </div>
 </template>

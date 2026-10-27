@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { rowParts } from '../../../utils/traceFormatters.js'
 
@@ -12,6 +13,7 @@ const props = defineProps({
   folding: { type: Object, required: true },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const hasBody = computed(() => {
   const a = props.span?.attributes || {}
@@ -42,27 +44,27 @@ const hasBody = computed(() => {
       class="ml-2.5 mt-1 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[12px] font-mono text-slate-700 space-y-1"
     >
       <div v-if="span.attributes?.query" class="flex gap-2">
-        <span class="text-slate-400 shrink-0 w-28">query</span>
+        <span class="text-slate-400 shrink-0 w-28">{{ t('sessions.tool_search_card.query') }}</span>
         <span class="break-all">{{ span.attributes.query }}</span>
       </div>
       <div v-if="span.attributes?.max_results != null" class="flex gap-2">
-        <span class="text-slate-400 shrink-0 w-28">max_results</span>
+        <span class="text-slate-400 shrink-0 w-28">{{ t('sessions.tool_search_card.max_results') }}</span>
         <span>{{ span.attributes.max_results }}</span>
       </div>
       <div v-if="span.attributes?.loaded_tools?.length" class="flex gap-2">
-        <span class="text-slate-400 shrink-0 w-28">loaded ({{ span.attributes.loaded_tools.length }})</span>
+        <span class="text-slate-400 shrink-0 w-28">{{ t('sessions.tool_search_card.loaded', { n: span.attributes.loaded_tools.length }) }}</span>
         <span class="break-all">{{ span.attributes.loaded_tools.join(', ') }}</span>
       </div>
       <div
         v-else-if="span.attributes?.selected_tools?.length"
         class="flex gap-2"
-        :title="'No tool_response.matches captured — falling back to the parsed select: list. Pre-feature spans only.'"
+        :title="t('sessions.tool_search_card.selected_hint')"
       >
-        <span class="text-slate-400 shrink-0 w-28">selected ({{ span.attributes.selected_tools.length }})</span>
+        <span class="text-slate-400 shrink-0 w-28">{{ t('sessions.tool_search_card.selected', { n: span.attributes.selected_tools.length }) }}</span>
         <span class="break-all">{{ span.attributes.selected_tools.join(', ') }}</span>
       </div>
       <div v-if="span.attributes?.total_deferred_tools != null" class="flex gap-2">
-        <span class="text-slate-400 shrink-0 w-28">deferred pool</span>
+        <span class="text-slate-400 shrink-0 w-28">{{ t('sessions.tool_search_card.deferred_pool') }}</span>
         <span>{{ span.attributes.total_deferred_tools }}</span>
       </div>
     </div>

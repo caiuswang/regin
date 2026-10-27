@@ -19,6 +19,7 @@
 // Action buttons ([more], [options]) live OUTSIDE the 2-line clamped text —
 // a long question/response fills both clamp lines and would clip them.
 import { computed, ref, watch, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import LiveComposer from './LiveComposer.vue'
 import LiveScreenStatus from './LiveScreenStatus.vue'
@@ -81,6 +82,7 @@ const props = defineProps({
 const emit = defineEmits([
   'open-response', 'open-question', 'exit-scope', 'open-sheet',
 ])
+const { t } = useI18n()
 
 // Scoped elapsed: same server−server anchor as the main pending-span elapsed,
 // so a viewer's timezone never leaks into the agent's running clock.
@@ -93,7 +95,7 @@ const scopeElapsed = useAgentElapsed(
 // Shared status phrasing (liveRows.agentStatusLabel): running · elapsed,
 // finished · duration, interrupted, stale · last seen HH:MM.
 const scopeStatus = computed(() => (props.scopeAgent
-  ? `agent ${agentStatusLabel(props.scopeAgent, scopeElapsed.value)}`
+  ? t('sessions.live_now_zone.scope_status', { status: agentStatusLabel(props.scopeAgent, scopeElapsed.value) })
   : ''))
 
 // A parked ask is a question wherever it came from: as its own `pending-`
@@ -211,7 +213,7 @@ const canCancel = computed(() =>
 
 const permLabel = computed(() => {
   const tool = pendingPerm.value?.attributes?.tool_name
-  return `⚠ waiting for permission: ${tool ? `tool.${toolDisplayName(tool)}` : 'tool'}`
+  return t('sessions.live_now_zone.perm_label', { tool: tool ? `tool.${toolDisplayName(tool)}` : 'tool' })
 })
 const permDetail = computed(() => {
   const a = pendingPerm.value?.attributes || {}
@@ -229,19 +231,34 @@ const permAction = computed(() => {
     && (attrs.kind === 'plan' || attrs.kind === 'tool')
   const decidableTmux = !props.sdkOwned && props.bridgeReachable
   const decidableHeld = !props.sdkOwned && !!attrs.mod_held
-  return decidableSdk || decidableTmux || decidableHeld ? 'decide ▾' : 'details ▾'
+  return decidableSdk || decidableTmux || decidableHeld
+    ? t('sessions.live_now_zone.decide') : t('sessions.live_now_zone.details')
 })
 const questionText = computed(() => {
   const qs = pendingQuestion.value?.attributes?.questions || []
-  return qs[0]?.question || 'Question for you'
+  return qs[0]?.question || t('sessions.live_now_zone.question_fallback')
 })
 const questionMeta = computed(() => {
   const qs = pendingQuestion.value?.attributes?.questions || []
   const opts = (qs[0]?.options || []).length
-  const multi = qs.length > 1 ? `question 1 of ${qs.length} · ` : ''
   // 0 options is a legitimate free-text-only ask — "0 options" reads broken.
-  const optsLabel = opts ? `${opts} option${opts === 1 ? '' : 's'}` : 'free text'
-  return `${multi}${optsLabel}`
+  const optsLabel = opts
+    ? t('sessions.live_now_zone.options_count', { n: opts }, opts)
+    : t('sessions.live_now_zone.free_text')
+  return qs.length > 1
+    ? t('sessions.live_now_zone.question_meta_multi', { total: qs.length, opts: optsLabel })
+    : optsLabel
+})
+const agentsNote = computed(() => {
+  const running = t('sessions.live_now_zone.agents_running', { n: props.agentsRunning }, props.agentsRunning)
+  return props.agentsWaiting > 0
+    ? t('sessions.live_now_zone.agents_running_waiting', { running, n: props.agentsWaiting })
+    : running
+})
+const responseLabel = computed(() => {
+  if (state.value === 'finished') return t('sessions.live_now_zone.ended')
+  if (!lastResponse.value && showWorking.value) return t('sessions.live_now_zone.working')
+  return t('sessions.live_now_zone.assistant')
 })
 const responseText = computed(() =>
   stripMarkdown(lastResponse.value?.attributes?.text))
@@ -324,7 +341,7 @@ const elapsed = computed(() => {
   >
     <template v-if="scopeAgent">
       <div class="live-now-1">
-        <span class="live-now-tag live-now-agent-tag">NOW</span>
+        <span class="live-now-tag live-now-agent-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span
           class="live-now-agent-dot"
           :class="{
@@ -344,13 +361,13 @@ const elapsed = computed(() => {
           class="live-now-more"
           data-testid="live-now-back"
           @click="emit('exit-scope')"
-        >back to main ↩</Button>
+        >{{ t('sessions.live_now_zone.back_to_main') }}</Button>
       </div>
     </template>
 
     <template v-else-if="state === 'permission'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-now-label">{{ permLabel }}</span>
         <span class="live-now-elapsed">{{ elapsed }}</span>
       </div>
@@ -368,8 +385,8 @@ const elapsed = computed(() => {
 
     <template v-else-if="state === 'question'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
-        <span class="live-now-label">? waiting for your answer</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.waiting_answer') }}</span>
         <span class="live-now-elapsed">{{ elapsed }}</span>
       </div>
       <div class="live-now-text">{{ questionText }}</div>
@@ -381,15 +398,15 @@ const elapsed = computed(() => {
           class="live-now-more"
           data-testid="live-now-options"
           @click="emit('open-question', pendingQuestion)"
-        >options ▾</Button>
+        >{{ t('sessions.live_now_zone.options') }}</Button>
       </div>
     </template>
 
     <template v-else-if="state === 'tool'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-spinner" aria-hidden="true"></span>
-        <span class="live-now-label">running {{ terminalSpanLabel(pendingTool) }}</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.running_tool', { label: terminalSpanLabel(pendingTool) }) }}</span>
         <span class="live-now-elapsed">{{ elapsed }}</span>
       </div>
       <div v-if="terminalSpanDetail(pendingTool)" class="live-now-text live-mono">
@@ -399,33 +416,33 @@ const elapsed = computed(() => {
 
     <template v-else-if="state === 'prompt'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-spinner" aria-hidden="true"></span>
-        <span class="live-now-label">processing your prompt…</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.processing_prompt') }}</span>
       </div>
     </template>
 
     <template v-else-if="state === 'starting'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-spinner" aria-hidden="true"></span>
-        <span class="live-now-label">starting agent session…</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.starting') }}</span>
       </div>
     </template>
 
     <template v-else-if="state === 'stopping'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-spinner" aria-hidden="true"></span>
-        <span class="live-now-label">stopping…</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.stopping') }}</span>
       </div>
     </template>
 
     <template v-else-if="state === 'idle'">
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span class="live-now-idle-dot" aria-hidden="true"></span>
-        <span class="live-now-label">idle — waiting for your prompt</span>
+        <span class="live-now-label">{{ t('sessions.live_now_zone.idle') }}</span>
       </div>
       <!-- "idle" is the MAIN agent's truth only — background agents may
            still be working or blocked on a question the main projection
@@ -438,22 +455,20 @@ const elapsed = computed(() => {
           :class="{ 'live-now-agents-warn': agentsWaiting > 0 }"
           data-testid="live-now-agents-note"
           @click="emit('open-sheet', 'agents')"
-        >◈ {{ agentsRunning }} agent{{ agentsRunning === 1 ? '' : 's' }} running{{
-          agentsWaiting > 0 ? ` · ${agentsWaiting} waiting` : '' }}</Button>
+        >{{ agentsNote }}</Button>
       </div>
     </template>
 
     <template v-else>
       <div class="live-now-1">
-        <span class="live-now-tag">NOW</span>
+        <span class="live-now-tag">{{ t('sessions.live_now_zone.now_tag') }}</span>
         <span
           v-if="!lastResponse && showWorking"
           class="live-spinner"
           aria-hidden="true"
         ></span>
         <span class="live-now-label" :class="{ 'live-now-done': state === 'finished' }">
-          {{ state === 'finished' ? '✓ ended'
-            : (lastResponse ? 'assistant' : (showWorking ? 'working…' : 'assistant')) }}
+          {{ responseLabel }}
         </span>
         <span v-if="lastResponse" class="live-now-elapsed">
           {{ fmtClock(lastResponse.start_time) }}
@@ -464,8 +479,8 @@ const elapsed = computed(() => {
         <!-- Only a genuinely-working session may claim to be working — a
              stale/inactive one must stay neutral or the footer contradicts
              the header's "inactive". -->
-        <template v-else-if="showWorking">waiting for the first response…</template>
-        <template v-else>no response yet</template>
+        <template v-else-if="showWorking">{{ t('sessions.live_now_zone.waiting_first_response') }}</template>
+        <template v-else>{{ t('sessions.live_now_zone.no_response') }}</template>
       </div>
       <div v-if="lastResponse" class="live-now-act">
         <Button
@@ -474,7 +489,7 @@ const elapsed = computed(() => {
           class="live-now-more"
           data-testid="live-now-more"
           @click="emit('open-response', lastResponse)"
-        >more ▾</Button>
+        >{{ t('sessions.live_now_zone.more') }}</Button>
       </div>
     </template>
 

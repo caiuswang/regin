@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import CursorControls from '../components/CursorControls.vue'
 import NewSessionButton from '../components/live/NewSessionButton.vue'
@@ -29,7 +30,10 @@ import {
 } from '../utils/sessionStatus.js'
 import { rowTitleFull, titlePreview } from '../utils/sessionRowFormat.js'
 import { shortTraceId } from '../utils/traceFormatters.js'
+import { translateOr } from '../i18n/instance.js'
 
+const i18n = useI18n()
+const { t } = i18n
 const { confirm } = useConfirm()
 const { flash } = useFlash()
 const { probe, probeAll, singleWarning, batchWarning, shutdownAll, failureWarning }
@@ -93,7 +97,7 @@ const activeInView = computed(() => STATUS_ORDER
 // it; the rest are disclosed by the footer note below.
 function groupCount(group) {
   if (group.key === 'active' && activeInView.value > group.rows.length) {
-    return `${group.rows.length} of ${activeInView.value}`
+    return t('sessions.sessions_view.group_count_of', { shown: group.rows.length, total: activeInView.value })
   }
   return String(group.rows.length)
 }
@@ -102,8 +106,10 @@ function groupCount(group) {
 // list without — say so, or the empty result reads as "no matches" when the
 // matches are simply folded away.
 const runsHiddenLabel = computed(() => {
-  const noun = activeSearch.value ? 'matching system run' : 'system run'
-  return `⚙ ${hiddenRunCount.value} ${noun}${hiddenRunCount.value === 1 ? '' : 's'} hidden →`
+  const n = hiddenRunCount.value
+  return activeSearch.value
+    ? t('sessions.sessions_view.runs_hidden_matching', { n }, n)
+    : t('sessions.sessions_view.runs_hidden', { n }, n)
 })
 
 // Launches that never held a conversation — a `claude` started with no prompt
@@ -111,26 +117,30 @@ const runsHiddenLabel = computed(() => {
 // Same wording rule as the runs chip: with a search live these are HITS being
 // withheld, so name that rather than let the page read as "no matches".
 const emptyHiddenLabel = computed(() => {
-  const noun = activeSearch.value ? 'matching empty launch' : 'empty launch'
-  return `◌ ${hiddenEmptyCount.value} ${noun}${hiddenEmptyCount.value === 1 ? '' : 'es'} hidden →`
+  const n = hiddenEmptyCount.value
+  return activeSearch.value
+    ? t('sessions.sessions_view.empty_hidden_matching', { n }, n)
+    : t('sessions.sessions_view.empty_hidden', { n }, n)
 })
 
 const footerNote = computed(() => (hasNext.value && groupMode.value !== 'flat'
-  ? 'keyset-paginated, 50 per page · groups cover the loaded rows'
-  : 'keyset-paginated, 50 per page'))
+  ? t('sessions.sessions_view.footer_groups')
+  : t('sessions.sessions_view.footer')))
 
 // Facet options: each builtin category, then each custom tag — every entry
 // carrying its count for the current filter set.
 const tagOptions = computed(() => {
-  const opts = builtinTags.value.map(t => ({
-    value: t.slug, label: t.label, count: tagCounts.value[t.slug] || 0,
+  const opts = builtinTags.value.map(tag => ({
+    value: tag.slug,
+    label: translateOr(i18n, `sessions.builtin_tags.${tag.slug.replace(/-/g, '_')}`, tag.label),
+    count: tagCounts.value[tag.slug] || 0,
   }))
-  // `t.count` from /session-tags is a GLOBAL total; mixing it in as a fallback
+  // `tag.count` from /session-tags is a GLOBAL total; mixing it in as a fallback
   // would let a tag with no sessions in the current window advertise its
   // all-time count and outrank facets that genuinely match. Absent from
   // `tag_counts` means zero for this filter set.
-  for (const t of customTags.value) {
-    opts.push({ value: t.slug, label: `#${t.slug}`, count: tagCounts.value[t.slug] ?? 0 })
+  for (const tag of customTags.value) {
+    opts.push({ value: tag.slug, label: `#${tag.slug}`, count: tagCounts.value[tag.slug] ?? 0 })
   }
   return opts
 })
@@ -155,8 +165,8 @@ const refreshing = ref(false)
 // hand), so the batch only ever sends the rest.
 const closableSelected = computed(() => selectedRows.value.filter(s => s.status !== 'ended'))
 const selectAllTitle = computed(() => (hasNext.value
-  ? `Select the ${sessions.value.length} loaded sessions (more match; load them to include them)`
-  : 'Select all'))
+  ? t('sessions.sessions_view.select_loaded', { n: sessions.value.length })
+  : t('sessions.sessions_view.select_all')))
 
 const { stickyHeaderEl, stickyHeaderHeight } = useStickyHeader(loading)
 
@@ -188,15 +198,17 @@ function rowLabel(s) {
   return titlePreview(rowTitleFull(s)) || `${shortTraceId(s.trace_id, 12)}...`
 }
 
-async function mutate(traceId, spinner, request, done) {
+// `outcome` is 'deleted' | 'closed' — it picks the flash wording.
+async function mutate(traceId, spinner, request, outcome) {
   spinner.value = traceId
   try {
     const res = await request()
     if (res.ok === false) {
-      flash(`${done} failed: ${res.msg || 'unknown error'}`, 'error')
+      flash(t(`sessions.sessions_view.mutate.${outcome}.failed`,
+        { msg: res.msg || t('sessions.sessions_view.unknown_error') }), 'error')
       return
     }
-    flash(`${done} session ${shortTraceId(traceId, 12)}...`)
+    flash(t(`sessions.sessions_view.mutate.${outcome}.done`, { id: shortTraceId(traceId, 12) }))
     await reload()
   } finally {
     spinner.value = null
@@ -208,12 +220,6 @@ async function mutate(traceId, spinner, request, done) {
 async function liveState(s) {
   return isActive(s) ? await probe(s.trace_id) : null
 }
-
-// A row that looks active but no tier can reach: the pre-existing warning,
-// which is now the *fallback* rather than the only thing we can say.
-const UNREACHABLE_ACTIVE = '⚠️  This session appears to still be ACTIVE, and regin has no '
-  + 'way to stop it (no owned agent run, no reachable tmux pane). Deleting now will remove its '
-  + 'trace data mid-session; subsequent spans will reappear as a new, partial trace.\n\n'
 
 // Stop the live processes, then let the caller settle the rows regardless: a
 // tier that refused leaves exactly the interrupted session a manual close
@@ -228,25 +234,24 @@ async function deleteSession(s) {
   const live = await liveState(s)
   let header = ''
   if (live) header = singleWarning(live)
-  else if (isActive(s)) header = UNREACHABLE_ACTIVE
-  const ok = await confirm('Delete session', `${header}Delete "${rowLabel(s)}"? This removes all `
-    + `spans, skill reads, plan sessions, and rule triggers for trace ${shortTraceId(s.trace_id, 12)}...`, true)
+  // Looks active but no tier can reach it: the fallback warning.
+  else if (isActive(s)) header = t('sessions.sessions_view.unreachable_active')
+  const ok = await confirm(t('sessions.sessions_view.delete_title'), header
+    + t('sessions.sessions_view.delete_body', { label: rowLabel(s), id: shortTraceId(s.trace_id, 12) }), true)
   if (!ok) return
   await stopFirst(live ? [live] : [])
-  await mutate(s.trace_id, deleting, () => api.del(`/sessions/${s.trace_id}`), 'Deleted')
+  await mutate(s.trace_id, deleting, () => api.del(`/sessions/${s.trace_id}`), 'deleted')
 }
 
 async function closeSession(s) {
   const live = await liveState(s)
   // Closing a settled row only relabels it, but closing a live one ends a
   // running process — the confirm has to read as destructive in that case.
-  const ok = await confirm('Close session', `${live ? singleWarning(live) : ''}`
-    + `Mark "${rowLabel(s)}" as closed? This settles a `
-    + 'corrupt or interrupted session that never emitted a SessionEnd. Its trace data is kept; '
-    + 'only the status changes to ended.', Boolean(live))
+  const ok = await confirm(t('sessions.sessions_view.close_title'), (live ? singleWarning(live) : '')
+    + t('sessions.sessions_view.close_body', { label: rowLabel(s) }), Boolean(live))
   if (!ok) return
   await stopFirst(live ? [live] : [])
-  await mutate(s.trace_id, closing, () => api.post(`/sessions/${s.trace_id}/close`), 'Closed')
+  await mutate(s.trace_id, closing, () => api.post(`/sessions/${s.trace_id}/close`), 'closed')
 }
 
 async function batchDelete() {
@@ -256,32 +261,27 @@ async function batchDelete() {
   const activeSel = sessions.value.filter(s => idSet.has(s.trace_id) && isActive(s))
   const live = await probeAll(activeSel.map(s => s.trace_id))
   const stranded = activeSel.length - live.length
-  const header = batchWarning(live) + (stranded > 0
-    ? `⚠️  ${stranded} of the selected session(s) still appear ACTIVE with no way for regin to `
-      + 'stop them. Deleting now removes their trace data mid-session; subsequent spans will '
-      + 'reappear as new partial traces.\n\n'
-    : '')
-  const noun = `session${ids.length === 1 ? '' : 's'}`
-  const ok = await confirm(`Delete ${ids.length} ${noun}`, `${header}Delete ${ids.length} ${noun}? `
-    + 'This removes all spans, skill reads, plan sessions, and rule triggers for every selected trace.', true)
+  const header = batchWarning(live)
+    + (stranded > 0 ? t('sessions.sessions_view.stranded', { n: stranded }) : '')
+  const n = ids.length
+  const ok = await confirm(t('sessions.sessions_view.batch_delete_title', { n }, n),
+    header + t('sessions.sessions_view.batch_delete_body', { n }, n), true)
   if (!ok) return
   await stopFirst(live)
   batchDeleting.value = true
   try {
     const res = await api.post('/sessions/batch-delete', { trace_ids: ids })
     if (res.ok === false) {
-      flash(`Batch delete failed: ${res.msg || 'unknown error'}`, 'error')
+      flash(t('sessions.sessions_view.batch_delete_failed', { msg: res.msg || t('sessions.sessions_view.unknown_error') }), 'error')
       return
     }
     clearSelection()
-    flash(`Deleted ${res.processed || ids.length} ${noun}`)
+    flash(t('sessions.sessions_view.batch_deleted', { n: res.processed || n }, n))
     await reload()
   } finally {
     batchDeleting.value = false
   }
 }
-
-const plural = (n) => `session${n === 1 ? '' : 's'}`
 
 // The batch is "in flight" from the first probe to the reload: the probe and
 // the shutdown are both awaits the operator could otherwise click through.
@@ -289,10 +289,12 @@ async function confirmBatchClose(targets) {
   const ended = selectionCount.value - targets.length
   const live = await probeAll(targets.filter(isActive).map(s => s.trace_id))
   batchClosing.value = false
-  const ok = await confirm(`Close ${targets.length} ${plural(targets.length)}`,
-    `${batchWarning(live)}Mark ${targets.length} ${plural(targets.length)} as closed?`
-    + (ended ? ` ${ended} already ended will be skipped.` : '')
-    + ' Trace data is kept; only the status changes to ended.', live.length > 0)
+  const n = targets.length
+  const body = [t('sessions.sessions_view.batch_close_mark', { n }, n)]
+  if (ended) body.push(t('sessions.sessions_view.batch_close_skip', { n: ended }))
+  body.push(t('sessions.sessions_view.batch_close_kept'))
+  const ok = await confirm(t('sessions.sessions_view.batch_close_title', { n }, n),
+    batchWarning(live) + body.join(' '), live.length > 0)
   batchClosing.value = ok
   return ok ? { live, ended } : null
 }
@@ -305,13 +307,15 @@ async function sendBatchClose(targets, ended) {
     res = { ok: false, msg: e?.message }
   }
   if (res.ok === false) {
-    flash(`Batch close failed: ${res.msg || res.error || 'unknown error'}`, 'error')
+    flash(t('sessions.sessions_view.batch_close_failed', { msg: res.msg || res.error || t('sessions.sessions_view.unknown_error') }), 'error')
     return
   }
   clearSelection()
   const closed = res.closed?.length ?? targets.length
   const already = ended + (res.skipped?.length || 0)
-  flash(`Closed ${closed} ${plural(closed)}${already ? `, ${already} already ended` : ''}`)
+  flash(already
+    ? t('sessions.sessions_view.batch_closed_already', { n: closed, already }, closed)
+    : t('sessions.sessions_view.batch_closed', { n: closed }, closed))
   await reload()
 }
 
@@ -441,27 +445,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
         variant="link"
         size="sm"
         class="mt-1"
-        :title="runsShown
-          ? 'Fold workflow runs and LLM stages back out of the list'
-          : 'List workflow runs and LLM stages alongside these sessions'"
+        :title="runsShown ? t('sessions.sessions_view.runs_fold_title') : t('sessions.sessions_view.runs_list_title')"
         @click="query.toggleRuns(reload)"
-      >{{ runsShown ? '⚙ Hide system runs' : runsHiddenLabel }}</Button>
+      >{{ runsShown ? t('sessions.sessions_view.hide_runs') : runsHiddenLabel }}</Button>
 
       <Button
         v-if="hiddenEmptyCount || emptyShown"
         variant="link"
         size="sm"
         class="mt-1"
-        :title="emptyShown
-          ? 'Fold launches that never held a conversation back out of the list'
-          : 'A claude started with no prompt aborts a couple of seconds in — '
-            + 'it leaves a session row with no prompt and no tool call'"
+        :title="emptyShown ? t('sessions.sessions_view.empty_fold_title') : t('sessions.sessions_view.empty_why_title')"
         @click="query.toggleEmpty(reload)"
-      >{{ emptyShown ? '◌ Hide empty launches' : emptyHiddenLabel }}</Button>
+      >{{ emptyShown ? t('sessions.sessions_view.hide_empty') : emptyHiddenLabel }}</Button>
     </div>
 
     <div class="slist">
-      <div v-if="loading && !sessions.length" class="empty-state">Loading sessions…</div>
+      <div v-if="loading && !sessions.length" class="empty-state">{{ t('sessions.sessions_view.loading') }}</div>
 
       <div v-if="sessions.length" class="slist__grid">
         <div class="slist__head">
@@ -470,17 +469,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
               :model-value="allSelected"
               :indeterminate="selectionCount > 0 && !allSelected"
               :title="selectAllTitle"
-              aria-label="Select all sessions"
+              :aria-label="t('sessions.sessions_view.select_all_aria')"
               @update:model-value="toggleSelectAll"
             />
           </div>
           <div></div>
-          <div>Session</div>
-          <div>Repo</div>
-          <div title="Spans and file edits this session; hover the +N hint for reads, rules, plans, prompts, and tools">Activity</div>
-          <div>Context</div>
-          <div title="Total wall-clock time / active agent work time (user-idle gaps excluded)">Elapsed / Active</div>
-          <div>Last seen</div>
+          <div>{{ t('sessions.sessions_view.col.session') }}</div>
+          <div>{{ t('sessions.sessions_view.col.repo') }}</div>
+          <div :title="t('sessions.sessions_view.col.activity_title')">{{ t('sessions.sessions_view.col.activity') }}</div>
+          <div>{{ t('sessions.sessions_view.col.context') }}</div>
+          <div :title="t('sessions.sessions_view.col.elapsed_title')">{{ t('sessions.sessions_view.col.elapsed') }}</div>
+          <div>{{ t('sessions.sessions_view.col.last_seen') }}</div>
         </div>
 
         <template v-for="group in groups" :key="group.key">
@@ -531,11 +530,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
         </template>
       </ul>
 
-      <p v-if="!sessions.length && !loading && activeSearch" class="empty-state">
-        No sessions match {{ searchScope }} <code class="cell-code">{{ activeSearch }}</code>.
-      </p>
+      <i18n-t
+        v-if="!sessions.length && !loading && activeSearch"
+        keypath="sessions.sessions_view.no_match"
+        tag="p"
+        class="empty-state"
+        scope="global"
+      >
+        <template #scope>{{ t(`sessions.sessions_view.scope_word.${searchScope}`) }}</template>
+        <template #query><code class="cell-code">{{ activeSearch }}</code></template>
+      </i18n-t>
       <p v-else-if="!sessions.length && !loading" class="empty-state">
-        No session traces yet. Install the File Edit Trace hook in Settings and start a Claude Code session.
+        {{ t('sessions.sessions_view.empty') }}
       </p>
 
       <CursorControls
@@ -544,7 +550,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
         :total="totalCount"
         :has-next="hasNext"
         :loading-more="loadingMore"
-        label="sessions"
+        :label="t('sessions.sessions_view.cursor_label')"
         :note="footerNote"
         @load-more="loadMore"
       />

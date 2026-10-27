@@ -1,11 +1,13 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 
 defineProps({
   refused: { type: Object, required: true },
 })
 const emit = defineEmits(['post', 'resume'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -25,14 +27,14 @@ const emit = defineEmits(['post', 'resume'])
           :disabled="refused.resuming.value || refused.posting.value"
           data-testid="refused-send-resume"
           @click="emit('resume')"
-        >{{ refused.resuming.value ? 'Resuming…' : 'Resume session & send' }}</Button>
+        >{{ refused.resuming.value ? t('sessions.resume_session_bar.resuming') : t('sessions.refused_send_notice.resume_and_send') }}</Button>
         <Button
           variant="secondary"
           size="sm"
           :disabled="refused.posting.value || refused.resuming.value"
           data-testid="refused-send-post-comment"
           @click="emit('post')"
-        >{{ refused.posting.value ? 'Posting…' : 'Post as task comment' }}</Button>
+        >{{ refused.posting.value ? t('sessions.refused_send_notice.posting') : t('sessions.refused_send_notice.post_comment') }}</Button>
         <span
           v-if="refused.postError.value"
           class="text-[11px] text-red-600"
@@ -42,9 +44,9 @@ const emit = defineEmits(['post', 'resume'])
       </div>
     </template>
     <p v-else class="refused-send-detail" data-testid="refused-send-posted">
-      ✓ Posted as a comment on
-      <RouterLink :to="refused.posted.value.href" class="underline" data-testid="refused-send-link">task #{{ refused.posted.value.taskId }}</RouterLink>
-      — its next run will receive it.
+      <i18n-t keypath="sessions.refused_send_notice.posted" tag="span">
+        <template #task><RouterLink :to="refused.posted.value.href" class="underline" data-testid="refused-send-link">{{ t('sessions.refused_send_notice.task_ref', { id: refused.posted.value.taskId }) }}</RouterLink></template>
+      </i18n-t>
     </p>
   </div>
 </template>

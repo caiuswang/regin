@@ -17,6 +17,7 @@
 // wording forks by surface is worse than a local collision — so the label
 // does the disambiguating: `feature · CAI-242 · via task #44`.
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   traceId: { type: String, required: true },
 })
 
+const { t } = useI18n()
 const rows = ref([])
 const loaded = ref(false)
 const declaring = ref(false)
@@ -60,10 +62,10 @@ function onDeclared() {
 
 <template>
   <div v-if="loaded" class="attr" data-testid="session-attribution">
-    <span class="attr-label">feature</span>
+    <span class="attr-label">{{ t('sessions.session_attribution.feature') }}</span>
 
     <span v-if="!rows.length" class="attr-none" data-testid="attr-none">
-      none declared
+      {{ t('sessions.session_attribution.none_declared') }}
     </span>
 
     <span v-for="row in rows" :key="row.feature_id" class="attr-item">
@@ -79,9 +81,9 @@ function onDeclared() {
         v-if="row.provenance === 'run' && row.task_id"
         class="attr-via attr-via-link"
         :to="`/tasks/${row.task_id}`"
-      >via task #{{ row.task_id }} ↗</router-link>
+      >{{ t('sessions.session_attribution.via_task', { id: row.task_id }) }}</router-link>
       <span v-else-if="row.provenance !== 'declared'" class="attr-via">{{ row.provenance }}</span>
-      <span v-if="row.is_primary" class="attr-via">primary</span>
+      <span v-if="row.is_primary" class="attr-via">{{ t('sessions.session_attribution.primary') }}</span>
 
       <!-- Absent, never disabled, on a task-lane row: there is no row to
            delete. The link beside it goes where the assertion actually is. -->
@@ -90,8 +92,8 @@ function onDeclared() {
         class="attr-undo"
         variant="ghost"
         size="sm"
-        :aria-label="`Un-declare ${row.title} from this session`"
-        :title="`Un-declare ${row.title}`"
+        :aria-label="t('sessions.session_attribution.undeclare_aria', { title: row.title })"
+        :title="t('sessions.session_attribution.undeclare', { title: row.title })"
         @click="undeclare(row)"
       ><Icon name="x" :size="11" /></Button>
     </span>
@@ -103,7 +105,7 @@ function onDeclared() {
       @click="declaring = true"
     >
       <Icon name="plus" :size="11" />
-      {{ rows.length ? 'Declare another' : 'Declare' }}
+      {{ rows.length ? t('sessions.session_attribution.declare_another') : t('sessions.session_attribution.declare') }}
     </Button>
 
     <DeclareFeatureDialog

@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
 import { useTraceHeader } from '../composables/useTraceHeader'
 import { useBoundedTrace } from '../composables/useBoundedTrace'
 
+const { t } = useI18n()
 const route = useRoute()
 // The shell zeroes its own padding for a `fixedViewport` child route and, above
 // the bounded threshold, stops scrolling — so this shell re-adds the padding at
@@ -18,11 +20,11 @@ const showTabs = computed(() => !route.meta.hideTraceTabs)
 const header = useTraceHeader()
 
 const tabs = [
-  { path: '/trace/sessions', label: 'Sessions', countKey: 'tabCount' },
-  { path: '/trace/triggers', label: 'Rule Triggers' },
-  { path: '/trace/skill-reads', label: 'Skill Reads' },
-  { path: '/trace/mcp-calls', label: 'MCP Calls' },
-  { path: '/trace/ingest-errors', label: 'Ingest Errors' },
+  { path: '/trace/sessions', key: 'sessions', countKey: 'tabCount' },
+  { path: '/trace/triggers', key: 'triggers' },
+  { path: '/trace/skill-reads', key: 'skill_reads' },
+  { path: '/trace/mcp-calls', key: 'mcp_calls' },
+  { path: '/trace/ingest-errors', key: 'ingest_errors' },
 ]
 
 function isActive(path) {
@@ -41,9 +43,9 @@ function tabCount(tab) {
   <div :class="{ 'trace-shell-fixed': fixedChild, 'trace-shell-bounded': fixedChild && bounded }">
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Observability · Trace</div>
+        <div class="page-eyebrow">{{ t('sessions.trace_view.eyebrow') }}</div>
         <h1 class="page-title">
-          Trace
+          {{ t('sessions.trace_view.title') }}
           <Button
             v-if="header?.activeCount && header.onActivePill"
             variant="ghost"
@@ -51,28 +53,28 @@ function tabCount(tab) {
             class="live-pill live-pill--button focus-visible:outline-2 focus-visible:outline-blue-500"
             :class="{ 'live-pill--on': header.activePillOn }"
             :aria-pressed="Boolean(header.activePillOn)"
-            :title="header.activePillOn ? 'Show every status again' : 'Show only the active sessions'"
+            :title="header.activePillOn ? t('sessions.trace_view.pill_off') : t('sessions.trace_view.pill_on')"
             @click="header.onActivePill()"
           >
             <span class="live-pill__dot" aria-hidden="true"></span>
-            {{ header.activeCount }} active now
+            {{ t('sessions.trace_view.active_now', { n: header.activeCount }) }}
           </Button>
           <span v-else-if="header?.activeCount" class="live-pill">
             <span class="live-pill__dot" aria-hidden="true"></span>
-            {{ header.activeCount }} active now
+            {{ t('sessions.trace_view.active_now', { n: header.activeCount }) }}
           </span>
         </h1>
-        <p class="page-subtitle">Unified telemetry of skill reads, file edits, rule checks, and plan-mode entries per agent session.</p>
+        <p class="page-subtitle">{{ t('sessions.trace_view.subtitle') }}</p>
       </div>
       <div v-if="header?.onRefresh" class="page-actions">
         <Button
           class="quiet-btn"
-          aria-label="Refresh the list"
+          :aria-label="t('sessions.trace_view.refresh_aria')"
           :disabled="header.refreshing"
           @click="header.onRefresh()"
         >
           <Icon name="refresh-cw" :size="14" :class="{ 'quiet-btn__spin': header.refreshing }" />
-          {{ header.refreshing ? 'Refreshing…' : 'Refresh' }}
+          {{ header.refreshing ? t('common.status.refreshing') : t('common.actions.refresh') }}
         </Button>
       </div>
     </header>
@@ -85,7 +87,7 @@ function tabCount(tab) {
         class="segmented-item focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="{ 'is-active': isActive(tab.path) }"
       >
-        {{ tab.label }}
+        {{ t(`sessions.trace_view.tabs.${tab.key}`) }}
         <span v-if="tabCount(tab) != null" class="segmented-item__count">{{ tabCount(tab) }}</span>
       </router-link>
     </div>

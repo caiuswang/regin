@@ -6,6 +6,7 @@
 // Built on the <Button> primitive (focus ring, semantics); the .live-row-*
 // classes in style.css reshape it into a full-bleed row surface.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { fmtDuration } from '../../utils/time.js'
 import { fmtTime, fmtClock, toolRowDotClass } from '../../utils/traceFormatters.js'
@@ -23,12 +24,14 @@ const props = defineProps({
   entering: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 const kind = computed(() => rowKind(props.span))
 const main = computed(() => humanMain(props.span))
 // Ask-user / permission rows (v8): delicate 2-line mini card projection.
 const qa = computed(() => (kind.value === 'qa' ? qaRowModel(props.span) : null))
-const who = computed(() => (props.span.name === 'prompt' ? 'You' : 'Assistant'))
+const who = computed(() => (props.span.name === 'prompt'
+  ? t('sessions.live_tail_row.you') : t('sessions.live_tail_row.assistant')))
 const dur = computed(() =>
   props.span.duration_ms >= 1000 ? ` · ${fmtDuration(props.span.duration_ms)}` : '')
 </script>

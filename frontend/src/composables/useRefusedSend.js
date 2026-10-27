@@ -1,5 +1,6 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // A send to a task run that has already reported finished is refused with
 // `reason: 'run_sealed'` and the task it belongs to. Two ways on, because they
@@ -10,13 +11,20 @@ import api from '../api'
 export function useRefusedSend() {
   const refusal = ref(null)
   const posting = ref(false)
-  const postError = ref('')
+  const postErrorText = ref('')
+  const postErrorKey = ref('')
+  const postError = computed(() => postErrorText.value
+    || (postErrorKey.value ? formatter().t(postErrorKey.value) : ''))
+  const setPostError = (text, key = '') => {
+    postErrorText.value = text || ''
+    postErrorKey.value = text ? '' : key
+  }
   const posted = ref(null)
   const resuming = ref(false)
 
   function take(res) {
     posted.value = null
-    postError.value = ''
+    setPostError('')
     refusal.value = res?.reason === 'run_sealed' && res.task_id ? res : null
     return !!refusal.value
   }
@@ -24,7 +32,7 @@ export function useRefusedSend() {
   function clear() {
     refusal.value = null
     posted.value = null
-    postError.value = ''
+    setPostError('')
     posting.value = false
     resuming.value = false
   }
@@ -37,7 +45,7 @@ export function useRefusedSend() {
     const r = refusal.value
     if (!r?.resume?.session_id || resuming.value || posting.value || !text) return false
     resuming.value = true
-    postError.value = ''
+    setPostError('')
     let res = null
     try {
       res = await api.post('/agent-runs', {
@@ -52,7 +60,7 @@ export function useRefusedSend() {
     resuming.value = false
     if (refusal.value !== r) return false
     if (!res?.launched) {
-      postError.value = res?.detail || res?.error || res?.msg || 'the session was not resumed'
+      setPostError(res?.detail || res?.error || res?.msg, 'sessions.refused_send_notice.not_resumed')
       return false
     }
     refusal.value = null
@@ -65,7 +73,7 @@ export function useRefusedSend() {
     const r = refusal.value
     if (!r || posting.value || !text) return false
     posting.value = true
-    postError.value = ''
+    setPostError('')
     let res = null
     try {
       res = await api.post(`/tasks/${r.task_id}/comments`, { body: text })
@@ -77,7 +85,7 @@ export function useRefusedSend() {
     // in front of the operator is no longer the one that was posted.
     if (refusal.value !== r) return false
     if (!res?.thread) {
-      postError.value = res?.msg || 'the comment was not posted'
+      setPostError(res?.msg, 'sessions.refused_send_notice.not_posted')
       return false
     }
     posted.value = { taskId: r.task_id, threadId: res.thread.id,

@@ -10,6 +10,7 @@
 // dot at the end of the line above. The shared `.hdr-chip` geometry is what
 // carries "these are peers" instead.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TraceProjectChip from '../TraceProjectChip.vue'
@@ -19,6 +20,7 @@ const props = defineProps({
   session: { type: Object, required: true },
 })
 
+const { t } = useI18n()
 const { copyText, isCopied } = useCopy()
 const traceId = computed(() => props.session?.trace_id || '')
 const traceIdCopied = computed(() => isCopied(traceId.value))
@@ -55,7 +57,7 @@ const startedClock = computed(() => {
       size="sm"
       class="hdr-chip"
       data-testid="trace-header-trace-id"
-      :title="traceIdCopied ? 'Copied trace id' : `Copy trace id: ${traceId}`"
+      :title="traceIdCopied ? t('sessions.session_header_facts.copied_trace_id') : t('sessions.session_header_facts.copy_trace_id', { id: traceId })"
       @click.stop="copyText(traceId)"
     >{{ traceIdShort }}<span class="opacity-50">…</span>
       <Icon
@@ -64,13 +66,13 @@ const startedClock = computed(() => {
         class="shrink-0 opacity-60"
       />
     </Button>
-    <span v-if="session.model" class="hdr-chip" :title="`model: ${session.model}`">
+    <span v-if="session.model" class="hdr-chip" :title="t('sessions.session_header_facts.model', { model: session.model })">
       <span class="hdr-chip-clip">{{ session.model }}</span>
     </span>
     <span
       v-if="startedClock"
       class="hdr-chip"
-      :title="`session started ${session.started_at}`"
-    ><span class="opacity-60">started</span>{{ startedClock }}</span>
+      :title="t('sessions.session_header_facts.started_title', { at: session.started_at })"
+    ><span class="opacity-60">{{ t('sessions.session_header_facts.started') }}</span>{{ startedClock }}</span>
   </div>
 </template>

@@ -3,12 +3,12 @@
 // timezone offset on its way to the naive-local-ISO bounds `/api/sessions`
 // compares lexicographically against `last_seen`.
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-                     'August', 'September', 'October', 'November', 'December']
+import { formatter } from '../i18n/active.js'
 
-export const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+// Sunday-first, matching monthGrid's column order. 2023-01-01 was a Sunday.
+export function weekdayInitials() {
+  return Array.from({ length: 7 }, (_, i) => formatter().d(new Date(2023, 0, 1 + i), 'weekday_narrow'))
+}
 
 function pad(n) { return String(n).padStart(2, '0') }
 
@@ -35,11 +35,11 @@ export function todayDay() {
 }
 
 export function formatDay(day) {
-  return day ? `${MONTHS_SHORT[day.m]} ${day.d}` : ''
+  return day ? formatter().d(new Date(day.y, day.m, day.d), 'day') : ''
 }
 
 export function monthLabel(year, month) {
-  return `${MONTHS_LONG[month]} ${year}`
+  return formatter().d(new Date(year, month, 1), 'month_year')
 }
 
 export function shiftMonth(year, month, delta) {
@@ -50,7 +50,7 @@ export function shiftMonth(year, month, delta) {
 // "Jul 3", "Jul 3 – 9" (same month), "Jul 30 – Aug 2", "From Jul 3" (open end).
 export function formatSpan(start, end) {
   if (!start) return ''
-  if (!end) return `From ${formatDay(start)}`
+  if (!end) return formatter().t('sessions.date_range.from', { day: formatDay(start) })
   if (daySerial(start) === daySerial(end)) return formatDay(start)
   const tail = start.y === end.y && start.m === end.m ? String(end.d) : formatDay(end)
   return `${formatDay(start)} – ${tail}`

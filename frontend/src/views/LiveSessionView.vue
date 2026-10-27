@@ -5,6 +5,7 @@
 // lifecycle live in useLiveTail; row semantics in utils/liveRows.js.
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
@@ -40,6 +41,7 @@ import {
 } from '../utils/liveRows.js'
 import { categoryOf } from '../utils/traceFormatters.js'
 
+const { t, n } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const {
@@ -138,27 +140,33 @@ const hdScrolled = ref(false)
 // one session wants the distinction a rail dot has no room for. The words
 // still come from that vocabulary, so nothing here is a synonym for a state
 // the sessions list or the ⌘J palette already named.
+// Labels are resolved inside headerStatus, not here, so a locale switch
+// re-renders them.
 const PHASE_STATUS = {
-  ended: { cls: 'live-status-ended', label: `✓ ${phaseLabel('ended')}` },
-  'inactive-stale': { cls: 'live-status-stale', label: phaseLabel('inactive-stale') },
-  idle: { cls: 'live-status-idle', label: phaseLabel('idle') },
-  'waiting-permission': { cls: 'live-status-waiting', label: phaseLabel('waiting-permission') },
-  'waiting-input': { cls: 'live-status-waiting', label: phaseLabel('waiting-input') },
-  working: { cls: 'live-status-running', label: phaseLabel('working') },
+  ended: { cls: 'live-status-ended', label: () => `✓ ${phaseLabel('ended')}` },
+  'inactive-stale': { cls: 'live-status-stale', label: () => phaseLabel('inactive-stale') },
+  idle: { cls: 'live-status-idle', label: () => phaseLabel('idle') },
+  'waiting-permission': { cls: 'live-status-waiting', label: () => phaseLabel('waiting-permission') },
+  'waiting-input': { cls: 'live-status-waiting', label: () => phaseLabel('waiting-input') },
+  working: { cls: 'live-status-running', label: () => phaseLabel('working') },
   // Amber and pulsing: the turn is open, so `working` is what the header
   // would otherwise say for a session that is in fact stalled on the network.
-  retrying: { cls: 'live-status-retrying', label: phaseLabel('retrying') },
+  retrying: { cls: 'live-status-retrying', label: () => phaseLabel('retrying') },
   // Only a run regin owns reaches these: the server reads them off the live
   // runner, which knows things no span-derived heuristic can see.
-  starting: { cls: 'live-status-running', label: phaseLabel('starting') },
-  stopping: { cls: 'live-status-waiting', label: phaseLabel('stopping') },
+  starting: { cls: 'live-status-running', label: () => phaseLabel('starting') },
+  stopping: { cls: 'live-status-waiting', label: () => phaseLabel('stopping') },
 }
-const headerStatus = computed(() => {
+function phaseStatusEntry() {
   const s = PHASE_STATUS[mainPhase.value]
   if (s) return s
   if (ended.value) return PHASE_STATUS.ended
   if (stale.value) return PHASE_STATUS['inactive-stale']
   return PHASE_STATUS.working
+}
+const headerStatus = computed(() => {
+  const s = phaseStatusEntry()
+  return { cls: s.cls, label: s.label() }
 })
 // "14m", "1h05m": the header's whole-minute session length.
 const SESSION_LENGTH = { ...DURATION.coarse, sep: '', pad: true, round: true }
@@ -374,26 +382,30 @@ function onLaunched(launched) {
 // kinds to compute.
 const sheetTitle = computed(() => {
   const fixed = {
-    filter: 'Filter · loaded spans',
-    sessions: 'Switch session',
-    launch: 'New agent run',
-    agents: 'Agents',
-    tasks: 'Tasks',
-    terminal: 'Raw terminal',
+    filter: 'sessions.live_session_view.sheet_title.filter',
+    sessions: 'sessions.live_session_view.sheet_title.sessions',
+    launch: 'sessions.live_session_view.sheet_title.launch',
+    agents: 'sessions.live_session_view.sheet_title.agents',
+    tasks: 'sessions.live_session_view.sheet_title.tasks',
+    terminal: 'sessions.live_session_view.sheet_title.terminal',
   }[sheetKind.value]
-  if (fixed) return fixed
+  if (fixed) return t(fixed)
   if (sheetKind.value === 'agent') {
     const ag = liveAgents.agents.find(a => a.agentId === sheet.value?.agentId)
-    return ag ? `${ag.agentType}${ag.startClock ? ' · ' + ag.startClock : ''}` : 'Agent'
+    return ag
+      ? `${ag.agentType}${ag.startClock ? ' · ' + ag.startClock : ''}`
+      : t('sessions.live_session_view.sheet_title.agent')
   }
   const s = sheetSpan.value
   if (!s) return ''
   if (sheetKind.value === 'qa') {
     const ask = isAskSpan(s)
-    if (ask && s.status_code === 'PENDING') return 'Ask user · waiting'
-    return `${ask ? 'Ask user' : 'Permission'} · ${fmtClock(s.start_time)}`
+    if (ask && s.status_code === 'PENDING') return t('sessions.live_session_view.sheet_title.ask_waiting')
+    return t(ask
+      ? 'sessions.live_session_view.sheet_title.ask_at'
+      : 'sessions.live_session_view.sheet_title.permission_at', { clock: fmtClock(s.start_time) })
   }
-  const who = s.name === 'prompt' ? 'You' : 'Assistant'
+  const who = s.name === 'prompt' ? t('sessions.live_tail_row.you') : t('sessions.live_tail_row.assistant')
   const label = sheetKind.value === 'message' ? who : terminalSpanLabel(s)
   return `${label} · ${fmtClock(s.start_time)}`
 })
@@ -570,7 +582,7 @@ onUnmounted(() => {
             v-if="connectionLost"
             class="live-hd-conn"
             data-testid="live-conn-lost"
-          >connection lost</span>
+          >{{ t('sessions.live_session_view.connection_lost') }}</span>
           <span class="live-hd-spacer" aria-hidden="true"></span>
           <Button
             v-if="taskSummary"
@@ -578,7 +590,7 @@ onUnmounted(() => {
             class="live-hd-tasks"
             :class="{ 'live-hd-tasks-active': taskSummary.inProgress > 0 }"
             data-testid="live-tasks-chip"
-            aria-label="Open task list"
+            :aria-label="t('sessions.live_session_view.open_tasks_aria')"
             @click="openSheet('tasks')"
           >
             <Icon name="list-checks" :size="12" />
@@ -589,7 +601,7 @@ onUnmounted(() => {
             size="icon"
             class="live-hd-agents"
             data-testid="live-agents-btn"
-            aria-label="Open running agents"
+            :aria-label="t('sessions.live_session_view.open_agents_aria')"
             @click="openSheet('agents')"
           >
             <Icon name="workflow" :size="14" />
@@ -605,7 +617,7 @@ onUnmounted(() => {
             size="icon"
             class="live-hd-btn"
             data-testid="live-terminal-btn"
-            aria-label="Peek raw terminal"
+            :aria-label="t('sessions.live_session_view.peek_terminal_aria')"
             @click="openSheet('terminal')"
           >
             <Icon name="terminal" :size="14" />
@@ -615,7 +627,7 @@ onUnmounted(() => {
             size="icon"
             class="live-hd-btn"
             data-testid="live-launch-btn"
-            aria-label="Start a new agent run"
+            :aria-label="t('sessions.live_session_view.launch_aria')"
             @click="openSheet('launch')"
           >
             <Icon name="plus" :size="14" />
@@ -625,7 +637,7 @@ onUnmounted(() => {
             size="icon"
             class="live-hd-btn"
             data-testid="live-switch"
-            aria-label="Switch session"
+            :aria-label="t('sessions.live_session_view.switch_session_aria')"
             @click="openSheet('sessions')"
           >
             <Icon name="list" :size="14" />
@@ -635,7 +647,7 @@ onUnmounted(() => {
             size="icon"
             class="live-hd-btn"
             data-testid="live-filter"
-            aria-label="Filter and search spans"
+            :aria-label="t('sessions.live_session_view.filter_aria')"
             @click="openSheet('filter')"
           >
             <Icon name="filter" :size="14" />
@@ -649,7 +661,7 @@ onUnmounted(() => {
           data-testid="live-goal"
           role="button"
           tabindex="0"
-          title="Tap to expand"
+          :title="t('sessions.live_session_view.goal_title')"
           @click="goalOpen = !goalOpen"
           @keydown.enter="goalOpen = !goalOpen"
           @keydown.space.prevent="goalOpen = !goalOpen"
@@ -678,11 +690,11 @@ onUnmounted(() => {
           data-testid="live-fold"
           :loading="loadingOlder"
           @click="unfold"
-        >⋯ {{ earlierCount.toLocaleString() }} earlier spans · tap to load</Button>
+        >{{ t('sessions.live_session_view.fold', { n: n(earlierCount, 'decimal') }) }}</Button>
 
         <div v-if="error" class="live-empty">{{ error }}</div>
-        <div v-else-if="loading && !spans.length" class="live-empty">loading…</div>
-        <div v-else-if="!spans.length" class="live-empty">no spans yet</div>
+        <div v-else-if="loading && !spans.length" class="live-empty">{{ t('sessions.live_session_view.loading') }}</div>
+        <div v-else-if="!spans.length" class="live-empty">{{ t('sessions.live_session_view.no_spans') }}</div>
         <!-- Fetching the agent's own trace is a LOADING state, not the
              terminal empty one below — conflating them would flash "no spans
              captured" for an agent whose spans are still in flight. -->
@@ -690,7 +702,7 @@ onUnmounted(() => {
           v-else-if="scope.scopeId && scope.scopeLoading && !visibleRows.length"
           class="live-empty"
           data-testid="live-scope-loading"
-        >loading…</div>
+        >{{ t('sessions.live_session_view.loading') }}</div>
         <!-- Scoped-empty is TERMINAL, not a spinner; the hint distinguishes
              "not loaded" (the roster says spans exist) from "never
              captured". The fold row stays hidden in scope, so the
@@ -710,10 +722,10 @@ onUnmounted(() => {
             data-testid="live-scope-load"
             :loading="loadingOlder"
             @click="unfold"
-          >load earlier history</Button>
+          >{{ t('sessions.live_session_view.load_earlier') }}</Button>
         </div>
         <div v-else-if="!visibleRows.length" class="live-empty">
-          no spans match the current filter
+          {{ t('sessions.live_session_view.no_match') }}
         </div>
 
         <template v-for="row in visibleRows" :key="row.span_id">
@@ -732,7 +744,7 @@ onUnmounted(() => {
             v-if="degradedRootIds.has(row.span_id)"
             class="live-empty live-degraded"
             data-testid="live-degraded"
-          >activity unavailable</div>
+          >{{ t('sessions.live_session_view.activity_unavailable') }}</div>
         </template>
       </div>
 
@@ -742,7 +754,7 @@ onUnmounted(() => {
         class="live-newchip"
         data-testid="live-newchip"
         @click="jumpToNew"
-      >↓ {{ newCount }} new</Button>
+      >{{ t('sessions.live_session_view.new_chip', { n: newCount }) }}</Button>
 
       <template v-if="!scope.scopeId">
         <!-- Above the list, not on the row: the row a refusal is about is
@@ -794,14 +806,14 @@ onUnmounted(() => {
               <dt>{{ k }}</dt>
               <dd>{{ v }}</dd>
             </template>
-            <dt>span_id</dt>
+            <dt>{{ 'span_id' }}</dt>
             <dd>{{ sheetSpan?.span_id }}</dd>
             <template v-if="sheetSpan?.duration_ms">
-              <dt>duration</dt>
+              <dt>{{ t('sessions.live_session_view.duration') }}</dt>
               <dd>{{ fmtDuration(sheetSpan.duration_ms) }}</dd>
             </template>
           </dl>
-          <p v-else class="live-empty">Loading attributes…</p>
+          <p v-else class="live-empty">{{ t('sessions.live_session_view.loading_attrs') }}</p>
         </template>
 
         <template v-else-if="sheetKind === 'qa'">
@@ -860,8 +872,8 @@ onUnmounted(() => {
           <Input
             v-model="filterQuery"
             type="search"
-            placeholder="search spans, files, commands…"
-            aria-label="Search spans"
+            :placeholder="t('sessions.live_session_view.search_placeholder')"
+            :aria-label="t('sessions.live_session_view.search_aria')"
           />
           <div class="live-chips">
             <Button
@@ -880,9 +892,11 @@ onUnmounted(() => {
           </div>
           <div class="live-toggle-row">
             <Checkbox v-model="showSystem" data-testid="live-toggle-system">
-              Show system spans
+              {{ t('sessions.live_session_view.show_system') }}
               <span class="live-toggle-hint">
-                ({{ hiddenSystemCount }} {{ showSystem ? 'shown' : 'hidden' }}: turn, hooks, config…)
+                {{ t(showSystem
+                  ? 'sessions.live_session_view.system_shown'
+                  : 'sessions.live_session_view.system_hidden', { n: hiddenSystemCount }) }}
               </span>
             </Checkbox>
           </div>

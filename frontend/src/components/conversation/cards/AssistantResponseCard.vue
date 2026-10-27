@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from '../../MarkdownContent.vue'
 import { fmtDuration } from '../../../utils/time.js'
 import { fmtTokens, fullLabel } from '../../../utils/traceFormatters.js'
@@ -11,6 +12,7 @@ defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate', 'present'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -20,8 +22,8 @@ defineEmits(['activate', 'present'])
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-[5px]">
-      <span class="font-bold uppercase tracking-[0.07em] text-[10px] text-emerald-700">Assistant</span>
-      <span v-if="span.attributes?.truncated" class="text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded text-[10px]">truncated</span>
+      <span class="font-bold uppercase tracking-[0.07em] text-[10px] text-emerald-700">{{ t('sessions.assistant_response_card.title') }}</span>
+      <span v-if="span.attributes?.truncated" class="text-amber-700 bg-amber-50 border border-amber-200 px-1 rounded text-[10px]">{{ t('sessions.assistant_response_card.truncated') }}</span>
       <CopyButton
         v-if="span.attributes?.text"
         :text="span.attributes.text"
@@ -31,9 +33,9 @@ defineEmits(['activate', 'present'])
         v-if="span.output_tokens || span.duration_ms"
         class="ml-auto font-mono text-[10.5px] text-slate-400"
         :title="span.attributes?.turn_total_duration_ms
-          ? `inference ${fmtDuration(span.duration_ms)}, whole turn ${fmtDuration(span.attributes.turn_total_duration_ms)}`
-          : `inference ${fmtDuration(span.duration_ms)}`"
-      ><template v-if="span.output_tokens">{{ fmtTokens(span.output_tokens) }} tok</template><template v-if="span.output_tokens && span.duration_ms"> · </template><template v-if="span.duration_ms">{{ fmtDuration(span.duration_ms) }}</template></span>
+          ? t('sessions.assistant_response_card.inference_turn', { duration: fmtDuration(span.duration_ms), turn: fmtDuration(span.attributes.turn_total_duration_ms) })
+          : t('sessions.assistant_response_card.inference', { duration: fmtDuration(span.duration_ms) })"
+      ><template v-if="span.output_tokens">{{ t('sessions.assistant_response_card.tokens', { n: fmtTokens(span.output_tokens) }) }}</template><template v-if="span.output_tokens && span.duration_ms"> · </template><template v-if="span.duration_ms">{{ fmtDuration(span.duration_ms) }}</template></span>
     </div>
     <div class="text-[13px] leading-[1.55] text-slate-700">
       <ProseClamp

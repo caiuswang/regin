@@ -27,6 +27,7 @@
 // per-row pin shares this gutter column and carries z-10, so a smaller, lower
 // button lost the click to whichever pin the reader's approach had revealed.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import Button from '../ui/Button.vue'
 
@@ -48,10 +49,7 @@ const expand = computed(() => props.action === 'expand')
 // points: 'expand' is the one that sits beside a collapsed turn's chips, while
 // 'turn' rides the spine rail.
 const flush = computed(() => props.action === 'expand')
-const TITLES = {
-  turn: 'Fold this turn back to its chips',
-  expand: 'Show this turn\'s spans',
-}
+const { t } = useI18n()
 </script>
 
 <template>
@@ -62,7 +60,7 @@ const TITLES = {
       data-testid="spine-fold-toggle"
       :data-action="action"
       class="spine-fold-btn"
-      :title="TITLES[action]"
+      :title="t(`sessions.spine_fold_toggle.title.${action}`)"
       @click="$emit('toggle')"
     >
       <Icon :name="expand ? 'chevron-down' : 'chevrons-up'" :size="14" />

@@ -4,6 +4,7 @@
 // Running agents first (waiting rides that group, amber), then Finished
 // (incl. interrupted/stale — still scopeable). Primary click on a row scopes.
 import { ref, watch, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import { agentStatusLabel } from '../utils/liveRows.js'
 import { fmtElapsedSeconds } from '../utils/time.js'
@@ -18,6 +19,7 @@ const props = defineProps({
   active: { type: Boolean, default: true },
 })
 const emit = defineEmits(['pick'])
+const { t } = useI18n()
 
 // Ticking elapsed for running rows, server-clock anchored (useAgentElapsed).
 const nowMs = ref(Date.now())
@@ -42,16 +44,16 @@ function statusOf(agent) {
 <template>
   <div>
     <div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-      Running · {{ runningAgents.length }}
+      {{ t('sessions.trace_agent_roster.running', { n: runningAgents.length }) }}
     </div>
-    <div v-if="!runningAgents.length" class="px-2 pb-1.5 text-[11px] text-slate-400">no agents running</div>
+    <div v-if="!runningAgents.length" class="px-2 pb-1.5 text-[11px] text-slate-400">{{ t('sessions.trace_agent_roster.none_running') }}</div>
     <Button
       v-for="a in runningAgents"
       :key="a.spanId"
       variant="ghost"
       class="w-full h-auto justify-start gap-2 px-2 py-1.5 rounded-md text-left hover:bg-violet-50"
       data-testid="trace-agents-item"
-      :aria-label="`Scope the view to ${a.agentType}`"
+      :aria-label="t('sessions.trace_agent_roster.scope_to', { type: a.agentType })"
       @click="emit('pick', a)"
     >
       <span
@@ -67,7 +69,7 @@ function statusOf(agent) {
     </Button>
     <template v-if="finishedAgents.length">
       <div class="px-2 pt-1.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">
-        Finished · {{ finishedAgents.length }}
+        {{ t('sessions.trace_agent_roster.finished', { n: finishedAgents.length }) }}
       </div>
       <Button
         v-for="a in finishedAgents"
@@ -75,7 +77,7 @@ function statusOf(agent) {
         variant="ghost"
         class="w-full h-auto justify-start gap-2 px-2 py-1.5 rounded-md text-left hover:bg-violet-50"
         data-testid="trace-agents-item"
-        :aria-label="`Scope the view to ${a.agentType}`"
+        :aria-label="t('sessions.trace_agent_roster.scope_to', { type: a.agentType })"
         @click="emit('pick', a)"
       >
         <span class="inline-block w-1.5 h-1.5 rounded-full shrink-0 bg-slate-300" aria-hidden="true"></span>

@@ -8,6 +8,7 @@
 // is suppressed and the click just emits `open-roster`. Button absent when
 // the roster is empty.
 import { ref, watch, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import TraceAgentRoster from './TraceAgentRoster.vue'
 
@@ -23,6 +24,7 @@ const props = defineProps({
   paneMode: { type: Boolean, default: false },
 })
 const emit = defineEmits(['scope', 'open-roster'])
+const { t } = useI18n()
 
 const open = ref(false)
 const rootEl = ref(null)
@@ -118,7 +120,7 @@ function pick(agent) {
       @click="onButton"
     >
       <span class="text-violet-500" aria-hidden="true">◈</span>
-      Agents
+      {{ t('sessions.trace_agents_popover.agents') }}
       <span
         v-if="runningCount"
         class="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-violet-500 text-white text-[10px] tabular-nums"

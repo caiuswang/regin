@@ -12,6 +12,7 @@
 // scroll-to-bottom and the failure copy, so the two surfaces cannot drift.
 // Only the container differs: a modal here, a bottom sheet there.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Dialog from '../ui/Dialog.vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -24,6 +25,7 @@ const props = defineProps({
   session: { type: Object, default: null },
 })
 
+const { t } = useI18n()
 const open = ref(false)
 // The pane id, not `bridge_reachable`: the server reports an SDK-owned run as
 // reachable (it can be typed into over the SDK channel) while giving it a null
@@ -36,8 +38,8 @@ const reachable = computed(() => !!props.session?.bridge_pane)
     v-if="reachable"
     v-model:open="open"
     wide
-    title="Raw terminal"
-    description="One-shot capture of the session's tmux pane. Read-only — no keys are sent; open the live terminal to type into it."
+    :title="t('sessions.trace_terminal_peek.title')"
+    :description="t('sessions.trace_terminal_peek.description')"
   >
     <template #trigger>
       <!-- A host that has a better target than a button — a whole status row —
@@ -52,7 +54,7 @@ const reachable = computed(() => !!props.session?.bridge_pane)
         data-testid="trace-terminal-btn"
       >
         <Icon name="terminal" :size="13" />
-        open terminal
+        {{ t('sessions.trace_terminal_peek.open') }}
       </Button>
       </slot>
     </template>

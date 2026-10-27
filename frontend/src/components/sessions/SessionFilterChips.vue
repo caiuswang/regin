@@ -8,6 +8,7 @@
 // and out, OR-ed, and the All chip is pressed exactly when nothing is. Still
 // buttons with aria-pressed, not a checkbox list.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 
@@ -16,7 +17,7 @@ const props = defineProps({
   // [{ value, label, count, glyph? }] — `value` '' / 'all' is supplied by the caller.
   options: { type: Array, default: () => [] },
   allValue: { type: String, default: '' },
-  allLabel: { type: String, default: 'All' },
+  allLabel: { type: String, default: '' },
   visible: { type: Number, default: 3 },
   // Placeholder for the filter box shown once a long facet is expanded;
   // absent means the facet is short enough to scan and needs none.
@@ -24,6 +25,7 @@ const props = defineProps({
 })
 
 const model = defineModel({ type: [String, Array], default: '' })
+const { t } = useI18n()
 const expanded = ref(false)
 const term = ref('')
 
@@ -78,7 +80,7 @@ function toggleExpanded() {
         type="search"
         class="facet__search focus-visible:outline-2 focus-visible:outline-blue-500"
         :placeholder="searchPlaceholder"
-        :aria-label="`Search ${label.toLowerCase()} options`"
+        :aria-label="t('sessions.session_filter_chips.search_aria', { label: label.toLowerCase() })"
       />
       <div class="facet__chips" :class="{ 'facet__chips--scroll': expanded }">
       <Button
@@ -88,7 +90,7 @@ function toggleExpanded() {
         :class="{ 'chip--on': allOn }"
         :aria-pressed="allOn"
         @click="pickAll"
-      >{{ allLabel }}</Button>
+      >{{ allLabel || t('sessions.session_filter_chips.all') }}</Button>
       <Button
         v-for="opt in shown"
         :key="opt.value"
@@ -104,14 +106,14 @@ function toggleExpanded() {
         {{ opt.label }}
         <span v-if="opt.count != null" class="chip__count">· {{ opt.count }}</span>
       </Button>
-      <span v-if="expanded && !shown.length" class="facet__empty">No match</span>
+      <span v-if="expanded && !shown.length" class="facet__empty">{{ t('sessions.session_filter_chips.no_match') }}</span>
       <Button
         v-if="hiddenCount > 0 || expanded"
         variant="ghost"
         size="sm"
         class="chip chip--more focus-visible:outline-2 focus-visible:outline-blue-500"
         @click="toggleExpanded"
-      >{{ expanded ? 'Show less' : `+${hiddenCount} more` }}</Button>
+      >{{ expanded ? t('sessions.session_filter_chips.show_less') : t('sessions.session_filter_chips.more', { n: hiddenCount }) }}</Button>
       </div>
     </div>
   </div>

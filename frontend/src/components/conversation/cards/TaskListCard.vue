@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../../ui/Icon.vue'
 import { taskSummaryLabel } from '../../../utils/taskSnapshots.js'
 
@@ -14,6 +15,7 @@ const props = defineProps({
   snapshot: { type: Object, required: true },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const counts = computed(() => taskSummaryLabel(props.snapshot))
 const selected = computed(() =>
@@ -33,7 +35,7 @@ const selected = computed(() =>
   >
     <div class="flex items-center gap-2 mb-1.5">
       <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
-      <span class="font-semibold uppercase tracking-widest text-[10px] text-slate-700">Task list</span>
+      <span class="font-semibold uppercase tracking-widest text-[10px] text-slate-700">{{ t('sessions.task_list_card.title') }}</span>
       <span
         class="ml-auto font-mono text-[10.5px] text-slate-600 tabular-nums shrink-0"
         data-testid="task-list-counts"
@@ -41,36 +43,36 @@ const selected = computed(() =>
     </div>
     <ul class="divide-y divide-slate-100">
       <li
-        v-for="t in snapshot.tasks"
-        :key="t.task_id"
+        v-for="task in snapshot.tasks"
+        :key="task.task_id"
         class="flex items-start gap-2 py-1"
         data-testid="task-list-row"
       >
         <!-- Status glyph. Shape carries the state on its own (check / filled /
              hollow), so the row survives greyscale: colour only reinforces. -->
         <span
-          v-if="t.status === 'completed'"
+          v-if="task.status === 'completed'"
           class="shrink-0 mt-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white flex items-center justify-center"
-          title="done"
+          :title="t('sessions.task_list_card.done')"
         ><Icon name="check" :size="10" /></span>
         <span
-          v-else-if="t.status === 'in_progress'"
+          v-else-if="task.status === 'in_progress'"
           class="shrink-0 mt-0.5 w-3.5 h-3.5 rounded-full bg-amber-600"
-          title="in progress"
+          :title="t('sessions.task_list_card.in_progress')"
         ></span>
         <span
           v-else
           class="shrink-0 mt-0.5 w-3.5 h-3.5 rounded-full border-2 border-slate-500"
-          title="open"
+          :title="t('sessions.task_list_card.open')"
         ></span>
         <span
           class="min-w-0 flex-1 text-[12.5px] leading-snug break-words"
-          :class="t.status === 'completed' ? 'line-through text-slate-500' : 'text-slate-800'"
-        >{{ t.subject || `Task ${t.task_id}` }}</span>
+          :class="task.status === 'completed' ? 'line-through text-slate-500' : 'text-slate-800'"
+        >{{ task.subject || t('sessions.task_list_card.task_fallback', { id: task.task_id }) }}</span>
         <span
-          v-if="t.status === 'in_progress'"
+          v-if="task.status === 'in_progress'"
           class="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-amber-800 mt-0.5"
-        >in progress</span>
+        >{{ t('sessions.task_list_card.in_progress') }}</span>
       </li>
     </ul>
   </div>

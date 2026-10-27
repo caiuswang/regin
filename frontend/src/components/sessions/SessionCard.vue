@@ -3,6 +3,7 @@
 // SessionListRow, restacked: an 8-column grid can't survive 390px, so the
 // identity line leads and the metrics become a two-column definition list.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { shortTraceId } from '../../utils/traceFormatters.js'
 import { sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
 import { AGO_SESSION, fmtAge, fmtDuration } from '../../utils/time.js'
@@ -27,6 +28,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['toggle', 'delete', 'close', 'add-tag', 'remove-tag'])
+const { t } = useI18n()
 
 // Mirrors SessionListRow: the phone list has to answer "which one needs me"
 // too, and it is the only surface once the blocker sheet is swiped away.
@@ -44,16 +46,16 @@ const repo = computed(() => primaryRepo(props.s))
   <li class="scard" :class="{ 'scard--selected': selected, 'scard--awaiting': awaiting }">
     <span v-if="awaiting" class="scard__awaiting">
       <span class="scard__awaiting-dot" aria-hidden="true"></span>
-      Awaiting decision · {{ waitedForTrace(s.trace_id) }}
+      {{ t('sessions.session_card.awaiting', { wait: waitedForTrace(s.trace_id) }) }}
     </span>
-    <span v-else-if="resumed" class="scard__resumed">Resumed</span>
+    <span v-else-if="resumed" class="scard__resumed">{{ t('sessions.session_card.resumed') }}</span>
 
     <div class="scard__head">
       <Checkbox
         class="scard__check"
         :model-value="selected"
         @update:model-value="(v, mods) => emit('toggle', v, Boolean(mods?.shiftKey))"
-        :aria-label="`Select session ${shortTraceId(s.trace_id)}`"
+        :aria-label="t('sessions.session_card.select', { id: shortTraceId(s.trace_id) })"
       />
       <SessionAgentIcon :s="s" size="sm" />
       <div class="scard__ident">
@@ -63,7 +65,7 @@ const repo = computed(() => primaryRepo(props.s))
         </div>
         <router-link :to="`/trace/sessions/${s.trace_id}`" class="scard__title focus-visible:outline-2 focus-visible:outline-blue-500" :title="rowTitleFull(s)">
           <span v-if="rowTitle(s)" class="scard__title-text">{{ rowTitle(s) }}</span>
-          <span v-else class="scard__title-empty">no prompt</span>
+          <span v-else class="scard__title-empty">{{ t('sessions.session_card.no_prompt') }}</span>
         </router-link>
       </div>
     </div>
@@ -74,7 +76,7 @@ const repo = computed(() => primaryRepo(props.s))
         {{ statusLabel }}
       </span>
       <code class="scard__id">{{ shortTraceId(s.trace_id, 12) }}…</code>
-      <span v-if="s.is_test" class="scard__test">test</span>
+      <span v-if="s.is_test" class="scard__test">{{ t('sessions.session_card.test') }}</span>
       <span v-if="repo" class="scard__repo">{{ repo }}</span>
     </div>
 
@@ -87,10 +89,10 @@ const repo = computed(() => primaryRepo(props.s))
     />
 
     <dl class="scard__stats">
-      <div><dt>Activity</dt><dd>{{ s.span_count }} spans · {{ s.file_edits }} edits</dd></div>
-      <div><dt>Elapsed</dt><dd>{{ fmtDuration(totalMs(s), 'units') }}<template v-if="s.active_work_ms != null"> / {{ fmtDuration(s.active_work_ms, 'units') }}</template></dd></div>
-      <div><dt>Context</dt><dd><SessionContextMeter :s="s" /></dd></div>
-      <div><dt>Last seen</dt><dd :title="timeTitle(s)">{{ fmtAge(serverAgeMs(s.last_seen, clock), AGO_SESSION) }}</dd></div>
+      <div><dt>{{ t('sessions.session_card.activity') }}</dt><dd>{{ t('sessions.session_card.activity_value', { spans: s.span_count, edits: s.file_edits }) }}</dd></div>
+      <div><dt>{{ t('sessions.session_card.elapsed') }}</dt><dd>{{ fmtDuration(totalMs(s), 'units') }}<template v-if="s.active_work_ms != null"> / {{ fmtDuration(s.active_work_ms, 'units') }}</template></dd></div>
+      <div><dt>{{ t('sessions.session_card.context') }}</dt><dd><SessionContextMeter :s="s" /></dd></div>
+      <div><dt>{{ t('sessions.session_card.last_seen') }}</dt><dd :title="timeTitle(s)">{{ fmtAge(serverAgeMs(s.last_seen, clock), AGO_SESSION) }}</dd></div>
     </dl>
 
     <div class="scard__actions">
@@ -100,7 +102,7 @@ const repo = computed(() => primaryRepo(props.s))
       <router-link
         :to="`/live/${s.trace_id}`"
         class="scard__action scard__action--live focus-visible:outline-2 focus-visible:outline-blue-500"
-      >Live</router-link>
+      >{{ t('sessions.session_card.live') }}</router-link>
       <Button
         v-if="s.status !== 'ended'"
         variant="link"
@@ -108,14 +110,14 @@ const repo = computed(() => primaryRepo(props.s))
         class="scard__action focus-visible:outline-2 focus-visible:outline-blue-500"
         :disabled="isClosing"
         @click="emit('close', s)"
-      >{{ isClosing ? 'Closing…' : 'Close' }}</Button>
+      >{{ isClosing ? t('sessions.session_card.closing') : t('common.actions.close') }}</Button>
       <Button
         variant="link"
         size="sm"
         class="scard__action scard__action--danger focus-visible:outline-2 focus-visible:outline-blue-500"
         :disabled="isDeleting"
         @click="emit('delete', s)"
-      >{{ isDeleting ? 'Deleting…' : 'Delete' }}</Button>
+      >{{ isDeleting ? t('sessions.session_card.deleting') : t('common.actions.delete') }}</Button>
     </div>
   </li>
 </template>

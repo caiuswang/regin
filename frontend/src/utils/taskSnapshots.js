@@ -11,6 +11,8 @@
 //
 // A snapshot is the list AS OF that span — never future state.
 
+import { formatter } from '../i18n/active.js'
+
 const PENDING = 'pending'
 const DONE = 'completed'
 const ACTIVE = 'in_progress'
@@ -111,8 +113,8 @@ export function taskSnapshotsBySpan(events) {
 export function taskSummaryLabel(snapshot) {
   if (!snapshot) return ''
   return [
-    snapshot.done ? `${snapshot.done} done` : '',
-    snapshot.active ? `${snapshot.active} active` : '',
-    snapshot.open ? `${snapshot.open} open` : '',
+    snapshot.done ? formatter().t('sessions.task_snapshots.done', { n: snapshot.done }) : '',
+    snapshot.active ? formatter().t('sessions.task_snapshots.active', { n: snapshot.active }) : '',
+    snapshot.open ? formatter().t('sessions.task_snapshots.open', { n: snapshot.open }) : '',
   ].filter(Boolean).join(' · ')
 }

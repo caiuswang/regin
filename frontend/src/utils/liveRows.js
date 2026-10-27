@@ -20,11 +20,15 @@ import {
   spanMatchesSearch,
 } from './traceFormatters.js'
 import { fmtDuration } from './time.js'
+import { formatter } from '../i18n/active.js'
 import { badgeTasks, countTasks } from './taskScope.js'
 
 // The filter sheet renders the same 10 buckets as the desktop Terminal
 // (definitions live in traceFormatters.js — no duplicated maps).
 export const CATEGORIES = SPAN_CATEGORIES
+
+// Resolved per call, never at module load, so a locale switch re-renders.
+const tx = (...args) => formatter().t(...args)
 
 // ── Row kind (v6 message-first hierarchy) ────────────────────
 
@@ -42,7 +46,10 @@ export function rowKind(span) {
 // at ingest (workflow_ingest._phase_spans enumerates from 1).
 export function phaseBandLabel(span) {
   const a = span?.attributes || {}
-  return `Phase ${a.index ?? 1}${a.title ? ` · ${a.title}` : ''}`
+  const n = a.index ?? 1
+  return a.title
+    ? tx('sessions.live_rows.phase_band_titled', { n, title: a.title })
+    : tx('sessions.live_rows.phase_band', { n })
 }
 
 // Ask-user-question / permission spans get their own delicate 2-line row
@@ -89,7 +96,7 @@ export function isAskSpan(span) {
 // requested command), and the outcome line. Full detail lives in the sheet.
 function askRowOutcome(a, chosen, pending) {
   if (a.denied) {
-    const label = a.deny_kind === 'chat' ? 'answered in chat instead' : 'denied'
+    const label = a.deny_kind === 'chat' ? tx('sessions.live_rows.answered_in_chat') : tx('sessions.live_rows.denied')
     return { mark: '✗', answer: label }
   }
   if (chosen) return { mark: '✓', answer: chosen }
@@ -97,7 +104,7 @@ function askRowOutcome(a, chosen, pending) {
   // session was torn down under it, say). Claiming otherwise credits the
   // operator with an answer they never gave.
   if (!pending && a.error) return { mark: '✗', answer: a.error }
-  return { mark: '…', answer: pending ? 'waiting for your answer' : 'answered' }
+  return { mark: '…', answer: pending ? tx('sessions.live_rows.waiting_answer') : tx('sessions.live_rows.answered') }
 }
 
 function askRowModel(a, pending) {
@@ -107,20 +114,21 @@ function askRowModel(a, pending) {
   const chosen = Array.isArray(ans) ? ans.join(', ') : (ans || '')
   return {
     glyph: '?',
-    eyebrow: ['Ask user', q.multiSelect ? 'multi-select' : 'single-select',
-      qs.length > 1 ? `+${qs.length - 1} more` : ''].filter(Boolean).join(' · '),
-    badge: a.denied ? (a.deny_kind === 'chat' ? 'chat instead' : 'denied') : '',
+    eyebrow: [tx('sessions.live_rows.ask_user'),
+      q.multiSelect ? tx('sessions.live_rows.multi_select') : tx('sessions.live_rows.single_select'),
+      qs.length > 1 ? tx('sessions.live_rows.more_questions', { n: qs.length - 1 }) : ''].filter(Boolean).join(' · '),
+    badge: a.denied ? (a.deny_kind === 'chat' ? tx('sessions.live_rows.chat_instead') : tx('sessions.live_rows.denied')) : '',
     denied: !!a.denied,
-    main: q.question || 'Question for you',
+    main: q.question || tx('sessions.live_rows.question_fallback'),
     mono: false,
     ...askRowOutcome(a, chosen, pending),
   }
 }
 
 function permOutcome(denied, pending, a) {
-  if (denied) return { mark: '✗', answer: a.reason || 'denied' }
-  if (pending) return { mark: '…', answer: 'waiting for permission' }
-  return { mark: '✓', answer: 'granted' }
+  if (denied) return { mark: '✗', answer: a.reason || tx('sessions.live_rows.denied') }
+  if (pending) return { mark: '…', answer: tx('sessions.live_rows.waiting_permission') }
+  return { mark: '✓', answer: tx('sessions.live_rows.granted') }
 }
 
 function permMain(a, tool) {
@@ -139,8 +147,8 @@ function permRowModel(span, a, pending) {
   const tool = toolDisplayName(a.tool_name || 'tool')
   return {
     glyph: '⚠',
-    eyebrow: `Permission · ${tool}`,
-    badge: denied ? 'denied' : '',
+    eyebrow: tx('sessions.live_rows.permission_eyebrow', { tool }),
+    badge: denied ? tx('sessions.live_rows.denied') : '',
     denied,
     ...permMain(a, tool),
     ...permOutcome(denied, pending, a),
@@ -216,9 +224,9 @@ export function isSignal(span) {
 // ── Human row phrasing (v5): what happened, not the span type ─
 
 const TOOL_VERB = {
-  Read: 'Read', Edit: 'Edited', Write: 'Wrote', MultiEdit: 'Edited',
-  NotebookEdit: 'Edited', apply_patch: 'Edited', Grep: 'Searched',
-  WebFetch: 'Fetched', WebSearch: 'Searched web',
+  Read: 'read', Edit: 'edited', Write: 'wrote', MultiEdit: 'edited',
+  NotebookEdit: 'edited', apply_patch: 'edited', Grep: 'searched',
+  WebFetch: 'fetched', WebSearch: 'searched_web',
 }
 
 // Plain-text projection of markdown-ish text: links keep their text, list
@@ -255,7 +263,7 @@ function humanToolMain(span, a) {
   const outcome = toolOutcomeMain(span, a, t)
   if (outcome) return outcome
   if (t === 'Bash') {
-    return { pre: '$', text: a.command_preview || a.description || 'shell', mono: true }
+    return { pre: '$', text: a.command_preview || a.description || tx('sessions.live_rows.shell'), mono: true }
   }
   const verb = toolVerbMain(t, a)
   if (verb) return verb
@@ -267,9 +275,9 @@ function toolVerbMain(t, a) {
   const file = a.file_path ? a.file_path.split('/').pop() : ''
   if (!TOOL_VERB[t] || !(file || a.pattern || a.query || a.url)) return null
   const what = a.pattern
-    ? a.pattern + (file ? ` in ${file}` : '')
+    ? (file ? tx('sessions.live_rows.pattern_in_file', { pattern: a.pattern, file }) : a.pattern)
     : (file || a.query || a.url)
-  return { text: `${TOOL_VERB[t]} ${what}` }
+  return { text: tx(`sessions.live_rows.verb.${TOOL_VERB[t]}`, { what }) }
 }
 
 // Sentence-case a shared one-liner ("recalled 2 memories" → "Recalled …").
@@ -290,20 +298,27 @@ function toolOutcomeMain(span, a, t) {
   // original tool name, so the interrupt marker — not the tool's success verb
   // — must lead the row. `interrupt_source: 'user'` distinguishes a human abort.
   if (a.is_interrupt) {
-    const byUser = a.interrupt_source === 'user' ? ' by user' : ''
-    return { pre: '⏹', text: `${t} interrupted${byUser}${what ? ` · ${what}` : ''}`, mono }
+    const head = tx(a.interrupt_source === 'user'
+      ? 'sessions.live_rows.interrupted_by_user' : 'sessions.live_rows.interrupted', { tool: t })
+    return { pre: '⏹', text: `${head}${what ? ` · ${what}` : ''}`, mono }
   }
   if (span.name === 'tool.failure') {
-    return { pre: '✗', text: `${t} failed${what ? ` · ${what}` : ''}`, mono }
+    return { pre: '✗', text: `${tx('sessions.live_rows.failed', { tool: t })}${what ? ` · ${what}` : ''}`, mono }
   }
   // Same predicates that drive the hot-dot/signal tiering — the outcome
   // text and the tier must never disagree about rejected/denied.
   if (isRejectedToolSpan(span)) {
-    return { pre: '✗', text: `${t} blocked${a.reject_reason ? ` — ${a.reject_reason}` : ''}` }
+    return {
+      pre: '✗',
+      text: a.reject_reason
+        ? tx('sessions.live_rows.blocked_reason', { tool: t, reason: a.reject_reason })
+        : tx('sessions.live_rows.blocked', { tool: t }),
+    }
   }
   if (isDeniedToolSpan(span)) {
-    const chat = a.deny_kind === 'chat' ? ' (answered in chat)' : ''
-    return { pre: '✗', text: `${t} denied${chat}${what ? ` · ${what}` : ''}`, mono }
+    const head = tx(a.deny_kind === 'chat'
+      ? 'sessions.live_rows.tool_denied_chat' : 'sessions.live_rows.tool_denied', { tool: t })
+    return { pre: '✗', text: `${head}${what ? ` · ${what}` : ''}`, mono }
   }
   return null
 }
@@ -318,7 +333,7 @@ function taskEventMain(a) {
   else if (st === 'completed') { glyph = '☑'; taskCls = 'done' }
   const subject = a.subject || ''
   return {
-    text: st === 'in_progress' ? `started · ${subject}` : subject,
+    text: st === 'in_progress' ? tx('sessions.live_rows.task_started', { subject }) : subject,
     dim: true,
     taskGlyph: glyph,
     taskCls,
@@ -331,20 +346,22 @@ function taskEventMain(a) {
 // Every signal-tier span name needs a human phrasing here or below —
 // raw span-type names must never reach the default view (acceptance 8c).
 const MAIN_BUILDERS = {
-  prompt: a => ({ pre: 'You', text: stripMarkdown(a.text) }),
+  prompt: a => ({ pre: tx('sessions.live_rows.you'), text: stripMarkdown(a.text) }),
   assistant_response: a => ({ text: stripMarkdown(a.text) }),
-  'assistant.thinking': a => ({ pre: 'Thinking', text: stripMarkdown(a.thinking_text), dim: true }),
-  'subagent.start': a => ({ text: `Agent ${a.label || a.agent_type || (a.agent_id || '').slice(0, 8)} started` }),
+  'assistant.thinking': a => ({ pre: tx('sessions.live_rows.thinking'), text: stripMarkdown(a.thinking_text), dim: true }),
+  'subagent.start': a => ({
+    text: tx('sessions.live_rows.agent_started', { name: a.label || a.agent_type || (a.agent_id || '').slice(0, 8) }),
+  }),
   // Agent launch/done + task events are the four differentiated row kinds
   // : violet agent affordance, quiet checklist glyphs. `agent` tints the
   // dot/pre violet; `taskGlyph`/`struck` swap the dot for a checklist mark.
   'tool.Agent': a => ({
-    pre: `Agent · ${a.subagent_type || a.agent_type || 'agent'}`,
+    pre: tx('sessions.live_rows.agent_pre', { type: a.subagent_type || a.agent_type || tx('sessions.live_rows.agent_fallback') }),
     text: a.description ? `— ${a.description}` : '',
     agent: true,
   }),
   'subagent.stop': a => ({
-    pre: `◆ ${a.label || a.agent_type || 'agent'} finished`,
+    pre: tx('sessions.live_rows.agent_finished', { name: a.label || a.agent_type || tx('sessions.live_rows.agent_fallback') }),
     text: a.result_preview || '',
     agent: true,
     agentDone: true,
@@ -357,20 +374,20 @@ const MAIN_BUILDERS = {
   'tool.ScheduleWakeup': a => {
     const p = scheduleWakeupParts(a)
     return p.finished
-      ? { pre: '◆ agent finished', text: 'loop stopped', agent: true, agentDone: true, dim: true }
+      ? { pre: tx('sessions.live_rows.wakeup_finished'), text: tx('sessions.live_rows.loop_stopped'), agent: true, agentDone: true, dim: true }
       : { pre: '⏸', text: capitalize(p.main), dim: true }
   },
   'rule.check': a => ({
-    text: `Rule ${a.rule_id || ''}${a.findings
-      ? ` · ${a.findings} finding${a.findings > 1 ? 's' : ''}`
-      : ' · clean'}`,
+    text: a.findings
+      ? tx('sessions.live_rows.rule_findings', { id: a.rule_id || '', n: a.findings }, a.findings > 1 ? 2 : 1)
+      : tx('sessions.live_rows.rule_clean', { id: a.rule_id || '' }),
     dim: !a.findings,
   }),
   'file.edit': a => ({
-    text: a.file_path ? `Edited ${a.file_path.split('/').pop()}` : 'Edited file',
+    text: a.file_path ? tx('sessions.live_rows.verb.edited', { what: a.file_path.split('/').pop() }) : tx('sessions.live_rows.edited_file'),
   }),
   'plan.edit': a => ({
-    text: a.file_path ? `Plan updated · ${a.file_path.split('/').pop()}` : 'Plan updated',
+    text: a.file_path ? tx('sessions.live_rows.plan_updated_file', { file: a.file_path.split('/').pop() }) : tx('sessions.live_rows.plan_updated'),
   }),
   'memory.recall': (_a, span) => ({ text: capitalize(memoryRecallOneLiner(span)) }),
 }
@@ -382,7 +399,7 @@ export function humanMain(span) {
   const a = span.attributes || {}
   const n = span.name || ''
   if (Object.hasOwn(MAIN_BUILDERS, n)) return MAIN_BUILDERS[n](a, span)
-  if (n.startsWith('skill.')) return { text: `Skill ${a.skill_id || a.skill_name || ''}` }
+  if (n.startsWith('skill.')) return { text: tx('sessions.live_rows.skill', { name: a.skill_id || a.skill_name || '' }) }
   if (n.startsWith('tool.')) return humanToolMain(span, a)
   // System rows (visible only via the show-system toggle) keep the raw name.
   const det = terminalSpanDetail(span)
@@ -458,19 +475,18 @@ export function partitionScope(spans, scopeId) {
 // 375px — the full phrase squeezes the description to ~10ch); the scope
 // bar / NOW zone keep the verbose form.
 export function agentStatusLabel(agent, elapsed, { compact = false } = {}) {
-  if (agent.status === 'interrupted') return 'interrupted'
-  if (agent.status === 'waiting') return compact ? 'waiting' : 'waiting for input'
+  if (agent.status === 'interrupted') return tx('sessions.live_rows.status.interrupted')
+  if (agent.status === 'waiting') return compact ? tx('sessions.live_rows.status.waiting') : tx('sessions.live_rows.status.waiting_input')
   if (agent.status === 'stale') {
-    return compact
-      ? `stale · ${agent.lastSeenClock}`
-      : `stale · last seen ${agent.lastSeenClock}`
+    return tx(compact ? 'sessions.live_rows.status.stale' : 'sessions.live_rows.status.stale_last_seen',
+      { clock: agent.lastSeenClock })
   }
-  if (agent.running) return `running · ${elapsed}`
+  if (agent.running) return tx('sessions.live_rows.status.running', { elapsed })
   // Real subagent.stop markers are point events (duration_ms 0); the
   // duration derives from segment span times and can still be unknown —
   // never render a dangling "finished · ".
   const dur = fmtDuration(agent.durationMs)
-  return dur ? `finished · ${dur}` : 'finished'
+  return dur ? tx('sessions.live_rows.status.finished_dur', { dur }) : tx('sessions.live_rows.status.finished')
 }
 
 // done/total across the session's FINAL task snapshot (meta.task_list.final),

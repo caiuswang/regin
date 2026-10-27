@@ -9,6 +9,7 @@
 // /live/<test-session-id> deep-link still resolves via useLiveTail's own
 // kind=all lookup, so switching TO a test session isn't possible but
 // visiting one directly still works.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -22,6 +23,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['select'])
 
+const { t } = useI18n()
 const rows = ref([])
 const loading = ref(true)
 const error = ref(null)
@@ -103,7 +105,7 @@ onMounted(async () => {
     }
     await loadScreens()
   } catch (e) {
-    error.value = e?.message || 'Failed to load sessions.'
+    error.value = e?.message || t('sessions.live_session_picker.load_failed')
   } finally {
     loading.value = false
   }
@@ -113,8 +115,8 @@ onMounted(async () => {
 <template>
   <div class="live-picker">
     <div v-if="error" class="live-empty">{{ error }}</div>
-    <div v-else-if="loading" class="live-empty">loading…</div>
-    <div v-else-if="!sortedRows.length" class="live-empty">no sessions yet</div>
+    <div v-else-if="loading" class="live-empty">{{ t('sessions.live_session_picker.loading') }}</div>
+    <div v-else-if="!sortedRows.length" class="live-empty">{{ t('sessions.live_session_picker.empty') }}</div>
     <Button
       v-for="row in sortedRows"
       v-else

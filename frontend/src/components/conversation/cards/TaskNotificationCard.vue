@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { fmtTokens } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
@@ -9,6 +10,7 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const PREVIEW_CHARS = 320
 
@@ -23,8 +25,8 @@ const vitals = computed(() => {
   return [
     a.agent_type,
     fmtDuration(a.duration_ms),
-    a.subagent_tokens ? `${fmtTokens(a.subagent_tokens)} tok` : '',
-    a.tool_uses ? `${a.tool_uses} tool call${a.tool_uses === 1 ? '' : 's'}` : '',
+    a.subagent_tokens ? t('sessions.task_notification_card.tokens', { n: fmtTokens(a.subagent_tokens) }) : '',
+    a.tool_uses ? t('sessions.task_notification_card.tool_calls', { n: a.tool_uses }, a.tool_uses) : '',
   ].filter(Boolean)
 })
 </script>
@@ -37,7 +39,7 @@ const vitals = computed(() => {
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-1">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-amber-700">Background task</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-amber-700">{{ t('sessions.task_notification_card.title') }}</span>
       <span
         v-if="attrs.status"
         class="ml-auto px-1 rounded text-[10px] border font-mono"
@@ -65,7 +67,7 @@ const vitals = computed(() => {
         size="sm"
         class="min-w-0 max-w-full text-[11px] font-medium text-amber-700 hover:text-amber-900"
         @click.stop="expanded = !expanded"
-      ><span class="truncate">{{ expanded ? 'Collapse report' : `Show report · ${result.length} chars` }}</span></Button>
+      ><span class="truncate">{{ expanded ? t('sessions.task_notification_card.collapse_report') : t('sessions.task_notification_card.show_report', { n: result.length }) }}</span></Button>
       <div
         class="text-[12.5px] text-slate-700 whitespace-pre-wrap break-words leading-relaxed font-mono"
         :class="expanded ? 'max-h-[32rem] overflow-y-auto' : ''"
@@ -74,6 +76,6 @@ const vitals = computed(() => {
     <div
       v-if="attrs.task_id"
       class="text-[10px] font-mono text-amber-600/70 mt-0.5"
-    >task {{ attrs.task_id }}</div>
+    >{{ t('sessions.task_notification_card.task_id', { id: attrs.task_id }) }}</div>
   </div>
 </template>

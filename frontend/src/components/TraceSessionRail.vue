@@ -11,12 +11,14 @@
 // rows of whatever you were reading.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import { useSessionSwitcher } from '../composables/useSessionSwitcher.js'
 import {
   hotkeyFor, rowName, sessionElapsedText, stateMeta, tokensLabel,
 } from '../utils/sessionSwitcher.js'
 
+const { t } = useI18n()
 const route = useRoute()
 const switcher = useSessionSwitcher()
 
@@ -84,12 +86,16 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty(RAIL_H))
       />
       <span class="rail-attached-name">{{ rowName(attached) }}</span>
       <span class="rail-attached-meta">
-        {{ attached.repo || '—' }} · turn #{{ attached.turn ?? 0 }} ·
-        {{ sessionElapsedText(attached, switcher.clock.value) }} · {{ tokensLabel(attached) }}
+        {{ t('sessions.trace_session_rail.attached_meta', {
+          repo: attached.repo || '—',
+          turn: attached.turn ?? 0,
+          elapsed: sessionElapsedText(attached, switcher.clock.value),
+          tokens: tokensLabel(attached),
+        }) }}
       </span>
     </div>
 
-    <div class="rail-cells" role="group" aria-label="Sessions">
+    <div class="rail-cells" role="group" :aria-label="t('sessions.trace_session_rail.aria')">
       <Button
         v-for="cell in cells"
         :key="cell.id"
@@ -117,7 +123,7 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty(RAIL_H))
       </Button>
     </div>
 
-    <span class="rail-hint"><kbd>⌘J</kbd> switch</span>
+    <span class="rail-hint"><kbd>⌘J</kbd> {{ t('sessions.trace_session_rail.switch') }}</span>
   </div>
 </template>
 

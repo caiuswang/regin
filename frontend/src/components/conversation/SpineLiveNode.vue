@@ -25,6 +25,7 @@
 // 18px icon-only target was both hard to find and hard to hit. The status text
 // is the label, which also makes what you get when you click it self-evident.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TraceTerminalPeek from '../trace/TraceTerminalPeek.vue'
@@ -35,6 +36,8 @@ import { fmtElapsedSeconds } from '../../utils/time.js'
 const props = defineProps({
   live: { type: Object, default: null },
 })
+
+const { t } = useI18n()
 
 const session = computed(() => props.live?.bridgeSession || null)
 const screen = computed(() => props.live?.screen || null)
@@ -55,19 +58,20 @@ const runState = computed(() => {
 })
 
 const label = computed(() => {
-  if (!screen.value) return 'status unavailable'
+  if (!screen.value) return t('sessions.spine_live_node.unavailable')
   if (retrying.value) {
     const s = screen.value
-    const head = s.retry_label || 'API error'
-    if (typeof s.retry_attempt !== 'number') return `${head} — retrying, final attempt`
-    const of = typeof s.retry_max === 'number' ? `/${s.retry_max}` : ''
-    return `${head} — retrying, attempt ${s.retry_attempt}${of}`
+    const head = s.retry_label || t('sessions.spine_live_node.api_error')
+    if (typeof s.retry_attempt !== 'number') return t('sessions.spine_live_node.retry_final', { head })
+    return typeof s.retry_max === 'number'
+      ? t('sessions.spine_live_node.retry_attempt_of', { head, attempt: s.retry_attempt, max: s.retry_max })
+      : t('sessions.spine_live_node.retry_attempt', { head, attempt: s.retry_attempt })
   }
-  if (!screen.value.busy) return 'at the prompt'
+  if (!screen.value.busy) return t('sessions.spine_live_node.at_prompt')
   // The spec's copy for a live strip with nothing more specific to say. Where
   // the terminal DOES name a verb, keep it — that is strictly more than the
   // placeholder, and the copy deck is a floor, not a ceiling.
-  const verb = screen.value.verb ? `${screen.value.verb}…` : 'Computing…'
+  const verb = screen.value.verb ? `${screen.value.verb}…` : t('sessions.spine_live_node.computing')
   const secs = screen.value.elapsed_sec
   return typeof secs === 'number' ? `${verb} ${fmtElapsedSeconds(secs)}` : verb
 })
@@ -93,14 +97,14 @@ const label = computed(() => {
           variant="ghost"
           size="sm"
           class="spine-live"
-          title="Open the session's real terminal"
+          :title="t('sessions.spine_live_node.open_terminal_title')"
           data-testid="spine-terminal-btn"
         >
           <span class="spine-live-label">{{ label }}</span>
           <span v-if="busy && screen.tool" class="spine-live-tool">{{ screen.tool }}</span>
           <span class="spine-live-cta">
             <Icon name="terminal" :size="13" />
-            open terminal
+            {{ t('sessions.spine_live_node.open_terminal') }}
           </span>
         </Button>
       </template>

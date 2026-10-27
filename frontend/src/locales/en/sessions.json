@@ -1,0 +1,1774 @@
+{
+  "background_shells_block": {
+    "title": "Background shells",
+    "running_count": "{n} running",
+    "shell": "Shell",
+    "no_output": "no readable output yet",
+    "reading": "reading…"
+  },
+  "compaction_divider": {
+    "compacting": "▼ context compacting",
+    "compacted": "▲ context compacted",
+    "reclaimed_title": "context tokens reclaimed: last turn before compaction minus first turn after (measured from turn_usage.context_used_tokens)",
+    "freed": "· freed ~{tokens}",
+    "summary_label": "summary:",
+    "chars": "({n} chars)",
+    "show_full": "show full ▾",
+    "summary": "summary",
+    "collapse": "collapse ▴"
+  },
+  "mcp_call_detail": {
+    "params": "Params",
+    "result": "Result",
+    "truncated": "truncated",
+    "bytes_truncated": "{n} bytes truncated"
+  },
+  "trace_detail_control": {
+    "aria": "Detail",
+    "full": {
+      "label": "Full",
+      "title": "Every span of an expanded turn, full bodies"
+    },
+    "condensed": {
+      "label": "Condensed",
+      "title": "Low-signal spans fold into one strip per turn. Nothing is filtered. (C)"
+    },
+    "latest": {
+      "label": "Focus",
+      "title": "One card per turn — its newest useful span, body intact. Nothing is filtered. (F)"
+    }
+  },
+  "trace_terminal_peek": {
+    "title": "Raw terminal",
+    "description": "One-shot capture of the session's tmux pane. Read-only — no keys are sent; open the live terminal to type into it.",
+    "open": "open terminal"
+  },
+  "trace_scope_bar": {
+    "collapse": "Back to split view",
+    "exit": "Back to main view"
+  },
+  "trace_scope_identity": {
+    "spans": "{n} span | {n} spans",
+    "not_found": "agent not found in this session",
+    "loading": "loading agent…"
+  },
+  "trace_project_chip": {
+    "title": "working directory: {where}",
+    "title_alias": "working directory: {where} — registered repo \"{repo}\""
+  },
+  "use_view_mode": {
+    "conversation": "Conversation",
+    "timeline": "Timeline",
+    "log": "Log",
+    "pane": "Terminal",
+    "messages": "Messages"
+  },
+  "trace_agent_roster": {
+    "running": "Running · {n}",
+    "finished": "Finished · {n}",
+    "none_running": "no agents running",
+    "scope_to": "Scope the view to {type}"
+  },
+  "trace_agents_popover": {
+    "agents": "Agents"
+  },
+  "session_header_facts": {
+    "copied_trace_id": "Copied trace id",
+    "copy_trace_id": "Copy trace id: {id}",
+    "model": "model: {model}",
+    "started_title": "session started {at}",
+    "started": "started"
+  },
+  "session_attribution": {
+    "feature": "feature",
+    "none_declared": "none declared",
+    "via_task": "via task #{id} ↗",
+    "primary": "primary",
+    "undeclare_aria": "Un-declare {title} from this session",
+    "undeclare": "Un-declare {title}",
+    "declare_another": "Declare another",
+    "declare": "Declare"
+  },
+  "composer_run_controls": {
+    "cancel_failed": "cancel failed",
+    "stop_failed": "stop failed",
+    "cancelled": "cancelled",
+    "stopped": "stopped",
+    "already_stopped": "already stopped",
+    "cancel_aria": "Cancel the turn the agent is running",
+    "cancel_title": "Cancel this turn — the session stays open for the next prompt",
+    "stop_aria": "Stop this agent session",
+    "stop_title": "End this session — the agent process is shut down",
+    "stop_ask": "Stop the agent?",
+    "end_it": "End it",
+    "keep": "Keep",
+    "cancelling": "cancelling…",
+    "stopping": "stopping…",
+    "try_again": "Try again"
+  },
+  "conversation_prompt_card": {
+    "unpin": "Unpin from view",
+    "pin": "Pin to view (hold position across updates)",
+    "you": "You",
+    "prompt": "Prompt",
+    "turn": "Turn {n}",
+    "unresolved_title": "Unresolved — a live prompt placeholder whose real anchor never landed. Usually a scheduled/loop wakeup (delivered as a plain prompt, never anchored) or an interrupted final prompt, not a turn the user typed.",
+    "unresolved": "unresolved",
+    "collapse_title": "Collapse full prompt",
+    "collapse": "Collapse",
+    "put_back_title": "Put the rest of this turn back on the spine",
+    "reveal_title": "Reveal this turn's set-aside spans in place",
+    "all_shown": "all spans shown",
+    "set_aside": "set aside",
+    "events": "{n} event | {n} events",
+    "show_full": "Show full prompt",
+    "image_cost_title": "Estimated image cost: ~{tokens} tokens (rolled into the next turn's input_tokens / cache_creation_input_tokens by Anthropic)",
+    "images": "{n} image | {n} images",
+    "image_tokens": "· ~{n} tok"
+  },
+  "conversation_turn_flyout": {
+    "expanded": "Expanded",
+    "collapsed": "Collapsed",
+    "cost": "Cost",
+    "duration": "Duration",
+    "click_to_jump": "click to jump to this turn"
+  },
+  "conversation_turn_meta": {
+    "spans": "{n} spans",
+    "tools": "{n} tools",
+    "agents": "{n} agents",
+    "ctx": "ctx {pct}%"
+  },
+  "external_session_bar": {
+    "message": "Recorded from {app}. regin can't continue this conversation — open it in {app} to keep going."
+  },
+  "session_terminal_log": {
+    "filter": "Filter",
+    "search_aria": "Search spans",
+    "search_placeholder": "search spans, files, attrs…  ( / to focus )",
+    "categories": {
+      "all": "All",
+      "prompt": "prompt",
+      "assistant": "assistant",
+      "thinking": "thinking",
+      "tool": "tool",
+      "advisor": "advisor",
+      "skill": "skill",
+      "edit": "edit",
+      "rule": "rule",
+      "other": "other"
+    },
+    "follow_tail": "▼ Follow tail",
+    "follow_on_title": "Auto-scroll to newest row (on)",
+    "follow_off_title": "Auto-scroll to newest row (off)",
+    "col": {
+      "time": "Time",
+      "span": "Span",
+      "detail": "Detail",
+      "duration": "Duration"
+    },
+    "empty": "No spans recorded for this session.",
+    "no_match": "No spans match the current filter.",
+    "more": "+ {n} more spans · scroll to load",
+    "hint": {
+      "navigate": "navigate",
+      "search": "search",
+      "end": "end"
+    }
+  },
+  "session_turns_sidebar": {
+    "title": "Turns",
+    "expand_refresh_title": "Expand and refresh turns",
+    "expand_title": "Expand turns list",
+    "collapse_title": "Collapse turns list",
+    "stale": "· stale",
+    "stale_title": "Spans were reloaded while turns were folded — they'll refresh on expand.",
+    "loading": "loading…",
+    "load": "load",
+    "count": "{n} turns",
+    "hint": "Per-API-call token usage. Click load to fetch.",
+    "empty": "No turn-usage rows recorded for this session yet.",
+    "duration_title": "time since the previous turn — counts tool-use round-trips",
+    "bar_title": "fresh input + output this turn (bar scaled to session max)",
+    "fresh_in_title": "fresh input this turn = input_tokens + cache_creation_tokens\n(the newly-billed input bytes; cache_read replays are ~10%)",
+    "output_title": "output_tokens — model-generated this turn",
+    "server_side_title": "advisor / server-side sub-call rollup — not main-conversation context ({tokens} tokens charged to this turn)",
+    "ctx_pct_title": "context window used after this turn: {tokens} tokens",
+    "sub": "sub",
+    "effort_title": "reasoning effort level for this turn: {level}",
+    "collapse_details_aria": "Collapse turn details",
+    "expand_details_aria": "Expand turn details",
+    "collapse": "collapse",
+    "breakdown_title": "show per-span breakdown",
+    "no_spans": "no spans in this turn",
+    "breakdown": {
+      "in": "in",
+      "in_title": "fresh (uncached) input this turn",
+      "cw": "cW",
+      "cw_title": "cache_creation — new bytes written into the prompt cache this turn",
+      "out": "out",
+      "out_title": "output_tokens — model-generated this turn",
+      "cr": "cR",
+      "cr_title": "cache_read — replayed from prompt cache (~10% price, not a per-turn cost driver)",
+      "ctx": "ctx",
+      "ctx_title": "context_used = in + cR + cW — size of the prompt sent to the model this turn"
+    }
+  },
+  "trace_queued_prompts": {
+    "dropped_header": "✗ {n} dropped — never reached the agent",
+    "dropped": "dropped",
+    "restore": "Restore to composer",
+    "dismiss_aria": "Dismiss this dropped prompt",
+    "queued_header": "⏳ {n} queued",
+    "send_now_title": "Interrupt the running turn so the queued prompts run now",
+    "send_now": "send now",
+    "edit_aria": "Edit this queued prompt",
+    "save": "save",
+    "cancel": "cancel",
+    "edit": "edit",
+    "remove_aria": "Remove this queued prompt"
+  },
+  "trace_spend_leaderboard": {
+    "title": "Spend by tool",
+    "attributed_title": "attributed = the share of the bill this rollup could pin to a specific tool; the remainder is cache replay and untagged output",
+    "of_total": "of {total}",
+    "attributed_count": "attributed · {n} tool | attributed · {n} tools",
+    "empty": "No tool spend recorded for this session yet.",
+    "col": {
+      "tool": "Tool",
+      "cost": "Cost",
+      "tokens": "Tokens",
+      "calls": "Calls"
+    },
+    "peak": "peak",
+    "peak_title": "heaviest token consumer this session",
+    "thinking": "thinking"
+  },
+  "trace_spend_panel": {
+    "overview": "Overview",
+    "token_spend": "· token spend",
+    "bill_title": "Full session bill",
+    "where_tokens_went": "where the {tokens} tokens went",
+    "col": {
+      "line_item": "Line item",
+      "cost": "Cost",
+      "tokens": "Tokens"
+    },
+    "total": "Total spend",
+    "rows": {
+      "cache_read": {
+        "label": "Context replay",
+        "sub": "cache read · replayed every turn"
+      },
+      "cache_write": {
+        "label": "Cache write",
+        "sub": "cache creation"
+      },
+      "output": {
+        "label": "Model output",
+        "sub": "generated tokens"
+      },
+      "input": {
+        "label": "Base input",
+        "sub": "prompt tokens"
+      },
+      "subagent": {
+        "label": "Sub-model calls",
+        "sub": "server-side advisor · excluded from session cost"
+      }
+    }
+  },
+  "session_conversation_view": {
+    "unpin_title": "Unpin from view",
+    "pin_title": "Pin to view (hold position across updates)",
+    "end": "End of timeline",
+    "scope_empty": "no spans captured for this agent",
+    "scope_loading": "Loading agent spans…",
+    "scope_unreachable": "agent spans not loaded — load earlier history to view",
+    "empty": "No events recorded for this session.",
+    "follow_stop_title": "Stop following the latest activity",
+    "follow_jump_title": "Jump to and follow the latest activity",
+    "following": "Following",
+    "follow_latest": "Follow latest"
+  },
+  "session_messages_view": {
+    "loading": "Loading messages…",
+    "empty": "No send_to_user messages in this session.",
+    "goal": "Session goal",
+    "msg_type": {
+      "note": "note",
+      "lesson": "lesson",
+      "result": "result",
+      "summary": "summary",
+      "warning": "warning",
+      "blocker": "blocker"
+    }
+  },
+  "session_timeline_spine": {
+    "title": "Timeline",
+    "events": "{n} events",
+    "end": "End of timeline"
+  },
+  "use_queued_prompts": {
+    "queue_refused": "the queue did not accept that",
+    "send_now_refused": "the session did not take send now"
+  },
+  "held_session_bar": {
+    "take_over_failed": "Could not take over this session.",
+    "message": "Still running under the Claude CLI, on a terminal regin can't type into.",
+    "taking_over": "Taking over…",
+    "take_over": "Take over"
+  },
+  "resume_session_bar": {
+    "refused": "Resume refused.",
+    "failed": "Resume failed.",
+    "ended": "This session is no longer running. Resume it to keep the same conversation.",
+    "ended_reason": "This session is no longer running — {reason}. Resume it to keep the same conversation.",
+    "resuming": "Resuming…",
+    "resume": "Resume session"
+  },
+  "refused_send_notice": {
+    "resume_and_send": "Resume session & send",
+    "posting": "Posting…",
+    "post_comment": "Post as task comment",
+    "posted": "✓ Posted as a comment on {task} — its next run will receive it.",
+    "task_ref": "task #{id}",
+    "not_resumed": "the session was not resumed",
+    "not_posted": "the comment was not posted"
+  },
+  "rewind_card": {
+    "rewound": "↩ rewound",
+    "prompts_discarded": "{n} prompt discarded | {n} prompts discarded",
+    "files_rolled_back": "{n} file rolled back | {n} files rolled back",
+    "hide_turns": "hide discarded turns ▴",
+    "show_turns": "show discarded turns ▾",
+    "hide_files": "hide rolled-back files ▴",
+    "show_files": "show rolled-back files ▾",
+    "loading": "loading…",
+    "before": "before (discarded)",
+    "after": "after (restored)",
+    "file_absent": "(file absent)",
+    "not_captured": "discarded turns were not captured in the trace",
+    "loading_turns": "loading discarded turns…",
+    "discarded_prompt": "discarded prompt"
+  },
+  "session_header_pivots": {
+    "badge_title": "session task list — {done} done · {inProgress} in progress · {open} open. Click to expand.",
+    "badge_title_main": "session task list (main agent's list) — {done} done · {inProgress} in progress · {open} open. Click to expand.",
+    "badge_title_all": "session task list (all agents) — {done} done · {inProgress} in progress · {open} open. Click to expand.",
+    "snapshot_title": "This run resumed and is still in flight. The Workflow runtime writes its progress snapshot only at pause/completion, so the phases and agent counts shown are frozen as of {at} and can't be refreshed live from disk. Pause the run (or let it finish) to update.",
+    "snapshot": "snapshot {at}",
+    "launched_from_title": "Open the Claude Code session that launched this workflow run",
+    "launched_from": "launched from",
+    "peaked_title": "peaked at {tokens} tokens ({pct}% of window) before /compact; the headline ctx% tracks the live context since the most recent compaction.",
+    "peaked": "peaked {pct}%",
+    "sub_title": "all-inclusive peak turn: {tokens} tokens (vs {window} window). Includes advisor/server-side sub-call tokens that Anthropic rolls into the parent turn's usage, so it can exceed the window — the headline ctx% excludes these.",
+    "sub": "+sub {tokens}",
+    "plan_title": "plan: {file}",
+    "plan": "plan",
+    "plans_title": "plan files this session authored or edited — click to expand",
+    "plans": "plans {n}",
+    "workflow_run_title": "workflow run: {name}",
+    "workflow_run": "workflow run",
+    "workflows_title": "dynamic-workflow runs launched from this session — click to expand",
+    "workflows": "workflows {n}",
+    "tasks": "tasks",
+    "agents": "{n} agent | {n} agents",
+    "phases": "{n} phase | {n} phases",
+    "tok": "{tokens} tok",
+    "all_agents": "all agents",
+    "counted": "counted in the badge",
+    "jump": {
+      "creation": "jump to the creation of this task",
+      "in_progress": "jump to the in-progress moment of this task",
+      "completion": "jump to the completion of this task"
+    },
+    "no_subject": "(no subject)"
+  },
+  "terminal_page_view": {
+    "back_to_trace": "Trace",
+    "title_fallback": "Terminal"
+  },
+  "launch_kind_field": {
+    "sdk_run": "SDK run",
+    "terminal": "Terminal",
+    "label": "session kind",
+    "terminal_unavailable": "terminal unavailable: {detail}",
+    "sdk_unavailable": "SDK run unavailable: agent_sdk disabled"
+  },
+  "launch_worktree_fields": {
+    "server_no_answer": "the server did not answer",
+    "server_cwd": "the server working directory",
+    "branches_unreadable": "could not read the branches for {where} — {reason}",
+    "toggle": "run in a new git worktree",
+    "resume_note": "a continued session stays in the directory it ran in.",
+    "reading_branches": "reading branches…",
+    "branch": "branch",
+    "branch_placeholder": "e.g. feat/new-ui",
+    "branch_aria": "Branch for the new worktree",
+    "branch_missing": "name the branch — the worktree is created for it.",
+    "base": "base branch",
+    "base_aria": "Base branch for the new worktree"
+  },
+  "live_agent_detail": {
+    "agent": "agent",
+    "started": "started",
+    "status": "status",
+    "no_prompt": "no prompt captured"
+  },
+  "live_agent_sheet": {
+    "empty": "no agents launched this session",
+    "hint": "Tap an agent to scope the tail to its spans · › opens agent detail",
+    "none_running": "no agents running",
+    "scope_aria": "Scope the tail to {agent}",
+    "details_aria": "Agent details for {agent}",
+    "finished_n": "Finished ({n})",
+    "finished": "finished"
+  },
+  "live_cancel_control": {
+    "aria": "Cancel the turn the agent is running",
+    "title": "Cancel this turn — the session stays open for the next prompt",
+    "cancel_turn": "cancel turn",
+    "cancelling": "cancelling…",
+    "try_again": "try again",
+    "interrupt_sent": "interrupt sent",
+    "failed": "cancel failed"
+  },
+  "live_command_menu": {
+    "aria": "Slash commands and skills",
+    "empty": "no command matches",
+    "loading": "loading…"
+  },
+  "live_composer": {
+    "files_aria": "Project files and directories",
+    "commands_aria": "Slash commands and skills",
+    "no_file": "no file matches",
+    "no_command": "no command matches",
+    "steer_placeholder": "Steer the agent — lands mid-turn…",
+    "placeholder": "Send a prompt to this session…",
+    "steer_meta": "queues into the running turn",
+    "idle_meta": "starts the next turn",
+    "delivered": "delivered",
+    "send_failed": "send failed",
+    "refused": "not sent — this task run has finished",
+    "resumed": "session resumed — your message is its next prompt",
+    "esc_sent": "Esc sent",
+    "esc_failed": "Esc failed",
+    "remove_image": "Remove image {idx}",
+    "steer_aria": "Steering message for the running turn",
+    "prompt_aria": "Prompt to send to this session",
+    "attach": "Attach an image",
+    "esc_aria": "Send Escape to dismiss a stuck terminal overlay",
+    "esc_title": "Dismiss a stuck overlay (sends Esc to the terminal)",
+    "esc": "esc",
+    "send_aria": "Send via bridge",
+    "delivering": "delivering via bridge…",
+    "bridge": "bridge",
+    "agent_session": "agent session"
+  },
+  "live_launch_sheet": {
+    "server_cwd": "server working directory",
+    "use_server_setting": "use server setting",
+    "use_server_setting_of": "use server setting ({cfg})",
+    "shadow_warning": "{mode} skips the permission callback — nothing will be held for approval.",
+    "load_failed": "Failed to load launch options.",
+    "refused": "Launch refused.",
+    "failed": "Launch failed.",
+    "loading": "loading…",
+    "disabled": "The agent SDK tier is off. Enable {code} in settings to launch sessions from here, or turn on the bridge terminal ({detail}).",
+    "open_anyway": "Open the run anyway",
+    "resume_placeholder": "What next? — optional, leave blank to just reopen the session",
+    "prompt_placeholder": "What should the agent do? — optional, leave blank to just start the session",
+    "prompt_aria": "Prompt for the new run (optional)",
+    "cwd": "working directory",
+    "cwd_aria": "Working directory",
+    "agent": "agent",
+    "agent_aria": "Agent provider",
+    "mode": "permission mode",
+    "mode_aria": "Permission mode",
+    "model": "model",
+    "model_aria": "Model",
+    "custom_model_placeholder": "e.g. claude-opus-4-8",
+    "custom_model_aria": "Custom model id",
+    "custom_model_blank": "name the model, or pick one above — a blank custom id would launch on the server default.",
+    "effort": "effort",
+    "effort_aria": "Reasoning effort",
+    "one_shot": "end after the first turn",
+    "terminal_note": "a terminal session stays open until you exit claude — one-shot is an SDK-run option.",
+    "one_shot_needs_prompt": "a one-shot run needs a prompt — it ends with its first turn.",
+    "continue": "continue a session",
+    "clear_resume_aria": "Start a fresh session instead",
+    "pick_session": "Pick a session to continue…",
+    "launching": "launching…",
+    "launch": "Launch"
+  },
+  "live_queued_item": {
+    "not_sent": "✗ not sent — {detail}",
+    "dropped": "dropped",
+    "steering": "⧗ steering…",
+    "queued": "⧗ queued",
+    "edit_aria": "Edit this queued prompt",
+    "edit": "edit",
+    "remove_aria": "Remove this queued prompt",
+    "save": "save",
+    "cancel": "cancel"
+  },
+  "live_resume_picker": {
+    "load_failed": "Failed to load sessions.",
+    "search_placeholder": "search title, id or path…",
+    "search_aria": "Search resumable sessions",
+    "loading": "loading…",
+    "no_match": "no session matches that",
+    "empty": "no resumable sessions",
+    "no_cwd": "no cwd recorded"
+  },
+  "live_scope_bar": {
+    "exit_aria": "Back to main scope"
+  },
+  "live_screen_status": {
+    "tokens_k": "{n}k tokens",
+    "tokens": "{n} tokens",
+    "working": "working",
+    "unavailable": "status unavailable",
+    "terminal": "terminal"
+  },
+  "live_session_picker": {
+    "load_failed": "Failed to load sessions.",
+    "loading": "loading…",
+    "empty": "no sessions yet"
+  },
+  "live_sheet": {
+    "dismiss": "Dismiss",
+    "copy_aria": "Copy to clipboard"
+  },
+  "live_stop_control": {
+    "stopping_detail": "stopping",
+    "failed": "stop failed",
+    "aria": "Stop this agent session",
+    "title": "End this run — the current turn is interrupted",
+    "stop_agent": "stop agent",
+    "ask": "stop this agent?",
+    "confirm": "yes, stop",
+    "cancel": "cancel",
+    "stopping": "stopping…",
+    "try_again": "try again"
+  },
+  "live_task_sheet": {
+    "main_agent": "main agent",
+    "all_agents": "all agents",
+    "counts": "{in_progress} in progress · {open} open · {done} done",
+    "empty": "no tasks yet"
+  },
+  "live_terminal_sheet": {
+    "capture_failed": "capture failed",
+    "hint": "one-shot snapshot · not live",
+    "live_terminal": "live terminal",
+    "refresh": "refresh",
+    "empty": "no terminal output",
+    "foot": "pane {pane} · read-only, no keys sent"
+  },
+  "new_session_button": {
+    "title": "New agent session",
+    "description": "Starts a claude session regin owns — an SDK run, or an interactive claude in the browser terminal — optionally in a fresh git worktree.",
+    "open": "New session"
+  },
+  "session_switcher": {
+    "group": {
+      "needs_you": "Needs you",
+      "active": "Active",
+      "recent": "Recent"
+    },
+    "untitled": "untitled · no prompts",
+    "session": "session",
+    "turn": "t{n}",
+    "ctx": "ctx {pct}%",
+    "tokens": "{n} tok",
+    "tokens_k": "{n}k tok"
+  },
+  "resume_kind": {
+    "run": "regin run · keeps its trace",
+    "session": "terminal session · new trace",
+    "terminal_run": "regin run · reopens its conversation in a pane",
+    "terminal_session": "terminal session · keeps its trace"
+  },
+  "use_session_switcher": {
+    "roster_failed": "Could not read the session roster.",
+    "lookup_failed": "Could not look up that session id."
+  },
+  "use_live_agents": {
+    "agent": "agent"
+  },
+  "use_live_scope": {
+    "not_loaded": "spans not loaded — load earlier history to view",
+    "none_captured": "no spans captured for this agent"
+  },
+  "use_live_shutdown": {
+    "tier_noun": {
+      "sdk": "a regin-launched agent run",
+      "tmux": "a live claude in a tmux pane"
+    },
+    "tier_action": {
+      "sdk": "regin will stop the run first — it finishes the turn in flight, emits SessionEnd and disconnects.",
+      "tmux": "regin will cancel the turn in flight and then send /exit to END the claude process in that terminal."
+    },
+    "undetermined_action": "regin could not read the pane registered for this session, so it may not be able to stop it — the agent may keep running after the row is settled.",
+    "undetermined": "regin could not tell whether this session is still running.",
+    "live": "This session is still LIVE — {noun}.",
+    "batch_live": "{n} is still LIVE. | {n} are still LIVE.",
+    "batch_unread": "{n} could not be read — a registered pane regin could not query, so it may still be running. | {n} could not be read — a registered pane regin could not query, so they may still be running.",
+    "batch_head": "Of the selected session: {parts} | Of the selected sessions: {parts}",
+    "failure_single": "Could not stop this live session: {detail}; settling the trace anyway",
+    "failure_n": "Could not stop {n} live session; settling the trace anyway | Could not stop {n} live sessions; settling the trace anyway",
+    "failure_n_touched": "Could not stop {n} live session — {touched} had the turn in flight cancelled but stayed open; settling the trace anyway | Could not stop {n} live sessions — {touched} had the turn in flight cancelled but stayed open; settling the trace anyway"
+  },
+  "spine_fold_toggle": {
+    "title": {
+      "turn": "Fold this turn back to its chips",
+      "expand": "Show this turn's spans"
+    }
+  },
+  "spine_live_node": {
+    "unavailable": "status unavailable",
+    "api_error": "API error",
+    "retry_final": "{head} — retrying, final attempt",
+    "retry_attempt_of": "{head} — retrying, attempt {attempt}/{max}",
+    "retry_attempt": "{head} — retrying, attempt {attempt}",
+    "at_prompt": "at the prompt",
+    "computing": "Computing…",
+    "open_terminal_title": "Open the session's real terminal",
+    "open_terminal": "open terminal"
+  },
+  "turn_tool_chips": {
+    "shell": "Shell",
+    "skill": "skill",
+    "rule": "rule",
+    "recall": "recall",
+    "assistant": "assistant",
+    "subagent": "subagent",
+    "show_detail": "show detail ▾"
+  },
+  "turn_usage_footer": {
+    "title": "Turn usage",
+    "turns_title": "API turns #{first}–#{last} answered this prompt — click to list them",
+    "turns": "{n} turn | {n} turns",
+    "in": "in {tokens}",
+    "out": "out {tokens}",
+    "ctx_title": "context occupancy after this prompt's last turn",
+    "ctx": "ctx {pct}%",
+    "effort_title": "reasoning effort level on this prompt's last turn: {level}",
+    "hide_detail": "hide detail ▴"
+  },
+  "agent_result_card": {
+    "result": "result",
+    "collapse": "Collapse",
+    "show_full": "Show full · {n} chars"
+  },
+  "ask_user_question_card": {
+    "title": "Ask user",
+    "chat_instead": "chat instead",
+    "denied": "denied",
+    "preview": "Preview",
+    "note": "Note: {note}",
+    "denied_hint": "Templated text the agent harness (Claude Code) injects when the user denies a tool call — not user prose.",
+    "denied_heading": "Denied (agent injected prompt)"
+  },
+  "assistant_response_card": {
+    "title": "Assistant",
+    "truncated": "truncated",
+    "tokens": "{n} tok",
+    "inference": "inference {duration}",
+    "inference_turn": "inference {duration}, whole turn {turn}"
+  },
+  "bash_card": {
+    "shell": "Shell",
+    "interrupted": "interrupted",
+    "background_task": "background task {id}",
+    "not_yet_assigned": "(not yet assigned)",
+    "background_status": "background · {status}",
+    "running_for": "running for this long",
+    "shell_ran_for": "the shell ran for this long",
+    "tool_call_duration": "the tool call itself — how long before the shell was handed back",
+    "command_duration": "how long the command took",
+    "command": "command",
+    "stdout": "stdout",
+    "stderr": "stderr",
+    "truncated_size": "truncated {size}",
+    "background_shell": "background shell",
+    "no_completion": "no completion reported yet"
+  },
+  "bash_edit_diffs": {
+    "file_changes": "file changes",
+    "diff_too_large": "diff too large ({size})",
+    "no_diff": "no diff supplied",
+    "diff_unavailable": "diff unavailable",
+    "more_files": "+{n} more files"
+  },
+  "condensed_row": {
+    "mcp": "MCP",
+    "rejected": "Rejected"
+  },
+  "diff_card": {
+    "open_file": "Open {path}",
+    "added_removed": "Added {added} lines, removed {removed} lines",
+    "truncated_size": "truncated {size}"
+  },
+  "fold_strip": {
+    "one_other_span": "one other span",
+    "rest_of_turn": "the rest of this turn",
+    "background_event": "background event | background events",
+    "hint_focus": "Set aside by Focus — click to put them back on the spine",
+    "hint_condensed": "Set aside by Condensed — click to put them back on the spine",
+    "failures": "{n} failure | {n} failures",
+    "violations": "{n} rule violation | {n} rule violations",
+    "marks": "{parts} in this turn",
+    "marks_both": "{failures}, {violations} in this turn",
+    "shown_in_place": "· shown in place",
+    "hide": "hide",
+    "show_all": "show all"
+  },
+  "inline_tool_row": {
+    "mcp": "MCP",
+    "task_status": "task {status}",
+    "rejected": "Rejected",
+    "interrupted": "Interrupted",
+    "view_read_aria": "View the content this Read captured",
+    "view": "View"
+  },
+  "local_command_card": {
+    "command": "Command",
+    "stdout": "stdout",
+    "stderr": "stderr",
+    "truncated": "truncated"
+  },
+  "memory_recall_row": {
+    "skill_experience": "Skill experience",
+    "recall": "Recall",
+    "memories": "{n} memory | {n} memories",
+    "topic": "topic: {id}",
+    "memory": "memory",
+    "hit_scored": "{kind} · score {score}",
+    "hide_block": "hide injected block",
+    "show_block": "show injected block",
+    "block_open": "block ▾",
+    "block_closed": "block ▸",
+    "block_not_loaded": "(injected text not loaded — select the row)"
+  },
+  "recap_card": {
+    "title": "Recap",
+    "truncated": "truncated"
+  },
+  "rule_check_row": {
+    "title": "Rule check",
+    "engine_language": "engine: {engine}, language: {language}",
+    "no_applicable": "no rules applied to this file (check passed)",
+    "out_of_scope": "all configured rules are out of scope (check passed)",
+    "ok_na": "ok·n/a",
+    "all_passed": "all applicable rules passed",
+    "ok": "ok",
+    "applicable_of": "{applicable} applicable of {total} configured rules"
+  },
+  "running_span_card": {
+    "running": "running",
+    "kind_shell": "SHELL",
+    "kind_thinking": "THINKING",
+    "kind_span": "SPAN"
+  },
+  "server_tool_card": {
+    "tool": "tool",
+    "truncated": "truncated"
+  },
+  "subagent_card": {
+    "tokens": "{n} tok",
+    "tokens_in_out": "{input} in / {output} out",
+    "own_spend": "this agent's own spend",
+    "spans": "{n} span | {n} spans",
+    "tools": "{n} tool | {n} tools",
+    "run_spans": "spans this run produced",
+    "run_tools": "tool calls in this run",
+    "run_duration": "first to last span of this run",
+    "all_runs": "all runs",
+    "all_runs_hint": "tokens and spend are billed per agent, not per run, so these cover every run",
+    "agent_spans": "spans this agent produced, served by its own trace",
+    "agent_tools": "tool calls this agent made",
+    "agent_duration": "first to last span of this agent",
+    "agent": "agent",
+    "resumed_hint": "This agent was resumed: run {index} of {count} under one agent id",
+    "run_segment": "run {index}/{count}",
+    "main_impact_hint": "Estimated tokens the subagent's result added back into the main (parent) context",
+    "main_impact": "+{n} → main",
+    "scope_aria": "Scope the view to {agent}",
+    "this_agent": "this agent",
+    "agent_view": "Agent view →",
+    "progress_spans": "· {n} spans",
+    "progress_step": "· {step}",
+    "in_progress": "(in progress)",
+    "task_prompt": "task prompt",
+    "collapse": "Collapse",
+    "show_full_prompt": "Show full prompt · {n} chars"
+  },
+  "task_list_card": {
+    "title": "Task list",
+    "done": "done",
+    "in_progress": "in progress",
+    "open": "open",
+    "task_fallback": "Task {id}"
+  },
+  "task_notification_card": {
+    "title": "Background task",
+    "tokens": "{n} tok",
+    "tool_calls": "{n} tool call | {n} tool calls",
+    "collapse_report": "Collapse report",
+    "show_report": "Show report · {n} chars",
+    "task_id": "task {id}"
+  },
+  "thinking_card": {
+    "thought": "thought",
+    "title": "Thinking",
+    "read_full": "Read full reasoning"
+  },
+  "tool_failure_card": {
+    "title": "Tool failure",
+    "user_interrupt": "user interrupt",
+    "no_error": "no error message recorded"
+  },
+  "tool_search_card": {
+    "query": "query",
+    "max_results": "max_results",
+    "loaded": "loaded ({n})",
+    "selected": "selected ({n})",
+    "selected_hint": "No tool_response.matches captured — falling back to the parsed select: list. Pre-feature spans only.",
+    "deferred_pool": "deferred pool"
+  },
+  "workflow_launch_row": {
+    "title": "Workflow",
+    "agents": "{n} agent | {n} agents",
+    "view_run_hint": "Open the captured trace for this workflow run",
+    "view_run": "view run →",
+    "collapse_agents": "Collapse agents",
+    "expand_agents": "Expand {n} agent markers"
+  },
+  "workflow_phase_band": {
+    "phase": "Phase {index}",
+    "agents": "{n} agent | {n} agents"
+  },
+  "use_span_tree": {
+    "prompt": "prompt",
+    "agents": "Agents",
+    "agent": "agent"
+  },
+  "span_body": {
+    "prompt": "Prompt",
+    "response": "Response",
+    "reasoning": "Reasoning",
+    "recap": "Recap",
+    "skills": "Skills",
+    "agent_report": "Agent report",
+    "failure": "Failure",
+    "agent_brief": "Agent brief",
+    "agent_result": "Agent result",
+    "file": "File",
+    "compaction_summary": "Compaction summary",
+    "injected_block": "Injected block",
+    "git_status": "Git status",
+    "arguments": "Arguments",
+    "output": "Output",
+    "message_body": "Message body",
+    "result": "Result"
+  },
+  "session_terminal_pane": {
+    "auth_failed": "Could not authenticate.",
+    "refused": "Refused.",
+    "disconnected": "Terminal disconnected.",
+    "connecting": "Connecting to the pane…",
+    "reconnect": "Reconnect",
+    "release": "Release control",
+    "take": "Take control",
+    "keys_hint": "Every key goes to the pane — {cmdk}, {ctrlc}, {esc}. Not {reserved}; the browser keeps those.",
+    "read_only": "Read-only: live output, no input. Take control to type.",
+    "open_full": "Open full page ↗"
+  },
+  "conversation_toc": {
+    "resize_title": "Drag (or ←/→) to resize panel",
+    "resize_aria": "Resize panel",
+    "phases": "Phases",
+    "turns": "Turns",
+    "too_narrow": "Window too narrow for the full rail",
+    "show_turns_key": "Show turns (T)",
+    "collapse_turns_key": "Collapse turns (T)",
+    "show_turns": "Show turns",
+    "collapse_turns": "Collapse turns",
+    "turn_aria": "Turn {n}",
+    "planned_phases": "Planned phases",
+    "grouped_on_completion": "agents grouped by phase on completion",
+    "running": "Running",
+    "agents_title": "finished / total agents",
+    "agents_done": "{done}/{total} agents",
+    "phase_in_progress": "phase in progress",
+    "pending": "pending",
+    "phase_tokens_title": "total output tokens across this phase's agents",
+    "done": "done",
+    "running_title": "running",
+    "queued": "queued",
+    "output_tokens": "output tokens",
+    "tools": "{n} tool | {n} tools",
+    "no_prompts": "No prompts found.",
+    "click_to_jump": "click to jump",
+    "click_to_open": "click to open",
+    "jump_live_title": "Scroll to the most recent turn",
+    "jump_live": "Jump to live"
+  },
+  "status": {
+    "label": {
+      "working": "working",
+      "retrying": "reconnecting",
+      "awaiting": "needs you",
+      "idle": "idle",
+      "inactive": "inactive",
+      "ended": "ended",
+      "closed": "closed",
+      "starting": "starting"
+    },
+    "phase": {
+      "stopping": "stopping"
+    },
+    "desc": {
+      "working": "Spans are still arriving.",
+      "retrying": "The API call failed and the agent is waiting to retry.",
+      "awaiting": "Stopped on a question or an approval.",
+      "idle": "Alive and waiting for your prompt.",
+      "inactive": "Silent past the stale window. Nothing is wrong; it just stopped.",
+      "ended": "Finished. Stays here for the day, then falls back to history.",
+      "closed": "Closed by hand. Its trace data is kept.",
+      "starting": "A run regin launched, not yet producing spans."
+    }
+  },
+  "builtin_tags": {
+    "topic_proposal": "Topic proposal",
+    "system": "System",
+    "user": "User"
+  },
+  "use_session_list_query": {
+    "scope": {
+      "title": "Title",
+      "prompt": "Prompt",
+      "both": "Both"
+    },
+    "kind": {
+      "real": "Real only",
+      "test": "Tests",
+      "all": "All"
+    },
+    "range": {
+      "all": "All time",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last_7d": "Last 7 days",
+      "last_30d": "Last 30 days",
+      "custom": "Custom range"
+    },
+    "chip": {
+      "status": "Status: {words}",
+      "status_n": "Status: {n} states",
+      "kind_test": "Tests only",
+      "kind_all": "Real + tests",
+      "tag": "Tag: {label}",
+      "repo": "Repo: {repo}",
+      "trace": "Trace: {id}"
+    }
+  },
+  "use_session_grouping": {
+    "option": {
+      "active": "Active first",
+      "day": "By day",
+      "repo": "By repo",
+      "flat": "Flat"
+    },
+    "today": "Today · {date}",
+    "yesterday": "Yesterday · {date}",
+    "undated": "Undated",
+    "no_repo": "No repo",
+    "active_now": "Active now",
+    "earlier": "Earlier"
+  },
+  "use_session_tags": {
+    "add_failed": "Could not add tag",
+    "add_network": "Could not add tag (network error)",
+    "remove_failed": "Could not remove tag",
+    "remove_network": "Could not remove tag (network error)"
+  },
+  "session_row_format": {
+    "time_title": "Started {started}\nLast seen {seen}",
+    "metric": {
+      "tool_calls": "{n} tools",
+      "skill_reads": "{n} reads",
+      "rule_checks": "{n} rules",
+      "plans": "{n} plans",
+      "prompts": "{n} prompts"
+    },
+    "more": "+{n} more",
+    "no_other": "no other activity",
+    "run": {
+      "workflow": "Workflow run",
+      "llm_stage": "LLM stage"
+    },
+    "agent": {
+      "claude": "Claude Code session",
+      "codex": "OpenAI Codex session",
+      "kimi": "Kimi Code session",
+      "codebuddy": "CodeBuddy Code session",
+      "workbuddy": "WorkBuddy session"
+    },
+    "agent_type": "Agent session: {type}",
+    "agent_generic": "Agent session",
+    "also_touched": "Also touched: {repos}"
+  },
+  "session_active_filters": {
+    "aria": "Active filters",
+    "filtered_by": "Filtered by",
+    "clear_filter": "Clear filter: {label}",
+    "clear_all": "Clear all"
+  },
+  "session_card": {
+    "awaiting": "Awaiting decision · {wait}",
+    "resumed": "Resumed",
+    "select": "Select session {id}",
+    "no_prompt": "no prompt",
+    "test": "test",
+    "activity": "Activity",
+    "activity_value": "{spans} spans · {edits} edits",
+    "elapsed": "Elapsed",
+    "context": "Context",
+    "last_seen": "Last seen",
+    "live": "Live",
+    "closing": "Closing…",
+    "deleting": "Deleting…"
+  },
+  "session_context_meter": {
+    "sub_title": "includes advisor/sub-call tokens — peak {peak} / {window}",
+    "sub": "+sub {pct}%",
+    "tokens_title": "main-conversation peak {peak} / {window} tokens",
+    "empty_title": "No usage recorded for this session"
+  },
+  "session_filter_chips": {
+    "all": "All",
+    "search_aria": "Search {label} options",
+    "no_match": "No match",
+    "show_less": "Show less",
+    "more": "+{n} more"
+  },
+  "session_filters_popover": {
+    "filters": "Filters",
+    "kind": "Kind",
+    "real_only": "Real only",
+    "status": "Status",
+    "any": "Any",
+    "repo": "Repo",
+    "all": "All",
+    "search_repos": "Search repos…",
+    "tag": "Tag",
+    "search_tags": "Search tags…",
+    "feature": "Feature",
+    "filter_by_feature": "Filter by feature",
+    "search_features": "Search features…",
+    "trace_id": "Trace ID",
+    "prefix": "prefix…",
+    "trace_title": "Case-insensitive prefix match on trace_id (press Enter to apply)",
+    "reset_all": "Reset all"
+  },
+  "session_toolbar": {
+    "search_placeholder": "Search sessions…",
+    "search_aria": "Search sessions",
+    "scope_aria": "What to search",
+    "scope_title": "What `Search` matches against",
+    "group_aria": "Group sessions by",
+    "selected_aria": "Selected sessions",
+    "selected": "{n} selected",
+    "close_title": "Mark the {n} selected session(s) that have not ended as closed",
+    "closing": "Closing…",
+    "close_n": "Close {n}",
+    "deleting": "Deleting…",
+    "delete_selected": "Delete selected"
+  },
+  "session_range_picker": {
+    "trigger_aria": "Filter by last activity time range",
+    "presets_aria": "Preset time ranges",
+    "prev_month": "Previous month",
+    "next_month": "Next month",
+    "pick_start": "Pick a start date",
+    "pick_end": "Pick an end date"
+  },
+  "session_list_row": {
+    "select": "Select session {id}",
+    "no_prompt": "no prompt",
+    "awaiting_title": "The agent is paused, waiting {wait} for your answer",
+    "awaiting": "awaiting decision · {wait}",
+    "resumed": "resumed",
+    "copy_id": "Copy session id",
+    "copy_id_aria": "Copy session id {id}",
+    "test": "test",
+    "test_title": "Span attributes carry is_test=true",
+    "no_repo_title": "No registered repo matched",
+    "spans": "spans",
+    "edits": "edits",
+    "work_title": "agent work time, idle {idle} excluded",
+    "work_title_pct": "agent work time ({pct}%), idle {idle} excluded",
+    "live": "Live",
+    "live_title": "Watch session {id}… in the live view",
+    "close_title": "Mark session {id}… as closed (keeps its trace data)",
+    "delete_title": "Delete session {id}… and all its trace data",
+    "closing": "Closing…",
+    "deleting": "Deleting…",
+    "status_title": {
+      "held_idle": "regin is holding this run and it is waiting for your prompt",
+      "runner": "reported by the runner regin launched: {phase}",
+      "idle": "Its last turn ended — waiting at the prompt",
+      "closed": "Manually closed",
+      "reason": "reason: {reason}",
+      "session_end": "SessionEnd fired",
+      "start_no_end": "SessionStart fired without a matching SessionEnd",
+      "recent": "No explicit lifecycle — last span within 10 minutes",
+      "lost_end": "Claims active, but nothing ingested for over 10 minutes — its SessionEnd was probably lost",
+      "none": "No lifecycle marker and no recent spans"
+    }
+  },
+  "session_tags": {
+    "builtin": {
+      "user": "user",
+      "topic_proposal": "proposal",
+      "system": "system"
+    },
+    "builtin_title": "{slug} (builtin category)",
+    "auto_title": "auto tag from prompt: {slug}",
+    "custom_title": "custom tag: {slug}",
+    "remove": "Remove tag {slug}",
+    "placeholder": "tag…",
+    "new_aria": "New tag slug",
+    "save": "Save tag",
+    "add_aria": "Add a tag to this session",
+    "add_title": "Add a tag",
+    "add": "+ tag"
+  },
+  "sessions_view": {
+    "group_count_of": "{shown} of {total}",
+    "runs_hidden": "⚙ {n} system run hidden → | ⚙ {n} system runs hidden →",
+    "runs_hidden_matching": "⚙ {n} matching system run hidden → | ⚙ {n} matching system runs hidden →",
+    "empty_hidden": "◌ {n} empty launch hidden → | ◌ {n} empty launches hidden →",
+    "empty_hidden_matching": "◌ {n} matching empty launch hidden → | ◌ {n} matching empty launches hidden →",
+    "footer": "keyset-paginated, 50 per page",
+    "footer_groups": "keyset-paginated, 50 per page · groups cover the loaded rows",
+    "select_loaded": "Select the {n} loaded sessions (more match; load them to include them)",
+    "select_all": "Select all",
+    "unknown_error": "unknown error",
+    "mutate": {
+      "deleted": {
+        "failed": "Deleted failed: {msg}",
+        "done": "Deleted session {id}..."
+      },
+      "closed": {
+        "failed": "Closed failed: {msg}",
+        "done": "Closed session {id}..."
+      }
+    },
+    "unreachable_active": "⚠️  This session appears to still be ACTIVE, and regin has no way to stop it (no owned agent run, no reachable tmux pane). Deleting now will remove its trace data mid-session; subsequent spans will reappear as a new, partial trace.\n\n",
+    "delete_title": "Delete session",
+    "delete_body": "Delete \"{label}\"? This removes all spans, skill reads, plan sessions, and rule triggers for trace {id}...",
+    "close_title": "Close session",
+    "close_body": "Mark \"{label}\" as closed? This settles a corrupt or interrupted session that never emitted a SessionEnd. Its trace data is kept; only the status changes to ended.",
+    "stranded": "⚠️  {n} of the selected session(s) still appear ACTIVE with no way for regin to stop them. Deleting now removes their trace data mid-session; subsequent spans will reappear as new partial traces.\n\n",
+    "batch_delete_title": "Delete {n} session | Delete {n} sessions",
+    "batch_delete_body": "Delete {n} session? This removes all spans, skill reads, plan sessions, and rule triggers for every selected trace. | Delete {n} sessions? This removes all spans, skill reads, plan sessions, and rule triggers for every selected trace.",
+    "batch_delete_failed": "Batch delete failed: {msg}",
+    "batch_deleted": "Deleted {n} session | Deleted {n} sessions",
+    "batch_close_title": "Close {n} session | Close {n} sessions",
+    "batch_close_mark": "Mark {n} session as closed? | Mark {n} sessions as closed?",
+    "batch_close_skip": "{n} already ended will be skipped.",
+    "batch_close_kept": "Trace data is kept; only the status changes to ended.",
+    "batch_close_failed": "Batch close failed: {msg}",
+    "batch_closed": "Closed {n} session | Closed {n} sessions",
+    "batch_closed_already": "Closed {n} session, {already} already ended | Closed {n} sessions, {already} already ended",
+    "runs_fold_title": "Fold workflow runs and LLM stages back out of the list",
+    "runs_list_title": "List workflow runs and LLM stages alongside these sessions",
+    "hide_runs": "⚙ Hide system runs",
+    "empty_fold_title": "Fold launches that never held a conversation back out of the list",
+    "empty_why_title": "A claude started with no prompt aborts a couple of seconds in — it leaves a session row with no prompt and no tool call",
+    "hide_empty": "◌ Hide empty launches",
+    "loading": "Loading sessions…",
+    "select_all_aria": "Select all sessions",
+    "col": {
+      "session": "Session",
+      "repo": "Repo",
+      "activity": "Activity",
+      "activity_title": "Spans and file edits this session; hover the +N hint for reads, rules, plans, prompts, and tools",
+      "context": "Context",
+      "elapsed": "Elapsed / Active",
+      "elapsed_title": "Total wall-clock time / active agent work time (user-idle gaps excluded)",
+      "last_seen": "Last seen"
+    },
+    "scope_word": {
+      "title": "title",
+      "prompt": "prompt",
+      "both": "both"
+    },
+    "no_match": "No sessions match {scope} {query}.",
+    "empty": "No session traces yet. Install the File Edit Trace hook in Settings and start a Claude Code session.",
+    "cursor_label": "sessions"
+  },
+  "trace_agent_pane": {
+    "aria": "Agent companion pane",
+    "agents": "Agents",
+    "expand": "Expand agent view",
+    "close": "Close agent pane",
+    "not_in_roster": "This agent isn’t in the session roster.",
+    "close_pane": "Close pane",
+    "loading": "Loading agent scope…"
+  },
+  "trace_conversation_region": {
+    "loading": "Loading agent scope…"
+  },
+  "live_session_view": {
+    "connection_lost": "connection lost",
+    "open_tasks_aria": "Open task list",
+    "open_agents_aria": "Open running agents",
+    "peek_terminal_aria": "Peek raw terminal",
+    "launch_aria": "Start a new agent run",
+    "switch_session_aria": "Switch session",
+    "filter_aria": "Filter and search spans",
+    "goal_title": "Tap to expand",
+    "fold": "⋯ {n} earlier spans · tap to load",
+    "loading": "loading…",
+    "no_spans": "no spans yet",
+    "load_earlier": "load earlier history",
+    "no_match": "no spans match the current filter",
+    "activity_unavailable": "activity unavailable",
+    "new_chip": "↓ {n} new",
+    "duration": "duration",
+    "loading_attrs": "Loading attributes…",
+    "search_placeholder": "search spans, files, commands…",
+    "search_aria": "Search spans",
+    "show_system": "Show system spans",
+    "system_shown": "({n} shown: turn, hooks, config…)",
+    "system_hidden": "({n} hidden: turn, hooks, config…)",
+    "sheet_title": {
+      "filter": "Filter · loaded spans",
+      "sessions": "Switch session",
+      "launch": "New agent run",
+      "agents": "Agents",
+      "tasks": "Tasks",
+      "terminal": "Raw terminal",
+      "agent": "Agent",
+      "ask_waiting": "Ask user · waiting",
+      "ask_at": "Ask user · {clock}",
+      "permission_at": "Permission · {clock}"
+    }
+  },
+  "live_now_zone": {
+    "now_tag": "NOW",
+    "scope_status": "agent {status}",
+    "back_to_main": "back to main ↩",
+    "perm_label": "⚠ waiting for permission: {tool}",
+    "decide": "decide ▾",
+    "details": "details ▾",
+    "question_fallback": "Question for you",
+    "question_meta_multi": "question 1 of {total} · {opts}",
+    "options_count": "{n} option | {n} options",
+    "free_text": "free text",
+    "waiting_answer": "? waiting for your answer",
+    "options": "options ▾",
+    "running_tool": "running {label}",
+    "processing_prompt": "processing your prompt…",
+    "starting": "starting agent session…",
+    "stopping": "stopping…",
+    "idle": "idle — waiting for your prompt",
+    "agents_running": "◈ {n} agent running | ◈ {n} agents running",
+    "agents_running_waiting": "{running} · {n} waiting",
+    "ended": "✓ ended",
+    "assistant": "assistant",
+    "working": "working…",
+    "waiting_first_response": "waiting for the first response…",
+    "no_response": "no response yet",
+    "more": "more ▾"
+  },
+  "live_qa_answer": {
+    "preview": "Preview",
+    "type_own": "✎ Type your own",
+    "chat_about": "💬 Chat about this",
+    "send_answer": "Send answer: {label}",
+    "send_selected": "Send {n} selected: {labels}",
+    "type_own_answer": "Type your own answer",
+    "chat_hint": "Chat about this — the menu closes and your message goes to the agent",
+    "note_placeholder": "Add a note to this choice (optional)…",
+    "note_aria": "Add a note to this choice",
+    "note_hint": "The terminal has no note field, so this is sent as a typed answer: “{label} — {note}”.",
+    "free_placeholder": "Type your own answer…",
+    "chat_placeholder": "Message for the agent (optional)…",
+    "chat_aria": "Chat message",
+    "confirm_send": "Confirm & send",
+    "sending": "sending answer to the live agent…",
+    "hint_staged": "confirm to deliver via the bridge, or cancel",
+    "hint_multi": "tap every option that applies, then confirm before it's sent",
+    "hint_single": "pick an option, type your own, or chat — then confirm before it's sent",
+    "send_failed": "send failed",
+    "chat_label": "Chat about this"
+  },
+  "live_qa_answer_multi": {
+    "step": "Question {n} of {total}",
+    "type_own": "Type your own",
+    "draft_kept": "draft kept: “{text}”",
+    "summary_hd": "Send all will deliver:",
+    "prev": "← Previous",
+    "next": "Next →",
+    "send_all": "Send all answers",
+    "sending": "Sending {n} answers to the terminal…",
+    "failed_hint": "✗ {detail} · the ask is mid-way in the terminal — finish it directly there",
+    "hint_review": "review the summary above, then Send all delivers in order",
+    "hint_answer": "answer each question, then Send all — go back to change any before sending"
+  },
+  "live_qa_decision": {
+    "allow": "✓ Allow",
+    "approve_plan": "✓ Approve plan",
+    "deny": "✗ Deny",
+    "reject_plan": "✗ Reject plan",
+    "checking_hold": "checking the hold…",
+    "send_decision": "Send decision: {label}",
+    "reason_deny_placeholder": "Why — what should the agent do instead? (optional)",
+    "note_placeholder": "Add a note for the agent (optional)…",
+    "reason_aria": "Reason for this decision",
+    "sending": "sending decision to the live agent…",
+    "hint_staged": "confirm to deliver, or cancel",
+    "hint_plan": "approve to let the agent start building, or reject with a reason",
+    "hint_blocked": "the agent is blocked on this call until you decide",
+    "reading_menu": "reading the live menu…",
+    "unavailable": "Can't be decided from here — resolve it in the terminal.",
+    "unavailable_detail": "Can't be decided from here — resolve it in the terminal: {detail}",
+    "send_pick": "Send: {label}"
+  },
+  "live_qa_dismiss": {
+    "decline_aria": "Decline this question and cancel the turn",
+    "decline_title": "Decline — the question closes and the turn in flight is cancelled",
+    "open": "⎋ Don't answer this",
+    "confirm_body": "Decline without answering? This cancels the turn in flight — the question closes and the agent stops what it was doing. The session stays open for your next prompt.",
+    "keep": "Keep answering",
+    "cancelling": "Cancelling…",
+    "try_again": "Try again",
+    "decline_send": "Decline & cancel turn",
+    "dismiss_failed": "dismiss failed"
+  },
+  "live_qa_sheet": {
+    "readonly_note": "Waiting for your answer in the agent session — this card is read-only.",
+    "loading_question": "Loading question…",
+    "typed_other": "typed answer (Other)",
+    "note": "Note: {note}",
+    "denied_injected": "Denied (agent-injected prompt)",
+    "plan_eyebrow": "plan · your approval",
+    "requested": "requested · {tool}",
+    "waiting_decision": "Waiting for your decision",
+    "denied": "Denied",
+    "granted": "Granted"
+  },
+  "live_tail_row": {
+    "you": "You",
+    "assistant": "Assistant"
+  },
+  "live_ctx_meter": {
+    "label": "ctx {pct}%",
+    "label_warn": "ctx {pct}% — nearing compaction"
+  },
+  "live_rows": {
+    "phase_band": "Phase {n}",
+    "phase_band_titled": "Phase {n} · {title}",
+    "answered_in_chat": "answered in chat instead",
+    "denied": "denied",
+    "waiting_answer": "waiting for your answer",
+    "answered": "answered",
+    "ask_user": "Ask user",
+    "multi_select": "multi-select",
+    "single_select": "single-select",
+    "more_questions": "+{n} more",
+    "chat_instead": "chat instead",
+    "question_fallback": "Question for you",
+    "waiting_permission": "waiting for permission",
+    "granted": "granted",
+    "permission_eyebrow": "Permission · {tool}",
+    "verb": {
+      "read": "Read {what}",
+      "edited": "Edited {what}",
+      "wrote": "Wrote {what}",
+      "searched": "Searched {what}",
+      "fetched": "Fetched {what}",
+      "searched_web": "Searched web {what}"
+    },
+    "pattern_in_file": "{pattern} in {file}",
+    "shell": "shell",
+    "interrupted": "{tool} interrupted",
+    "interrupted_by_user": "{tool} interrupted by user",
+    "failed": "{tool} failed",
+    "blocked": "{tool} blocked",
+    "blocked_reason": "{tool} blocked — {reason}",
+    "tool_denied": "{tool} denied",
+    "tool_denied_chat": "{tool} denied (answered in chat)",
+    "task_started": "started · {subject}",
+    "you": "You",
+    "thinking": "Thinking",
+    "agent_started": "Agent {name} started",
+    "agent_pre": "Agent · {type}",
+    "agent_fallback": "agent",
+    "agent_finished": "◆ {name} finished",
+    "wakeup_finished": "◆ agent finished",
+    "loop_stopped": "loop stopped",
+    "rule_findings": "Rule {id} · {n} finding | Rule {id} · {n} findings",
+    "rule_clean": "Rule {id} · clean",
+    "edited_file": "Edited file",
+    "plan_updated": "Plan updated",
+    "plan_updated_file": "Plan updated · {file}",
+    "skill": "Skill {name}",
+    "status": {
+      "interrupted": "interrupted",
+      "waiting": "waiting",
+      "waiting_input": "waiting for input",
+      "stale": "stale · {clock}",
+      "stale_last_seen": "stale · last seen {clock}",
+      "running": "running · {elapsed}",
+      "finished_dur": "finished · {dur}",
+      "finished": "finished"
+    }
+  },
+  "use_live_tail": {
+    "no_sessions": "No sessions recorded yet.",
+    "load_failed": "Failed to load session."
+  },
+  "trace_vitals_strip": {
+    "spans": {
+      "label": "Spans",
+      "title": "spans captured for this session"
+    },
+    "duration": {
+      "label": "Duration",
+      "title": "wall-clock from first to last span — includes user-idle gaps between turns"
+    },
+    "context": {
+      "label": "Context peak",
+      "title": "live context peak since the last /compact, as a share of the model window"
+    },
+    "tokens": {
+      "label": "Tokens",
+      "title": "every token billed for this session, including cache reads and writes"
+    },
+    "cost": {
+      "label": "Cost",
+      "title": "true spend: the main-model bill plus server-side sub-model (advisor) calls"
+    },
+    "turns": {
+      "label": "Turns",
+      "title": "user prompts in this session"
+    },
+    "tool_calls": "{n} tool calls",
+    "in_subagents": "{n} in subagents",
+    "active": "{pct}% active",
+    "tokens_sub": "in + out + cache",
+    "incl_sub_model": "incl. sub-model",
+    "main_model": "main model",
+    "agents": "{n} agent | {n} agents"
+  },
+  "trace_overview_strip": {
+    "activity": "Activity",
+    "prompt_flag": "user prompt · start of turn {n}",
+    "kinds": {
+      "prompt": "Prompt",
+      "read": "Reads",
+      "write": "Writes",
+      "shell": "Shell",
+      "check": "Checks",
+      "agent": "Subagent",
+      "model": "Model",
+      "system": "System",
+      "other": "Other"
+    }
+  },
+  "follow_up_composer": {
+    "delivered": "delivered",
+    "send_failed": "send failed",
+    "not_sent_finished": "not sent — this task run has finished",
+    "session_resumed": "session resumed — your message is its next prompt",
+    "menu_files": "Project files and directories",
+    "menu_commands": "Slash commands and skills",
+    "no_file_matches": "no file matches",
+    "no_command_matches": "no command matches",
+    "bubble_title": "Send a follow-up turn (⌘⏎)",
+    "bubble_aria": "Open follow-up composer",
+    "follow_up": "Follow up",
+    "continue_session": "Continue session",
+    "turn_no": "turn #{n}",
+    "ctx_used": "ctx {pct}% used",
+    "dismiss_title": "Dismiss (esc)",
+    "dismiss_aria": "Dismiss composer",
+    "placeholder": "Ask for a change, or send the next instruction…",
+    "textarea_aria": "Follow-up prompt for this session",
+    "remove_image": "Remove image {n}",
+    "attach_files": "Attach files",
+    "attach_image": "Attach an image",
+    "delivering": "delivering via bridge…",
+    "send_hint": "⌘⏎ to send",
+    "send_aria": "Send follow-up via bridge"
+  },
+  "trace_session_rail": {
+    "attached_meta": "{repo} · turn #{turn} · {elapsed} · {tokens}",
+    "aria": "Sessions",
+    "switch": "switch"
+  },
+  "trace_view_mode_menu": {
+    "title": "View mode — showing {mode}. Opens the other panes."
+  },
+  "fold_categories": {
+    "rule": "rule checks",
+    "context": "context",
+    "thinking": "thinking",
+    "harness": "harness",
+    "tools": "tool search",
+    "memory": "memory",
+    "skills": "skill reads",
+    "edits": "edits",
+    "replies": "replies",
+    "failures": "failures",
+    "agents": "agents",
+    "tool_calls": "tool calls",
+    "condensed_more": "… {n} more characters — open the reader (⤢) for the whole document."
+  },
+  "session_trace_header": {
+    "fallback_title": "Session timeline",
+    "status_title": {
+      "working": "spans are still arriving",
+      "retrying": "the API call failed — the agent is waiting to retry",
+      "idle": "regin is holding this run and it is waiting for your prompt",
+      "inactive": "no SessionEnd was recorded, but nothing has been ingested for over 10 minutes — this session is probably gone",
+      "ended": "this session has ended",
+      "closed": "this session was closed manually"
+    },
+    "title_source": {
+      "claude_ai_title": {
+        "label": "auto",
+        "tooltip": "Auto-generated by Claude (the `ai-title` line in the transcript). Updated when the topic pivots."
+      },
+      "user_rename": {
+        "label": "renamed",
+        "tooltip": "You renamed this session in Claude (the `/rename` command writes a `custom-title` line). Sticky against Claude’s auto-titles."
+      },
+      "first_prompt": {
+        "label": "prompt",
+        "tooltip": "Derived from the first user prompt — Claude has not posted an ai-title yet."
+      },
+      "workflow_name": {
+        "label": "workflow",
+        "tooltip": "The workflow’s name (`meta.name` from its script) — the canonical identifier for a dynamic-workflow run. Its objective is shown as the opening bubble."
+      },
+      "user": {
+        "label": "user",
+        "tooltip": "Manually set via the regin API; not overwritten by Claude."
+      },
+      "task": {
+        "label": "task",
+        "tooltip": "The title of the regin task whose run produced this session (task #{id}). Claude has not posted an ai-title yet."
+      }
+    },
+    "back": "Back to the session list",
+    "sessions": "Sessions",
+    "collapse_title": "Collapse title",
+    "show_full_title": "Show full title",
+    "show_details_title": "Show session details (H)",
+    "hide_details_title": "Collapse header for more transcript (H)",
+    "details": "Details",
+    "hide_details": "Hide details",
+    "updated": "updated {clock}",
+    "refresh_failed_detail": "Couldn’t refresh: {detail}",
+    "refresh_failed": "Couldn’t refresh",
+    "not_updating": "not updating",
+    "reload_title": "Re-fetch spans from the server",
+    "reload_title_turns": "Re-fetch spans and turns from the server",
+    "reload": "Reload"
+  },
+  "trace_view": {
+    "eyebrow": "Observability · Trace",
+    "title": "Trace",
+    "pill_off": "Show every status again",
+    "pill_on": "Show only the active sessions",
+    "active_now": "{n} active now",
+    "subtitle": "Unified telemetry of skill reads, file edits, rule checks, and plan-mode entries per agent session.",
+    "refresh_aria": "Refresh the list",
+    "tabs": {
+      "sessions": "Sessions",
+      "triggers": "Rule Triggers",
+      "skill_reads": "Skill Reads",
+      "mcp_calls": "MCP Calls",
+      "ingest_errors": "Ingest Errors"
+    }
+  },
+  "mcp_calls_view": {
+    "loading": "Loading MCP calls…",
+    "subtitle": "Traces from the PostToolUse hook (matcher {matcher}). Every MCP tool Claude actually invoked.",
+    "show_tests": "Show test sessions",
+    "all": "All",
+    "tool_filter": "tool = {tool}",
+    "clear_tool": "Clear tool filter",
+    "session_filter": "session = {id}…",
+    "clear_session": "Clear session filter",
+    "sessions": "Sessions",
+    "recent_50": "(recent 50)",
+    "col": {
+      "session": "Session",
+      "calls": "Calls",
+      "tools": "Tools",
+      "last": "Last",
+      "tool": "Tool",
+      "last_seen": "Last seen",
+      "when": "When",
+      "duration": "Duration",
+      "input_keys": "Input keys"
+    },
+    "unknown": "unknown",
+    "test_title": "Test session (sessions.is_test = 1)",
+    "test": "test",
+    "no_sessions": "No sessions yet.",
+    "per_tool": "Per-tool summary",
+    "no_calls": "No MCP calls yet.",
+    "recent": "Recent calls",
+    "session": "session",
+    "no_match": "No events match the current filter.",
+    "calls": "calls"
+  },
+  "session_trace_view": {
+    "digest_spans": "spans",
+    "digest_tok": "tok",
+    "digest_ctx": "ctx",
+    "loading": "Loading session…",
+    "load_failed": "Couldn’t load this session.",
+    "no_spans": "No spans found for this session.",
+    "pull_hint": "keep pulling for session details · or press H",
+    "loading_older": "Loading older",
+    "more_history": "↑ More history above",
+    "fallback_title": "Session timeline",
+    "show_details_title": "Show session details",
+    "hide_details_title": "Collapse header for more transcript",
+    "details": "Details",
+    "hide": "Hide",
+    "show_span_details": "Show span details",
+    "open_full": "Open full content",
+    "present_title": "Read this span in full (P)",
+    "present": "⤢ Present",
+    "hide_span_details": "Hide span details",
+    "span_details": "Span details",
+    "close_span_details": "Close span details",
+    "end_of_timeline": "End of timeline",
+    "back_to_top": "Back to the top of this session",
+    "top": "Top"
+  },
+  "row_titles": {
+    "failed": "Failed",
+    "thinking": "Thinking",
+    "rule_check": "Rule check",
+    "recall": "Recall",
+    "recap": "Recap",
+    "command": "Command",
+    "api_retry": "API retry",
+    "skill_read": "Skill read",
+    "skill": "Skill",
+    "edit": "Edit",
+    "plan_edit": "Plan edit",
+    "subagent": "Subagent",
+    "subagent_done": "Subagent done",
+    "notification": "Notification",
+    "phase": "Phase",
+    "agent_result": "Agent result",
+    "response": "Response"
+  },
+  "trace_formatters": {
+    "rule_check": "rule check",
+    "rule_no_applicable": "rule · {file} — no applicable rules",
+    "rule_violated": "rule · {file} — {violations} of {total} violated",
+    "rule_passed": "rule · {file} — {total} passed",
+    "recalled": "recalled {n} memory | recalled {n} memories",
+    "skill_experience": "skill experience · {n} memory | skill experience · {n} memories",
+    "skill_experience_id": "skill experience ({skill}) · {n} memory | skill experience ({skill}) · {n} memories",
+    "wakeup_finished": "agent finished — loop stopped",
+    "wakeup_waiting": "waiting… ({round}/{total})",
+    "wakeup_resumed": "{main} → resumed: {resume}",
+    "wakeup_scheduled": "scheduled wakeup",
+    "wakeup_paused_when_reason": "paused {when} — {reason}",
+    "wakeup_paused_when": "paused {when}",
+    "wakeup_paused_reason": "paused — {reason}",
+    "api_error": "API error",
+    "retry_final": "{label} — final attempt",
+    "retry_final_wait": "{label} — final attempt, retrying in {in}",
+    "retry_attempt": "{label} — attempt {attempt}",
+    "retry_attempt_wait": "{label} — attempt {attempt}, retrying in {in}",
+    "prompt": "prompt",
+    "background_task": "background task",
+    "response": "response",
+    "recap": "recap",
+    "recap_text": "recap: {text}",
+    "failed_tool": "failed: {tool}",
+    "user_interrupt": "(user interrupt)",
+    "pattern_in": "{pattern} in {file}",
+    "skill_read": "read: {id}",
+    "skill_invoke": "invoke: {id}",
+    "file_edit": "edit: {file}",
+    "plan_edit": "plan edit: {file}",
+    "subagent": "subagent: {tag}",
+    "subagent_bare": "subagent",
+    "subagent_done": "subagent done",
+    "subagent_done_tag": "subagent done: {tag}",
+    "compacted": "context compacted{trigger}",
+    "freed": "{label} · freed ~{tokens}",
+    "compacting": "context compacting{trigger}{instructions}",
+    "prompts": "{n} prompt | {n} prompts",
+    "files": "{n} file | {n} files",
+    "rewound_parts": "↩ rewound — {parts}",
+    "rewound": "↩ rewound",
+    "plan_session": "plan session: {file}",
+    "plan_draft": "plan draft: {file}",
+    "plan_review": "plan review: {file}",
+    "plan_decision": "plan decision: {decision}",
+    "plan_enter": "plan: {file}",
+    "plan_exit": "plan exit",
+    "conversation_start": "conversation start",
+    "command": "command",
+    "phase_title": "phase: {title}",
+    "phase": "phase",
+    "pre_tool": "pre: {tool}",
+    "multi_select_tag": "{text} [multi-select]",
+    "no_findings": "{rule} (no findings)",
+    "changes": "{n} change | {n} changes",
+    "clean": "clean",
+    "compact_summary": "{trigger} summary: {summary}",
+    "file_lines": "{file} ({n} lines)",
+    "chat_instead": "chat instead",
+    "denied": "Denied",
+    "interrupted": "Interrupted",
+    "op_create": "Create",
+    "op_delete": "Delete",
+    "op_update": "Update",
+    "edited_files": "{n} file | {n} files",
+    "multi_select": "Multi-select — choose any",
+    "single_select": "Single-select — choose one",
+    "tool_groups": {
+      "read_write": "Read / write",
+      "shell": "Shell",
+      "agents_skills": "Agents & skills",
+      "background": "Background tasks",
+      "network": "Network",
+      "mcp": "MCP tools",
+      "model_output": "Model output",
+      "thinking": "Thinking",
+      "system": "System"
+    }
+  },
+  "date_range": {
+    "from": "From {day}"
+  },
+  "task_scope": {
+    "main_agent": "main agent"
+  },
+  "task_snapshots": {
+    "done": "{n} done",
+    "active": "{n} active",
+    "open": "{n} open"
+  }
+}

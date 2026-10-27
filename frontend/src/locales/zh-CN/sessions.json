@@ -1,0 +1,1774 @@
+{
+  "background_shells_block": {
+    "title": "后台 shell",
+    "running_count": "{n} 个运行中",
+    "shell": "Shell",
+    "no_output": "暂无可读输出",
+    "reading": "读取中…"
+  },
+  "compaction_divider": {
+    "compacting": "▼ 上下文压缩中",
+    "compacted": "▲ 上下文已压缩",
+    "reclaimed_title": "回收的上下文 token：压缩前最后一轮减去压缩后第一轮（取自 turn_usage.context_used_tokens）",
+    "freed": "· 释放约 {tokens}",
+    "summary_label": "摘要：",
+    "chars": "（{n} 字符）",
+    "show_full": "显示全部 ▾",
+    "summary": "摘要",
+    "collapse": "折叠 ▴"
+  },
+  "mcp_call_detail": {
+    "params": "参数",
+    "result": "结果",
+    "truncated": "已截断",
+    "bytes_truncated": "已截断 {n} 字节"
+  },
+  "trace_detail_control": {
+    "aria": "详细程度",
+    "full": {
+      "label": "完整",
+      "title": "展开轮次的每个跨度，显示完整内容"
+    },
+    "condensed": {
+      "label": "精简",
+      "title": "低信号跨度在每轮折叠成一条。不会过滤任何内容。(C)"
+    },
+    "latest": {
+      "label": "聚焦",
+      "title": "每轮一张卡片——显示其最新的有效跨度，内容完整。不会过滤任何内容。(F)"
+    }
+  },
+  "trace_terminal_peek": {
+    "title": "原始终端",
+    "description": "一次性截取该会话的 tmux 窗格。只读——不会发送任何按键；如需输入，请打开实时终端。",
+    "open": "打开终端"
+  },
+  "trace_scope_bar": {
+    "collapse": "返回分屏视图",
+    "exit": "返回主视图"
+  },
+  "trace_scope_identity": {
+    "spans": "{n} 个跨度",
+    "not_found": "在此会话中未找到该智能体",
+    "loading": "正在加载智能体…"
+  },
+  "trace_project_chip": {
+    "title": "工作目录：{where}",
+    "title_alias": "工作目录：{where} —— 已注册仓库“{repo}”"
+  },
+  "use_view_mode": {
+    "conversation": "对话",
+    "timeline": "时间线",
+    "log": "日志",
+    "pane": "终端",
+    "messages": "消息"
+  },
+  "trace_agent_roster": {
+    "running": "运行中 · {n}",
+    "finished": "已结束 · {n}",
+    "none_running": "没有运行中的智能体",
+    "scope_to": "将视图限定到 {type}"
+  },
+  "trace_agents_popover": {
+    "agents": "智能体"
+  },
+  "session_header_facts": {
+    "copied_trace_id": "已复制追踪 ID",
+    "copy_trace_id": "复制追踪 ID：{id}",
+    "model": "模型：{model}",
+    "started_title": "会话开始于 {at}",
+    "started": "开始于"
+  },
+  "session_attribution": {
+    "feature": "功能",
+    "none_declared": "未声明",
+    "via_task": "来自任务 #{id} ↗",
+    "primary": "主要",
+    "undeclare_aria": "取消将 {title} 声明到此会话",
+    "undeclare": "取消声明 {title}",
+    "declare_another": "再声明一个",
+    "declare": "声明"
+  },
+  "composer_run_controls": {
+    "cancel_failed": "取消失败",
+    "stop_failed": "停止失败",
+    "cancelled": "已取消",
+    "stopped": "已停止",
+    "already_stopped": "已经停止",
+    "cancel_aria": "取消智能体正在运行的这一轮",
+    "cancel_title": "取消这一轮——会话保持打开，可继续发送下一条提示词",
+    "stop_aria": "停止此智能体会话",
+    "stop_title": "结束此会话——智能体进程将被关闭",
+    "stop_ask": "要停止智能体吗？",
+    "end_it": "结束",
+    "keep": "保留",
+    "cancelling": "取消中…",
+    "stopping": "停止中…",
+    "try_again": "重试"
+  },
+  "conversation_prompt_card": {
+    "unpin": "取消置顶",
+    "pin": "置顶到视图（更新时保持位置）",
+    "you": "你",
+    "prompt": "提示词",
+    "turn": "第 {n} 轮",
+    "unresolved_title": "未解析——一个实时提示词占位符，其真实锚点始终未落地。通常是定时/循环唤醒（以普通提示词投递，从未锚定）或被中断的最后一条提示词，而不是用户输入的一轮。",
+    "unresolved": "未解析",
+    "collapse_title": "折叠完整提示词",
+    "collapse": "折叠",
+    "put_back_title": "把这一轮的其余部分放回主干",
+    "reveal_title": "原地显示这一轮被搁置的跨度",
+    "all_shown": "已显示全部跨度",
+    "set_aside": "已搁置",
+    "events": "{n} 个事件",
+    "show_full": "显示完整提示词",
+    "image_cost_title": "图片估算成本：约 {tokens} token（由 Anthropic 计入下一轮的 input_tokens / cache_creation_input_tokens）",
+    "images": "{n} 张图片",
+    "image_tokens": "· 约 {n} token"
+  },
+  "conversation_turn_flyout": {
+    "expanded": "已展开",
+    "collapsed": "已折叠",
+    "cost": "成本",
+    "duration": "时长",
+    "click_to_jump": "点击跳转到这一轮"
+  },
+  "conversation_turn_meta": {
+    "spans": "{n} 个跨度",
+    "tools": "{n} 个工具",
+    "agents": "{n} 个智能体",
+    "ctx": "上下文 {pct}%"
+  },
+  "external_session_bar": {
+    "message": "记录自 {app}。regin 无法继续这段对话——请在 {app} 中打开以继续。"
+  },
+  "session_terminal_log": {
+    "filter": "筛选",
+    "search_aria": "搜索跨度",
+    "search_placeholder": "搜索跨度、文件、属性…  （按 / 聚焦）",
+    "categories": {
+      "all": "全部",
+      "prompt": "提示词",
+      "assistant": "回复",
+      "thinking": "思考",
+      "tool": "工具",
+      "advisor": "顾问",
+      "skill": "技能",
+      "edit": "编辑",
+      "rule": "规则",
+      "other": "其他"
+    },
+    "follow_tail": "▼ 跟随最新",
+    "follow_on_title": "自动滚动到最新一行（开）",
+    "follow_off_title": "自动滚动到最新一行（关）",
+    "col": {
+      "time": "时间",
+      "span": "跨度",
+      "detail": "详情",
+      "duration": "时长"
+    },
+    "empty": "此会话没有记录任何跨度。",
+    "no_match": "没有符合当前筛选的跨度。",
+    "more": "+ 还有 {n} 个跨度 · 滚动以加载",
+    "hint": {
+      "navigate": "导航",
+      "search": "搜索",
+      "end": "末尾"
+    }
+  },
+  "session_turns_sidebar": {
+    "title": "轮次",
+    "expand_refresh_title": "展开并刷新轮次",
+    "expand_title": "展开轮次列表",
+    "collapse_title": "折叠轮次列表",
+    "stale": "· 已过期",
+    "stale_title": "轮次折叠期间跨度已重新加载——展开时会刷新。",
+    "loading": "加载中…",
+    "load": "加载",
+    "count": "{n} 轮",
+    "hint": "每次 API 调用的 token 用量。点击加载以获取。",
+    "empty": "此会话尚未记录任何轮次用量。",
+    "duration_title": "距上一轮的时间——包含工具调用的往返",
+    "bar_title": "本轮新输入 + 输出（条长按会话最大值缩放）",
+    "fresh_in_title": "本轮新输入 = input_tokens + cache_creation_tokens\n（新计费的输入字节；cache_read 回放约为 10%）",
+    "output_title": "output_tokens——本轮模型生成",
+    "server_side_title": "顾问 / 服务端子调用汇总——不属于主对话上下文（本轮计入 {tokens} token）",
+    "ctx_pct_title": "本轮之后已用的上下文窗口：{tokens} token",
+    "sub": "子",
+    "effort_title": "本轮的推理强度：{level}",
+    "collapse_details_aria": "折叠轮次详情",
+    "expand_details_aria": "展开轮次详情",
+    "collapse": "折叠",
+    "breakdown_title": "显示逐跨度明细",
+    "no_spans": "本轮没有跨度",
+    "breakdown": {
+      "in": "输入",
+      "in_title": "本轮新（未缓存）输入",
+      "cw": "缓存写",
+      "cw_title": "cache_creation——本轮写入提示词缓存的新字节",
+      "out": "输出",
+      "out_title": "output_tokens——本轮模型生成",
+      "cr": "缓存读",
+      "cr_title": "cache_read——从提示词缓存回放（约 10% 价格，不是每轮成本的主要来源）",
+      "ctx": "上下文",
+      "ctx_title": "context_used = 输入 + 缓存读 + 缓存写——本轮发送给模型的提示词大小"
+    }
+  },
+  "trace_queued_prompts": {
+    "dropped_header": "✗ {n} 条已丢弃——未送达智能体",
+    "dropped": "已丢弃",
+    "restore": "恢复到输入框",
+    "dismiss_aria": "忽略这条已丢弃的提示词",
+    "queued_header": "⏳ {n} 条排队中",
+    "send_now_title": "中断正在运行的轮次，让排队的提示词立即运行",
+    "send_now": "立即发送",
+    "edit_aria": "编辑这条排队的提示词",
+    "save": "保存",
+    "cancel": "取消",
+    "edit": "编辑",
+    "remove_aria": "移除这条排队的提示词"
+  },
+  "trace_spend_leaderboard": {
+    "title": "按工具统计花费",
+    "attributed_title": "已归属 = 此汇总能对应到具体工具的那部分账单；其余为缓存回放和未标记的输出",
+    "of_total": "（共 {total}）",
+    "attributed_count": "已归属 · {n} 个工具",
+    "empty": "此会话尚未记录任何工具花费。",
+    "col": {
+      "tool": "工具",
+      "cost": "成本",
+      "tokens": "Token",
+      "calls": "调用"
+    },
+    "peak": "峰值",
+    "peak_title": "本会话 token 消耗最多",
+    "thinking": "思考"
+  },
+  "trace_spend_panel": {
+    "overview": "概览",
+    "token_spend": "· token 花费",
+    "bill_title": "会话完整账单",
+    "where_tokens_went": "{tokens} token 的去向",
+    "col": {
+      "line_item": "条目",
+      "cost": "成本",
+      "tokens": "Token"
+    },
+    "total": "总花费",
+    "rows": {
+      "cache_read": {
+        "label": "上下文回放",
+        "sub": "缓存读取 · 每轮回放"
+      },
+      "cache_write": {
+        "label": "缓存写入",
+        "sub": "缓存创建"
+      },
+      "output": {
+        "label": "模型输出",
+        "sub": "生成的 token"
+      },
+      "input": {
+        "label": "基础输入",
+        "sub": "提示词 token"
+      },
+      "subagent": {
+        "label": "子模型调用",
+        "sub": "服务端顾问 · 不计入会话成本"
+      }
+    }
+  },
+  "session_conversation_view": {
+    "unpin_title": "取消置顶",
+    "pin_title": "置顶（更新时保持位置）",
+    "end": "时间线结束",
+    "scope_empty": "此智能体没有捕获任何跨度",
+    "scope_loading": "正在加载智能体跨度…",
+    "scope_unreachable": "智能体跨度未加载——加载更早的历史以查看",
+    "empty": "此会话没有记录任何事件。",
+    "follow_stop_title": "停止跟随最新活动",
+    "follow_jump_title": "跳转到并跟随最新活动",
+    "following": "跟随中",
+    "follow_latest": "跟随最新"
+  },
+  "session_messages_view": {
+    "loading": "正在加载消息…",
+    "empty": "此会话没有 send_to_user 消息。",
+    "goal": "会话目标",
+    "msg_type": {
+      "note": "备注",
+      "lesson": "经验",
+      "result": "结果",
+      "summary": "总结",
+      "warning": "警告",
+      "blocker": "阻塞"
+    }
+  },
+  "session_timeline_spine": {
+    "title": "时间线",
+    "events": "{n} 个事件",
+    "end": "时间线结束"
+  },
+  "use_queued_prompts": {
+    "queue_refused": "队列未接受该操作",
+    "send_now_refused": "会话未接受立即发送"
+  },
+  "held_session_bar": {
+    "take_over_failed": "无法接管此会话。",
+    "message": "仍在 Claude CLI 下运行，所在终端 regin 无法输入。",
+    "taking_over": "接管中…",
+    "take_over": "接管"
+  },
+  "resume_session_bar": {
+    "refused": "恢复被拒绝。",
+    "failed": "恢复失败。",
+    "ended": "此会话已不再运行。恢复它即可继续同一段对话。",
+    "ended_reason": "此会话已不再运行——{reason}。恢复它即可继续同一段对话。",
+    "resuming": "恢复中…",
+    "resume": "恢复会话"
+  },
+  "refused_send_notice": {
+    "resume_and_send": "恢复会话并发送",
+    "posting": "发布中…",
+    "post_comment": "作为任务评论发布",
+    "posted": "✓ 已作为评论发布到 {task}——它的下一次运行会收到。",
+    "task_ref": "任务 #{id}",
+    "not_resumed": "会话未恢复",
+    "not_posted": "评论未发布"
+  },
+  "rewind_card": {
+    "rewound": "↩ 已回退",
+    "prompts_discarded": "已丢弃 {n} 条提示词",
+    "files_rolled_back": "已回滚 {n} 个文件",
+    "hide_turns": "隐藏被丢弃的轮次 ▴",
+    "show_turns": "显示被丢弃的轮次 ▾",
+    "hide_files": "隐藏已回滚的文件 ▴",
+    "show_files": "显示已回滚的文件 ▾",
+    "loading": "加载中…",
+    "before": "之前（已丢弃）",
+    "after": "之后（已恢复）",
+    "file_absent": "（文件不存在）",
+    "not_captured": "被丢弃的轮次未记录在追踪中",
+    "loading_turns": "正在加载被丢弃的轮次…",
+    "discarded_prompt": "被丢弃的提示词"
+  },
+  "session_header_pivots": {
+    "badge_title": "会话任务列表 —— 已完成 {done} · 进行中 {inProgress} · 未开始 {open}。点击展开。",
+    "badge_title_main": "会话任务列表（主智能体的列表）—— 已完成 {done} · 进行中 {inProgress} · 未开始 {open}。点击展开。",
+    "badge_title_all": "会话任务列表（所有智能体）—— 已完成 {done} · 进行中 {inProgress} · 未开始 {open}。点击展开。",
+    "snapshot_title": "此运行已恢复，仍在进行中。Workflow 运行时只在暂停/完成时写入进度快照，因此这里显示的阶段和智能体数量冻结于 {at}，无法从磁盘实时刷新。暂停运行（或等待其完成）即可更新。",
+    "snapshot": "快照 {at}",
+    "launched_from_title": "打开启动此工作流运行的 Claude Code 会话",
+    "launched_from": "启动自",
+    "peaked_title": "在 /compact 之前峰值达到 {tokens} 个 token（占窗口的 {pct}%）；顶部的 ctx% 跟踪的是最近一次压缩以来的实时上下文。",
+    "peaked": "峰值 {pct}%",
+    "sub_title": "含全部调用的峰值轮次：{tokens} 个 token（窗口为 {window}）。包含 Anthropic 计入父轮次用量的顾问/服务端子调用 token，因此可能超出窗口——顶部的 ctx% 不含这些。",
+    "sub": "+子调用 {tokens}",
+    "plan_title": "计划：{file}",
+    "plan": "计划",
+    "plans_title": "此会话创建或编辑过的计划文件——点击展开",
+    "plans": "计划 {n}",
+    "workflow_run_title": "工作流运行：{name}",
+    "workflow_run": "工作流运行",
+    "workflows_title": "从此会话启动的动态工作流运行——点击展开",
+    "workflows": "工作流 {n}",
+    "tasks": "任务",
+    "agents": "{n} 个智能体",
+    "phases": "{n} 个阶段",
+    "tok": "{tokens} token",
+    "all_agents": "所有智能体",
+    "counted": "计入徽标",
+    "jump": {
+      "creation": "跳转到此任务的创建时刻",
+      "in_progress": "跳转到此任务进行中的时刻",
+      "completion": "跳转到此任务的完成时刻"
+    },
+    "no_subject": "（无标题）"
+  },
+  "terminal_page_view": {
+    "back_to_trace": "追踪",
+    "title_fallback": "终端"
+  },
+  "launch_kind_field": {
+    "sdk_run": "SDK 运行",
+    "terminal": "终端",
+    "label": "会话类型",
+    "terminal_unavailable": "终端不可用：{detail}",
+    "sdk_unavailable": "SDK 运行不可用：agent_sdk 已禁用"
+  },
+  "launch_worktree_fields": {
+    "server_no_answer": "服务器没有响应",
+    "server_cwd": "服务器工作目录",
+    "branches_unreadable": "无法读取 {where} 的分支 — {reason}",
+    "toggle": "在新的 git 工作树中运行",
+    "resume_note": "继续的会话会留在它原来运行的目录中。",
+    "reading_branches": "正在读取分支…",
+    "branch": "分支",
+    "branch_placeholder": "例如 feat/new-ui",
+    "branch_aria": "新工作树的分支",
+    "branch_missing": "请填写分支名 — 工作树将为它创建。",
+    "base": "基础分支",
+    "base_aria": "新工作树的基础分支"
+  },
+  "live_agent_detail": {
+    "agent": "智能体",
+    "started": "开始于",
+    "status": "状态",
+    "no_prompt": "未捕获提示词"
+  },
+  "live_agent_sheet": {
+    "empty": "本会话未启动任何智能体",
+    "hint": "点按智能体可将尾部限定到其跨度 · › 打开智能体详情",
+    "none_running": "没有运行中的智能体",
+    "scope_aria": "将尾部限定到 {agent}",
+    "details_aria": "{agent} 的智能体详情",
+    "finished_n": "已结束（{n}）",
+    "finished": "已结束"
+  },
+  "live_cancel_control": {
+    "aria": "取消智能体正在运行的这一轮",
+    "title": "取消这一轮 — 会话保持打开，等待下一条提示词",
+    "cancel_turn": "取消本轮",
+    "cancelling": "正在取消…",
+    "try_again": "重试",
+    "interrupt_sent": "已发送中断",
+    "failed": "取消失败"
+  },
+  "live_command_menu": {
+    "aria": "斜杠命令和技能",
+    "empty": "没有匹配的命令",
+    "loading": "加载中…"
+  },
+  "live_composer": {
+    "files_aria": "项目文件和目录",
+    "commands_aria": "斜杠命令和技能",
+    "no_file": "没有匹配的文件",
+    "no_command": "没有匹配的命令",
+    "steer_placeholder": "引导智能体 — 在本轮中途送达…",
+    "placeholder": "向此会话发送提示词…",
+    "steer_meta": "排入正在运行的这一轮",
+    "idle_meta": "开始下一轮",
+    "delivered": "已送达",
+    "send_failed": "发送失败",
+    "refused": "未发送 — 此任务运行已结束",
+    "resumed": "会话已恢复 — 你的消息将作为它的下一条提示词",
+    "esc_sent": "已发送 Esc",
+    "esc_failed": "Esc 发送失败",
+    "remove_image": "移除图片 {idx}",
+    "steer_aria": "发给正在运行的这一轮的引导消息",
+    "prompt_aria": "发送到此会话的提示词",
+    "attach": "附加图片",
+    "esc_aria": "发送 Escape 以关闭卡住的终端浮层",
+    "esc_title": "关闭卡住的浮层（向终端发送 Esc）",
+    "esc": "Esc",
+    "send_aria": "通过桥接发送",
+    "delivering": "正在通过桥接送达…",
+    "bridge": "桥接",
+    "agent_session": "智能体会话"
+  },
+  "live_launch_sheet": {
+    "server_cwd": "服务器工作目录",
+    "use_server_setting": "使用服务器设置",
+    "use_server_setting_of": "使用服务器设置（{cfg}）",
+    "shadow_warning": "{mode} 会跳过权限回调 — 不会有任何操作等待批准。",
+    "load_failed": "加载启动选项失败。",
+    "refused": "启动被拒绝。",
+    "failed": "启动失败。",
+    "loading": "加载中…",
+    "disabled": "智能体 SDK 层已关闭。请在设置中启用 {code} 以从这里启动会话，或打开桥接终端（{detail}）。",
+    "open_anyway": "仍然打开该运行",
+    "resume_placeholder": "接下来做什么？— 可选，留空则仅重新打开会话",
+    "prompt_placeholder": "智能体要做什么？— 可选，留空则仅启动会话",
+    "prompt_aria": "新运行的提示词（可选）",
+    "cwd": "工作目录",
+    "cwd_aria": "工作目录",
+    "agent": "智能体",
+    "agent_aria": "智能体提供方",
+    "mode": "权限模式",
+    "mode_aria": "权限模式",
+    "model": "模型",
+    "model_aria": "模型",
+    "custom_model_placeholder": "例如 claude-opus-4-8",
+    "custom_model_aria": "自定义模型 ID",
+    "custom_model_blank": "请填写模型名，或在上方选择一个 — 自定义 ID 留空会以服务器默认模型启动。",
+    "effort": "推理强度",
+    "effort_aria": "推理强度",
+    "one_shot": "第一轮后结束",
+    "terminal_note": "终端会话会一直打开，直到你退出 claude — 单次运行是 SDK 运行的选项。",
+    "one_shot_needs_prompt": "单次运行需要提示词 — 它在第一轮后结束。",
+    "continue": "继续一个会话",
+    "clear_resume_aria": "改为开始一个新会话",
+    "pick_session": "选择要继续的会话…",
+    "launching": "正在启动…",
+    "launch": "启动"
+  },
+  "live_queued_item": {
+    "not_sent": "✗ 未发送 — {detail}",
+    "dropped": "已丢弃",
+    "steering": "⧗ 引导中…",
+    "queued": "⧗ 排队中",
+    "edit_aria": "编辑这条排队中的提示词",
+    "edit": "编辑",
+    "remove_aria": "移除这条排队中的提示词",
+    "save": "保存",
+    "cancel": "取消"
+  },
+  "live_resume_picker": {
+    "load_failed": "加载会话失败。",
+    "search_placeholder": "搜索标题、ID 或路径…",
+    "search_aria": "搜索可恢复的会话",
+    "loading": "加载中…",
+    "no_match": "没有匹配的会话",
+    "empty": "没有可恢复的会话",
+    "no_cwd": "未记录工作目录"
+  },
+  "live_scope_bar": {
+    "exit_aria": "返回主范围"
+  },
+  "live_screen_status": {
+    "tokens_k": "{n}k token",
+    "tokens": "{n} token",
+    "working": "工作中",
+    "unavailable": "状态不可用",
+    "terminal": "终端"
+  },
+  "live_session_picker": {
+    "load_failed": "加载会话失败。",
+    "loading": "加载中…",
+    "empty": "暂无会话"
+  },
+  "live_sheet": {
+    "dismiss": "关闭",
+    "copy_aria": "复制到剪贴板"
+  },
+  "live_stop_control": {
+    "stopping_detail": "正在停止",
+    "failed": "停止失败",
+    "aria": "停止此智能体会话",
+    "title": "结束此运行 — 当前这一轮会被中断",
+    "stop_agent": "停止智能体",
+    "ask": "停止此智能体？",
+    "confirm": "确定停止",
+    "cancel": "取消",
+    "stopping": "正在停止…",
+    "try_again": "重试"
+  },
+  "live_task_sheet": {
+    "main_agent": "主智能体",
+    "all_agents": "全部智能体",
+    "counts": "{in_progress} 进行中 · {open} 待办 · {done} 已完成",
+    "empty": "暂无任务"
+  },
+  "live_terminal_sheet": {
+    "capture_failed": "捕获失败",
+    "hint": "一次性快照 · 非实时",
+    "live_terminal": "实时终端",
+    "refresh": "刷新",
+    "empty": "没有终端输出",
+    "foot": "窗格 {pane} · 只读，不发送按键"
+  },
+  "new_session_button": {
+    "title": "新建智能体会话",
+    "description": "启动一个由 regin 持有的 claude 会话 — SDK 运行，或浏览器终端中的交互式 claude — 可选择在新的 git 工作树中运行。",
+    "open": "新建会话"
+  },
+  "session_switcher": {
+    "group": {
+      "needs_you": "需要你处理",
+      "active": "活跃",
+      "recent": "最近"
+    },
+    "untitled": "未命名 · 无提示词",
+    "session": "会话",
+    "turn": "{n} 轮",
+    "ctx": "上下文 {pct}%",
+    "tokens": "{n} token",
+    "tokens_k": "{n}k token"
+  },
+  "resume_kind": {
+    "run": "regin 运行 · 保留其追踪",
+    "session": "终端会话 · 新追踪",
+    "terminal_run": "regin 运行 · 在窗格中重新打开其对话",
+    "terminal_session": "终端会话 · 保留其追踪"
+  },
+  "use_session_switcher": {
+    "roster_failed": "无法读取会话列表。",
+    "lookup_failed": "无法查找该会话 ID。"
+  },
+  "use_live_agents": {
+    "agent": "智能体"
+  },
+  "use_live_scope": {
+    "not_loaded": "跨度尚未加载 — 加载更早的历史以查看",
+    "none_captured": "未捕获此智能体的任何跨度"
+  },
+  "use_live_shutdown": {
+    "tier_noun": {
+      "sdk": "一个由 regin 启动的智能体运行",
+      "tmux": "一个在 tmux 窗格中运行的 claude"
+    },
+    "tier_action": {
+      "sdk": "regin 会先停止该运行 — 它会完成进行中的这一轮，发出 SessionEnd 后断开连接。",
+      "tmux": "regin 会取消进行中的这一轮，然后发送 /exit 以结束该终端中的 claude 进程。"
+    },
+    "undetermined_action": "regin 无法读取为此会话注册的窗格，因此可能无法停止它 — 该行处理完后智能体可能仍在运行。",
+    "undetermined": "regin 无法判断此会话是否仍在运行。",
+    "live": "此会话仍在实时运行 — {noun}。",
+    "batch_live": "{n} 个仍在实时运行。",
+    "batch_unread": "{n} 个无法读取 — regin 无法查询其注册的窗格，因此可能仍在运行。",
+    "batch_head": "所选会话中：{parts}",
+    "failure_single": "无法停止此实时会话：{detail}；仍将处理该追踪",
+    "failure_n": "无法停止 {n} 个实时会话；仍将处理该追踪",
+    "failure_n_touched": "无法停止 {n} 个实时会话 — 其中 {touched} 个进行中的一轮已取消但仍保持打开；仍将处理该追踪"
+  },
+  "spine_fold_toggle": {
+    "title": {
+      "turn": "把这一轮折叠回标签",
+      "expand": "显示这一轮的跨度"
+    }
+  },
+  "spine_live_node": {
+    "unavailable": "状态不可用",
+    "api_error": "API 错误",
+    "retry_final": "{head}——正在重试，最后一次尝试",
+    "retry_attempt_of": "{head}——正在重试，第 {attempt}/{max} 次",
+    "retry_attempt": "{head}——正在重试，第 {attempt} 次",
+    "at_prompt": "等待输入",
+    "computing": "计算中…",
+    "open_terminal_title": "打开会话的真实终端",
+    "open_terminal": "打开终端"
+  },
+  "turn_tool_chips": {
+    "shell": "Shell",
+    "skill": "技能",
+    "rule": "规则",
+    "recall": "召回",
+    "assistant": "助手",
+    "subagent": "子智能体",
+    "show_detail": "显示详情 ▾"
+  },
+  "turn_usage_footer": {
+    "title": "本轮用量",
+    "turns_title": "API 轮次 #{first}–#{last} 回答了此提示词——点击列出",
+    "turns": "{n} 轮",
+    "in": "输入 {tokens}",
+    "out": "输出 {tokens}",
+    "ctx_title": "此提示词最后一轮后的上下文占用",
+    "ctx": "上下文 {pct}%",
+    "effort_title": "此提示词最后一轮的推理强度：{level}",
+    "hide_detail": "隐藏详情 ▴"
+  },
+  "agent_result_card": {
+    "result": "结果",
+    "collapse": "折叠",
+    "show_full": "显示全部 · {n} 个字符"
+  },
+  "ask_user_question_card": {
+    "title": "询问用户",
+    "chat_instead": "改为对话",
+    "denied": "已拒绝",
+    "preview": "预览",
+    "note": "备注：{note}",
+    "denied_hint": "用户拒绝工具调用时，智能体框架（Claude Code）注入的模板文本——并非用户本人所写。",
+    "denied_heading": "已拒绝（智能体注入的提示词）"
+  },
+  "assistant_response_card": {
+    "title": "助手",
+    "truncated": "已截断",
+    "tokens": "{n} token",
+    "inference": "推理 {duration}",
+    "inference_turn": "推理 {duration}，整轮 {turn}"
+  },
+  "bash_card": {
+    "shell": "Shell",
+    "interrupted": "已中断",
+    "background_task": "后台任务 {id}",
+    "not_yet_assigned": "（尚未分配）",
+    "background_status": "后台 · {status}",
+    "running_for": "已运行时长",
+    "shell_ran_for": "该 shell 的运行时长",
+    "tool_call_duration": "工具调用本身——shell 交回前所用的时长",
+    "command_duration": "命令执行时长",
+    "command": "命令",
+    "stdout": "stdout",
+    "stderr": "stderr",
+    "truncated_size": "已截断 {size}",
+    "background_shell": "后台 shell",
+    "no_completion": "尚未报告完成"
+  },
+  "bash_edit_diffs": {
+    "file_changes": "文件变更",
+    "diff_too_large": "差异过大（{size}）",
+    "no_diff": "未提供差异",
+    "diff_unavailable": "差异不可用",
+    "more_files": "另有 {n} 个文件"
+  },
+  "condensed_row": {
+    "mcp": "MCP",
+    "rejected": "已驳回"
+  },
+  "diff_card": {
+    "open_file": "打开 {path}",
+    "added_removed": "新增 {added} 行，删除 {removed} 行",
+    "truncated_size": "已截断 {size}"
+  },
+  "fold_strip": {
+    "one_other_span": "另一个跨度",
+    "rest_of_turn": "本轮其余内容",
+    "background_event": "后台事件",
+    "hint_focus": "已被“聚焦”模式收起——点击放回主线",
+    "hint_condensed": "已被“精简”模式收起——点击放回主线",
+    "failures": "{n} 个失败",
+    "violations": "{n} 处规则违规",
+    "marks": "本轮有 {parts}",
+    "marks_both": "本轮有 {failures}、{violations}",
+    "shown_in_place": "· 已原位展开",
+    "hide": "隐藏",
+    "show_all": "全部显示"
+  },
+  "inline_tool_row": {
+    "mcp": "MCP",
+    "task_status": "任务 {status}",
+    "rejected": "已驳回",
+    "interrupted": "已中断",
+    "view_read_aria": "查看此次 Read 捕获的内容",
+    "view": "查看"
+  },
+  "local_command_card": {
+    "command": "命令",
+    "stdout": "stdout",
+    "stderr": "stderr",
+    "truncated": "已截断"
+  },
+  "memory_recall_row": {
+    "skill_experience": "技能经验",
+    "recall": "召回",
+    "memories": "{n} 条记忆",
+    "topic": "主题：{id}",
+    "memory": "记忆",
+    "hit_scored": "{kind} · 得分 {score}",
+    "hide_block": "隐藏注入块",
+    "show_block": "显示注入块",
+    "block_open": "注入块 ▾",
+    "block_closed": "注入块 ▸",
+    "block_not_loaded": "（注入文本未加载——请选中该行）"
+  },
+  "recap_card": {
+    "title": "回顾",
+    "truncated": "已截断"
+  },
+  "rule_check_row": {
+    "title": "规则检查",
+    "engine_language": "引擎：{engine}，语言：{language}",
+    "no_applicable": "没有规则适用于此文件（检查通过）",
+    "out_of_scope": "所有已配置规则均不在范围内（检查通过）",
+    "ok_na": "通过·不适用",
+    "all_passed": "所有适用规则均已通过",
+    "ok": "通过",
+    "applicable_of": "已配置 {total} 条规则，其中 {applicable} 条适用"
+  },
+  "running_span_card": {
+    "running": "运行中",
+    "kind_shell": "SHELL",
+    "kind_thinking": "思考",
+    "kind_span": "跨度"
+  },
+  "server_tool_card": {
+    "tool": "工具",
+    "truncated": "已截断"
+  },
+  "subagent_card": {
+    "tokens": "{n} token",
+    "tokens_in_out": "输入 {input} / 输出 {output}",
+    "own_spend": "该智能体自身的花费",
+    "spans": "{n} 个跨度",
+    "tools": "{n} 个工具",
+    "run_spans": "本次运行产生的跨度",
+    "run_tools": "本次运行中的工具调用",
+    "run_duration": "本次运行从首个到最后一个跨度的时长",
+    "all_runs": "全部运行",
+    "all_runs_hint": "token 与花费按智能体计费而非按运行计费，因此这些数字涵盖所有运行",
+    "agent_spans": "该智能体产生的跨度，由其自身的追踪提供",
+    "agent_tools": "该智能体发起的工具调用",
+    "agent_duration": "该智能体从首个到最后一个跨度的时长",
+    "agent": "智能体",
+    "resumed_hint": "该智能体曾被恢复：同一智能体 ID 下第 {index} 次运行，共 {count} 次",
+    "run_segment": "运行 {index}/{count}",
+    "main_impact_hint": "子智能体的结果回填到主（父）上下文中的估算 token 数",
+    "main_impact": "+{n} → 主会话",
+    "scope_aria": "将视图限定到 {agent}",
+    "this_agent": "此智能体",
+    "agent_view": "智能体视图 →",
+    "progress_spans": "· {n} 个跨度",
+    "progress_step": "· {step}",
+    "in_progress": "（进行中）",
+    "task_prompt": "任务提示词",
+    "collapse": "折叠",
+    "show_full_prompt": "显示完整提示词 · {n} 个字符"
+  },
+  "task_list_card": {
+    "title": "任务列表",
+    "done": "已完成",
+    "in_progress": "进行中",
+    "open": "未开始",
+    "task_fallback": "任务 {id}"
+  },
+  "task_notification_card": {
+    "title": "后台任务",
+    "tokens": "{n} token",
+    "tool_calls": "{n} 次工具调用",
+    "collapse_report": "折叠报告",
+    "show_report": "显示报告 · {n} 个字符",
+    "task_id": "任务 {id}"
+  },
+  "thinking_card": {
+    "thought": "已思考",
+    "title": "思考",
+    "read_full": "阅读完整推理"
+  },
+  "tool_failure_card": {
+    "title": "工具失败",
+    "user_interrupt": "用户中断",
+    "no_error": "未记录错误信息"
+  },
+  "tool_search_card": {
+    "query": "查询",
+    "max_results": "max_results",
+    "loaded": "已加载（{n}）",
+    "selected": "已选择（{n}）",
+    "selected_hint": "未捕获 tool_response.matches——回退到解析出的 select: 列表。仅限功能上线前的跨度。",
+    "deferred_pool": "延迟加载池"
+  },
+  "workflow_launch_row": {
+    "title": "工作流",
+    "agents": "{n} 个智能体",
+    "view_run_hint": "打开此工作流运行的已捕获追踪",
+    "view_run": "查看运行 →",
+    "collapse_agents": "折叠智能体",
+    "expand_agents": "展开 {n} 个智能体标记"
+  },
+  "workflow_phase_band": {
+    "phase": "阶段 {index}",
+    "agents": "{n} 个智能体"
+  },
+  "use_span_tree": {
+    "prompt": "提示词",
+    "agents": "智能体",
+    "agent": "智能体"
+  },
+  "span_body": {
+    "prompt": "提示词",
+    "response": "回复",
+    "reasoning": "推理",
+    "recap": "回顾",
+    "skills": "技能",
+    "agent_report": "智能体报告",
+    "failure": "失败",
+    "agent_brief": "智能体简报",
+    "agent_result": "智能体结果",
+    "file": "文件",
+    "compaction_summary": "压缩摘要",
+    "injected_block": "注入块",
+    "git_status": "Git 状态",
+    "arguments": "参数",
+    "output": "输出",
+    "message_body": "消息正文",
+    "result": "结果"
+  },
+  "session_terminal_pane": {
+    "auth_failed": "无法完成身份验证。",
+    "refused": "已拒绝。",
+    "disconnected": "终端已断开。",
+    "connecting": "正在连接窗格…",
+    "reconnect": "重新连接",
+    "release": "交还控制",
+    "take": "接管控制",
+    "keys_hint": "所有按键都会发送到窗格——{cmdk}、{ctrlc}、{esc}。{reserved} 除外，这些由浏览器保留。",
+    "read_only": "只读：仅显示实时输出，不接受输入。接管控制后即可输入。",
+    "open_full": "打开完整页面 ↗"
+  },
+  "conversation_toc": {
+    "resize_title": "拖动（或 ←/→）调整面板宽度",
+    "resize_aria": "调整面板宽度",
+    "phases": "阶段",
+    "turns": "轮次",
+    "too_narrow": "窗口太窄，无法显示完整侧栏",
+    "show_turns_key": "显示轮次 (T)",
+    "collapse_turns_key": "折叠轮次 (T)",
+    "show_turns": "显示轮次",
+    "collapse_turns": "折叠轮次",
+    "turn_aria": "第 {n} 轮",
+    "planned_phases": "计划阶段",
+    "grouped_on_completion": "智能体在完成后按阶段分组",
+    "running": "运行中",
+    "agents_title": "已完成 / 智能体总数",
+    "agents_done": "{done}/{total} 个智能体",
+    "phase_in_progress": "阶段进行中",
+    "pending": "待处理",
+    "phase_tokens_title": "此阶段所有智能体的输出 token 总数",
+    "done": "已完成",
+    "running_title": "运行中",
+    "queued": "排队中",
+    "output_tokens": "输出 token",
+    "tools": "{n} 个工具",
+    "no_prompts": "未找到提示词。",
+    "click_to_jump": "点击跳转",
+    "click_to_open": "点击打开",
+    "jump_live_title": "滚动到最新一轮",
+    "jump_live": "跳转到实时"
+  },
+  "status": {
+    "label": {
+      "working": "工作中",
+      "retrying": "重连中",
+      "awaiting": "待你处理",
+      "idle": "空闲",
+      "inactive": "不活跃",
+      "ended": "已结束",
+      "closed": "已关闭",
+      "starting": "启动中"
+    },
+    "phase": {
+      "stopping": "停止中"
+    },
+    "desc": {
+      "working": "跨度仍在陆续到达。",
+      "retrying": "API 调用失败，智能体正在等待重试。",
+      "awaiting": "停在一个问题或一次批准上。",
+      "idle": "仍在运行，正等待你的提示词。",
+      "inactive": "超过陈旧窗口仍无动静。并无异常，只是停下了。",
+      "ended": "已完成。当天保留在此，之后归入历史。",
+      "closed": "已手动关闭。其追踪数据会保留。",
+      "starting": "regin 启动的运行，尚未产生跨度。"
+    }
+  },
+  "builtin_tags": {
+    "topic_proposal": "主题提案",
+    "system": "系统",
+    "user": "用户"
+  },
+  "use_session_list_query": {
+    "scope": {
+      "title": "标题",
+      "prompt": "提示词",
+      "both": "两者"
+    },
+    "kind": {
+      "real": "仅真实会话",
+      "test": "测试",
+      "all": "全部"
+    },
+    "range": {
+      "all": "全部时间",
+      "today": "今天",
+      "yesterday": "昨天",
+      "last_7d": "最近 7 天",
+      "last_30d": "最近 30 天",
+      "custom": "自定义时间范围"
+    },
+    "chip": {
+      "status": "状态：{words}",
+      "status_n": "状态：{n} 种",
+      "kind_test": "仅测试",
+      "kind_all": "真实 + 测试",
+      "tag": "标签：{label}",
+      "repo": "仓库：{repo}",
+      "trace": "追踪：{id}"
+    }
+  },
+  "use_session_grouping": {
+    "option": {
+      "active": "活跃优先",
+      "day": "按天",
+      "repo": "按仓库",
+      "flat": "不分组"
+    },
+    "today": "今天 · {date}",
+    "yesterday": "昨天 · {date}",
+    "undated": "无日期",
+    "no_repo": "无仓库",
+    "active_now": "当前活跃",
+    "earlier": "更早"
+  },
+  "use_session_tags": {
+    "add_failed": "无法添加标签",
+    "add_network": "无法添加标签（网络错误）",
+    "remove_failed": "无法移除标签",
+    "remove_network": "无法移除标签（网络错误）"
+  },
+  "session_row_format": {
+    "time_title": "开始于 {started}\n最后活动 {seen}",
+    "metric": {
+      "tool_calls": "{n} 次工具调用",
+      "skill_reads": "{n} 次读取",
+      "rule_checks": "{n} 次规则检查",
+      "plans": "{n} 个计划",
+      "prompts": "{n} 条提示词"
+    },
+    "more": "另有 {n} 项",
+    "no_other": "无其他活动",
+    "run": {
+      "workflow": "工作流运行",
+      "llm_stage": "LLM 阶段"
+    },
+    "agent": {
+      "claude": "Claude Code 会话",
+      "codex": "OpenAI Codex 会话",
+      "kimi": "Kimi Code 会话",
+      "codebuddy": "CodeBuddy Code 会话",
+      "workbuddy": "WorkBuddy 会话"
+    },
+    "agent_type": "智能体会话：{type}",
+    "agent_generic": "智能体会话",
+    "also_touched": "还涉及：{repos}"
+  },
+  "session_active_filters": {
+    "aria": "当前筛选",
+    "filtered_by": "筛选条件",
+    "clear_filter": "清除筛选：{label}",
+    "clear_all": "全部清除"
+  },
+  "session_card": {
+    "awaiting": "等待决定 · {wait}",
+    "resumed": "已恢复",
+    "select": "选择会话 {id}",
+    "no_prompt": "无提示词",
+    "test": "测试",
+    "activity": "活动",
+    "activity_value": "{spans} 个跨度 · {edits} 次编辑",
+    "elapsed": "已用时",
+    "context": "上下文",
+    "last_seen": "最后活动",
+    "live": "实时",
+    "closing": "关闭中…",
+    "deleting": "删除中…"
+  },
+  "session_context_meter": {
+    "sub_title": "包含顾问/子调用 token — 峰值 {peak} / {window}",
+    "sub": "+子调用 {pct}%",
+    "tokens_title": "主对话峰值 {peak} / {window} token",
+    "empty_title": "此会话没有记录到用量"
+  },
+  "session_filter_chips": {
+    "all": "全部",
+    "search_aria": "搜索{label}选项",
+    "no_match": "无匹配",
+    "show_less": "收起",
+    "more": "另有 {n} 项"
+  },
+  "session_filters_popover": {
+    "filters": "筛选",
+    "kind": "类型",
+    "real_only": "仅真实会话",
+    "status": "状态",
+    "any": "任意",
+    "repo": "仓库",
+    "all": "全部",
+    "search_repos": "搜索仓库…",
+    "tag": "标签",
+    "search_tags": "搜索标签…",
+    "feature": "功能",
+    "filter_by_feature": "按功能筛选",
+    "search_features": "搜索功能…",
+    "trace_id": "追踪 ID",
+    "prefix": "前缀…",
+    "trace_title": "按 trace_id 前缀匹配，不区分大小写（按 Enter 应用）",
+    "reset_all": "全部重置"
+  },
+  "session_toolbar": {
+    "search_placeholder": "搜索会话…",
+    "search_aria": "搜索会话",
+    "scope_aria": "搜索范围",
+    "scope_title": "“搜索”匹配的内容",
+    "group_aria": "会话分组方式",
+    "selected_aria": "已选会话",
+    "selected": "已选 {n} 个",
+    "close_title": "将选中的 {n} 个未结束会话标记为已关闭",
+    "closing": "关闭中…",
+    "close_n": "关闭 {n} 个",
+    "deleting": "删除中…",
+    "delete_selected": "删除所选"
+  },
+  "session_range_picker": {
+    "trigger_aria": "按最后活动时间范围筛选",
+    "presets_aria": "预设时间范围",
+    "prev_month": "上个月",
+    "next_month": "下个月",
+    "pick_start": "选择开始日期",
+    "pick_end": "选择结束日期"
+  },
+  "session_list_row": {
+    "select": "选择会话 {id}",
+    "no_prompt": "无提示词",
+    "awaiting_title": "智能体已暂停，已等待你的回答 {wait}",
+    "awaiting": "等待决定 · {wait}",
+    "resumed": "已恢复",
+    "copy_id": "复制会话 ID",
+    "copy_id_aria": "复制会话 ID {id}",
+    "test": "测试",
+    "test_title": "跨度属性带有 is_test=true",
+    "no_repo_title": "没有匹配的已注册仓库",
+    "spans": "个跨度",
+    "edits": "次编辑",
+    "work_title": "智能体工作时长，已排除空闲 {idle}",
+    "work_title_pct": "智能体工作时长（{pct}%），已排除空闲 {idle}",
+    "live": "实时",
+    "live_title": "在实时视图中查看会话 {id}…",
+    "close_title": "将会话 {id}… 标记为已关闭（保留其追踪数据）",
+    "delete_title": "删除会话 {id}… 及其全部追踪数据",
+    "closing": "关闭中…",
+    "deleting": "删除中…",
+    "status_title": {
+      "held_idle": "regin 正持有此运行，它在等待你的提示词",
+      "runner": "由 regin 启动的运行器报告：{phase}",
+      "idle": "上一轮已结束 — 正在提示符处等待",
+      "closed": "已手动关闭",
+      "reason": "原因：{reason}",
+      "session_end": "已触发 SessionEnd",
+      "start_no_end": "已触发 SessionStart，但没有对应的 SessionEnd",
+      "recent": "没有明确的生命周期 — 最后一个跨度在 10 分钟内",
+      "lost_end": "声称仍活跃，但超过 10 分钟没有任何摄入 — 其 SessionEnd 可能已丢失",
+      "none": "没有生命周期标记，也没有近期跨度"
+    }
+  },
+  "session_tags": {
+    "builtin": {
+      "user": "用户",
+      "topic_proposal": "提案",
+      "system": "系统"
+    },
+    "builtin_title": "{slug}（内置分类）",
+    "auto_title": "来自提示词的自动标签：{slug}",
+    "custom_title": "自定义标签：{slug}",
+    "remove": "移除标签 {slug}",
+    "placeholder": "标签…",
+    "new_aria": "新标签 slug",
+    "save": "保存标签",
+    "add_aria": "为此会话添加标签",
+    "add_title": "添加标签",
+    "add": "+ 标签"
+  },
+  "sessions_view": {
+    "group_count_of": "{shown} / {total}",
+    "runs_hidden": "⚙ 已隐藏 {n} 个系统运行 →",
+    "runs_hidden_matching": "⚙ 已隐藏 {n} 个匹配的系统运行 →",
+    "empty_hidden": "◌ 已隐藏 {n} 次空启动 →",
+    "empty_hidden_matching": "◌ 已隐藏 {n} 次匹配的空启动 →",
+    "footer": "键集分页，每页 50 条",
+    "footer_groups": "键集分页，每页 50 条 · 分组仅覆盖已加载的行",
+    "select_loaded": "选择已加载的 {n} 个会话（还有更多匹配；加载后才会包含）",
+    "select_all": "全选",
+    "unknown_error": "未知错误",
+    "mutate": {
+      "deleted": {
+        "failed": "删除失败：{msg}",
+        "done": "已删除会话 {id}..."
+      },
+      "closed": {
+        "failed": "关闭失败：{msg}",
+        "done": "已关闭会话 {id}..."
+      }
+    },
+    "unreachable_active": "⚠️  此会话似乎仍处于活跃状态，而 regin 无法停止它（没有自有的智能体运行，也没有可访问的 tmux 窗格）。现在删除会在会话进行中移除其追踪数据；后续跨度会作为一条新的不完整追踪重新出现。\n\n",
+    "delete_title": "删除会话",
+    "delete_body": "删除“{label}”？这将移除追踪 {id}... 的全部跨度、技能读取、计划会话和规则触发。",
+    "close_title": "关闭会话",
+    "close_body": "将“{label}”标记为已关闭？这用于收尾一个从未发出 SessionEnd 的损坏或中断会话。其追踪数据会保留；只有状态变为已结束。",
+    "stranded": "⚠️  选中的会话中有 {n} 个似乎仍处于活跃状态，regin 无法停止它们。现在删除会在会话进行中移除其追踪数据；后续跨度会作为新的不完整追踪重新出现。\n\n",
+    "batch_delete_title": "删除 {n} 个会话",
+    "batch_delete_body": "删除 {n} 个会话？这将移除所有选中追踪的全部跨度、技能读取、计划会话和规则触发。",
+    "batch_delete_failed": "批量删除失败：{msg}",
+    "batch_deleted": "已删除 {n} 个会话",
+    "batch_close_title": "关闭 {n} 个会话",
+    "batch_close_mark": "将 {n} 个会话标记为已关闭？",
+    "batch_close_skip": "{n} 个已结束的会话将被跳过。",
+    "batch_close_kept": "追踪数据会保留；只有状态变为已结束。",
+    "batch_close_failed": "批量关闭失败：{msg}",
+    "batch_closed": "已关闭 {n} 个会话",
+    "batch_closed_already": "已关闭 {n} 个会话，{already} 个此前已结束",
+    "runs_fold_title": "把工作流运行和 LLM 阶段重新收起，移出列表",
+    "runs_list_title": "在这些会话旁一并列出工作流运行和 LLM 阶段",
+    "hide_runs": "⚙ 隐藏系统运行",
+    "empty_fold_title": "把从未进行过对话的启动重新收起，移出列表",
+    "empty_why_title": "不带提示词启动的 claude 会在几秒后中止 — 它会留下一条既无提示词也无工具调用的会话记录",
+    "hide_empty": "◌ 隐藏空启动",
+    "loading": "正在加载会话…",
+    "select_all_aria": "全选会话",
+    "col": {
+      "session": "会话",
+      "repo": "仓库",
+      "activity": "活动",
+      "activity_title": "此会话的跨度数和文件编辑数；悬停 +N 提示可查看读取、规则、计划、提示词和工具",
+      "context": "上下文",
+      "elapsed": "已用时 / 活跃",
+      "elapsed_title": "总挂钟时长 / 智能体活跃工作时长（不含用户空闲间隔）",
+      "last_seen": "最后活动"
+    },
+    "scope_word": {
+      "title": "标题",
+      "prompt": "提示词",
+      "both": "标题或提示词"
+    },
+    "no_match": "没有会话的{scope}匹配 {query}。",
+    "empty": "还没有会话追踪。请在设置中安装 File Edit Trace 钩子，然后启动一个 Claude Code 会话。",
+    "cursor_label": "个会话"
+  },
+  "trace_agent_pane": {
+    "aria": "智能体伴随窗格",
+    "agents": "智能体",
+    "expand": "展开智能体视图",
+    "close": "关闭智能体窗格",
+    "not_in_roster": "该智能体不在此会话的名单中。",
+    "close_pane": "关闭窗格",
+    "loading": "正在加载智能体范围…"
+  },
+  "trace_conversation_region": {
+    "loading": "正在加载智能体范围…"
+  },
+  "live_session_view": {
+    "connection_lost": "连接已断开",
+    "open_tasks_aria": "打开任务列表",
+    "open_agents_aria": "打开运行中的智能体",
+    "peek_terminal_aria": "查看原始终端",
+    "launch_aria": "启动新的智能体运行",
+    "switch_session_aria": "切换会话",
+    "filter_aria": "筛选和搜索跨度",
+    "goal_title": "点按展开",
+    "fold": "⋯ 更早的 {n} 个跨度 · 点按加载",
+    "loading": "加载中…",
+    "no_spans": "暂无跨度",
+    "load_earlier": "加载更早的历史",
+    "no_match": "没有符合当前筛选的跨度",
+    "activity_unavailable": "活动不可用",
+    "new_chip": "↓ {n} 条新内容",
+    "duration": "时长",
+    "loading_attrs": "正在加载属性…",
+    "search_placeholder": "搜索跨度、文件、命令…",
+    "search_aria": "搜索跨度",
+    "show_system": "显示系统跨度",
+    "system_shown": "（已显示 {n} 个：轮次、钩子、配置…）",
+    "system_hidden": "（已隐藏 {n} 个：轮次、钩子、配置…）",
+    "sheet_title": {
+      "filter": "筛选 · 已加载的跨度",
+      "sessions": "切换会话",
+      "launch": "新的智能体运行",
+      "agents": "智能体",
+      "tasks": "任务",
+      "terminal": "原始终端",
+      "agent": "智能体",
+      "ask_waiting": "询问用户 · 等待中",
+      "ask_at": "询问用户 · {clock}",
+      "permission_at": "权限 · {clock}"
+    }
+  },
+  "live_now_zone": {
+    "now_tag": "当前",
+    "scope_status": "智能体 {status}",
+    "back_to_main": "返回主会话 ↩",
+    "perm_label": "⚠ 等待权限：{tool}",
+    "decide": "决定 ▾",
+    "details": "详情 ▾",
+    "question_fallback": "有问题需要你回答",
+    "question_meta_multi": "第 1 个问题，共 {total} 个 · {opts}",
+    "options_count": "{n} 个选项",
+    "free_text": "自由文本",
+    "waiting_answer": "? 等待你的回答",
+    "options": "选项 ▾",
+    "running_tool": "正在运行 {label}",
+    "processing_prompt": "正在处理你的提示词…",
+    "starting": "正在启动智能体会话…",
+    "stopping": "正在停止…",
+    "idle": "空闲 — 等待你的提示词",
+    "agents_running": "◈ {n} 个智能体运行中",
+    "agents_running_waiting": "{running} · {n} 个等待中",
+    "ended": "✓ 已结束",
+    "assistant": "助手",
+    "working": "工作中…",
+    "waiting_first_response": "等待第一条回复…",
+    "no_response": "暂无回复",
+    "more": "更多 ▾"
+  },
+  "live_qa_answer": {
+    "preview": "预览",
+    "type_own": "✎ 自己输入",
+    "chat_about": "💬 就此聊聊",
+    "send_answer": "发送回答：{label}",
+    "send_selected": "发送已选的 {n} 项：{labels}",
+    "type_own_answer": "自己输入回答",
+    "chat_hint": "就此聊聊 — 菜单将关闭，你的消息会发给智能体",
+    "note_placeholder": "为此选项添加备注（可选）…",
+    "note_aria": "为此选项添加备注",
+    "note_hint": "终端没有备注栏，因此将作为输入的回答发送：“{label} — {note}”。",
+    "free_placeholder": "自己输入回答…",
+    "chat_placeholder": "给智能体的消息（可选）…",
+    "chat_aria": "聊天消息",
+    "confirm_send": "确认并发送",
+    "sending": "正在向实时智能体发送回答…",
+    "hint_staged": "确认后经由桥接发送，或取消",
+    "hint_multi": "点选所有适用的选项，发送前需确认",
+    "hint_single": "选择一个选项、自己输入或就此聊聊 — 发送前需确认",
+    "send_failed": "发送失败",
+    "chat_label": "就此聊聊"
+  },
+  "live_qa_answer_multi": {
+    "step": "第 {n} 个问题，共 {total} 个",
+    "type_own": "自己输入",
+    "draft_kept": "已保留草稿：“{text}”",
+    "summary_hd": "“全部发送”将提交：",
+    "prev": "← 上一个",
+    "next": "下一个 →",
+    "send_all": "发送全部回答",
+    "sending": "正在向终端发送 {n} 个回答…",
+    "failed_hint": "✗ {detail} · 终端中的提问已进行到一半 — 请直接在终端中完成",
+    "hint_review": "检查上方摘要，然后“全部发送”会按顺序提交",
+    "hint_answer": "回答每个问题后点“全部发送” — 发送前可返回修改任意回答"
+  },
+  "live_qa_decision": {
+    "allow": "✓ 允许",
+    "approve_plan": "✓ 批准计划",
+    "deny": "✗ 拒绝",
+    "reject_plan": "✗ 驳回计划",
+    "checking_hold": "正在检查挂起状态…",
+    "send_decision": "发送决定：{label}",
+    "reason_deny_placeholder": "原因 — 智能体应改做什么？（可选）",
+    "note_placeholder": "给智能体添加备注（可选）…",
+    "reason_aria": "此决定的原因",
+    "sending": "正在向实时智能体发送决定…",
+    "hint_staged": "确认后发送，或取消",
+    "hint_plan": "批准后智能体开始构建，或附上原因驳回",
+    "hint_blocked": "在你做出决定前，智能体会一直阻塞在此调用上",
+    "reading_menu": "正在读取实时菜单…",
+    "unavailable": "无法在此处决定 — 请在终端中处理。",
+    "unavailable_detail": "无法在此处决定 — 请在终端中处理：{detail}",
+    "send_pick": "发送：{label}"
+  },
+  "live_qa_dismiss": {
+    "decline_aria": "拒绝回答此问题并取消本轮",
+    "decline_title": "拒绝 — 问题将关闭，进行中的轮次会被取消",
+    "open": "⎋ 不回答此问题",
+    "confirm_body": "不回答直接拒绝？这会取消进行中的轮次 — 问题关闭，智能体停止当前工作。会话仍保持打开，等待你的下一条提示词。",
+    "keep": "继续回答",
+    "cancelling": "正在取消…",
+    "try_again": "重试",
+    "decline_send": "拒绝并取消本轮",
+    "dismiss_failed": "拒绝失败"
+  },
+  "live_qa_sheet": {
+    "readonly_note": "正在智能体会话中等待你的回答 — 此卡片为只读。",
+    "loading_question": "正在加载问题…",
+    "typed_other": "输入的回答（其他）",
+    "note": "备注：{note}",
+    "denied_injected": "已拒绝（智能体注入的提示词）",
+    "plan_eyebrow": "计划 · 需要你批准",
+    "requested": "请求 · {tool}",
+    "waiting_decision": "等待你的决定",
+    "denied": "已拒绝",
+    "granted": "已允许"
+  },
+  "live_tail_row": {
+    "you": "你",
+    "assistant": "助手"
+  },
+  "live_ctx_meter": {
+    "label": "上下文 {pct}%",
+    "label_warn": "上下文 {pct}% — 即将压缩"
+  },
+  "live_rows": {
+    "phase_band": "阶段 {n}",
+    "phase_band_titled": "阶段 {n} · {title}",
+    "answered_in_chat": "已改为在对话中回答",
+    "denied": "已拒绝",
+    "waiting_answer": "等待你的回答",
+    "answered": "已回答",
+    "ask_user": "询问用户",
+    "multi_select": "多选",
+    "single_select": "单选",
+    "more_questions": "另有 {n} 个",
+    "chat_instead": "改为对话",
+    "question_fallback": "有问题需要你回答",
+    "waiting_permission": "等待权限",
+    "granted": "已允许",
+    "permission_eyebrow": "权限 · {tool}",
+    "verb": {
+      "read": "读取 {what}",
+      "edited": "已编辑 {what}",
+      "wrote": "已写入 {what}",
+      "searched": "已搜索 {what}",
+      "fetched": "已获取 {what}",
+      "searched_web": "已搜索网页 {what}"
+    },
+    "pattern_in_file": "{file} 中的 {pattern}",
+    "shell": "shell",
+    "interrupted": "{tool} 已中断",
+    "interrupted_by_user": "{tool} 已被用户中断",
+    "failed": "{tool} 失败",
+    "blocked": "{tool} 已拦截",
+    "blocked_reason": "{tool} 已拦截 — {reason}",
+    "tool_denied": "{tool} 已拒绝",
+    "tool_denied_chat": "{tool} 已拒绝（已在对话中回答）",
+    "task_started": "已开始 · {subject}",
+    "you": "你",
+    "thinking": "思考",
+    "agent_started": "智能体 {name} 已启动",
+    "agent_pre": "智能体 · {type}",
+    "agent_fallback": "智能体",
+    "agent_finished": "◆ {name} 已完成",
+    "wakeup_finished": "◆ 智能体已完成",
+    "loop_stopped": "循环已停止",
+    "rule_findings": "规则 {id} · {n} 个发现",
+    "rule_clean": "规则 {id} · 无问题",
+    "edited_file": "已编辑文件",
+    "plan_updated": "计划已更新",
+    "plan_updated_file": "计划已更新 · {file}",
+    "skill": "技能 {name}",
+    "status": {
+      "interrupted": "已中断",
+      "waiting": "等待中",
+      "waiting_input": "等待输入",
+      "stale": "无响应 · {clock}",
+      "stale_last_seen": "无响应 · 最后活动于 {clock}",
+      "running": "运行中 · {elapsed}",
+      "finished_dur": "已完成 · {dur}",
+      "finished": "已完成"
+    }
+  },
+  "use_live_tail": {
+    "no_sessions": "尚未记录任何会话。",
+    "load_failed": "加载会话失败。"
+  },
+  "trace_vitals_strip": {
+    "spans": {
+      "label": "跨度",
+      "title": "此会话捕获的跨度数"
+    },
+    "duration": {
+      "label": "时长",
+      "title": "从第一个到最后一个跨度的实际耗时——包含轮次之间用户空闲的间隔"
+    },
+    "context": {
+      "label": "上下文峰值",
+      "title": "自上次 /compact 以来的实时上下文峰值，占模型窗口的比例"
+    },
+    "tokens": {
+      "label": "Token",
+      "title": "此会话计费的全部 token，包括缓存读取和写入"
+    },
+    "cost": {
+      "label": "成本",
+      "title": "实际花费：主模型账单加上服务端子模型（顾问）调用"
+    },
+    "turns": {
+      "label": "轮次",
+      "title": "此会话中的用户提示词数"
+    },
+    "tool_calls": "{n} 次工具调用",
+    "in_subagents": "{n} 个在子智能体中",
+    "active": "{pct}% 活跃",
+    "tokens_sub": "输入 + 输出 + 缓存",
+    "incl_sub_model": "含子模型",
+    "main_model": "主模型",
+    "agents": "{n} 个智能体"
+  },
+  "trace_overview_strip": {
+    "activity": "活动",
+    "prompt_flag": "用户提示词 · 第 {n} 轮开始",
+    "kinds": {
+      "prompt": "提示词",
+      "read": "读取",
+      "write": "写入",
+      "shell": "Shell",
+      "check": "检查",
+      "agent": "子智能体",
+      "model": "模型",
+      "system": "系统",
+      "other": "其他"
+    }
+  },
+  "follow_up_composer": {
+    "delivered": "已送达",
+    "send_failed": "发送失败",
+    "not_sent_finished": "未发送——此任务运行已结束",
+    "session_resumed": "会话已恢复——你的消息将作为下一条提示词",
+    "menu_files": "项目文件和目录",
+    "menu_commands": "斜杠命令和技能",
+    "no_file_matches": "没有匹配的文件",
+    "no_command_matches": "没有匹配的命令",
+    "bubble_title": "发送追问（⌘⏎）",
+    "bubble_aria": "打开追问输入框",
+    "follow_up": "追问",
+    "continue_session": "继续会话",
+    "turn_no": "第 {n} 轮",
+    "ctx_used": "上下文已用 {pct}%",
+    "dismiss_title": "关闭（esc）",
+    "dismiss_aria": "关闭输入框",
+    "placeholder": "提出修改，或发送下一条指令…",
+    "textarea_aria": "此会话的追问提示词",
+    "remove_image": "移除图片 {n}",
+    "attach_files": "附加文件",
+    "attach_image": "附加图片",
+    "delivering": "正在通过桥接发送…",
+    "send_hint": "⌘⏎ 发送",
+    "send_aria": "通过桥接发送追问"
+  },
+  "trace_session_rail": {
+    "attached_meta": "{repo} · 第 {turn} 轮 · {elapsed} · {tokens}",
+    "aria": "会话",
+    "switch": "切换"
+  },
+  "trace_view_mode_menu": {
+    "title": "视图模式——当前为{mode}。可打开其他窗格。"
+  },
+  "fold_categories": {
+    "rule": "规则检查",
+    "context": "上下文",
+    "thinking": "思考",
+    "harness": "运行框架",
+    "tools": "工具搜索",
+    "memory": "记忆",
+    "skills": "技能读取",
+    "edits": "编辑",
+    "replies": "回复",
+    "failures": "失败",
+    "agents": "智能体",
+    "tool_calls": "工具调用",
+    "condensed_more": "… 还有 {n} 个字符——打开阅读器（⤢）查看完整文档。"
+  },
+  "session_trace_header": {
+    "fallback_title": "会话时间线",
+    "status_title": {
+      "working": "跨度仍在陆续到达",
+      "retrying": "API 调用失败——智能体正在等待重试",
+      "idle": "regin 正在保持此运行，等待你的提示词",
+      "inactive": "未记录到 SessionEnd，但已超过 10 分钟没有接收到任何数据——此会话可能已结束",
+      "ended": "此会话已结束",
+      "closed": "此会话已被手动关闭"
+    },
+    "title_source": {
+      "claude_ai_title": {
+        "label": "自动",
+        "tooltip": "由 Claude 自动生成（记录中的 `ai-title` 行）。话题转变时会更新。"
+      },
+      "user_rename": {
+        "label": "已重命名",
+        "tooltip": "你在 Claude 中重命名了此会话（`/rename` 命令会写入一行 `custom-title`）。不会被 Claude 的自动标题覆盖。"
+      },
+      "first_prompt": {
+        "label": "提示词",
+        "tooltip": "取自第一条用户提示词——Claude 尚未生成 ai-title。"
+      },
+      "workflow_name": {
+        "label": "工作流",
+        "tooltip": "工作流的名称（脚本中的 `meta.name`）——动态工作流运行的规范标识。其目标显示为开头的气泡。"
+      },
+      "user": {
+        "label": "用户",
+        "tooltip": "通过 regin API 手动设置；不会被 Claude 覆盖。"
+      },
+      "task": {
+        "label": "任务",
+        "tooltip": "产生此会话的 regin 任务的标题（任务 #{id}）。Claude 尚未生成 ai-title。"
+      }
+    },
+    "back": "返回会话列表",
+    "sessions": "会话",
+    "collapse_title": "收起标题",
+    "show_full_title": "显示完整标题",
+    "show_details_title": "显示会话详情 (H)",
+    "hide_details_title": "折叠页头以显示更多记录 (H)",
+    "details": "详情",
+    "hide_details": "隐藏详情",
+    "updated": "更新于 {clock}",
+    "refresh_failed_detail": "刷新失败：{detail}",
+    "refresh_failed": "刷新失败",
+    "not_updating": "未在更新",
+    "reload_title": "从服务器重新获取跨度",
+    "reload_title_turns": "从服务器重新获取跨度和轮次",
+    "reload": "重新加载"
+  },
+  "trace_view": {
+    "eyebrow": "可观测性 · 追踪",
+    "title": "追踪",
+    "pill_off": "重新显示所有状态",
+    "pill_on": "只显示活跃的会话",
+    "active_now": "{n} 个正在活跃",
+    "subtitle": "按智能体会话统一汇总技能读取、文件编辑、规则检查和计划模式进入的遥测数据。",
+    "refresh_aria": "刷新列表",
+    "tabs": {
+      "sessions": "会话",
+      "triggers": "规则触发",
+      "skill_reads": "技能读取",
+      "mcp_calls": "MCP 调用",
+      "ingest_errors": "摄取错误"
+    }
+  },
+  "mcp_calls_view": {
+    "loading": "正在加载 MCP 调用…",
+    "subtitle": "来自 PostToolUse 钩子的追踪（匹配器 {matcher}）。即 Claude 实际调用过的每个 MCP 工具。",
+    "show_tests": "显示测试会话",
+    "all": "全部",
+    "tool_filter": "工具 = {tool}",
+    "clear_tool": "清除工具筛选",
+    "session_filter": "会话 = {id}…",
+    "clear_session": "清除会话筛选",
+    "sessions": "会话",
+    "recent_50": "（最近 50 个）",
+    "col": {
+      "session": "会话",
+      "calls": "调用",
+      "tools": "工具",
+      "last": "最近",
+      "tool": "工具",
+      "last_seen": "最近出现",
+      "when": "时间",
+      "duration": "时长",
+      "input_keys": "输入键"
+    },
+    "unknown": "未知",
+    "test_title": "测试会话（sessions.is_test = 1）",
+    "test": "测试",
+    "no_sessions": "暂无会话。",
+    "per_tool": "按工具汇总",
+    "no_calls": "暂无 MCP 调用。",
+    "recent": "最近调用",
+    "session": "会话",
+    "no_match": "没有符合当前筛选条件的事件。",
+    "calls": "次调用"
+  },
+  "session_trace_view": {
+    "digest_spans": "跨度",
+    "digest_tok": "token",
+    "digest_ctx": "上下文",
+    "loading": "正在加载会话…",
+    "load_failed": "无法加载此会话。",
+    "no_spans": "此会话中没有找到跨度。",
+    "pull_hint": "继续下拉以显示会话详情 · 或按 H",
+    "loading_older": "正在加载更早的内容",
+    "more_history": "↑ 上方还有更多历史",
+    "fallback_title": "会话时间线",
+    "show_details_title": "显示会话详情",
+    "hide_details_title": "折叠页头以显示更多记录",
+    "details": "详情",
+    "hide": "隐藏",
+    "show_span_details": "显示跨度详情",
+    "open_full": "打开完整内容",
+    "present_title": "完整阅读此跨度 (P)",
+    "present": "⤢ 展示",
+    "hide_span_details": "隐藏跨度详情",
+    "span_details": "跨度详情",
+    "close_span_details": "关闭跨度详情",
+    "end_of_timeline": "时间线结束",
+    "back_to_top": "返回此会话顶部",
+    "top": "顶部"
+  },
+  "row_titles": {
+    "failed": "失败",
+    "thinking": "思考",
+    "rule_check": "规则检查",
+    "recall": "召回",
+    "recap": "回顾",
+    "command": "命令",
+    "api_retry": "API 重试",
+    "skill_read": "技能读取",
+    "skill": "技能",
+    "edit": "编辑",
+    "plan_edit": "计划编辑",
+    "subagent": "子智能体",
+    "subagent_done": "子智能体完成",
+    "notification": "通知",
+    "phase": "阶段",
+    "agent_result": "智能体结果",
+    "response": "回复"
+  },
+  "trace_formatters": {
+    "rule_check": "规则检查",
+    "rule_no_applicable": "规则 · {file} — 无适用规则",
+    "rule_violated": "规则 · {file} — {total} 条中 {violations} 条违反",
+    "rule_passed": "规则 · {file} — {total} 条通过",
+    "recalled": "召回了 {n} 条记忆",
+    "skill_experience": "技能经验 · {n} 条记忆",
+    "skill_experience_id": "技能经验（{skill}）· {n} 条记忆",
+    "wakeup_finished": "智能体已完成——循环已停止",
+    "wakeup_waiting": "等待中…（{round}/{total}）",
+    "wakeup_resumed": "{main} → 已恢复：{resume}",
+    "wakeup_scheduled": "已安排唤醒",
+    "wakeup_paused_when_reason": "暂停 {when} — {reason}",
+    "wakeup_paused_when": "暂停 {when}",
+    "wakeup_paused_reason": "已暂停 — {reason}",
+    "api_error": "API 错误",
+    "retry_final": "{label} — 最后一次尝试",
+    "retry_final_wait": "{label} — 最后一次尝试，{in} 后重试",
+    "retry_attempt": "{label} — 第 {attempt} 次尝试",
+    "retry_attempt_wait": "{label} — 第 {attempt} 次尝试，{in} 后重试",
+    "prompt": "提示词",
+    "background_task": "后台任务",
+    "response": "回复",
+    "recap": "回顾",
+    "recap_text": "回顾：{text}",
+    "failed_tool": "失败：{tool}",
+    "user_interrupt": "（用户中断）",
+    "pattern_in": "{file} 中的 {pattern}",
+    "skill_read": "读取：{id}",
+    "skill_invoke": "调用：{id}",
+    "file_edit": "编辑：{file}",
+    "plan_edit": "计划编辑：{file}",
+    "subagent": "子智能体：{tag}",
+    "subagent_bare": "子智能体",
+    "subagent_done": "子智能体完成",
+    "subagent_done_tag": "子智能体完成：{tag}",
+    "compacted": "上下文已压缩{trigger}",
+    "freed": "{label} · 释放约 {tokens}",
+    "compacting": "正在压缩上下文{trigger}{instructions}",
+    "prompts": "{n} 条提示词",
+    "files": "{n} 个文件",
+    "rewound_parts": "↩ 已回退 — {parts}",
+    "rewound": "↩ 已回退",
+    "plan_session": "计划会话：{file}",
+    "plan_draft": "计划草稿：{file}",
+    "plan_review": "计划评审：{file}",
+    "plan_decision": "计划决定：{decision}",
+    "plan_enter": "计划：{file}",
+    "plan_exit": "退出计划",
+    "conversation_start": "对话开始",
+    "command": "命令",
+    "phase_title": "阶段：{title}",
+    "phase": "阶段",
+    "pre_tool": "预调用：{tool}",
+    "multi_select_tag": "{text} [多选]",
+    "no_findings": "{rule}（无发现）",
+    "changes": "{n} 处变更",
+    "clean": "无变更",
+    "compact_summary": "{trigger} 摘要：{summary}",
+    "file_lines": "{file}（{n} 行）",
+    "chat_instead": "改为聊天",
+    "denied": "已拒绝",
+    "interrupted": "已中断",
+    "op_create": "创建",
+    "op_delete": "删除",
+    "op_update": "更新",
+    "edited_files": "{n} 个文件",
+    "multi_select": "多选——可选择任意项",
+    "single_select": "单选——选择一项",
+    "tool_groups": {
+      "read_write": "读 / 写",
+      "shell": "Shell",
+      "agents_skills": "智能体与技能",
+      "background": "后台任务",
+      "network": "网络",
+      "mcp": "MCP 工具",
+      "model_output": "模型输出",
+      "thinking": "思考",
+      "system": "系统"
+    }
+  },
+  "date_range": {
+    "from": "{day} 起"
+  },
+  "task_scope": {
+    "main_agent": "主智能体"
+  },
+  "task_snapshots": {
+    "done": "{n} 已完成",
+    "active": "{n} 进行中",
+    "open": "{n} 未开始"
+  }
+}

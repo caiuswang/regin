@@ -12,6 +12,8 @@
 // Input is always `task_list.final` (the server's whole-session snapshot);
 // `agent_id` is `''`/absent for the main agent.
 
+import { formatter } from '../i18n/active.js'
+
 const MAIN = ''
 
 // The roster falls back to the literal string 'agent' when it can't name a
@@ -58,7 +60,7 @@ export function badgeScopeOf(sections) {
 }
 
 function baseLabel(agentId, roster) {
-  if (agentId === MAIN) return 'main agent'
+  if (agentId === MAIN) return formatter().t('sessions.task_scope.main_agent')
   const entry = (Array.isArray(roster) ? roster : [])
     .find(a => a && a.agent_id === agentId)
   const named = entry && (entry.label || entry.agent_type)

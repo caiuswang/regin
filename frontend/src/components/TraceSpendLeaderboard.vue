@@ -10,6 +10,7 @@
 // and each target jumps to its span, so nothing the old chip grid could reach
 // became unreachable.
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens, fmtCost, toolDisplayLabel, toolBadge } from '../utils/traceFormatters.js'
 import Button from './ui/Button.vue'
 
@@ -19,6 +20,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['jump-span'])
+
+const { t } = useI18n()
 
 const expanded = ref({})
 function toggle(name) { expanded.value[name] = !expanded.value[name] }
@@ -33,21 +36,21 @@ const MEDALS = [
 const rows = computed(() => {
   const raw = props.rollupData?.rollup
   if (!Array.isArray(raw) || !raw.length) return []
-  const tools = raw.map(t => {
-    const badge = toolBadge(t.name)
-    let name = t.name
-    if ((t.name || '').startsWith('mcp__')) name = toolDisplayLabel(t.name)
-    else if (t.name === 'assistant_thinking') name = 'thinking'
+  const tools = raw.map(tool => {
+    const badge = toolBadge(tool.name)
+    let name = tool.name
+    if ((tool.name || '').startsWith('mcp__')) name = toolDisplayLabel(tool.name)
+    else if (tool.name === 'assistant_thinking') name = t('sessions.trace_spend_leaderboard.thinking')
     return {
       name,
-      fullName: t.name,
+      fullName: tool.name,
       group: badge.group,
-      cost: t.cost_usd || 0,
-      input: t.input_tokens || 0,
-      output: t.output_tokens || 0,
-      tokens: (t.input_tokens || 0) + (t.output_tokens || 0),
-      calls: t.calls || 0,
-      targets: Array.isArray(t.targets) ? t.targets : [],
+      cost: tool.cost_usd || 0,
+      input: tool.input_tokens || 0,
+      output: tool.output_tokens || 0,
+      tokens: (tool.input_tokens || 0) + (tool.output_tokens || 0),
+      calls: tool.calls || 0,
+      targets: Array.isArray(tool.targets) ? tool.targets : [],
     }
   }).sort((a, b) => b.cost - a.cost)
 
@@ -79,20 +82,20 @@ const attributed = computed(() => {
 <template>
   <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
     <header class="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-4 pb-3 pt-3.5">
-      <h4 class="m-0 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">Spend by tool</h4>
+      <h4 class="m-0 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400">{{ t('sessions.trace_spend_leaderboard.title') }}</h4>
       <p
         v-if="attributed"
         class="m-0 text-[11.5px] text-slate-400"
-        title="attributed = the share of the bill this rollup could pin to a specific tool; the remainder is cache replay and untagged output"
+        :title="t('sessions.trace_spend_leaderboard.attributed_title')"
       >
         <span class="font-semibold text-emerald-600">{{ attributed.attributed }}</span>
-        <template v-if="attributed.total"> of {{ attributed.total }}</template>
-        attributed · {{ attributed.count }} tool<span v-if="attributed.count !== 1">s</span>
+        <template v-if="attributed.total"> {{ t('sessions.trace_spend_leaderboard.of_total', { total: attributed.total }) }}</template>
+        {{ t('sessions.trace_spend_leaderboard.attributed_count', { n: attributed.count }, attributed.count) }}
       </p>
     </header>
 
     <p v-if="!rows.length" class="m-0 px-4 pb-4 text-[12.5px] text-slate-400">
-      No tool spend recorded for this session yet.
+      {{ t('sessions.trace_spend_leaderboard.empty') }}
     </p>
 
     <template v-else>
@@ -100,10 +103,10 @@ const attributed = computed(() => {
         class="grid items-center gap-x-1.5 border-b border-slate-200 px-3 pb-2 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-slate-400 [grid-template-columns:24px_1fr_62px_60px_40px] sm:gap-x-3 sm:px-4 sm:[grid-template-columns:32px_1fr_84px_96px_44px]"
       >
         <span>#</span>
-        <span>Tool</span>
-        <span class="text-right text-emerald-600">Cost</span>
-        <span class="text-right">Tokens</span>
-        <span class="text-right">Calls</span>
+        <span>{{ t('sessions.trace_spend_leaderboard.col.tool') }}</span>
+        <span class="text-right text-emerald-600">{{ t('sessions.trace_spend_leaderboard.col.cost') }}</span>
+        <span class="text-right">{{ t('sessions.trace_spend_leaderboard.col.tokens') }}</span>
+        <span class="text-right">{{ t('sessions.trace_spend_leaderboard.col.calls') }}</span>
       </div>
       <div v-for="r in rows" :key="r.fullName">
         <!-- Disabled when there is nothing to drill into: the primitive's
@@ -136,8 +139,8 @@ const attributed = computed(() => {
             <span class="block truncate font-mono text-[12.5px] tabular-nums text-slate-700"><span
               v-if="r.isPeak"
               class="mr-1.5 hidden rounded bg-amber-100 px-1 align-middle font-sans text-[8px] font-bold uppercase tracking-[0.04em] text-amber-700 sm:inline-block"
-              title="heaviest token consumer this session"
-            >peak</span>{{ fmtTokens(r.tokens) }}</span>
+              :title="t('sessions.trace_spend_leaderboard.peak_title')"
+            >{{ t('sessions.trace_spend_leaderboard.peak') }}</span>{{ fmtTokens(r.tokens) }}</span>
             <span class="hidden truncate font-mono text-[10px] text-slate-400 sm:block">{{ r.inout }}</span>
           </span>
           <span class="min-w-0 truncate text-right font-mono text-[12.5px] tabular-nums text-slate-500">{{ r.calls }}×</span>

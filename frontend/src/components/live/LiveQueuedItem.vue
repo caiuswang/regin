@@ -11,6 +11,7 @@
 //
 // The draft is local and discarded on cancel; the parent owns the round trip,
 // because a failed edit has to keep the row and say why.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, nextTick } from 'vue'
 import Button from '../ui/Button.vue'
 import LiveQaGrowInput from './LiveQaGrowInput.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['edit', 'remove'])
 
+const { t } = useI18n()
 const editing = ref(false)
 const draft = ref('')
 const inputEl = ref(null)
@@ -39,8 +41,11 @@ const steer = computed(() => props.item.source === 'bridge'
 // of a wait state, and the operator can copy the text back out.
 const dropped = computed(() => props.item.source === 'dropped')
 const label = computed(() => {
-  if (dropped.value) return `✗ not sent — ${props.item.detail || 'dropped'}`
-  return steer.value ? '⧗ steering…' : '⧗ queued'
+  if (dropped.value) {
+    return t('sessions.live_queued_item.not_sent',
+      { detail: props.item.detail || t('sessions.live_queued_item.dropped') })
+  }
+  return t(steer.value ? 'sessions.live_queued_item.steering' : 'sessions.live_queued_item.queued')
 })
 const text = computed(() => stripMarkdown(props.item.content || ''))
 const canSave = computed(() => !!draft.value.trim() && !props.busy)
@@ -84,17 +89,17 @@ function save() {
           variant="link"
           size="sm"
           class="live-queued-act"
-          aria-label="Edit this queued prompt"
+          :aria-label="t('sessions.live_queued_item.edit_aria')"
           :disabled="busy"
           data-testid="live-queued-edit"
           @click="open"
-        >edit</Button>
+        >{{ t('sessions.live_queued_item.edit') }}</Button>
         <Button
           v-if="removable"
           variant="link"
           size="sm"
           class="live-queued-act live-queued-remove"
-          aria-label="Remove this queued prompt"
+          :aria-label="t('sessions.live_queued_item.remove_aria')"
           :disabled="busy"
           data-testid="live-queued-remove"
           @click="emit('remove', { id: item.id })"
@@ -108,7 +113,7 @@ function save() {
       <LiveQaGrowInput
         ref="inputEl"
         v-model="draft"
-        aria-label="Edit this queued prompt"
+        :aria-label="t('sessions.live_queued_item.edit_aria')"
         :disabled="busy"
         testid="live-queued-input"
         @enter="save"
@@ -121,7 +126,7 @@ function save() {
           :disabled="!canSave"
           data-testid="live-queued-save"
           @click="save"
-        >save</Button>
+        >{{ t('sessions.live_queued_item.save') }}</Button>
         <Button
           variant="link"
           size="sm"
@@ -129,7 +134,7 @@ function save() {
           :disabled="busy"
           data-testid="live-queued-cancel-edit"
           @click="close"
-        >cancel</Button>
+        >{{ t('sessions.live_queued_item.cancel') }}</Button>
       </div>
     </template>
   </div>

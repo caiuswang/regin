@@ -1,4 +1,5 @@
 import { computed, reactive } from 'vue'
+import { formatter } from '../i18n/active.js'
 import { fmtTime } from '../utils/traceFormatters.js'
 
 // One roster entry from the server's whole-session snapshot. startSpan is
@@ -14,7 +15,7 @@ function fromServerEntry(e, spans) {
     spanId: e.start_span_id || `roster-${e.agent_id}`,
     startSpan,
     agentId: e.agent_id,
-    agentType: e.agent_type || 'agent',
+    agentType: e.agent_type || formatter().t('sessions.use_live_agents.agent'),
     description: e.description || '',
     promptPreview: e.prompt_preview || '',
     resultPreview: e.result_preview || '',

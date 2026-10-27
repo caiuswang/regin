@@ -1,5 +1,6 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { fmtModel, fmtTokens, fmtCost, fullLabel, subagentSegment, agentRosterEntryFor } from '../../../utils/traceFormatters.js'
 import { AGENT_PROMPT_PREVIEW_CHARS } from '../../../composables/useAgentLaunchMerge.js'
@@ -21,6 +22,7 @@ const props = defineProps({
   agentMerge: { type: Object, required: true },
 })
 const emit = defineEmits(['activate', 'enter-scope'])
+const { t } = useI18n()
 
 const prompt = computed(() => props.agentMerge.agentPrompt(props.span))
 const promptOwnerId = computed(() => props.agentMerge.agentPromptOwnerId(props.span))
@@ -116,12 +118,11 @@ const metrics = computed(() => {
   const whenFinished = (key, value, text, title) => {
     if (!alive.value) push(key, value, text, title)
   }
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
   const usage = () => {
-    push('tokens', tokenTotal.value, `${fmtTokens(tokenTotal.value)} tok`,
-      `${a.agent_input_tokens || 0} in / ${a.agent_output_tokens || 0} out`)
+    push('tokens', tokenTotal.value, t('sessions.subagent_card.tokens', { n: fmtTokens(tokenTotal.value) }),
+      t('sessions.subagent_card.tokens_in_out', { input: a.agent_input_tokens || 0, output: a.agent_output_tokens || 0 }))
     push('cost', a.agent_cost_usd, fmtCost(a.agent_cost_usd),
-      "this agent's own spend")
+      t('sessions.subagent_card.own_spend'))
   }
   // A card of a resumed agent stands for ONE run, and the `run N/M` chip right
   // beside these says so — so every figure it can scope to that run is scoped.
@@ -130,28 +131,28 @@ const metrics = computed(() => {
   // run did 131 spans in 5m52s" when the run did 83 in 1m38s.
   if (segment.value) {
     whenFinished('spans', a.agent_segment_span_count,
-      plural(a.agent_segment_span_count, 'span'), 'spans this run produced')
+      t('sessions.subagent_card.spans', { n: a.agent_segment_span_count }, a.agent_segment_span_count), t('sessions.subagent_card.run_spans'))
     push('tools', a.agent_segment_tool_count,
-      plural(a.agent_segment_tool_count, 'tool'), 'tool calls in this run')
+      t('sessions.subagent_card.tools', { n: a.agent_segment_tool_count }, a.agent_segment_tool_count), t('sessions.subagent_card.run_tools'))
     whenFinished('duration', a.agent_segment_duration_ms,
-      fmtDuration(a.agent_segment_duration_ms), 'first to last span of this run')
+      fmtDuration(a.agent_segment_duration_ms), t('sessions.subagent_card.run_duration'))
     // Usage has no per-run split to scope it to: the stop marker totals the
     // agent's whole transcript, and the bill reads that one row. So it is
     // carried by the first card and named for what it covers.
     usage()
     if (out.some(m => m.key === 'tokens' || m.key === 'cost')) {
-      out.push({ key: 'scope', text: 'all runs',
-        title: 'tokens and spend are billed per agent, not per run, so these cover every run' })
+      out.push({ key: 'scope', text: t('sessions.subagent_card.all_runs'),
+        title: t('sessions.subagent_card.all_runs_hint') })
     }
     return out
   }
-  whenFinished('spans', a.agent_span_count, plural(a.agent_span_count, 'span'),
-    'spans this agent produced, served by its own trace')
-  push('tools', a.agent_tool_count, plural(a.agent_tool_count, 'tool'),
-    'tool calls this agent made')
+  whenFinished('spans', a.agent_span_count, t('sessions.subagent_card.spans', { n: a.agent_span_count }, a.agent_span_count),
+    t('sessions.subagent_card.agent_spans'))
+  push('tools', a.agent_tool_count, t('sessions.subagent_card.tools', { n: a.agent_tool_count }, a.agent_tool_count),
+    t('sessions.subagent_card.agent_tools'))
   usage()
   whenFinished('duration', a.agent_duration_ms, fmtDuration(a.agent_duration_ms),
-    'first to last span of this agent')
+    t('sessions.subagent_card.agent_duration'))
   return out
 })
 </script>
@@ -177,7 +178,7 @@ const metrics = computed(() => {
            chips to a second line instead of crushing it further. -->
       <span class="truncate flex-1 min-w-32 text-[12.5px] font-bold text-violet-700">
         <template v-if="span.attributes?.agent_type">{{ fullLabel(span) }}<template v-if="agentMerge.agentDescription(span)"><span class="text-violet-300"> · </span><span class="text-[11.5px] text-violet-600 font-normal">{{ agentMerge.agentDescription(span) }}</span></template></template>
-        <template v-else>{{ agentMerge.agentDescription(span) || 'agent' }}</template>
+        <template v-else>{{ agentMerge.agentDescription(span) || t('sessions.subagent_card.agent') }}</template>
       </span>
       <!-- Which run of a resumed agent this is. Without it two segments of one
            agent are indistinguishable and read as a duplicated span. -->
@@ -185,8 +186,8 @@ const metrics = computed(() => {
         v-if="segment"
         class="font-mono text-[10px] text-violet-700 bg-violet-100 border border-violet-200 px-1 rounded shrink-0"
         data-testid="subagent-segment"
-        :title="`This agent was resumed: run ${segment.index + 1} of ${segment.count} under one agent id`"
-      >run {{ segment.index + 1 }}/{{ segment.count }}</span>
+        :title="t('sessions.subagent_card.resumed_hint', { index: segment.index + 1, count: segment.count })"
+      >{{ t('sessions.subagent_card.run_segment', { index: segment.index + 1, count: segment.count }) }}</span>
       <span
         v-if="span.attributes?.model"
         class="font-mono text-[10px] text-slate-500 bg-slate-100 border border-slate-200 px-1 rounded shrink-0"
@@ -205,8 +206,8 @@ const metrics = computed(() => {
       <span
         v-if="span.attributes?.main_session_impact_tokens"
         class="font-mono text-[11px] text-violet-600 bg-violet-50 border border-violet-200 px-1 rounded shrink-0"
-        title="Estimated tokens the subagent's result added back into the main (parent) context"
-      >+{{ fmtTokens(span.attributes.main_session_impact_tokens) }} → main</span>
+        :title="t('sessions.subagent_card.main_impact_hint')"
+      >{{ t('sessions.subagent_card.main_impact', { n: fmtTokens(span.attributes.main_session_impact_tokens) }) }}</span>
       <!-- Scope the conversation feed to this agent's subtree (desktop
            sibling of the /live card's agent scoping). Not offered for agents
            on a discarded /rewind branch: the scoped feed drops rewound_away
@@ -217,9 +218,9 @@ const metrics = computed(() => {
         variant="ghost"
         data-testid="trace-agent-view"
         class="shrink-0 h-auto -my-0.5 rounded-[7px] border border-violet-200 bg-surface px-2.5 py-[3px] text-[11px] font-semibold text-violet-700 hover:bg-violet-100 hover:text-violet-800"
-        :aria-label="`Scope the view to ${span.attributes?.agent_type || 'this agent'}`"
+        :aria-label="t('sessions.subagent_card.scope_aria', { agent: span.attributes?.agent_type || t('sessions.subagent_card.this_agent') })"
         @click.stop="emit('enter-scope', span.attributes.agent_id)"
-      >Agent view →</Button>
+      >{{ t('sessions.subagent_card.agent_view') }}</Button>
     </div>
     <!-- What the agent is doing NOW, while the roster says it is alive. -->
     <div
@@ -231,12 +232,12 @@ const metrics = computed(() => {
       <span class="inline-flex items-center gap-1.5 font-semibold">
         <span class="span-running-pip" aria-hidden="true"></span>{{ progress.status }}
       </span>
-      <span class="text-slate-400">· {{ progress.spans }} spans</span>
+      <span class="text-slate-400">{{ t('sessions.subagent_card.progress_spans', { n: progress.spans }) }}</span>
       <span
         v-if="progress.step"
         class="min-w-0 truncate font-mono text-slate-600"
         :title="progress.step"
-      >· {{ progress.step }}<span v-if="progress.stepLive" class="text-slate-400"> (in progress)</span></span>
+      >{{ t('sessions.subagent_card.progress_step', { step: progress.step }) }}<span v-if="progress.stepLive" class="text-slate-400"> {{ t('sessions.subagent_card.in_progress') }}</span></span>
     </div>
     <!-- Task prompt card (collapsed by default) -->
     <div
@@ -246,14 +247,14 @@ const metrics = computed(() => {
       @click="selectAgentPrompt"
     >
       <div class="flex items-center justify-between gap-2 mb-1">
-        <span class="text-[10px] font-semibold uppercase tracking-wider text-violet-500">task prompt</span>
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-violet-500">{{ t('sessions.subagent_card.task_prompt') }}</span>
         <Button
           v-if="prompt.length > AGENT_PROMPT_PREVIEW_CHARS"
           variant="link"
           size="sm"
           class="min-w-0 max-w-full text-[11px] font-medium text-blue-600 hover:text-blue-800"
           @click.stop="folding.toggleAgentPrompt(span.span_id)"
-        ><span class="truncate">{{ folding.isAgentPromptExpanded(span.span_id) ? 'Collapse' : `Show full prompt · ${prompt.length} chars` }}</span></Button>
+        ><span class="truncate">{{ folding.isAgentPromptExpanded(span.span_id) ? t('sessions.subagent_card.collapse') : t('sessions.subagent_card.show_full_prompt', { n: prompt.length }) }}</span></Button>
       </div>
       <div :class="folding.isAgentPromptExpanded(span.span_id) ? 'max-h-[32rem] overflow-y-auto' : ''">
         <!-- A launch prompt is the INPUT handed to the agent, not model-authored

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../../ui/Button.vue'
 import { foldCategory, FOLD_CATEGORY_LABELS } from '../dispatch.js'
 
@@ -25,16 +26,17 @@ const props = defineProps({
   variant: { type: String, default: 'fold' },
 })
 defineEmits(['toggle'])
+const { t } = useI18n()
 
 const isLatest = computed(() => props.variant === 'latest')
 const noun = computed(() => {
-  const one = props.spans.length === 1
-  if (isLatest.value) return one ? 'one other span' : 'the rest of this turn'
-  return one ? 'background event' : 'background events'
+  const n = props.spans.length
+  if (isLatest.value) return n === 1 ? t('sessions.fold_strip.one_other_span') : t('sessions.fold_strip.rest_of_turn')
+  return t('sessions.fold_strip.background_event', n)
 })
 const hint = computed(() => (isLatest.value
-  ? 'Set aside by Focus — click to put them back on the spine'
-  : 'Set aside by Condensed — click to put them back on the spine'))
+  ? t('sessions.fold_strip.hint_focus')
+  : t('sessions.fold_strip.hint_condensed')))
 
 // Ordered by volume so "mostly lint" vs "mostly injection" is one glance.
 const mix = computed(() => {
@@ -78,16 +80,14 @@ const bar = computed(() => mix.value.map((m) => ({
 //
 // The counts live in the tooltip, not in the label: on screen they would be
 // numerals describing spans the reader cannot see.
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
-
 const marks = computed(() => {
   const violations = props.spans.filter(
     (s) => s.name === 'rule.check' && s.attributes?.status === 'violation').length
   const failures = props.spans.filter((s) => foldCategory(s) === 'failures').length
-  const parts = []
-  if (failures) parts.push(plural(failures, 'failure'))
-  if (violations) parts.push(plural(violations, 'rule violation'))
-  return parts.length ? `${parts.join(', ')} in this turn` : ''
+  const f = failures ? t('sessions.fold_strip.failures', { n: failures }, failures) : ''
+  const v = violations ? t('sessions.fold_strip.violations', { n: violations }, violations) : ''
+  if (f && v) return t('sessions.fold_strip.marks_both', { failures: f, violations: v })
+  return f || v ? t('sessions.fold_strip.marks', { parts: f || v }) : ''
 })
 
 const mixText = computed(() => mix.value.map((m) => m.label).join(' · '))
@@ -104,7 +104,7 @@ const mixText = computed(() => mix.value.map((m) => m.label).join(' · '))
     @click="$emit('toggle')"
   >
     <span class="shrink-0 font-mono text-[9px] leading-none text-fg-faint" aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
-    <span class="shrink-0">{{ noun }}<template v-if="expanded"> · shown in place</template></span>
+    <span class="shrink-0">{{ noun }}<template v-if="expanded"> {{ t('sessions.fold_strip.shown_in_place') }}</template></span>
     <!-- The bar is decorative; the same breakdown follows as text so it
          survives greyscale, screen readers, and a narrow column. -->
     <span
@@ -126,6 +126,6 @@ const mixText = computed(() => mix.value.map((m) => m.label).join(' · '))
       class="shrink-0 rounded border border-amber-200 bg-amber-100 px-1 text-[10px] font-semibold text-amber-800"
       :title="marks"
     >⚠</span>
-    <span class="shrink-0 font-mono text-fg-faint">{{ expanded ? 'hide' : 'show all' }}</span>
+    <span class="shrink-0 font-mono text-fg-faint">{{ expanded ? t('sessions.fold_strip.hide') : t('sessions.fold_strip.show_all') }}</span>
   </Button>
 </template>

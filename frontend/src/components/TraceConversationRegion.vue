@@ -13,6 +13,7 @@
 // `feed` bundles the shared span/turn inputs as one object so the two feed
 // consumers don't each spell out a dozen binds.
 import { onMounted, onUnmounted, nextTick, ref, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SessionConversationView from './SessionConversationView.vue'
 import TraceAgentPane from './TraceAgentPane.vue'
 
@@ -57,6 +58,7 @@ const emit = defineEmits([
 // re-fired on every live poll). Anything not raised here — timeline click,
 // `?span=` deep link, a detail-rail span ref — stays 'external' and keeps the
 // original follow-the-selection behaviour on both feeds.
+const { t } = useI18n()
 const selectionOrigin = ref('external')
 let claimed = false
 function onSelect(origin, span) {
@@ -103,7 +105,7 @@ const feedFollowUp = computed(() => (props.takeover
     v-if="takeover && traceScope.pending"
     class="flex-1 min-w-0 text-slate-400 text-center py-8"
     data-testid="trace-scope-pending"
-  >Loading agent scope…</div>
+  >{{ t('sessions.trace_conversation_region.loading') }}</div>
   <SessionConversationView
     v-else
     ref="mainFeed"

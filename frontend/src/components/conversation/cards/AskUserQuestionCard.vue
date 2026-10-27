@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../../../utils/time.js'
 import { askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote, askModeLabel, askModeMark, askOptMark } from '../../../utils/traceFormatters.js'
 
@@ -11,6 +12,7 @@ defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -24,11 +26,11 @@ defineEmits(['activate'])
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-1.5">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-slate-700">Ask user</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-slate-700">{{ t('sessions.ask_user_question_card.title') }}</span>
       <span
         v-if="span.attributes.denied"
         class="font-sans uppercase tracking-wider text-[10px] bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded"
-      >{{ span.attributes.deny_kind === 'chat' ? 'chat instead' : 'denied' }}</span>
+      >{{ span.attributes.deny_kind === 'chat' ? t('sessions.ask_user_question_card.chat_instead') : t('sessions.ask_user_question_card.denied') }}</span>
       <span
         v-if="span.duration_ms"
         class="ml-auto font-mono text-[10.5px] text-slate-400"
@@ -86,7 +88,7 @@ defineEmits(['activate'])
                 class="mt-1"
                 @click.stop
               >
-                <summary class="cursor-pointer text-[10px] text-slate-500 hover:text-slate-700 select-none">Preview</summary>
+                <summary class="cursor-pointer text-[10px] text-slate-500 hover:text-slate-700 select-none">{{ t('sessions.ask_user_question_card.preview') }}</summary>
                 <pre class="mt-1 text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded p-2 whitespace-pre-wrap break-words max-h-64 overflow-y-auto font-mono">{{ opt.preview }}</pre>
               </details>
             </span>
@@ -103,7 +105,7 @@ defineEmits(['activate'])
           v-if="askNote(span, q)"
           class="px-3 py-1 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600 italic"
         >
-          Note: {{ askNote(span, q) }}
+          {{ t('sessions.ask_user_question_card.note', { note: askNote(span, q) }) }}
         </div>
       </div>
       <div
@@ -112,8 +114,8 @@ defineEmits(['activate'])
       >
         <div
           class="text-[10px] font-semibold uppercase tracking-wider text-amber-700 mb-1"
-          title="Templated text the agent harness (Claude Code) injects when the user denies a tool call — not user prose."
-        >Denied (agent injected prompt)</div>
+          :title="t('sessions.ask_user_question_card.denied_hint')"
+        >{{ t('sessions.ask_user_question_card.denied_heading') }}</div>
         {{ span.attributes.denial_reason }}
       </div>
     </div>

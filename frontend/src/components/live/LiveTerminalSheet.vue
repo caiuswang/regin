@@ -12,6 +12,7 @@
 // composer's insert-mode hint — so `.live-term-body` is its own scroll
 // region (not left to the outer sheet) and always opens scrolled to its
 // bottom, the same follow-tail idiom LiveSessionView uses for the main tail.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import api from '../../api'
@@ -26,6 +27,7 @@ const props = defineProps({
 // The live terminal is admin-only (the socket refuses everyone else), so an
 // editor offered the link would only bounce off the route guard. This snapshot
 // itself stays available to them.
+const { t } = useI18n()
 const canOperate = computed(() => api.getStoredUser()?.role === 'admin')
 
 const html = ref('')
@@ -45,7 +47,7 @@ async function fetchScreen() {
   } else {
     html.value = ''
     phase.value = 'failed'
-    detail.value = res?.detail || 'capture failed'
+    detail.value = res?.detail || t('sessions.live_terminal_sheet.capture_failed')
   }
   await nextTick()
   const el = termBodyEl.value
@@ -58,7 +60,7 @@ onMounted(fetchScreen)
 <template>
   <div class="live-term-sheet" data-testid="live-terminal-sheet">
     <div class="live-term-toolbar">
-      <span class="live-term-hint">one-shot snapshot · not live</span>
+      <span class="live-term-hint">{{ t('sessions.live_terminal_sheet.hint') }}</span>
       <Button
         v-if="canOperate && sessionId"
         :as="RouterLink"
@@ -69,7 +71,7 @@ onMounted(fetchScreen)
         data-testid="live-terminal-open-live"
       >
         <Icon name="terminal" :size="12" />
-        live terminal ↗
+        {{ t('sessions.live_terminal_sheet.live_terminal') }} ↗
       </Button>
       <Button
         variant="ghost"
@@ -79,8 +81,7 @@ onMounted(fetchScreen)
         data-testid="live-terminal-refresh"
         @click="fetchScreen"
       >
-        <Icon name="refresh-cw" :size="12" />
-        refresh
+        <Icon name="refresh-cw" :size="12" /> <span>{{ t('sessions.live_terminal_sheet.refresh') }}</span>
       </Button>
     </div>
     <pre
@@ -96,14 +97,14 @@ onMounted(fetchScreen)
       v-else-if="phase === 'ready'"
       class="live-empty"
       data-testid="live-terminal-empty"
-    >no terminal output</p>
+    >{{ t('sessions.live_terminal_sheet.empty') }}</p>
     <p
       v-else-if="phase === 'failed'"
       class="live-empty"
       data-testid="live-terminal-error"
     >{{ detail }}</p>
     <p v-if="bridgePane" class="live-term-foot">
-      pane {{ bridgePane }} · read-only, no keys sent
+      {{ t('sessions.live_terminal_sheet.foot', { pane: bridgePane }) }}
     </p>
   </div>
 </template>

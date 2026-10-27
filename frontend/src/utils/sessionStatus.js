@@ -37,15 +37,27 @@
 // Shape carries the state independently of hue; the glyphs are the layer that
 // survives colour-blindness and an 8px rail dot.
 
-export const STATES = {
+import { formatter } from '../i18n/active.js'
+
+// `label` and `desc` are getters so every surface reading STATES renders
+// through the active locale at render time.
+function labelled(states) {
+  for (const [key, entry] of Object.entries(states)) {
+    Object.defineProperties(entry, {
+      label: { get: () => formatter().t(`sessions.status.label.${key}`), enumerable: true },
+      desc: { get: () => formatter().t(`sessions.status.desc.${key}`), enumerable: true },
+    })
+  }
+  return states
+}
+
+export const STATES = labelled({
   working: {
-    label: 'working',
     dot: 'var(--color-success)',
     soft: 'var(--color-success-soft)',
     strong: 'var(--color-success-strong)',
     glyph: '●',
     pulse: true,
-    desc: 'Spans are still arriving.',
   },
   // The CLI could not reach the API and is waiting to try again. It shares
   // amber with `awaiting` despite the scarcity rule above, because the rule
@@ -56,22 +68,18 @@ export const STATES = {
   // where hue cannot: `◆` is a decision waiting on you, `◌` is a session
   // waiting on something neither of you controls.
   retrying: {
-    label: 'reconnecting',
     dot: 'var(--color-warning)',
     soft: 'var(--color-warning-soft)',
     strong: 'var(--color-warning-strong)',
     glyph: '◌',
     pulse: true,
-    desc: 'The API call failed and the agent is waiting to retry.',
   },
   awaiting: {
-    label: 'needs you',
     dot: 'var(--color-warning)',
     soft: 'var(--color-warning-soft)',
     strong: 'var(--color-warning-strong)',
     glyph: '◆',
     pulse: true,
-    desc: 'Stopped on a question or an approval.',
   },
   // Alive, but not mid-turn — the agent is sitting at the prompt waiting for
   // you. Only a run regin OWNS can report this: the span heuristic cannot tell
@@ -79,58 +87,48 @@ export const STATES = {
   // other session's silence reads `inactive` instead. Steady green, no pulse:
   // same liveness as `working`, none of its motion.
   idle: {
-    label: 'idle',
     dot: 'var(--color-success)',
     soft: 'var(--color-success-soft)',
     strong: 'var(--color-success-strong)',
     glyph: '◐',
     pulse: false,
-    desc: 'Alive and waiting for your prompt.',
   },
   // Fainter than `starting`: both are inert, but one is about to produce spans
   // and this one has stopped producing them, so it recedes further. The order
   // holds under inversion — slate-400 is the dimmer of the two in both themes.
   inactive: {
-    label: 'inactive',
     dot: 'var(--color-fg-faint)',
     soft: 'var(--color-surface-2)',
     strong: 'var(--color-fg-muted)',
     glyph: '■',
     pulse: false,
-    desc: 'Silent past the stale window. Nothing is wrong; it just stopped.',
   },
   ended: {
-    label: 'ended',
     dot: 'var(--color-info)',
     soft: 'var(--color-info-soft)',
     strong: 'var(--color-info-strong)',
     glyph: '✓',
     pulse: false,
-    desc: 'Finished. Stays here for the day, then falls back to history.',
   },
   // A sub-kind of `ended`, kept apart only on the surfaces that can tell them
   // apart (`ended_reason` rides the sessions list, not the switcher roster).
   // It reads the same as `ended` because it IS ended — an operator's decision
   // rather than a lifecycle event, which the description is what carries.
   closed: {
-    label: 'closed',
     dot: 'var(--color-info)',
     soft: 'var(--color-info-soft)',
     strong: 'var(--color-info-strong)',
     glyph: '✓',
     pulse: false,
-    desc: 'Closed by hand. Its trace data is kept.',
   },
   starting: {
-    label: 'starting',
     dot: 'var(--color-fg-subtle)',
     soft: 'var(--color-surface-2)',
     strong: 'var(--color-fg-muted)',
     glyph: '○',
     pulse: false,
-    desc: 'A run regin launched, not yet producing spans.',
   },
-}
+})
 
 // Every value `_PHASE_PRECEDENCE` can emit. `stopping` is working, not
 // starting: the session is still busy with something you cannot type into,
@@ -187,17 +185,22 @@ export function statusLabel(status) {
 // `working`, and `stopping` apart from both. It is the same set of words, not
 // a synonym list: every entry either appears in STATES or names a phase STATES
 // deliberately folds away.
-export const PHASE_LABEL = {
-  working: 'working',
-  retrying: 'reconnecting',
-  idle: 'idle',
-  starting: 'starting',
-  stopping: 'stopping',
-  'waiting-permission': 'needs you',
-  'waiting-input': 'needs you',
-  'inactive-stale': 'inactive',
-  ended: 'ended',
+const PHASE_LABEL_KEY = {
+  working: 'sessions.status.label.working',
+  retrying: 'sessions.status.label.retrying',
+  idle: 'sessions.status.label.idle',
+  starting: 'sessions.status.label.starting',
+  stopping: 'sessions.status.phase.stopping',
+  'waiting-permission': 'sessions.status.label.awaiting',
+  'waiting-input': 'sessions.status.label.awaiting',
+  'inactive-stale': 'sessions.status.label.inactive',
+  ended: 'sessions.status.label.ended',
 }
+
+export const PHASE_LABEL = Object.defineProperties({}, Object.fromEntries(
+  Object.entries(PHASE_LABEL_KEY).map(([phase, key]) =>
+    [phase, { get: () => formatter().t(key), enumerable: true }]),
+))
 
 export function phaseLabel(phase) {
   return PHASE_LABEL[phase] || PHASE_LABEL['inactive-stale']

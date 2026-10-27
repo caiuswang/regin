@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { MIN_ID_CHARS } from '../utils/searchDocs.js'
 import { orderRows, traceHref } from '../utils/sessionSwitcher.js'
 
@@ -78,7 +79,7 @@ async function refresh() {
       error.value = null
       loaded.value = true
     } catch (e) {
-      error.value = e?.message || 'Could not read the session roster.'
+      error.value = e?.message || formatter().t('sessions.use_session_switcher.roster_failed')
     } finally {
       loading.value = false
       inFlight = null
@@ -103,7 +104,7 @@ async function runLookup(prefix) {
   } catch (e) {
     if (lookupPrefix !== prefix) return
     lookupRows.value = []
-    lookupError.value = e?.message || 'Could not look up that session id.'
+    lookupError.value = e?.message || formatter().t('sessions.use_session_switcher.lookup_failed')
   } finally {
     if (lookupPrefix === prefix) lookupLoading.value = false
   }

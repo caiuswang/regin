@@ -10,6 +10,7 @@
 // agent is already off down the wrong path is friction in exactly the wrong
 // place. The cancellation is asynchronous like a Stop — the turn ending in the
 // tail is the real confirmation, not this line.
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onUnmounted } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
   sessionId: { type: String, required: true },
 })
 
+const { t } = useI18n()
 const phase = ref('ready') // ready | cancelling | cancelled | failed
 const detail = ref('')
 let resetTimer = null
@@ -45,7 +47,7 @@ async function cancel() {
   } catch { res = null }
   if (res && res.delivered) {
     phase.value = 'cancelled'
-    detail.value = res.detail || 'interrupt sent'
+    detail.value = res.detail || t('sessions.live_cancel_control.interrupt_sent')
     // Back to a button on its own: unlike Stop there is nothing terminal about
     // a cancel, and a second one is a legitimate thing to want.
     resetTimer = setTimeout(reset, 3000)
@@ -53,7 +55,7 @@ async function cancel() {
     // A refusal is the informative case — "no reachable session" or "bridge
     // disabled" is what the operator needs to read, not a silent no-op.
     phase.value = 'failed'
-    detail.value = res?.detail || res?.msg || 'cancel failed'
+    detail.value = res?.detail || res?.msg || t('sessions.live_cancel_control.failed')
   }
 }
 </script>
@@ -65,15 +67,15 @@ async function cancel() {
       variant="link"
       size="sm"
       class="live-cancel-btn"
-      aria-label="Cancel the turn the agent is running"
-      title="Cancel this turn — the session stays open for the next prompt"
+      :aria-label="t('sessions.live_cancel_control.aria')"
+      :title="t('sessions.live_cancel_control.title')"
       data-testid="live-cancel-btn"
       @click="cancel"
-    >⎋ cancel turn</Button>
+    >⎋ {{ t('sessions.live_cancel_control.cancel_turn') }}</Button>
 
     <template v-else-if="phase === 'cancelling'">
       <span class="live-spinner live-spinner-sm" aria-hidden="true"></span>
-      <span class="live-cancel-meta">cancelling…</span>
+      <span class="live-cancel-meta">{{ t('sessions.live_cancel_control.cancelling') }}</span>
     </template>
 
     <span
@@ -93,6 +95,6 @@ async function cancel() {
       class="live-cancel-again"
       data-testid="live-cancel-retry"
       @click="reset"
-    >try again</Button>
+    >{{ t('sessions.live_cancel_control.try_again') }}</Button>
   </div>
 </template>

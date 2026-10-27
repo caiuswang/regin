@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { dropRetiredSpans, isPendingPlaceholderId } from '../utils/traceFormatters.js'
 import {
   isActiveSession, parseLocalIso, STALE_FALLBACK_WINDOW_MS,
@@ -58,7 +59,14 @@ export function useLiveTail(getRouteId) {
   const hasMoreOlder = ref(false)
   const loading = ref(true)
   const loadingOlder = ref(false)
-  const error = ref(null)
+  // A server's own message is shown verbatim; regin's fallbacks are stored as
+  // keys so the text follows a locale switch while the error is on screen.
+  const errorState = ref(null) // null | { text } | { key }
+  const error = computed(() => {
+    const e = errorState.value
+    if (!e) return null
+    return e.key ? formatter().t(e.key) : e.text
+  })
   // Spans appended by the most recent poll cycle — the view uses this to
   // follow-tail / count the "N new" chip without misreading filter changes.
   const appendedSpans = ref([])
@@ -441,7 +449,7 @@ export function useLiveTail(getRouteId) {
     spans.value = []
     spanCountTotal.value = 0
     hasMoreOlder.value = false
-    error.value = null
+    errorState.value = null
     appendedSpans.value = []
     oldestLoadedId = null
     loadedOlderOnce = false
@@ -466,7 +474,7 @@ export function useLiveTail(getRouteId) {
       if (!sessionId.value) {
         // Nothing to poll: a null session must fully stop, or the scheduler
         // would hit /sessions/null/map forever.
-        error.value = 'No sessions recorded yet.'
+        errorState.value = { key: 'sessions.use_live_tail.no_sessions' }
         stopped = true
         return
       }
@@ -480,7 +488,9 @@ export function useLiveTail(getRouteId) {
       mergeSpans(children)
     } catch (e) {
       if (isStale(gen)) return
-      error.value = e?.message || 'Failed to load session.'
+      errorState.value = e?.message
+        ? { text: e.message }
+        : { key: 'sessions.use_live_tail.load_failed' }
     } finally {
       if (gen === epoch) loading.value = false
     }

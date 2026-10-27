@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../../ui/Button.vue'
 
 // memory.recall row: the <recalled_experience> block regin injected into
@@ -16,6 +17,7 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 const emit = defineEmits(['activate'])
+const { t } = useI18n()
 
 const expanded = ref(false)
 const hits = computed(() => props.span.attributes?.hits || [])
@@ -31,6 +33,11 @@ const topic = computed(() => props.span.attributes?.topic || null)
 const isSkill = computed(() =>
   props.span.attributes?.source === 'skill_experience')
 const skillId = computed(() => props.span.attributes?.skill_id || '')
+
+function hitTitle(h) {
+  const kind = h.kind || t('sessions.memory_recall_row.memory')
+  return h.score != null ? t('sessions.memory_recall_row.hit_scored', { kind, score: h.score }) : kind
+}
 
 function onRowClick() {
   if (typeof window !== 'undefined') {
@@ -60,35 +67,35 @@ function toggleBlock(e) {
       <span
         class="text-[12.5px] font-semibold shrink-0"
         :class="isSkill ? 'text-emerald-700' : 'text-fuchsia-700'"
-      >{{ isSkill ? 'Skill experience' : 'Recall' }}</span>
+      >{{ isSkill ? t('sessions.memory_recall_row.skill_experience') : t('sessions.memory_recall_row.recall') }}</span>
       <div class="flex-1 min-w-0 truncate cursor-text select-text whitespace-nowrap text-[12.5px]">
         <span
           v-if="isSkill && skillId"
           class="font-mono text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1 rounded"
         >{{ skillId }}</span>
-        {{ ' ' }}<span class="text-slate-500">{{ hitCount }} {{ hitCount === 1 ? 'memory' : 'memories' }}</span>
+        {{ ' ' }}<span class="text-slate-500">{{ t('sessions.memory_recall_row.memories', { n: hitCount }, hitCount) }}</span>
         {{ ' ' }}<span
           v-if="topic"
           class="font-mono text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-1 rounded"
           :title="topic.label || ''"
-        >topic: {{ topic.id }}</span>
+        >{{ t('sessions.memory_recall_row.topic', { id: topic.id }) }}</span>
         {{ ' ' }}<template v-for="(h, i) in hits" :key="i"
           ><span
             class="font-mono text-[10px] text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 px-1 rounded"
-            :title="`${h.kind || 'memory'}${h.score != null ? ` · score ${h.score}` : ''}`"
-          >{{ h.title || h.kind || 'memory' }}</span>{{ ' ' }}</template>
+            :title="hitTitle(h)"
+          >{{ h.title || h.kind || t('sessions.memory_recall_row.memory') }}</span>{{ ' ' }}</template>
       </div>
       <Button
         variant="ghost"
         size="sm"
         class="font-mono text-[10.5px] text-slate-400 shrink-0 hover:bg-transparent hover:text-slate-600"
-        :title="expanded ? 'hide injected block' : 'show injected block'"
+        :title="expanded ? t('sessions.memory_recall_row.hide_block') : t('sessions.memory_recall_row.show_block')"
         @click="toggleBlock"
-      >{{ expanded ? 'block ▾' : 'block ▸' }}</Button>
+      >{{ expanded ? t('sessions.memory_recall_row.block_open') : t('sessions.memory_recall_row.block_closed') }}</Button>
     </div>
     <pre
       v-if="expanded"
       class="mt-1 ml-2.5 mb-1 p-2 text-[11px] leading-snug bg-slate-50 border border-slate-200 rounded-lg whitespace-pre-wrap break-words text-slate-700 max-h-80 overflow-auto select-text"
-    >{{ block || '(injected text not loaded — select the row)' }}</pre>
+    >{{ block || t('sessions.memory_recall_row.block_not_loaded') }}</pre>
   </div>
 </template>

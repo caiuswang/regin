@@ -14,6 +14,7 @@
 // the parent owns the round trip, because a refused edit has to keep the row
 // and say why.
 import { ref, computed, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import Textarea from './ui/Textarea.vue'
 
@@ -32,12 +33,14 @@ const props = defineProps({
 })
 const emit = defineEmits(['edit', 'remove', 'send-now', 'restore'])
 
+const { t } = useI18n()
+
 // A dropped row is not waiting for anything: the session abandoned it after
 // acking the send, so it is the operator's last copy of that text and reads
 // as a loss, never as one more prompt in line.
 const queuedItems = computed(() => props.items.filter(q => q.source !== 'dropped'))
 const droppedItems = computed(() => props.items.filter(q => q.source === 'dropped'))
-const dropReason = q => (q.detail || '').replace(/^dropped:\s*/, '') || 'dropped'
+const dropReason = q => (q.detail || '').replace(/^dropped:\s*/, '') || t('sessions.trace_queued_prompts.dropped')
 
 const editingId = ref('')
 const draft = ref('')
@@ -85,7 +88,7 @@ function save(item) {
        class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2"
        data-testid="trace-dropped">
     <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-red-700">
-      ✗ {{ droppedItems.length }} dropped — never reached the agent
+      {{ t('sessions.trace_queued_prompts.dropped_header', { n: droppedItems.length }) }}
     </div>
     <div v-if="notice && !queuedItems.length"
          class="mb-1 text-[11px] text-red-600"
@@ -105,12 +108,12 @@ function save(item) {
         :disabled="busyIds.has(q.id)"
         data-testid="trace-dropped-restore"
         @click="emit('restore', { id: q.id, text: q.content })"
-      >Restore to composer</Button>
+      >{{ t('sessions.trace_queued_prompts.restore') }}</Button>
       <Button
         variant="link"
         size="sm"
         class="shrink-0 text-[11px] text-slate-500 hover:text-red-600"
-        aria-label="Dismiss this dropped prompt"
+        :aria-label="t('sessions.trace_queued_prompts.dismiss_aria')"
         :disabled="busyIds.has(q.id)"
         data-testid="trace-dropped-dismiss"
         @click="emit('remove', { id: q.id })"
@@ -122,18 +125,18 @@ function save(item) {
        data-testid="trace-queued">
     <div class="mb-1 flex items-center gap-3">
       <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
-        ⏳ {{ queuedItems.length }} queued
+        {{ t('sessions.trace_queued_prompts.queued_header', { n: queuedItems.length }) }}
       </div>
       <Button
         v-if="canSendNow"
         variant="link"
         size="sm"
         class="text-[11px] text-amber-700"
-        title="Interrupt the running turn so the queued prompts run now"
+        :title="t('sessions.trace_queued_prompts.send_now_title')"
         :disabled="sending"
         data-testid="trace-queued-send-now"
         @click="emit('send-now')"
-      >send now</Button>
+      >{{ t('sessions.trace_queued_prompts.send_now') }}</Button>
     </div>
     <div v-if="notice"
          class="mb-1 text-[11px] text-red-600"
@@ -147,7 +150,7 @@ function save(item) {
             :ref="el => setInput(q.id, el)"
             v-model="draft"
             :rows="2"
-            aria-label="Edit this queued prompt"
+            :aria-label="t('sessions.trace_queued_prompts.edit_aria')"
             class="w-full text-sm"
             :disabled="busyIds.has(q.id)"
             data-testid="trace-queued-input"
@@ -162,7 +165,7 @@ function save(item) {
               :disabled="!draft.trim() || busyIds.has(q.id)"
               data-testid="trace-queued-save"
               @click="save(q)"
-            >save</Button>
+            >{{ t('sessions.trace_queued_prompts.save') }}</Button>
             <Button
               variant="link"
               size="sm"
@@ -170,7 +173,7 @@ function save(item) {
               :disabled="busyIds.has(q.id)"
               data-testid="trace-queued-cancel-edit"
               @click="close"
-            >cancel</Button>
+            >{{ t('sessions.trace_queued_prompts.cancel') }}</Button>
           </div>
         </div>
       </template>
@@ -184,17 +187,17 @@ function save(item) {
           variant="link"
           size="sm"
           class="shrink-0 text-[11px] text-amber-700"
-          aria-label="Edit this queued prompt"
+          :aria-label="t('sessions.trace_queued_prompts.edit_aria')"
           :disabled="busyIds.has(q.id)"
           data-testid="trace-queued-edit"
           @click="open(q)"
-        >edit</Button>
+        >{{ t('sessions.trace_queued_prompts.edit') }}</Button>
         <Button
           v-if="q.id"
           variant="link"
           size="sm"
           class="shrink-0 text-[11px] text-slate-500 hover:text-red-600"
-          aria-label="Remove this queued prompt"
+          :aria-label="t('sessions.trace_queued_prompts.remove_aria')"
           :disabled="busyIds.has(q.id)"
           data-testid="trace-queued-remove"
           @click="emit('remove', { id: q.id })"

@@ -1,5 +1,6 @@
 import { computed, unref } from 'vue'
 import { partitionScope } from '../utils/liveRows.js'
+import { formatter } from '../i18n/active.js'
 
 // Synthesized task-prompt ids (a scoped agent with no captured `prompt-sa-`
 // span). They exist only client-side, so subtree/content fetches for them
@@ -430,7 +431,7 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
       const endTime = lastSpan.end_time || lastSpan.start_time || startTime
       const startMs = new Date(startTime).getTime()
       const endMs = new Date(endTime).getTime()
-      const promptText = entry.prompt.attributes?.text || 'prompt'
+      const promptText = entry.prompt.attributes?.text || formatter().t('sessions.use_span_tree.prompt')
       return {
         idx,
         promptSpanId: entry.prompt.span_id,
@@ -477,7 +478,7 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
         // render the completed-style header but with a running cue.
         inProgress: liveRun && b.phase !== null && doneCount < b.agents.length,
         phaseSpanId: b.phase?.span_id || `wf-live-${idx}`,
-        title: b.phase?.attributes?.title || 'Agents',
+        title: b.phase?.attributes?.title || formatter().t('sessions.use_span_tree.agents'),
         detail: b.phase?.attributes?.detail || '',
         index: b.phase?.attributes?.index ?? (idx + 1),
         agentCount: b.agents.length,
@@ -489,7 +490,7 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
         agents: b.agents.map((a) => ({
           spanId: a.span_id,
           label: a.attributes?.label || a.attributes?.agent_type
-            || (a.attributes?.agent_id || '').slice(0, 8) || 'agent',
+            || (a.attributes?.agent_id || '').slice(0, 8) || formatter().t('sessions.use_span_tree.agent'),
           type: a.attributes?.agent_type || '',
           // Full model id (e.g. claude-opus-4-8[1m]); the rail shortens it
           // for display via fmtModel and keeps the full id in a tooltip.

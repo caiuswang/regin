@@ -1,4 +1,5 @@
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // Closing or deleting a session in the list is a trace-store write that says
 // nothing to the process behind it: a still-running agent keeps emitting
@@ -7,17 +8,15 @@ import api from '../api'
 // row is settled.
 
 const TIER_NOUN = {
-  sdk: 'a regin-launched agent run',
-  tmux: 'a live claude in a tmux pane',
+  sdk: 'sessions.use_live_shutdown.tier_noun.sdk',
+  tmux: 'sessions.use_live_shutdown.tier_noun.tmux',
 }
 
 // What regin will actually do to each tier, spelled out because for tmux it
 // is a keystroke into a terminal the operator owns.
 const TIER_ACTION = {
-  sdk: 'regin will stop the run first — it finishes the turn in flight, emits '
-    + 'SessionEnd and disconnects.',
-  tmux: 'regin will cancel the turn in flight and then send /exit to END the '
-    + 'claude process in that terminal.',
+  sdk: 'sessions.use_live_shutdown.tier_action.sdk',
+  tmux: 'sessions.use_live_shutdown.tier_action.tmux',
 }
 
 // Every one of these requests shells out to tmux on the server, and a
@@ -43,9 +42,7 @@ async function pooled(items, fn) {
 // state whose `live` is False, and an undetermined state is one — so if the
 // server's second probe fails the same way, nothing is attempted at all. The
 // re-probe is the only reason to say "may".
-const UNDETERMINED_ACTION = 'regin could not read the pane registered for this '
-  + 'session, so it may not be able to stop it — the agent may keep running '
-  + 'after the row is settled.'
+const UNDETERMINED_ACTION = 'sessions.use_live_shutdown.undetermined_action'
 
 export function useLiveShutdown() {
   // A probe that fails must not block the action it was only meant to
@@ -72,32 +69,34 @@ export function useLiveShutdown() {
 
   function singleWarning(state) {
     if (!state) return ''
+    const { t } = formatter()
     if (state.undetermined) {
-      return '⚠️  regin could not tell whether this session is still running.\n\n'
-        + `${UNDETERMINED_ACTION}\n\n`
+      return `⚠️  ${t('sessions.use_live_shutdown.undetermined')}\n\n`
+        + `${t(UNDETERMINED_ACTION)}\n\n`
     }
-    return `⚠️  This session is still LIVE — ${TIER_NOUN[state.tier]}.\n\n`
-      + `${TIER_ACTION[state.tier]}\n\n`
+    return `⚠️  ${t('sessions.use_live_shutdown.live', { noun: t(TIER_NOUN[state.tier]) })}\n\n`
+      + `${t(TIER_ACTION[state.tier])}\n\n`
   }
 
   function batchWarning(states) {
     if (!states.length) return ''
+    const { t } = formatter()
     const live = states.filter(s => !s.undetermined)
     const unread = states.length - live.length
     const parts = []
     if (live.length) {
       const tiers = [...new Set(live.map(s => s.tier))]
-      parts.push(`${live.length} ${live.length === 1 ? 'is' : 'are'} still LIVE. `
-        + tiers.map(t => TIER_ACTION[t]).join(' '))
+      parts.push(`${t('sessions.use_live_shutdown.batch_live', { n: live.length }, live.length)} `
+        + tiers.map(tier => t(TIER_ACTION[tier])).join(' '))
     }
     // Counted separately because it is a different claim: not "this is running
     // and regin will stop it" but "regin does not know, and may not stop it".
     if (unread) {
-      parts.push(`${unread} could not be read — a registered pane regin could `
-        + `not query, so ${unread === 1 ? 'it' : 'they'} may still be running.`)
+      parts.push(t('sessions.use_live_shutdown.batch_unread', { n: unread }, unread))
     }
-    const noun = `session${states.length === 1 ? '' : 's'}`
-    return `⚠️  Of the selected ${noun}: ${parts.join(' ')}\n\n`
+    const head = t('sessions.use_live_shutdown.batch_head',
+      { parts: parts.join(' ') }, states.length)
+    return `⚠️  ${head}\n\n`
   }
 
   // Resolves to the traces regin could not stop, so the caller can warn and
@@ -131,14 +130,14 @@ export function useLiveShutdown() {
   // "never touched your pane" from "/exit was submitted and the session
   // ignored it", which no count can express.
   function failureWarning(failed) {
-    const noun = `live session${failed.length === 1 ? '' : 's'}`
+    const { t } = formatter()
     const detail = failed.length === 1 && failed[0].failure && failed[0].failure.detail
-    if (detail) return `Could not stop this ${noun}: ${detail}; settling the trace anyway`
+    if (detail) return t('sessions.use_live_shutdown.failure_single', { detail })
+    const n = failed.length
     const touched = failed.filter(f => f.failure && f.failure.interrupted).length
-    const tail = touched
-      ? ` — ${touched} had the turn in flight cancelled but stayed open`
-      : ''
-    return `Could not stop ${failed.length} ${noun}${tail}; settling the trace anyway`
+    return touched
+      ? t('sessions.use_live_shutdown.failure_n_touched', { n, touched }, n)
+      : t('sessions.use_live_shutdown.failure_n', { n }, n)
   }
 
   return { probe, probeAll, singleWarning, batchWarning, shutdownAll, failureWarning }

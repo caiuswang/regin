@@ -1,4 +1,5 @@
 import { ref, computed, reactive } from 'vue'
+import { formatter } from '../i18n/active.js'
 import { partitionScope, SCOPE_MARKERS } from '../utils/liveRows.js'
 import { useAgentTrace } from './useAgentTrace.js'
 
@@ -83,9 +84,9 @@ export function useLiveScope(getSpans, getAgents) {
   // and pageable history existing (hasMoreOlder) says nothing about THIS
   // agent's spans.
   const scopedSpansExist = computed(() => (scopedAgent.value?.spanCount || 0) > 0)
-  const scopedEmptyHint = computed(() => (scopedSpansExist.value
-    ? 'spans not loaded — load earlier history to view'
-    : 'no spans captured for this agent'))
+  const scopedEmptyHint = computed(() => formatter().t(scopedSpansExist.value
+    ? 'sessions.use_live_scope.not_loaded'
+    : 'sessions.use_live_scope.none_captured'))
 
   // The child-trace fetch in flight — distinct from the terminal empty
   // states above, so the view renders "loading…" instead of prematurely

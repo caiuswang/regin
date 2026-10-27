@@ -16,7 +16,8 @@
 // so all this changes is that a pane regin owns is now showing it. The host
 // reloads on `attached`, the server then answers `bridge_reachable`, and the
 // composer replaces this bar in place.
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -26,17 +27,19 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['attached'])
+const { t } = useI18n()
 const busy = ref(false)
-const refusal = ref('')
+const refusal = ref(null)
+const refusalText = computed(() => refusal.value && (refusal.value.text || t(refusal.value.key)))
 
 async function takeOver() {
   if (busy.value) return
   busy.value = true
-  refusal.value = ''
+  refusal.value = null
   try {
     const data = await api.post(`/sessions/${props.sessionId}/attach`, {})
     if (!data.attached) {
-      refusal.value = data.detail || 'Could not take over this session.'
+      refusal.value = { text: data.detail, key: 'sessions.held_session_bar.take_over_failed' }
       busy.value = false
       return
     }
@@ -45,7 +48,7 @@ async function takeOver() {
     // take-over of a session that now has a pane.
     emit('attached')
   } catch (e) {
-    refusal.value = e?.message || 'Could not take over this session.'
+    refusal.value = { text: e?.message, key: 'sessions.held_session_bar.take_over_failed' }
     busy.value = false
   }
 }
@@ -55,7 +58,7 @@ async function takeOver() {
   <div class="held-bar" data-testid="held-session-bar">
     <div class="held-bar-copy">
       <Icon name="message-square" :size="16" class="shrink-0 opacity-70" />
-      <span>Still running under the Claude CLI, on a terminal regin can't type into.</span>
+      <span>{{ t('sessions.held_session_bar.message') }}</span>
     </div>
     <Button
       variant="secondary"
@@ -63,8 +66,8 @@ async function takeOver() {
       :disabled="busy"
       data-testid="held-session-take-over"
       @click="takeOver"
-    >{{ busy ? 'Taking over…' : 'Take over' }}</Button>
-    <p v-if="refusal" class="held-bar-refusal" role="alert">{{ refusal }}</p>
+    >{{ busy ? t('sessions.held_session_bar.taking_over') : t('sessions.held_session_bar.take_over') }}</Button>
+    <p v-if="refusal" class="held-bar-refusal" role="alert">{{ refusalText }}</p>
   </div>
 </template>
 

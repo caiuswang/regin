@@ -9,6 +9,7 @@
 // span_count 0 → terminal empty (in SessionConversationView), fetch-in-flight
 // → spinner, unknown ?agent= id → not-found — never a false empty.
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import Icon from './ui/Icon.vue'
 import TraceScopeIdentity from './TraceScopeIdentity.vue'
@@ -57,6 +58,7 @@ const emit = defineEmits([
 // The pane element IS the scroll container (xl:overflow-y-auto) — handed to
 // the embedded feed so its pin/follow machinery scrolls the pane, never the
 // page-level `.content-scroll`.
+const { t } = useI18n()
 const paneEl = ref(null)
 function getPaneScroller() { return paneEl.value }
 
@@ -82,14 +84,14 @@ const paneStyle = computed(() => ({
     class="trace-agent-pane w-full xl:w-auto xl:basis-[45%] xl:min-w-[480px] xl:max-w-[560px] xl:shrink-0 xl:sticky xl:self-start xl:overflow-y-auto rounded-lg border border-violet-200 bg-white shadow-sm"
     :style="paneStyle"
     data-testid="trace-agent-pane"
-    aria-label="Agent companion pane"
+    :aria-label="t('sessions.trace_agent_pane.aria')"
   >
     <!-- Sticky pane header: agent identity (or the roster title) + close.
          Pins to the top of THIS pane's scroll via the z-sticky token. -->
     <div class="z-sticky sticky top-0 flex items-center gap-2 border-b border-violet-200 bg-violet-50 px-3 py-2 text-[12px] text-violet-800">
       <template v-if="isRoster">
         <span class="text-violet-500 shrink-0" aria-hidden="true">◈</span>
-        <span class="font-semibold flex-1 min-w-0">Agents</span>
+        <span class="font-semibold flex-1 min-w-0">{{ t('sessions.trace_agent_pane.agents') }}</span>
         <span class="font-mono text-[11px] text-violet-600 shrink-0">{{ rosterCount }}</span>
       </template>
       <TraceScopeIdentity
@@ -107,7 +109,7 @@ const paneStyle = computed(() => ({
         size="icon"
         class="h-6 w-6 shrink-0 text-violet-500 hover:bg-violet-100 hover:text-violet-800"
         data-testid="trace-pane-expand"
-        aria-label="Expand agent view"
+        :aria-label="t('sessions.trace_agent_pane.expand')"
         @click="emit('expand')"
       >
         <Icon name="maximize-2" :size="12" />
@@ -117,7 +119,7 @@ const paneStyle = computed(() => ({
         size="icon"
         class="h-6 w-6 shrink-0 text-violet-500 hover:bg-violet-100 hover:text-violet-800"
         data-testid="trace-pane-exit"
-        aria-label="Close agent pane"
+        :aria-label="t('sessions.trace_agent_pane.close')"
         @click="emit('exit')"
       >
         <Icon name="x" :size="13" />
@@ -142,12 +144,12 @@ const paneStyle = computed(() => ({
       data-testid="trace-pane-notfound"
     >
       <span class="text-2xl text-rose-400" aria-hidden="true">?</span>
-      <span class="text-[13px]">This agent isn’t in the session roster.</span>
+      <span class="text-[13px]">{{ t('sessions.trace_agent_pane.not_in_roster') }}</span>
       <Button
         variant="ghost"
         class="mt-1 h-auto rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-800"
         @click="emit('exit')"
-      >Close pane</Button>
+      >{{ t('sessions.trace_agent_pane.close_pane') }}</Button>
     </div>
 
     <!-- Deep-link limbo: roster not landed yet. -->
@@ -160,7 +162,7 @@ const paneStyle = computed(() => ({
         <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-opacity="0.25"/>
         <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
-      Loading agent scope…
+      {{ t('sessions.trace_agent_pane.loading') }}
     </div>
 
     <!-- Scoped feed: the shared scoped projection (task prompt + subtree),

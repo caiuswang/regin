@@ -1,16 +1,17 @@
 import { ref } from 'vue'
+import { formatter } from '../i18n/active.js'
 
 // The session trace's view modes, and the one list every consumer reads: the
 // header's lg+ menu, the compact sticky strip below it, and the validator
 // that resolves a persisted or deep-linked value. They were three separate
 // literals that had to agree by hand.
-export const MODE_OPTIONS = [
-  { id: 'conversation', label: 'Conversation' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'log', label: 'Log' },
-  { id: 'pane', label: 'Terminal' },
-  { id: 'messages', label: 'Messages' },
-]
+// `label` is a getter so each render reads the active locale.
+export const MODE_OPTIONS = ['conversation', 'timeline', 'log', 'pane', 'messages'].map(id => (
+  Object.defineProperty({ id }, 'label', {
+    get() { return formatter().t(`sessions.use_view_mode.${id}`) },
+    enumerable: true,
+  })
+))
 
 // Resolution order: `?view=<mode>` query param > localStorage > default. The
 // query param is honored WITHOUT writing to localStorage so deep links from

@@ -8,6 +8,7 @@
 // Search is served, not filtered client-side: the endpoint's `q` runs in SQL
 // before its page cap, so typing reaches sessions far older than the first
 // screenful — which is the point of searching rather than scrolling.
+import { useI18n } from 'vue-i18n'
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'cancel'])
 
+const { t } = useI18n()
 const rows = ref([])
 const loading = ref(true)
 const error = ref(null)
@@ -40,7 +42,7 @@ async function load() {
       `/agent-runs/resumable?limit=30${q ? `&q=${encodeURIComponent(q)}` : ''}`)
     rows.value = data.sessions || []
   } catch (e) {
-    error.value = e?.message || 'Failed to load sessions.'
+    error.value = e?.message || t('sessions.live_resume_picker.load_failed')
   } finally {
     loading.value = false
   }
@@ -68,15 +70,15 @@ const kindLabel = (row) => resumeKindLabel(row.kind, props.launchKind)
       v-model="query"
       type="search"
       class="live-resume-search"
-      placeholder="search title, id or path…"
-      aria-label="Search resumable sessions"
+      :placeholder="t('sessions.live_resume_picker.search_placeholder')"
+      :aria-label="t('sessions.live_resume_picker.search_aria')"
       data-testid="live-resume-search"
     />
 
     <div v-if="error" class="live-empty" data-testid="live-resume-error">{{ error }}</div>
-    <div v-else-if="loading" class="live-empty">loading…</div>
+    <div v-else-if="loading" class="live-empty">{{ t('sessions.live_resume_picker.loading') }}</div>
     <div v-else-if="!rows.length" class="live-empty" data-testid="live-resume-empty">
-      {{ query.trim() ? 'no session matches that' : 'no resumable sessions' }}
+      {{ query.trim() ? t('sessions.live_resume_picker.no_match') : t('sessions.live_resume_picker.empty') }}
     </div>
 
     <div v-else class="live-resume-list">
@@ -94,7 +96,7 @@ const kindLabel = (row) => resumeKindLabel(row.kind, props.launchKind)
           <span class="live-picker-title">{{ rowTitle(row) }}</span>
           <span class="live-resume-meta">
             <span class="live-resume-kind" :data-kind="row.kind">{{ kindLabel(row) }}</span>
-            <span class="live-resume-cwd">{{ row.cwd || 'no cwd recorded' }}</span>
+            <span class="live-resume-cwd">{{ row.cwd || t('sessions.live_resume_picker.no_cwd') }}</span>
           </span>
         </span>
         <span class="live-picker-time">{{ fmtClock(row.last_seen) }}</span>
@@ -112,6 +114,6 @@ const kindLabel = (row) => resumeKindLabel(row.kind, props.launchKind)
       class="live-resume-cancel"
       data-testid="live-resume-cancel"
       @click="emit('cancel')"
-    >Back</Button>
+    >{{ t('common.actions.back') }}</Button>
   </div>
 </template>
