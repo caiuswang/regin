@@ -1,0 +1,27 @@
+{
+  "stage": {
+    "all": "All",
+    "spec": "Spec",
+    "building": "Building",
+    "shipped": "Shipped",
+    "escaped": "Escaped",
+    "tabs_aria": "Feature stage",
+    "escaped_step": "escaped",
+    "step_of": "{n} of {total}"
+  },
+  "next_step": {
+    "write_spec": "Write the spec",
+    "slice": "Transcribe {count} slice | Transcribe {count} slices",
+    "slice_refused": "Slice the spec — {reason}",
+    "arm_slices": "Arm {count} slice | Arm {count} slices",
+    "run": "Run the next task",
+    "watch": "A task is running — watch it",
+    "resolve_defects": "{count} open defect block a clean ship | {count} open defects block a clean ship",
+    "ship": "Ready to ship",
+    "reopen": "{count} blamed defect — reopen to fix | {count} blamed defects — reopen to fix",
+    "reopen_abandoned": "Abandoned — reopen to return to spec"
+  },
+  "feature_next_step": {
+    "prefix": "Next: {label}"
+  }
+}

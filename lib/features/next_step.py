@@ -11,7 +11,7 @@ feature on the page from one statement (`task_facts`); a per-row read is what
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 from sqlmodel import func, select
@@ -69,12 +69,18 @@ class TaskFacts:
 
 @dataclass(frozen=True)
 class NextStep:
+    """`label` is the English text; `params` are what a client needs to word
+    the same step in another language, keyed by `kind` — plus `variant` when
+    one kind has two wordings."""
+
     kind: str
     label: str
     target: Optional[str]
+    params: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "label": self.label, "target": self.target}
+        return {"kind": self.kind, "label": self.label, "target": self.target,
+                "params": dict(self.params)}
 
 
 def _is_slice(task_source: Optional[str], external_id: Optional[str],
@@ -130,13 +136,14 @@ def _spec_step(feature_id: int, body: Optional[str],
         if refusal is not None:
             reason = refusal.missing[0] if refusal.missing else str(refusal)
             return NextStep(SLICE, f"Slice the spec — {reason}",
-                            f"{page}#{SLICES_ANCHOR}")
+                            f"{page}#{SLICES_ANCHOR}",
+                            {"variant": "refused", "reason": reason})
         return NextStep(SLICE, f"Transcribe {_plural(len(rows), 'slice')}",
-                        f"{page}#{SLICES_ANCHOR}")
+                        f"{page}#{SLICES_ANCHOR}", {"count": len(rows)})
     if facts.idea_slices:
         return NextStep(ARM_SLICES,
                         f"Arm {_plural(facts.idea_slices, 'slice')}",
-                        f"{page}#{SLICES_ANCHOR}")
+                        f"{page}#{SLICES_ANCHOR}", {"count": facts.idea_slices})
     return _run_step(feature_id, facts)
 
 
@@ -157,7 +164,7 @@ def _building_step(feature_id: int, facts: TaskFacts,
         return NextStep(
             RESOLVE_DEFECTS,
             f"{_plural(open_defects, 'open defect')} block a clean ship",
-            f"/features/{feature_id}#feature-defects")
+            f"/features/{feature_id}#feature-defects", {"count": open_defects})
     return NextStep(SHIP, "Ready to ship", f"/features/{feature_id}")
 
 
@@ -174,9 +181,11 @@ def compute(feature_id: int, *, stage: str, body: Optional[str],
     if stage == events_module.STAGE_ESCAPED:
         return NextStep(
             REOPEN,
-            f"{_plural(blamed_now, 'blamed defect')} — reopen to fix", page)
+            f"{_plural(blamed_now, 'blamed defect')} — reopen to fix", page,
+            {"count": blamed_now})
     if stage == events_module.STAGE_ABANDONED:
-        return NextStep(REOPEN, "Abandoned — reopen to return to spec", page)
+        return NextStep(REOPEN, "Abandoned — reopen to return to spec", page,
+                        {"variant": "abandoned"})
     return NextStep(NONE, "", None)
 
 

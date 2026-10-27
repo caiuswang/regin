@@ -1,0 +1,27 @@
+{
+  "stage": {
+    "all": "全部",
+    "spec": "规格",
+    "building": "构建中",
+    "shipped": "已交付",
+    "escaped": "已逃逸",
+    "tabs_aria": "功能阶段",
+    "escaped_step": "已逃逸",
+    "step_of": "第 {n} / {total} 步"
+  },
+  "next_step": {
+    "write_spec": "撰写规格",
+    "slice": "转录 {count} 个切片",
+    "slice_refused": "切分规格 — {reason}",
+    "arm_slices": "将 {count} 个切片设为就绪",
+    "run": "运行下一个任务",
+    "watch": "有任务正在运行 — 去查看",
+    "resolve_defects": "{count} 个未解决缺陷阻碍干净交付",
+    "ship": "可以交付",
+    "reopen": "{count} 个归咎缺陷 — 重新打开以修复",
+    "reopen_abandoned": "已放弃 — 重新打开以回到规格阶段"
+  },
+  "feature_next_step": {
+    "prefix": "下一步：{label}"
+  }
+}
