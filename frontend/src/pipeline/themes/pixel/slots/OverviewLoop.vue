@@ -18,7 +18,13 @@ const props = defineProps({
 // A crowd past four reads as noise, so a group draws at most four actors and
 // its label carries the real count.
 const MAX_ACTORS = 4
-const { t } = useI18n()
+const { t, te } = useI18n()
+// The server names each stage in English; a known one reads in the locale —
+// the same keys the classic loop uses.
+const stageLabel = (label) => {
+  const key = `pipeline.overview_loop.stage.${String(label).toLowerCase()}`
+  return te(key) ? t(key) : label
+}
 
 const ZONES = [
   { key: 'workshop', station: 'anvil', groups: [
@@ -100,7 +106,7 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
         :data-testid="`loop-${stage.label.toLowerCase()}`"
       >
         <header class="px-stage__head">
-          <h2 class="px-stage__label">{{ stage.label }}</h2>
+          <h2 class="px-stage__label" :data-value="stage.label">{{ stageLabel(stage.label) }}</h2>
           <span class="px-stage__total" data-testid="loop-total">{{ stage.total }}</span>
         </header>
         <div class="px-meter" role="img" :aria-label="stage.barLabel" data-testid="loop-bar">

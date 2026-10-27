@@ -95,7 +95,7 @@ const status = computed(() => listStatusState({
   total: total.value, population: population.value,
 }))
 
-publish({ subline: t('pipeline.defects_view.subline') })
+watch(() => t('pipeline.defects_view.subline'), subline => publish({ subline }), { immediate: true })
 
 const { openCreate } = usePipelineCreate()
 useTaskShortcuts({ c: () => { if (canWrite.value) openCreate('defect') } })

@@ -33,12 +33,19 @@ async function stubIndex(page, items) {
   })
 }
 
+const EN_DEFECTS_SUBLINE = "Every defect, open or closed, triaged or not."
+const ZH_DEFECTS_SUBLINE = "所有缺陷，无论是否关闭、是否已分诊。"
+
 const zhCN = page => page.addInitScript(() => localStorage.setItem('regin_locale', 'zh-CN'))
 
 test('test_pipeline_area_has_no_raw_text', async ({ page }) => {
   await zhCN(page)
   await page.goto('/pipeline')
   await expect(page.locator('h1.page-title')).toHaveText('流水线')
+  // The loop's stage headings arrive from the server in English (both themes).
+  await expect(page.getByTestId('loop-features').locator('h2')).toHaveText('功能')
+  await expect(page.getByTestId('loop-tasks').locator('h2')).toHaveText('任务')
+  await expect(page.getByTestId('loop-defects').locator('h2')).toHaveText('缺陷')
   await expect(page.getByRole('tab', { name: '概览' }).or(page.getByRole('link', { name: '概览' })).first()).toBeVisible()
 })
 
@@ -57,4 +64,12 @@ test('en keeps the server label for next step', async ({ page }) => {
   await stubIndex(page, [feature()])
   await page.goto('/features')
   await expect(page.getByTestId('feature-row-501').getByTestId('feature-next-step')).toHaveText('Next: Transcribe 3 slices')
+})
+
+test('a published header subline follows a locale switch', async ({ page }) => {
+  await page.goto('/defects')
+  const subline = page.getByTestId('pipeline-subline')
+  await expect(subline).toHaveText(EN_DEFECTS_SUBLINE)
+  await page.locator('aside.sidebar').getByTestId('locale-switcher').getByRole('button', { name: '简体中文' }).click()
+  await expect(subline).toHaveText(ZH_DEFECTS_SUBLINE)
 })

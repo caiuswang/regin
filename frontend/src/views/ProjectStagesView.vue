@@ -33,7 +33,7 @@ const title = computed(() => {
   if (isDefault.value) return t('pipeline.project_stages.default_title')
   return project.value?.name || t('pipeline.project_format.project_fallback', { id: projectId.value })
 })
-watch(title, (name) => publish({ subline: t('pipeline.project_stages.subline', { title: name }) }),
+watch(() => t('pipeline.project_stages.subline', { title: title.value }), subline => publish({ subline }),
   { immediate: true })
 
 const { stages, live, inherited, loading, error, load } = useProjectStages(projectId)

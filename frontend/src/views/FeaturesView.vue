@@ -76,11 +76,13 @@ const { n, t } = useI18n()
 function dollars(v) {
   return n(Math.round(Number(v || 0)), 'usd_whole')
 }
-watch(() => extras.value.attribution, (a) => {
-  if (!a) return
+// Worded in the getter, so a locale switch re-publishes it.
+watch(() => {
+  const a = extras.value.attribution
+  if (!a) return null
   const pct = a.sessions_pct == null ? '—' : `${a.sessions_pct}%`
-  publish({ subline: t('pipeline.features_view.subline', { pct, declared: dollars(a.declared_usd), all: dollars(a.all_usd) }) })
-})
+  return t('pipeline.features_view.subline', { pct, declared: dollars(a.declared_usd), all: dollars(a.all_usd) })
+}, (subline) => { if (subline) publish({ subline }) })
 
 function gotoPage(index) {
   list.patch({ page: String(Math.max(0, Math.min(pageCount.value - 1, index))) })

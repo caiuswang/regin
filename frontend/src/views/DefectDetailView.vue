@@ -53,7 +53,6 @@ async function load() {
     const body = await api.get(`/defects/${want}`)
     if (want !== route.params.id) return
     defect.value = body.defect
-    publish({ subline: t('pipeline.defect_detail_view.subline', { id: body.defect.id }) })
   } catch (e) {
     if (want === route.params.id) loadError.value = e?.message || String(e)
   } finally {
@@ -61,6 +60,8 @@ async function load() {
   }
 }
 usePipelineLive(load)
+watch(() => defect.value && t('pipeline.defect_detail_view.subline', { id: defect.value.id }),
+  (subline) => { if (subline) publish({ subline }) })
 watch(() => route.params.id, () => { defect.value = null; load() },
       { immediate: true })
 
