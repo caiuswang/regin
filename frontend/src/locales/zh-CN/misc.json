@@ -206,8 +206,8 @@
     "node": {
       "session_start": "会话开始",
       "session_end": "会话结束",
-      "setup": "Setup（需主动启用）",
-      "notification": "Notification（异步）"
+      "setup": "设置（需主动启用）",
+      "notification": "通知（异步）"
     },
     "all_disabled": "全部已禁用",
     "no_handlers": "无处理器",
@@ -269,7 +269,7 @@
     "rendered_as": "渲染为 {tag}",
     "h_form_controls": "表单控件",
     "input": "输入框",
-    "select_block": "下拉选择（block）",
+    "select_block": "下拉选择（块）",
     "input_disabled": "输入框（禁用）",
     "input_error": "输入框（错误）",
     "textarea": "多行文本框",
@@ -282,7 +282,7 @@
     "off": "关",
     "select_note": "默认情况下，{select} 会收缩到最宽选项的宽度（以容器为上限），因此不会在工具栏中被拉得很宽 — 只有需要填满表单列时才加 {block}。下面两个位于同一宽行中：",
     "default_content_width": "默认（按内容宽度）",
-    "block_fills": "block — 填满容器",
+    "block_fills": "块 — 填满容器",
     "h_overlays": "浮层",
     "open_dialog": "打开对话框",
     "dialog_title": "统一对话框",
@@ -295,7 +295,7 @@
     "popover_content": "弹出框内容。",
     "got_it": "知道了",
     "more_actions_aria": "更多操作",
-    "duplicate": "复制副本",
+    "duplicate": "复制",
     "menu_picked": "已选菜单：{action}",
     "h_tabs": "标签页",
     "active": "当前：{value}",
@@ -311,7 +311,7 @@
       "rename": "重命名"
     },
     "tab": {
-      "schema": "Schema",
+      "schema": "模式",
       "diff": "差异",
       "findings": "发现",
       "templates": "模板",
@@ -370,7 +370,7 @@
   },
   "triggers_view": {
     "loading": "正在加载规则触发…",
-    "search_placeholder": "🔎 搜索 rule_id…",
+    "search_placeholder": "🔎 搜索规则 ID…",
     "range": "时间范围",
     "range_all": "全部",
     "sort": "排序",
@@ -424,7 +424,7 @@
     "suppressed": "· 已抑制 {n} 个",
     "never_fired": "↑ 在 {checks} 次检查中从未触发 —",
     "open_rule_editor": "打开规则编辑器 →",
-    "top": "Top："
+    "top": "最常触发："
   },
   "rule_drawer": {
     "aria": "规则详情",
@@ -432,8 +432,8 @@
     "load_failed": "加载失败",
     "guide_heading": "向智能体展示的指引",
     "no_guide": "没有记录指引文本。",
-    "top_files": "Top 文件",
-    "top_sessions": "Top 会话",
+    "top_files": "最常触发文件",
+    "top_sessions": "最常触发会话",
     "col": {
       "file": "文件",
       "checks": "检查",
@@ -664,7 +664,7 @@
     "guide_title": "指南：{path}",
     "agents": "{n} 个智能体",
     "phases": "{n} 个阶段",
-    "tokens": "{tokens} token",
+    "tokens": "{tokens} 个 token",
     "view_workflow_title": "打开此工作流运行所捕获的追踪",
     "view_workflow": "⚙ 查看工作流运行 →",
     "questions_answers": "问题与回答",
@@ -691,7 +691,7 @@
     "cost": "成本",
     "source": "来源",
     "span_id": "跨度 ID",
-    "window": "时间窗口"
+    "window": "上下文窗口"
   },
   "span_running_tag": {
     "label": {
@@ -716,7 +716,7 @@
     }
   },
   "timeline_spine_row": {
-    "tokens": "{tokens} token",
+    "tokens": "{tokens} 个 token",
     "collapse": "折叠",
     "expand": "展开",
     "collapse_children": "折叠子项",
@@ -814,7 +814,7 @@
     "copy_denied_kind": "已拒绝（{label}）：{reason}",
     "blocks": "{n} 个块",
     "signature": "{n} B 签名",
-    "tokens": "{tokens} token",
+    "tokens": "{tokens} 个 token",
     "chip": {
       "duration": "时长",
       "tokens": "token",
@@ -954,8 +954,8 @@
     "edit_hint": "双击编辑源码"
   },
   "copy_id": {
-    "copied": "已复制{label}",
-    "copy": "复制{label}：{value}"
+    "copied": "已复制 {label}",
+    "copy": "复制 {label}：{value}"
   },
   "kebab_menu": {
     "more_actions": "更多操作"
@@ -1115,7 +1115,7 @@
     "fix_state": "修复状态",
     "blamed_against": "归咎对象",
     "fix_states": {
-      "idea": "构想",
+      "idea": "想法",
       "armed": "待命",
       "queued": "排队中",
       "running": "运行中",
@@ -1400,9 +1400,9 @@
     "refresh_aria": "从追踪器刷新 {ref}",
     "refreshing": "刷新中",
     "refresh": "刷新阶段",
-    "ship_aria": "声明 {title} 已发布",
-    "shipping": "发布中…",
-    "ship": "发布",
+    "ship_aria": "声明 {title} 已交付",
+    "shipping": "交付中…",
+    "ship": "交付",
     "reopen_aria": "重新打开 {title}",
     "reopening": "重新打开中…",
     "reopen": "重新打开",
@@ -1818,7 +1818,7 @@
   },
   "ref_menu": {
     "aria": "引用",
-    "search_only": "仅搜索{kinds}"
+    "search_only": "仅搜索 {kinds}"
   },
   "ref_preview": {
     "loading": "正在加载预览…",

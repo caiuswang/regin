@@ -345,7 +345,7 @@
       "delete": "删除",
       "interrupt": "中断"
     },
-    "task_name": "#{id}“{title}”",
+    "task_name": "#{id} “{title}”",
     "refused": "服务器拒绝了此操作。",
     "stop_title": "停止运行",
     "stop_body": "停止 {name} 的运行？智能体将被中断，其会话也会关闭。",
@@ -866,7 +866,7 @@
       "after": "之后"
     },
     "kind_label": {
-      "requires": "需要它",
+      "requires": "依赖它",
       "after": "紧随其后"
     },
     "refused": "服务器拒绝了这些依赖。"
@@ -1426,7 +1426,7 @@
     "no_feature": "无功能",
     "attempt": "{sub} · 第 {n} 次尝试",
     "turns": "{n} 轮",
-    "active": "{ago}活跃",
+    "active": "{ago} 活跃",
     "no_activity": "暂无活动",
     "escaped": "{n} 个已逃逸",
     "open_defects": "{n} 个未关闭缺陷",
@@ -1474,9 +1474,9 @@
     "started": "#{id} 已启动",
     "watch": "查看",
     "not_taken": {
-      "run": "运行未接受启动请求",
-      "stop": "运行未接受停止请求",
-      "interrupt": "运行未接受中断请求"
+      "run": "运行未响应启动请求",
+      "stop": "运行未响应停止请求",
+      "interrupt": "运行未响应中断请求"
     },
     "stopped": "已停止 #{id}",
     "interrupted": "已中断 #{id}"

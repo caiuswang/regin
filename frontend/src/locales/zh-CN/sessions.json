@@ -124,7 +124,7 @@
     "show_full": "显示完整提示词",
     "image_cost_title": "图片估算成本：约 {tokens} token（由 Anthropic 计入下一轮的 input_tokens / cache_creation_input_tokens）",
     "images": "{n} 张图片",
-    "image_tokens": "· 约 {n} token"
+    "image_tokens": "· 约 {n} 个 token"
   },
   "conversation_turn_flyout": {
     "expanded": "已展开",
@@ -375,7 +375,7 @@
     "tasks": "任务",
     "agents": "{n} 个智能体",
     "phases": "{n} 个阶段",
-    "tok": "{tokens} token",
+    "tok": "{tokens} 个 token",
     "all_agents": "所有智能体",
     "counted": "计入徽标",
     "jump": {
@@ -526,8 +526,8 @@
     "exit_aria": "返回主范围"
   },
   "live_screen_status": {
-    "tokens_k": "{n}k token",
-    "tokens": "{n} token",
+    "tokens_k": "{n}k 个 token",
+    "tokens": "{n} 个 token",
     "working": "工作中",
     "unavailable": "状态不可用",
     "terminal": "终端"
@@ -582,8 +582,8 @@
     "session": "会话",
     "turn": "{n} 轮",
     "ctx": "上下文 {pct}%",
-    "tokens": "{n} token",
-    "tokens_k": "{n}k token"
+    "tokens": "{n} 个 token",
+    "tokens_k": "{n}k 个 token"
   },
   "resume_kind": {
     "run": "regin 运行 · 保留其追踪",
@@ -675,7 +675,7 @@
   "assistant_response_card": {
     "title": "助手",
     "truncated": "已截断",
-    "tokens": "{n} token",
+    "tokens": "{n} 个 token",
     "inference": "推理 {duration}",
     "inference_turn": "推理 {duration}，整轮 {turn}"
   },
@@ -778,7 +778,7 @@
     "truncated": "已截断"
   },
   "subagent_card": {
-    "tokens": "{n} token",
+    "tokens": "{n} 个 token",
     "tokens_in_out": "输入 {input} / 输出 {output}",
     "own_spend": "该智能体自身的花费",
     "spans": "{n} 个跨度",
@@ -815,7 +815,7 @@
   },
   "task_notification_card": {
     "title": "后台任务",
-    "tokens": "{n} token",
+    "tokens": "{n} 个 token",
     "tool_calls": "{n} 次工具调用",
     "collapse_report": "折叠报告",
     "show_report": "显示报告 · {n} 个字符",
@@ -833,7 +833,7 @@
   },
   "tool_search_card": {
     "query": "查询",
-    "max_results": "max_results",
+    "max_results": "最大结果数",
     "loaded": "已加载（{n}）",
     "selected": "已选择（{n}）",
     "selected_hint": "未捕获 tool_response.matches——回退到解析出的 select: 列表。仅限功能上线前的跨度。",
@@ -1214,7 +1214,7 @@
     "cursor_label": "个会话"
   },
   "trace_agent_pane": {
-    "aria": "智能体伴随窗格",
+    "aria": "智能体伴生窗格",
     "agents": "智能体",
     "expand": "展开智能体视图",
     "close": "关闭智能体窗格",
@@ -1778,7 +1778,7 @@
     "attach_failed": "无法附加图片"
   },
   "ended_reason": {
-    "other": "已结束",
+    "other": "其他",
     "prompt_input_exit": "从提示符退出",
     "clear": "已用 /clear 清空",
     "server_restarted": "服务器已重启",
