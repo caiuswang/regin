@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-import { API_BASE, API_PORT, VITE_PORT, applyScratchEnv } from './e2e-env.js'
+import { join } from 'node:path'
+import { API_BASE, API_PORT, SCRATCH_DIR, VITE_PORT, applyScratchEnv } from './e2e-env.js'
 
 // At module scope, so the runner AND every worker process (each of which
 // re-imports this config) inherit the scratch paths — specs that shell out to
@@ -50,7 +51,10 @@ export default defineConfig({
       port: VITE_PORT,
       reuseExistingServer: false,
       timeout: 30000,
-      env: { REGIN_API_TARGET: API_BASE },
+      // The dep pre-bundle cache is per-vite-process state: sharing the dev
+      // server's node_modules/.vite lets this server re-optimize under it, and
+      // the dev page then loads @tiptap/vue-3 against a second copy of Vue.
+      env: { REGIN_API_TARGET: API_BASE, REGIN_VITE_CACHE_DIR: join(SCRATCH_DIR, 'vite') },
     },
   ],
   projects: [

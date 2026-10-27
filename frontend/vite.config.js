@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/postcss'
 import autoprefixer from 'autoprefixer'
 
 export default defineConfig({
+  cacheDir: process.env.REGIN_VITE_CACHE_DIR || 'node_modules/.vite',
   plugins: [
     vue(),
     // Precompiles the locale JSON to message functions, so the bundle ships the
