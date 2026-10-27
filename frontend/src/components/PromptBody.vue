@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import ClampedText from './ui/ClampedText.vue'
 import Icon from './ui/Icon.vue'
@@ -18,6 +19,12 @@ const props = defineProps({
   // too, instead of leaving the reader a second button to find.
   forceExpanded: { type: Boolean, default: false },
 })
+
+const { t } = useI18n()
+
+// The literal marker Claude Code writes into the prompt text, echoed as-is —
+// not UI copy, so it is never translated.
+const marker = (n) => `[Image #${n}]`
 
 const { blobUrls } = useSpanImages(() => ({
   traceId: props.traceId,
@@ -53,11 +60,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
         v-else
         class="inline-flex items-center gap-1 align-middle mx-0.5"
       >
-        <span class="font-mono text-[11px] text-purple-700">[Image #{{ seg.idx }}]</span>
+        <span class="font-mono text-[11px] text-purple-700">{{ marker(seg.idx) }}</span>
         <Button
           variant="ghost"
           class="h-auto rounded border border-purple-300 bg-white p-0.5 hover:border-purple-500 focus-visible:outline-2 focus-visible:outline-purple-500 cursor-zoom-in"
-          :title="`Image #${seg.idx} — click to enlarge`"
+          :title="t('guidance.prompt_body.image_title', { n: seg.idx })"
           @click.stop="openLightbox(seg.idx)"
         >
           <img
@@ -75,11 +82,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
         :key="imageNum"
         class="inline-flex items-center gap-1"
       >
-        <span class="font-mono text-[11px] text-purple-700">[Image #{{ imageNum }}]</span>
+        <span class="font-mono text-[11px] text-purple-700">{{ marker(imageNum) }}</span>
         <Button
           variant="ghost"
           class="h-auto rounded border border-purple-300 bg-white p-0.5 hover:border-purple-500 focus-visible:outline-2 focus-visible:outline-purple-500 cursor-zoom-in"
-          :title="`Image #${imageNum} — click to enlarge`"
+          :title="t('guidance.prompt_body.image_title', { n: imageNum })"
           @click.stop="openLightbox(imageNum)"
         >
           <img
@@ -99,13 +106,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
       class="fixed inset-0 z-50 bg-black/75 hover:bg-black/80 flex items-center justify-center p-6 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
       role="button"
       tabindex="0"
-      aria-label="Close image preview"
+      :aria-label="t('guidance.prompt_body.close_preview_aria')"
       @click="closeLightbox"
       @keydown.enter="closeLightbox"
     >
       <img
         :src="blobUrls.get(lightboxIdx) || ''"
-        alt="Attached image preview"
+        :alt="t('guidance.prompt_body.preview_alt')"
         class="max-h-full max-w-full object-contain shadow-2xl"
         @click.stop
       />
@@ -113,7 +120,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
         variant="ghost"
         size="icon"
         class="absolute top-4 right-4 text-white/80 hover:bg-transparent hover:text-white focus-visible:outline-2 focus-visible:outline-white"
-        title="Close (esc)"
+        :title="t('guidance.prompt_body.close_esc')"
         @click.stop="closeLightbox"
       >
         <Icon name="x" :size="22" />

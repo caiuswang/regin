@@ -5,6 +5,7 @@
 // the ones that have one — bound straight to the agent-memory settings block),
 // and its outcome from the most recent run.
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Select from '../ui/Select.vue'
 import Checkbox from '../ui/Checkbox.vue'
@@ -14,14 +15,15 @@ const props = defineProps({
   // The response from the last POST /api/memory/reflect, or null before a run.
   lastResult: { type: Object, default: null },
 })
+const { t } = useI18n()
 
 // `surface` is the prompt-skeleton slug an LLM stage dispatches to — its agent
 // and prompt are managed in the Prompts view, so the pipeline links there
 // rather than duplicating the binding.
 const STAGES = [
-  { n: 1, name: 'pre-pass', kind: 'auto', sub: 'dedup merge · engagement scoring · legacy-digest retire',
+  { n: 1, name: 'pre-pass', kind: 'auto', subKey: 'pre_pass',
     counts: (r) => [['merged', r.merged]] },
-  { n: 2, name: 'dream', kind: 'llm', sub: 'one plan per run: row fates · pair verdicts · syntheses → review queue',
+  { n: 2, name: 'dream', kind: 'llm', subKey: 'dream',
     surface: 'memory-reflect-dream',
     counts: (r) => [
       ['promoted', r.promoted], ['held', r.held], ['dropped', r.dropped],
@@ -29,11 +31,11 @@ const STAGES = [
       ['synthesized', r.synthesized], ['pairs', r.pairs_checked],
       ['skipped', r.dream_skipped],
     ],
-    control: { type: 'check', key: 'dream_enabled', label: 'enabled' },
-    extra: { type: 'check', key: 'promote_allow_retire', label: 'may retire' } },
-  { n: 3, name: 'forget · decay · flag-stale', kind: 'auto', sub: 'age + recall signals',
+    control: { type: 'check', key: 'dream_enabled', labelKey: 'enabled' },
+    extra: { type: 'check', key: 'promote_allow_retire', labelKey: 'may_retire' } },
+  { n: 3, name: 'forget · decay · flag-stale', kind: 'auto', subKey: 'forget',
     counts: (r) => [['decayed', r.decayed], ['forgotten', r.forgotten], ['flagged', r.flagged_stale]] },
-  { n: 4, name: 'embed · edges', kind: 'auto', sub: 'dense model · similarity links',
+  { n: 4, name: 'embed · edges', kind: 'auto', subKey: 'embed',
     counts: (r) => [['embedded', r.embedded], ['edges', r.edges]] },
 ]
 
@@ -53,7 +55,7 @@ async function load() {
     const data = await api.get('/settings/agent-memory')
     for (const f of data.fields || []) config[f.key] = f.value
   } catch {
-    error.value = 'Could not load pipeline settings.'
+    error.value = t('guidance.reflect_pipeline.load_failed')
   } finally {
     loading.value = false
   }
@@ -75,7 +77,7 @@ async function save(key, value) {
     await api.put('/settings/agent-memory', { ...config })
   } catch {
     config[key] = prev
-    error.value = `Could not save ${key}.`
+    error.value = t('guidance.reflect_pipeline.save_failed', { key })
   }
 }
 
@@ -83,7 +85,7 @@ const rows = computed(() =>
   STAGES.map((s) => ({
     ...s,
     outcome: props.lastResult ? s.counts(props.lastResult) : null,
-    boundAgent: s.surface ? agentBySurface[s.surface] || 'default' : null,
+    boundAgent: s.surface ? agentBySurface[s.surface] || t('guidance.reflect_pipeline.default_agent') : null,
   })))
 
 onMounted(() => {
@@ -95,7 +97,7 @@ onMounted(() => {
 <template>
   <div class="mt-4">
     <div class="text-[10px] font-semibold uppercase tracking-wider text-fg-faint mb-2">
-      Reflect pipeline
+      {{ t('guidance.reflect_pipeline.title') }}
     </div>
     <p v-if="error" class="text-xs text-danger mb-2">{{ error }}</p>
     <ul>
@@ -111,7 +113,7 @@ onMounted(() => {
             <span
               class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold"
               :class="s.kind === 'llm' ? 'bg-surface-2 text-amber-700' : 'bg-surface-2 text-fg-faint'"
-            >{{ s.kind === 'llm' ? '◆ LLM' : 'auto' }}</span>
+            >{{ s.kind === 'llm' ? '◆ LLM' : t('guidance.reflect_pipeline.auto') }}</span>
             <template v-if="!loading && s.control">
               <Select
                 v-if="s.control.type === 'select'"
@@ -126,7 +128,7 @@ onMounted(() => {
                 v-else
                 :model-value="!!config[s.control.key]"
                 :disabled="reflecting"
-                :label="s.control.label"
+                :label="t(`guidance.reflect_pipeline.control.${s.control.labelKey}`)"
                 @update:model-value="(v) => save(s.control.key, v)"
               />
             </template>
@@ -134,18 +136,18 @@ onMounted(() => {
               v-if="!loading && s.extra"
               :model-value="!!config[s.extra.key]"
               :disabled="reflecting"
-              :label="s.extra.label"
+              :label="t(`guidance.reflect_pipeline.control.${s.extra.labelKey}`)"
               @update:model-value="(v) => save(s.extra.key, v)"
             />
           </div>
-          <div class="text-[11px] text-fg-faint mt-0.5">{{ s.sub }}</div>
+          <div class="text-[11px] text-fg-faint mt-0.5">{{ t(`guidance.reflect_pipeline.sub.${s.subKey}`) }}</div>
           <div v-if="s.surface" class="flex items-center gap-1.5 mt-0.5 text-[11px]">
-            <span class="text-fg-faint">agent</span>
+            <span class="text-fg-faint">{{ t('guidance.reflect_pipeline.agent') }}</span>
             <span class="font-mono text-fg-subtle">{{ s.boundAgent }}</span>
             <router-link
               :to="{ path: '/prompt-templates', query: { surface: s.surface } }"
               class="text-link hover:underline"
-            >configure →</router-link>
+            >{{ t('guidance.reflect_pipeline.configure') }}</router-link>
           </div>
         </div>
         <div class="flex items-center gap-2 justify-end">
@@ -154,7 +156,7 @@ onMounted(() => {
               v-for="[label, n] in s.outcome"
               :key="label"
               class="font-mono text-[10.5px] text-fg-subtle whitespace-nowrap tabular-nums"
-            >{{ n ?? 0 }} {{ label }}</span>
+            >{{ t(`guidance.reflect_pipeline.count.${label}`, { n: n ?? 0 }) }}</span>
           </template>
           <span v-else class="font-mono text-[10.5px] text-fg-faint">—</span>
         </div>

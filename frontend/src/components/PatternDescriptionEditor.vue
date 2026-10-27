@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useFlash } from '../composables/useFlash'
 import Button from './ui/Button.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 
 const editing = ref(false)
@@ -32,7 +34,7 @@ async function save() {
   )
   saving.value = false
   if (!result.ok) {
-    flash(result.msg || 'Failed to save description', 'error')
+    flash(result.msg || t('guidance.pattern_description_editor.save_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -48,28 +50,28 @@ function cancel() {
 <template>
   <template v-if="!editing">
     <span v-if="description" class="pdv-description-text">{{ description }}</span>
-    <span v-else class="pdv-meta-empty">No description</span><button
+    <span v-else class="pdv-meta-empty">{{ t('guidance.pattern_description_editor.empty') }}</span><button
       type="button"
       class="pdv-inline-edit focus-visible:outline-2 focus-visible:outline-blue-500"
-      @click="startEditing">Edit</button>
+      @click="startEditing">{{ t('common.actions.edit') }}</button>
   </template>
   <div v-else class="pdv-edit-form">
     <textarea
       v-model="editText"
       rows="3"
       class="w-full text-sm"
-      aria-label="Pattern description"
-      placeholder="One- or two-sentence summary shown in the deployed skill listing." />
+      :aria-label="t('guidance.pattern_description_editor.textarea_aria')"
+      :placeholder="t('guidance.pattern_description_editor.placeholder')" />
     <div class="btn-row mt-3">
       <Button
         variant="primary"
         size="sm"
         :disabled="saving"
-        @click="save">{{ saving ? 'Saving…' : 'Save description' }}</Button>
+        @click="save">{{ saving ? t('common.status.saving') : t('guidance.pattern_description_editor.save') }}</Button>
       <Button
         variant="secondary"
         size="sm"
-        @click="cancel">Cancel</Button>
+        @click="cancel">{{ t('common.actions.cancel') }}</Button>
     </div>
   </div>
 </template>

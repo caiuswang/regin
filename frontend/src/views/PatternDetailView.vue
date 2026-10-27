@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -17,6 +18,7 @@ import { useFlash } from '../composables/useFlash'
 import { useConfirm } from '../composables/useConfirm'
 import { useTabRoute } from '../composables/useTabRoute'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { flash } = useFlash()
@@ -92,10 +94,10 @@ async function skillAction(action, opts = {}) {
   const result = await api.post(`/skills/${data.value.skill_id}/${action}`, opts)
   if (!result.ok) {
     if (result.confirm_force) {
-      const ok = await confirm('Force push', result.msg, false)
+      const ok = await confirm(t('guidance.pattern_detail_view.force_push'), result.msg, false)
       if (ok) { await skillAction(action, { ...opts, force: true }); return }
     } else {
-      flash(result.msg || `Failed to ${action}`, 'error')
+      flash(result.msg || t(`guidance.pattern_detail_view.action_failed.${action}`), 'error')
     }
     return
   }
@@ -104,22 +106,22 @@ async function skillAction(action, opts = {}) {
 }
 
 async function forcePush() {
-  const ok = await confirm('Force push', 'Overwrite deployed skill with source version?', false)
+  const ok = await confirm(t('guidance.pattern_detail_view.force_push'), t('guidance.pattern_detail_view.force_push_confirm'), false)
   if (!ok) return
   await skillAction('push', { force: true })
 }
 
 async function undeploy() {
-  const ok = await confirm('Undeploy', 'Remove deployed skill? Source stays.', true)
+  const ok = await confirm(t('guidance.pattern_detail_view.undeploy'), t('guidance.pattern_detail_view.undeploy_confirm'), true)
   if (!ok) return
   await skillAction('undeploy')
 }
 
 async function deletePattern() {
-  const ok = await confirm('Delete pattern', `Permanently delete "${data.value.doc?.title || route.params.slug}"? This removes the directory, database entry, and unlinks any deployed skill.`, true)
+  const ok = await confirm(t('guidance.pattern_detail_view.delete_pattern'), t('guidance.pattern_detail_view.delete_pattern_confirm', { title: data.value.doc?.title || route.params.slug }), true)
   if (!ok) return
   const result = await api.post(`/patterns/${route.params.slug}/delete`)
-  if (!result.ok) { flash(result.msg || 'Failed to delete', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.pattern_detail_view.delete_failed'), 'error'); return }
   flash(result.msg)
   router.push('/patterns')
 }
@@ -130,16 +132,16 @@ async function loadSkillhubStatus() {
   try {
     skillhubStatus.value = await api.get('/skillhub-status')
   } catch (_) {
-    skillhubStatus.value = { available: false, url: '', reason: 'lookup failed' }
+    skillhubStatus.value = { available: false, url: '', reason: t('guidance.pattern_detail_view.skillhub_lookup_failed') }
   }
 }
 onMounted(loadSkillhubStatus)
 
 async function promoteToSkill() {
-  const version = window.prompt('Promote to regin-skillhub as version:', '1.0.0')
+  const version = window.prompt(t('guidance.pattern_detail_view.promote_prompt'), '1.0.0')
   if (!version) return
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
-    flash('Version must be MAJOR.MINOR.PATCH (e.g. 1.0.0)', 'error')
+    flash(t('guidance.pattern_detail_view.version_invalid'), 'error')
     return
   }
   promoting.value = true
@@ -148,18 +150,18 @@ async function promoteToSkill() {
     if (!result.ok) {
       const reason = result.error || result.msg
       if (reason && (reason.includes('already registered') || reason.includes('already present'))) {
-        const overwrite = await confirm('Overwrite version',
-          `Version ${version} already registered in regin-skillhub. Overwrite?`, true)
+        const overwrite = await confirm(t('guidance.pattern_detail_view.overwrite_version'),
+          t('guidance.pattern_detail_view.overwrite_version_confirm', { version }), true)
         if (!overwrite) return
         const retry = await api.post(`/patterns/${route.params.slug}/promote`, { version, force: true })
-        if (!retry.ok) { flash(retry.error || retry.msg || 'Promote failed', 'error'); return }
-        flash(`Promoted ${route.params.slug} → regin-skillhub ${version} (overwritten)`)
+        if (!retry.ok) { flash(retry.error || retry.msg || t('guidance.pattern_detail_view.promote_failed'), 'error'); return }
+        flash(t('guidance.pattern_detail_view.promoted_overwritten', { slug: route.params.slug, version }))
         return
       }
-      flash(reason || 'Promote failed', 'error')
+      flash(reason || t('guidance.pattern_detail_view.promote_failed'), 'error')
       return
     }
-    flash(`Promoted ${route.params.slug} → regin-skillhub ${version}`)
+    flash(t('guidance.pattern_detail_view.promoted', { slug: route.params.slug, version }))
   } finally {
     promoting.value = false
   }
@@ -167,11 +169,11 @@ async function promoteToSkill() {
 
 
 const skillBadge = {
-  in_sync: { color: 'green', label: 'deployed', scope: 'global' },
-  drifted: { color: 'yellow', label: 'out of sync', scope: 'global' },
-  source_only: { color: 'purple', label: 'not deployed' },
-  project_only: { color: 'green', label: 'deployed', scope: 'project' },
-  deployed_only: { color: 'blue', label: 'orphan (source missing)' },
+  in_sync: { color: 'green', labelKey: 'deployed', scope: 'global' },
+  drifted: { color: 'yellow', labelKey: 'out_of_sync', scope: 'global' },
+  source_only: { color: 'purple', labelKey: 'not_deployed' },
+  project_only: { color: 'green', labelKey: 'deployed', scope: 'project' },
+  deployed_only: { color: 'blue', labelKey: 'orphan' },
 }
 
 // Channel row inputs --------------------------------------------------
@@ -188,40 +190,45 @@ const ruleCount = computed(() => {
 
 const detailTabs = computed(() => {
   const tabs = [
-    { value: 'overview', label: 'Overview' },
-    { value: 'content', label: 'Content' },
+    { value: 'overview', label: t('guidance.pattern_detail_view.tab.overview') },
+    { value: 'content', label: t('guidance.pattern_detail_view.tab.content') },
   ]
-  if (hasRules.value) tabs.push({ value: 'rules', label: `Rules ${ruleCount.value}` })
+  if (hasRules.value) tabs.push({ value: 'rules', label: t('guidance.pattern_detail_view.tab.rules', { n: ruleCount.value }) })
   return tabs
 })
 
 const globalSkillStatus = computed(() => {
   const b = skillBadge[data.value?.skill_state]
-  return b ? { color: b.color, label: b.label, scope: b.scope } : null
+  if (!b) return null
+  return {
+    color: b.color,
+    label: t(`guidance.pattern_detail_view.skill_state.${b.labelKey}`),
+    scope: b.scope && t(`guidance.pattern_detail_view.skill_scope.${b.scope}`),
+  }
 })
 
 const globalSkillPrimary = computed(() => {
   if (!data.value?.skill_id) return null
   const state = data.value.skill_state
-  if (state === 'drifted') return { label: 'Force push', action: forcePush }
-  if (state === 'deployed_only') return { label: 'Pull', action: () => skillAction('pull') }
-  return { label: 'Push', action: () => skillAction('push') }
+  if (state === 'drifted') return { label: t('guidance.pattern_detail_view.force_push'), action: forcePush }
+  if (state === 'deployed_only') return { label: t('guidance.pattern_detail_view.pull'), action: () => skillAction('pull') }
+  return { label: t('guidance.pattern_detail_view.push'), action: () => skillAction('push') }
 })
 
 const globalSkillKebab = computed(() => {
   const state = data.value?.skill_state
   const items = []
-  if (state !== 'deployed_only') items.push({ label: 'Pull from disk', action: () => skillAction('pull') })
-  if (state === 'drifted' || state === 'deployed_only') items.push({ label: 'Push', action: () => skillAction('push') })
-  if (state === 'in_sync') items.push({ label: 'Force push', action: forcePush })
+  if (state !== 'deployed_only') items.push({ label: t('guidance.pattern_detail_view.pull_from_disk'), action: () => skillAction('pull') })
+  if (state === 'drifted' || state === 'deployed_only') items.push({ label: t('guidance.pattern_detail_view.push'), action: () => skillAction('push') })
+  if (state === 'in_sync') items.push({ label: t('guidance.pattern_detail_view.force_push'), action: forcePush })
   if (['in_sync', 'drifted', 'deployed_only'].includes(state)) {
-    items.push({ label: 'Undeploy', action: undeploy, danger: true })
+    items.push({ label: t('guidance.pattern_detail_view.undeploy'), action: undeploy, danger: true })
   }
   return items
 })
 
 const skillhubPrimary = computed(() => ({
-  label: promoting.value ? 'Promoting…' : 'Promote',
+  label: promoting.value ? t('guidance.pattern_detail_view.promoting') : t('guidance.pattern_detail_view.promote'),
   action: promoteToSkill,
   disabled: promoting.value,
 }))
@@ -237,9 +244,9 @@ const ruleEnforcementStatus = computed(() => {
   const on = enabledRuleCount.value
   const off = disabledRuleCount.value
   if (!on && !off) return null
-  if (!on) return { color: 'gray', label: `${off} disabled` }
-  if (off) return { color: 'yellow', label: `${on} on · ${off} off` }
-  return { color: 'green', label: `${on} enforced` }
+  if (!on) return { color: 'gray', label: t('guidance.pattern_detail_view.rules_status.disabled', { n: off }) }
+  if (off) return { color: 'yellow', label: t('guidance.pattern_detail_view.rules_status.mixed', { on, off }) }
+  return { color: 'green', label: t('guidance.pattern_detail_view.rules_status.enforced', { n: on }) }
 })
 
 // Thin wrappers shared between the rail's "Rule enforcement" ChannelRow
@@ -248,20 +255,20 @@ const ruleEnforcementStatus = computed(() => {
 // `action` callback that fires from inside ChannelRow itself.
 async function disableAllRules() {
   const ok = await confirm(
-    'Disable rules',
-    `Disable ${enabledRuleCount.value} rule(s)?`,
+    t('guidance.pattern_detail_view.disable_rules'),
+    t('guidance.pattern_detail_view.disable_rules_confirm', { n: enabledRuleCount.value }),
     true,
   )
   if (!ok) return
   const result = await api.post(`/patterns/${route.params.slug}/rules/disable`)
-  if (!result.ok) { flash(result.msg || 'Failed to disable rules', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.pattern_detail_view.disable_rules_failed'), 'error'); return }
   flash(result.msg)
   await load()
 }
 
 async function enableAllRules() {
   const result = await api.post(`/patterns/${route.params.slug}/rules/enable`)
-  if (!result.ok) { flash(result.msg || 'Failed to enable rules', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.pattern_detail_view.enable_rules_failed'), 'error'); return }
   flash(result.msg)
   await load()
 }
@@ -269,8 +276,8 @@ async function enableAllRules() {
 const ruleEnforcementPrimary = computed(() => {
   const on = enabledRuleCount.value
   const off = disabledRuleCount.value
-  if (on > 0) return { label: `Disable ${on}`, action: disableAllRules, variant: 'danger' }
-  if (off > 0) return { label: `Re-enable ${off}`, action: enableAllRules, variant: 'secondary' }
+  if (on > 0) return { label: t('guidance.pattern_detail_view.disable_n', { n: on }), action: disableAllRules, variant: 'danger' }
+  if (off > 0) return { label: t('guidance.pattern_detail_view.reenable_n', { n: off }), action: enableAllRules, variant: 'secondary' }
   return null
 })
 
@@ -278,37 +285,36 @@ const ruleEnforcementKebab = computed(() => {
   const on = enabledRuleCount.value
   const off = disabledRuleCount.value
   const items = []
-  if (on > 0 && off > 0) items.push({ label: `Re-enable ${off} disabled`, action: enableAllRules })
+  if (on > 0 && off > 0) items.push({ label: t('guidance.pattern_detail_view.reenable_n_disabled', { n: off }), action: enableAllRules })
   return items
 })
 
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading pattern…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.pattern_detail_view.loading') }}</div>
   <div v-else-if="notFound || !data?.doc">
-    <Breadcrumb :items="[{ label: 'Patterns', to: '/patterns' }, { label: route.params.slug }]" />
+    <Breadcrumb :items="[{ label: t('guidance.pattern_detail_view.breadcrumb'), to: '/patterns' }, { label: route.params.slug }]" />
     <Card class="empty-state">
-      <h1 class="page-title justify-center">Pattern not found</h1>
-      <p class="text-sm text-slate-500 my-3">
-        No pattern with slug <code class="cell-code">{{ route.params.slug }}</code> exists.
-        It may have been deleted.
-      </p>
+      <h1 class="page-title justify-center">{{ t('guidance.pattern_detail_view.not_found_title') }}</h1>
+      <i18n-t keypath="guidance.pattern_detail_view.not_found_body" tag="p" class="text-sm text-slate-500 my-3" scope="global">
+        <template #slug><code class="cell-code">{{ route.params.slug }}</code></template>
+      </i18n-t>
       <Button :as="RouterLink" to="/patterns" variant="primary">
-        Back to Patterns
+        {{ t('guidance.pattern_detail_view.back_to_patterns') }}
       </Button>
     </Card>
   </div>
   <div v-else>
     <Breadcrumb :items="[
-      { label: 'Patterns', to: '/patterns' },
+      { label: t('guidance.pattern_detail_view.breadcrumb'), to: '/patterns' },
       { label: data.doc.category, to: `/patterns?category=${data.doc.category}` },
       { label: data.doc.title },
     ]" />
 
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Pattern · {{ data.doc.category }}</div>
+        <div class="page-eyebrow">{{ t('guidance.pattern_detail_view.eyebrow', { category: data.doc.category }) }}</div>
         <h1 class="page-title">
           {{ data.doc.title }}
         </h1>
@@ -323,7 +329,7 @@ const ruleEnforcementKebab = computed(() => {
         <section v-show="activeTab === 'overview'" class="pdv-panel" role="tabpanel">
           <dl class="pdv-meta">
             <div class="pdv-meta-row">
-              <dt>Description</dt>
+              <dt>{{ t('guidance.pattern_detail_view.meta.description') }}</dt>
               <dd class="pdv-meta-dd-flow">
                 <PatternDescriptionEditor
                   :slug="route.params.slug"
@@ -333,7 +339,7 @@ const ruleEnforcementKebab = computed(() => {
             </div>
 
             <div class="pdv-meta-row">
-              <dt>Tags</dt>
+              <dt>{{ t('guidance.pattern_detail_view.meta.tags') }}</dt>
               <dd>
                 <PatternTagsEditor
                   :slug="route.params.slug"
@@ -344,7 +350,7 @@ const ruleEnforcementKebab = computed(() => {
             </div>
 
             <div v-if="data.skill_id" class="pdv-meta-row">
-              <dt>Skill</dt>
+              <dt>{{ t('guidance.pattern_detail_view.meta.skill') }}</dt>
               <dd>
                 <router-link :to="`/skills/${data.skill_id}`" class="text-blue-600 hover:underline"><code>{{ data.skill_id }}</code></router-link>
                 <Badge v-if="globalSkillStatus" :color="globalSkillStatus.color" :label="globalSkillStatus.label" />
@@ -375,15 +381,15 @@ const ruleEnforcementKebab = computed(() => {
 
       </main>
 
-      <aside class="pdv-rail" aria-label="Deployment">
+      <aside class="pdv-rail" :aria-label="t('guidance.pattern_detail_view.deployment')">
         <div class="pdv-rail-head">
-          <h2 class="pdv-rail-title">Deployment</h2>
-          <p class="pdv-rail-sub">Where this skill currently lives.</p>
+          <h2 class="pdv-rail-title">{{ t('guidance.pattern_detail_view.deployment') }}</h2>
+          <p class="pdv-rail-sub">{{ t('guidance.pattern_detail_view.deployment_sub') }}</p>
         </div>
 
         <ChannelRow
           v-if="data.skill_id"
-          name="Global skill"
+          :name="t('guidance.pattern_detail_view.global_skill')"
           :status="globalSkillStatus"
           :primary="globalSkillPrimary"
           :kebab="globalSkillKebab" />
@@ -399,31 +405,31 @@ const ruleEnforcementKebab = computed(() => {
         <ChannelRow
           v-if="skillhubStatus.available"
           name="regin-skillhub"
-          :status="{ color: 'purple', label: 'available' }"
+          :status="{ color: 'purple', label: t('guidance.pattern_detail_view.skillhub_available') }"
           :primary="skillhubPrimary" />
         <p v-else-if="skillhubStatus.reason && skillhubStatus.reason !== 'loading…'"
           class="pdv-skillhub-offline"
-          :title="`regin-skillhub unreachable: ${skillhubStatus.reason}`">
-          regin-skillhub offline
+          :title="t('guidance.pattern_detail_view.skillhub_unreachable', { reason: skillhubStatus.reason })">
+          {{ t('guidance.pattern_detail_view.skillhub_offline') }}
         </p>
 
         <ChannelRow
           v-if="data.enforcing_rules?.length"
-          name="Rule enforcement"
+          :name="t('guidance.pattern_detail_view.rule_enforcement')"
           :status="ruleEnforcementStatus"
           :primary="ruleEnforcementPrimary"
           :kebab="ruleEnforcementKebab">
           <p class="pdv-empty-hint">
-            Rules run via PostToolUse on edits.
-            <button type="button" class="pdv-inline-edit focus-visible:outline-2 focus-visible:outline-blue-500" @click="activeTab = 'rules'">View list</button>
+            {{ t('guidance.pattern_detail_view.rules_hint') }}
+            <button type="button" class="pdv-inline-edit focus-visible:outline-2 focus-visible:outline-blue-500" @click="activeTab = 'rules'">{{ t('guidance.pattern_detail_view.view_list') }}</button>
           </p>
         </ChannelRow>
 
         <div class="pdv-danger-zone">
-          <div class="pdv-danger-head">Danger zone</div>
+          <div class="pdv-danger-head">{{ t('guidance.pattern_detail_view.danger_zone') }}</div>
           <button type="button" class="pdv-danger-link focus-visible:outline-2 focus-visible:outline-blue-500"
-            @click="deletePattern">Delete pattern</button>
-          <p class="pdv-danger-hint">Removes the pattern directory, DB entry, and unlinks any deployed skill.</p>
+            @click="deletePattern">{{ t('guidance.pattern_detail_view.delete_pattern') }}</button>
+          <p class="pdv-danger-hint">{{ t('guidance.pattern_detail_view.danger_hint') }}</p>
         </div>
       </aside>
     </div>

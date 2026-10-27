@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Card from '../Card.vue'
 import Button from '../ui/Button.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['created', 'error'])
+const { t } = useI18n()
 
 const open = ref(false)
 const creating = ref(false)
@@ -34,7 +36,7 @@ const availableTemplates = computed(() => {
 })
 const providerOptions = computed(() => (props.data?.providers || []).map((p) => ({
   value: p.id,
-  label: `${p.label}${(p.network && !p.configured) || (p.id === 'external-agent' && !p.configured) ? ' (not configured)' : ''}`,
+  label: (p.network && !p.configured) || (p.id === 'external-agent' && !p.configured) ? t('guidance.proposal_create_card.not_configured', { label: p.label }) : p.label,
 })))
 const createDisabled = computed(() => (
   props.busy || creating.value
@@ -67,7 +69,7 @@ function toggleTemplate(slug) {
 async function createProposal() {
   emit('error', '')
   if (selectedProposalProvider.value?.network && !selectedProposalProvider.value?.configured) {
-    emit('error', `${selectedProposalProvider.value.label} is not configured. Set a proposal model/API key or choose External Agent.`)
+    emit('error', t('guidance.proposal_create_card.err_not_configured', { label: selectedProposalProvider.value.label }))
     return
   }
   creating.value = true
@@ -82,7 +84,7 @@ async function createProposal() {
       prompt_template_ids: selectedTemplateSlugs.value,
     })
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Proposal failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_create_card.err_failed'))
       return
     }
     emit('created', result.proposal.id)
@@ -112,34 +114,29 @@ watch(selectedProvider, () => {
     class="w-full min-h-11 justify-between"
     @click="open = true"
   >
-    <span>Generate a proposal…</span>
+    <span>{{ t('guidance.proposal_create_card.generate_prompt') }}</span>
     <span class="text-xs text-fg-faint font-normal">{{ selectedProposalProvider?.label || '' }}</span>
   </Button>
   <Card v-else>
     <div class="topics-proposal-controls">
       <Select
         v-model="selectedProvider"
-        aria-label="Proposal provider"
+        :aria-label="t('guidance.proposal_create_card.provider_aria')"
         block
         class="topics-input"
         :options="providerOptions"
       />
       <Select
         v-model="selectedComplexity"
-        aria-label="Proposal complexity"
+        :aria-label="t('guidance.proposal_create_card.complexity_aria')"
         block
         class="topics-input"
-        :options="[
-          { value: 'auto', label: 'Auto' },
-          { value: 'simple', label: 'Simple' },
-          { value: 'standard', label: 'Standard' },
-          { value: 'complex', label: 'Complex' },
-        ]"
+        :options="['auto', 'simple', 'standard', 'complex'].map((value) => ({ value, label: t(`guidance.proposal_create_card.complexity.${value}`) }))"
       />
       <Select
         v-if="selectedProposalProvider?.id === 'external-agent'"
         v-model="selectedAgent"
-        aria-label="External agent"
+        :aria-label="t('guidance.proposal_create_card.agent_aria')"
         block
         class="topics-input"
         :options="selectedProviderAgents"
@@ -147,16 +144,16 @@ watch(selectedProvider, () => {
       <input
         v-model="topicRequest"
         type="text"
-        aria-label="Proposal focus or scope"
+        :aria-label="t('guidance.proposal_create_card.focus_aria')"
         class="topics-input topics-input-grow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        placeholder="Optional focus, boundary, or subsystem"
+        :placeholder="t('guidance.proposal_create_card.focus_placeholder')"
       >
       <Button
         variant="primary"
         :disabled="createDisabled"
         @click="createProposal"
       >
-        {{ creating ? 'Working...' : 'Generate Proposal' }}
+        {{ creating ? t('guidance.proposal_create_card.working') : t('guidance.proposal_create_card.generate') }}
       </Button>
       <Button
         v-if="compact"
@@ -165,11 +162,11 @@ watch(selectedProvider, () => {
         class="min-h-9"
         @click="open = false"
       >
-        Hide
+        {{ t('guidance.proposal_create_card.hide') }}
       </Button>
     </div>
     <div v-if="availableTemplates.length" class="topics-template-chips">
-      <span class="topics-template-chips-label">Prompt templates:</span>
+      <span class="topics-template-chips-label">{{ t('guidance.proposal_create_card.templates_label') }}</span>
       <Button
         v-for="template in availableTemplates"
         :key="template.slug"
@@ -182,7 +179,7 @@ watch(selectedProvider, () => {
       >
         {{ template.label }}
       </Button>
-      <router-link to="/prompt-templates" class="topics-template-chips-manage">Manage…</router-link>
+      <router-link to="/prompt-templates" class="topics-template-chips-manage">{{ t('guidance.proposal_create_card.manage') }}</router-link>
     </div>
   </Card>
 </template>

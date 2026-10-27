@@ -16,7 +16,9 @@
     "retry": "Retry",
     "clear": "Clear",
     "stop": "Stop",
-    "send": "Send"
+    "send": "Send",
+    "done": "Done",
+    "create": "Create"
   },
   "status": {
     "loading": "Loading…",
@@ -119,5 +121,31 @@
     "use_server_setting_of": "use server setting ({configured})",
     "noun_default": "{noun} default",
     "custom_model": "custom…"
+  },
+  "breadcrumb": {
+    "aria": "Breadcrumb"
+  },
+  "page_controls": {
+    "of": "of",
+    "prev": "← Prev",
+    "page": "Page",
+    "page_of": "of {n}",
+    "next": "Next →",
+    "rows": "Rows",
+    "page_number_aria": "Page number",
+    "rows_per_page_aria": "Rows per page"
+  },
+  "mermaid_diagram": {
+    "empty": "Type a mermaid diagram",
+    "did_not_render": "Diagram did not render",
+    "unknown_error": "Unknown error",
+    "rendering": "Rendering…"
+  },
+  "clamped_text": {
+    "show_more": "Show more",
+    "show_less": "Show less"
+  },
+  "channel_row": {
+    "actions_aria": "{name} actions"
   }
 }

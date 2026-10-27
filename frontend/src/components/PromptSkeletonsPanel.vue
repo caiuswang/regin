@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Badge from './Badge.vue'
 import Card from './Card.vue'
@@ -13,6 +14,7 @@ import { areaColor, areaLabel, rowArea, usePromptCategory } from '../composables
 
 const { confirm } = useConfirm()
 const route = useRoute()
+const { t } = useI18n()
 
 const skeletons = ref([])
 const agents = ref([])
@@ -68,7 +70,7 @@ async function onBindAgent(skeleton, agentId) {
   try {
     const result = await api.patch(`/prompt-templates/${skeleton.slug}`, { agent: agentId })
     if (!result.ok) {
-      error.value = result.error || 'Could not bind agent'
+      error.value = result.error || t('guidance.prompt_skeletons_panel.bind_failed')
       return
     }
     skeleton.agent = result.template?.agent ?? agentId
@@ -97,7 +99,7 @@ async function onSave({ body, tags }) {
   try {
     const result = await api.patch(`/prompt-templates/${editingSlug.value}`, { body, tags })
     if (!result.ok) {
-      saveError.value = result.error || 'Save failed'
+      saveError.value = result.error || t('guidance.prompt_skeletons_panel.save_failed')
       return
     }
     await load()
@@ -111,8 +113,8 @@ async function onSave({ body, tags }) {
 
 async function resetToDefault(skeleton) {
   const ok = await confirm(
-    'Reset to default',
-    `Restore “${skeleton.label}” to its built-in default prompt? Your edits will be lost.`,
+    t('guidance.prompt_skeletons_panel.reset_confirm_title'),
+    t('guidance.prompt_skeletons_panel.reset_confirm_body', { label: skeleton.label }),
     true,
   )
   if (!ok) return
@@ -120,7 +122,7 @@ async function resetToDefault(skeleton) {
   try {
     const result = await api.post(`/prompt-templates/${skeleton.slug}/reset`, {})
     if (!result.ok) {
-      error.value = result.error || 'Reset failed'
+      error.value = result.error || t('guidance.prompt_skeletons_panel.reset_failed')
       return
     }
     // load() replaces the skeleton object; the open editor watches skeleton.body
@@ -152,30 +154,28 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading prompt skeletons…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.prompt_skeletons_panel.loading') }}</div>
   <div v-else>
-    <p class="panel-intro">
-      The system/goal prompts regin pipes to external agents. Edit the body inline;
-      <code>{{ VAR_SYNTAX }}</code> slots are filled at run time from the palette below.
-      A broken edit safely falls back to the built-in default. Use <em>Reset</em> to restore it.
-    </p>
+    <i18n-t keypath="guidance.prompt_skeletons_panel.intro" tag="p" class="panel-intro" scope="global">
+      <template #var><code>{{ VAR_SYNTAX }}</code></template>
+      <template #reset><em>{{ t('common.actions.reset') }}</em></template>
+    </i18n-t>
 
     <div v-if="error" class="alert alert-info">{{ error }}</div>
 
     <Card class="agents-card">
       <div class="agents-card-head">
-        <h3 class="area-title">Agents</h3>
-        <span v-if="agents.length" class="agents-count">{{ agents.length }} configured</span>
+        <h3 class="area-title">{{ t('guidance.prompt_skeletons_panel.agents') }}</h3>
+        <span v-if="agents.length" class="agents-count">{{ t('guidance.prompt_skeletons_panel.configured', { n: agents.length }) }}</span>
       </div>
-      <p v-if="!agents.length" class="agents-empty">
-        No external agents configured. Add one under
-        <code>topic_proposal_external_agents</code> in <code>settings.local.json</code>,
-        then bind a goal to it here.
-      </p>
+      <i18n-t v-if="!agents.length" keypath="guidance.prompt_skeletons_panel.agents_empty" tag="p" class="agents-empty" scope="global">
+        <template #key><code>topic_proposal_external_agents</code></template>
+        <template #file><code>settings.local.json</code></template>
+      </i18n-t>
       <ul v-else class="agents-list">
         <li v-for="a in agents" :key="a.id">
           <span class="agent-id">{{ a.id }}</span>
-          <Badge v-if="a.id === defaultAgent" color="gray" label="default" />
+          <Badge v-if="a.id === defaultAgent" color="gray" :label="t('guidance.prompt_skeletons_panel.default_badge')" />
           <code class="agent-cmd">{{ a.command }}</code>
         </li>
       </ul>
@@ -194,18 +194,18 @@ onMounted(async () => {
         <div class="prompt-card-main">
           <div class="card-eyebrow">
             <Badge :color="areaColor(rowArea(s))" :label="areaLabel(rowArea(s))" />
-            <Badge v-if="!s.builtin" color="gray" label="custom" />
+            <Badge v-if="!s.builtin" color="gray" :label="t('guidance.prompt_skeletons_panel.custom_badge')" />
           </div>
           <div class="font-medium mt-1">{{ s.label }}</div>
           <div v-if="s.description" class="row-desc">{{ s.description }}</div>
           <div class="row-meta">
             <code class="row-slug">{{ s.slug }}</code>
             <span class="row-dot">·</span>
-            <span>{{ (s.variables || []).length }} variable(s)</span>
+            <span>{{ t('guidance.prompt_skeletons_panel.variables_count', { n: (s.variables || []).length }) }}</span>
             <template v-if="(s.tags || []).length">
               <span class="row-dot">·</span>
               <span class="row-tags">
-                <span v-for="t in s.tags" :key="t" class="row-tag">{{ t }}</span>
+                <span v-for="tag in s.tags" :key="tag" class="row-tag">{{ tag }}</span>
               </span>
             </template>
           </div>
@@ -220,10 +220,10 @@ onMounted(async () => {
           />
           <div class="action-btns">
             <Button variant="secondary" size="sm" @click="startEdit(s)">
-              {{ editingSlug === s.slug ? 'Close' : 'Edit' }}
+              {{ editingSlug === s.slug ? t('common.actions.close') : t('common.actions.edit') }}
             </Button>
             <Button variant="secondary" size="sm" :disabled="busy === 'reset'" @click="resetToDefault(s)">
-              Reset
+              {{ t('common.actions.reset') }}
             </Button>
           </div>
         </div>
@@ -239,9 +239,10 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="!skeletons.length" class="empty-state">
-      No prompt skeletons registered. Run <code>regin init</code> or <code>regin rebuild</code> to seed them.
-    </div>
+    <i18n-t v-if="!skeletons.length" keypath="guidance.prompt_skeletons_panel.empty" tag="div" class="empty-state" scope="global">
+      <template #init><code>regin init</code></template>
+      <template #rebuild><code>regin rebuild</code></template>
+    </i18n-t>
   </div>
 </template>
 

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useFlash } from './useFlash'
 
@@ -11,6 +12,7 @@ import { useFlash } from './useFlash'
 export function useSkillImport() {
   const { flash } = useFlash()
   const router = useRouter()
+  const { t } = useI18n()
 
   const importDragging = ref(false)
   const importUploading = ref(false)
@@ -46,7 +48,7 @@ export function useSkillImport() {
   function enterConflictMode(payload, selection) {
     conflictSelection.value = selection
     conflictSlug.value = payload.slug || ''
-    conflictMsg.value = payload.msg || 'A pattern with this name already exists.'
+    conflictMsg.value = payload.msg || t('guidance.use_skill_import.conflict_default')
     conflictNewSlug.value = ''
     conflictRenaming.value = false
     conflictVisible.value = true
@@ -55,11 +57,11 @@ export function useSkillImport() {
   async function doImport(selection, opts = {}) {
     if (!selection) return
     if (selection.kind === 'single' && !/\.(zip|md)$/i.test(selection.file.name)) {
-      flash('Import accepts a skill folder, a .zip bundle, or SKILL.md', 'error')
+      flash(t('guidance.use_skill_import.bad_file_type'), 'error')
       return
     }
     if (selection.kind === 'folder' && !hasSkillMd(selection.entries)) {
-      flash('No SKILL.md found in the selected folder', 'error')
+      flash(t('guidance.use_skill_import.no_skill_md'), 'error')
       return
     }
     importUploading.value = true
@@ -84,7 +86,7 @@ export function useSkillImport() {
           enterConflictMode(payload, selection)
           return
         }
-        flash(payload.msg || payload.error || 'Import failed', 'error')
+        flash(payload.msg || payload.error || t('guidance.use_skill_import.import_failed'), 'error')
         return
       }
       flash(payload.msg)
@@ -101,7 +103,7 @@ export function useSkillImport() {
 
   async function conflictRename() {
     if (!conflictNewSlug.value.trim()) {
-      flash('Please enter a new name', 'error')
+      flash(t('guidance.use_skill_import.enter_new_name'), 'error')
       return
     }
     conflictVisible.value = false

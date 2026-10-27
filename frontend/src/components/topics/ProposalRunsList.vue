@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import Badge from '../Badge.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits(['refresh', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const SEARCH_KEY = 'regin_proposal_runs_search'
 const STATE_KEY = 'regin_proposal_runs_state'
@@ -27,35 +29,15 @@ const REVIEW_KEY = 'regin_proposal_runs_review'
 const DRIFT_KEY = 'regin_proposal_runs_drift'
 const SORT_KEY = 'regin_proposal_runs_sort'
 
-const STATE_OPTIONS = [
-  { value: 'all', label: 'All states' },
-  { value: 'queued', label: 'Queued' },
-  { value: 'running', label: 'Running' },
-  { value: 'waiting_for_permission', label: 'Waiting for permission' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'timed_out', label: 'Timed out' },
-  { value: 'cancelled', label: 'Cancelled' },
-]
-const REVIEW_OPTIONS = [
-  { value: 'all', label: 'All reviews' },
-  { value: 'pending_review', label: 'Pending review' },
-  { value: 'changes_requested', label: 'Changes requested' },
-  { value: 'ready_to_apply', label: 'Ready to apply' },
-  { value: 'partially_applied', label: 'Partially applied' },
-  { value: 'applied', label: 'Applied' },
-]
-const DRIFT_OPTIONS = [
-  { value: 'all', label: 'All wiki drift' },
-  { value: 'drifted', label: 'Has open drift note' },
-  { value: 'clean', label: 'No drift note' },
-]
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Recently updated' },
-  { value: 'oldest', label: 'Least recently updated' },
-  { value: 'revisions', label: 'Most revisions' },
-  { value: 'drafts', label: 'Most drafts' },
-]
+const STATE_VALUES = ['all', 'queued', 'running', 'waiting_for_permission', 'completed', 'failed', 'timed_out', 'cancelled']
+const REVIEW_VALUES = ['all', 'pending_review', 'changes_requested', 'ready_to_apply', 'partially_applied', 'applied']
+const DRIFT_VALUES = ['all', 'drifted', 'clean']
+const SORT_VALUES = ['newest', 'oldest', 'revisions', 'drafts']
+
+const STATE_OPTIONS = computed(() => STATE_VALUES.map((value) => ({ value, label: t(`guidance.proposal_runs_list.state_option.${value}`) })))
+const REVIEW_OPTIONS = computed(() => REVIEW_VALUES.map((value) => ({ value, label: t(`guidance.proposal_runs_list.review_option.${value}`) })))
+const DRIFT_OPTIONS = computed(() => DRIFT_VALUES.map((value) => ({ value, label: t(`guidance.proposal_runs_list.drift_option.${value}`) })))
+const SORT_OPTIONS = computed(() => SORT_VALUES.map((value) => ({ value, label: t(`guidance.proposal_runs_list.sort_option.${value}`) })))
 
 const PAGE_SIZE = 25
 
@@ -140,12 +122,12 @@ function chooseRun(id) {
 }
 
 async function onDelete(run) {
-  const ok = await confirm('Delete proposal run', `Delete proposal run ${run.id}?`, true)
+  const ok = await confirm(t('guidance.proposal_runs_list.confirm_delete_title'), t('guidance.proposal_runs_list.confirm_delete_body', { id: run.id }), true)
   if (!ok) return
   try {
     const result = await api.post(`/repos/${props.repo}/topics/proposals/${run.id}/delete`, {})
     if (!result.ok) {
-      emit('error', result.msg || result.error || 'Delete proposal failed')
+      emit('error', result.msg || result.error || t('guidance.proposal_runs_list.err_delete_failed'))
       return
     }
     emit('refresh')
@@ -184,8 +166,8 @@ function activityTs(run) {
   <Card :no-padding="true">
     <div class="topics-panel-header">
       <div>
-        <h2>Proposal Runs</h2>
-        <p class="topics-panel-caption">Operational history, provider status, and review queue depth.</p>
+        <h2>{{ t('guidance.proposal_runs_list.title') }}</h2>
+        <p class="topics-panel-caption">{{ t('guidance.proposal_runs_list.caption') }}</p>
       </div>
       <Badge color="purple" :label="`${filtered.length} / ${allRuns.length}`" />
     </div>
@@ -194,27 +176,27 @@ function activityTs(run) {
         v-model="search"
         type="search"
         class="topics-input topics-input-grow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        placeholder="Search by run id, provider, agent…"
-        aria-label="Search proposal runs"
+        :placeholder="t('guidance.proposal_runs_list.search_placeholder')"
+        :aria-label="t('guidance.proposal_runs_list.search_aria')"
       >
       <span class="inline-block w-40">
-        <Select v-model="stateFilter" :options="STATE_OPTIONS" block aria-label="Filter by state" />
+        <Select v-model="stateFilter" :options="STATE_OPTIONS" block :aria-label="t('guidance.proposal_runs_list.filter_state_aria')" />
       </span>
       <span class="inline-block w-40">
-        <Select v-model="reviewFilter" :options="REVIEW_OPTIONS" block aria-label="Filter by review state" />
+        <Select v-model="reviewFilter" :options="REVIEW_OPTIONS" block :aria-label="t('guidance.proposal_runs_list.filter_review_aria')" />
       </span>
       <span class="inline-block w-40">
-        <Select v-model="driftFilter" :options="DRIFT_OPTIONS" block aria-label="Filter by wiki drift note" />
+        <Select v-model="driftFilter" :options="DRIFT_OPTIONS" block :aria-label="t('guidance.proposal_runs_list.filter_drift_aria')" />
       </span>
       <span class="inline-block w-40">
-        <Select v-model="sort" :options="SORT_OPTIONS" block aria-label="Sort runs" />
+        <Select v-model="sort" :options="SORT_OPTIONS" block :aria-label="t('guidance.proposal_runs_list.sort_aria')" />
       </span>
       <Button
         v-if="hasActiveFilter"
         variant="secondary"
         size="sm"
         @click="clearFilters"
-      >Clear</Button>
+      >{{ t('common.actions.clear') }}</Button>
     </div>
     <!-- Below md the 7-column table forces per-row horizontal panning, so the
          runs render as stacked card rows instead; the table stays for ≥md. -->
@@ -225,36 +207,36 @@ function activityTs(run) {
           class="h-auto w-full flex-col items-start gap-1.5 whitespace-normal rounded-none px-4 py-3 text-left font-normal"
           @click="chooseRun(run.id)"
         >
-          <span class="text-sm font-medium text-fg line-clamp-2">{{ run.title || 'Untitled run' }}</span>
+          <span class="text-sm font-medium text-fg line-clamp-2">{{ run.title || t('guidance.proposal_runs_list.untitled') }}</span>
           <span class="flex flex-wrap items-center gap-1.5">
             <Badge :color="proposalStateColor(run.state)" :label="run.state || 'completed'" />
             <Badge :color="proposalReviewColor(run.review_state)" :label="(run.review_state || 'pending_review').replaceAll('_', ' ')" />
-            <Badge v-if="run.open_drift_note_count" color="yellow" :label="`wiki drift · ${run.open_drift_note_count}`" />
+            <Badge v-if="run.open_drift_note_count" color="yellow" :label="t('guidance.proposal_runs_list.wiki_drift_badge', { n: run.open_drift_note_count })" />
           </span>
-          <span class="text-xs text-fg-muted">{{ run.provider }}<template v-if="run.agent"> · {{ run.agent }}</template><template v-if="fmtAgo(run.last_activity_at, AGO_DATED)"> · updated {{ fmtAgo(run.last_activity_at, AGO_DATED) }}</template></span>
+          <span class="text-xs text-fg-muted">{{ run.provider }}<template v-if="run.agent"> · {{ run.agent }}</template><template v-if="fmtAgo(run.last_activity_at, AGO_DATED)"> {{ t('guidance.proposal_runs_list.updated', { ago: fmtAgo(run.last_activity_at, AGO_DATED) }) }}</template></span>
           <span v-if="run.error" class="text-xs text-danger line-clamp-2">{{ run.error }}</span>
         </Button>
         <div class="flex justify-end px-4 pb-2">
-          <Button variant="danger" size="sm" :disabled="busy" @click="onDelete(run)">Delete</Button>
+          <Button variant="danger" size="sm" :disabled="busy" @click="onDelete(run)">{{ t('common.actions.delete') }}</Button>
         </div>
       </div>
-      <p v-if="!allRuns.length" class="px-4 py-6 text-sm text-fg-faint">No proposal runs yet. Generate one above.</p>
+      <p v-if="!allRuns.length" class="px-4 py-6 text-sm text-fg-faint">{{ t('guidance.proposal_runs_list.empty') }}</p>
       <p v-else-if="!pagedRuns.length" class="px-4 py-6 text-sm text-fg-faint">
-        No runs match the current filters.
-        <Button variant="link" class="ml-1 min-h-9" @click="clearFilters">Clear filters</Button>
+        {{ t('guidance.proposal_runs_list.no_match') }}
+        <Button variant="link" class="ml-1 min-h-9" @click="clearFilters">{{ t('common.list_toolbar.clear_filters') }}</Button>
       </p>
     </div>
     <div class="hidden md:block overflow-x-auto">
     <table class="tbl tbl-workbench">
       <thead>
         <tr>
-          <th>Run</th>
-          <th>State</th>
-          <th>Provider</th>
-          <th>Review</th>
-          <th class="text-right">Revisions</th>
-          <th class="text-right">Drafts</th>
-          <th class="text-right">Reviewed</th>
+          <th>{{ t('guidance.proposal_runs_list.col_run') }}</th>
+          <th>{{ t('guidance.proposal_runs_list.col_state') }}</th>
+          <th>{{ t('guidance.proposal_runs_list.col_provider') }}</th>
+          <th>{{ t('guidance.proposal_runs_list.col_review') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_runs_list.col_revisions') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_runs_list.col_drafts') }}</th>
+          <th class="text-right">{{ t('guidance.proposal_runs_list.col_reviewed') }}</th>
           <th class="text-right"></th>
         </tr>
       </thead>
@@ -271,16 +253,16 @@ function activityTs(run) {
               class="topics-row-button h-auto whitespace-normal rounded-none font-normal"
               @click.stop="chooseRun(run.id)"
             >
-              <div class="topics-row-title line-clamp-2" :title="run.topic_request || run.title || ''">{{ run.title || 'Untitled run' }}</div>
+              <div class="topics-row-title line-clamp-2" :title="run.topic_request || run.title || ''">{{ run.title || t('guidance.proposal_runs_list.untitled') }}</div>
               <div class="topics-row-meta text-slate-500">
                 <code class="text-[11px]">{{ run.id }}</code>
-                <span v-if="fmtAgo(run.last_activity_at, AGO_DATED)" class="ml-1 text-[11px]">· updated {{ fmtAgo(run.last_activity_at, AGO_DATED) }}</span>
+                <span v-if="fmtAgo(run.last_activity_at, AGO_DATED)" class="ml-1 text-[11px]">{{ t('guidance.proposal_runs_list.updated', { ago: fmtAgo(run.last_activity_at, AGO_DATED) }) }}</span>
               </div>
               <div v-if="run.open_drift_note_count" class="topics-row-meta mt-0.5">
                 <Badge
                   color="yellow"
-                  :label="`wiki drift · ${run.open_drift_note_count}`"
-                  :title="`Open content-drift note(s) awaiting redraft: ${(run.open_drift_topics || []).join(', ')}`"
+                  :label="t('guidance.proposal_runs_list.wiki_drift_badge', { n: run.open_drift_note_count })"
+                  :title="t('guidance.proposal_runs_list.drift_title', { topics: (run.open_drift_topics || []).join(', ') })"
                 />
               </div>
               <div v-if="run.error" class="topics-row-meta text-red-600 line-clamp-2">{{ run.error }}</div>
@@ -298,25 +280,25 @@ function activityTs(run) {
               size="sm"
               :disabled="busy"
               @click.stop="onDelete(run)"
-            >Delete</Button>
+            >{{ t('common.actions.delete') }}</Button>
           </td>
         </tr>
         <tr v-if="!allRuns.length">
-          <td colspan="8" class="text-gray-500">No proposal runs yet. Generate one above.</td>
+          <td colspan="8" class="text-gray-500">{{ t('guidance.proposal_runs_list.empty') }}</td>
         </tr>
         <tr v-else-if="!pagedRuns.length">
           <td colspan="8" class="text-gray-500">
-            No runs match the current filters.
-            <Button variant="link" class="ml-2" @click="clearFilters">Clear filters</Button>
+            {{ t('guidance.proposal_runs_list.no_match') }}
+            <Button variant="link" class="ml-2" @click="clearFilters">{{ t('common.list_toolbar.clear_filters') }}</Button>
           </td>
         </tr>
       </tbody>
     </table>
     </div>
     <div v-if="totalPages > 1" class="topics-runs-pagination">
-      <Button variant="secondary" size="sm" :disabled="page <= 1" @click="page--">← Prev</Button>
-      <span class="text-xs text-slate-600">Page {{ page }} of {{ totalPages }} · {{ filtered.length }} run{{ filtered.length === 1 ? '' : 's' }}</span>
-      <Button variant="secondary" size="sm" :disabled="page >= totalPages" @click="page++">Next →</Button>
+      <Button variant="secondary" size="sm" :disabled="page <= 1" @click="page--">{{ t('guidance.proposal_runs_list.prev') }}</Button>
+      <span class="text-xs text-slate-600">{{ t('guidance.proposal_runs_list.pagination', { page, total: totalPages, count: filtered.length }, filtered.length) }}</span>
+      <Button variant="secondary" size="sm" :disabled="page >= totalPages" @click="page++">{{ t('guidance.proposal_runs_list.next') }}</Button>
     </div>
   </Card>
 </template>

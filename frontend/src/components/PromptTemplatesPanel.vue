@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Badge from './Badge.vue'
 import Card from './Card.vue'
@@ -10,6 +11,7 @@ import { useConfirm } from '../composables/useConfirm'
 import { usePromptCategory } from '../composables/usePromptCategory'
 
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const templates = ref([])
 const loading = ref(true)
@@ -74,7 +76,7 @@ async function onSave(payload) {
       ? await api.post('/prompt-templates', payload)
       : await api.patch(`/prompt-templates/${editing.value}`, payload)
     if (!result.ok) {
-      saveError.value = result.error || 'Save failed'
+      saveError.value = result.error || t('guidance.prompt_templates_panel.save_failed')
       return
     }
     await load()
@@ -87,13 +89,17 @@ async function onSave(payload) {
 }
 
 async function deleteTemplate(template) {
-  const ok = await confirm('Delete prompt template', `Delete "${template.label}"? This cannot be undone.`, true)
+  const ok = await confirm(
+    t('guidance.prompt_templates_panel.delete_confirm_title'),
+    t('guidance.prompt_templates_panel.delete_confirm_body', { label: template.label }),
+    true,
+  )
   if (!ok) return
   busy.value = `delete-${template.slug}`
   try {
     const result = await api.delete(`/prompt-templates/${template.slug}`)
     if (!result.ok) {
-      error.value = result.error || 'Delete failed'
+      error.value = result.error || t('guidance.prompt_templates_panel.delete_failed')
       return
     }
     await load()
@@ -108,15 +114,12 @@ onMounted(load)
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading prompt templates…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.prompt_templates_panel.loading') }}</div>
   <div v-else>
     <div class="panel-toolbar">
-      <p class="panel-intro">
-        Reusable prompt fragments injected into topic-proposal LLM/agent flows.
-        Pick the ones you want on the drafting page each run — none are pre-selected.
-      </p>
+      <p class="panel-intro">{{ t('guidance.prompt_templates_panel.intro') }}</p>
       <Button variant="primary" :disabled="editing === '__new__'" @click="startNew">
-        New template
+        {{ t('guidance.prompt_templates_panel.new_template') }}
       </Button>
     </div>
 
@@ -129,55 +132,57 @@ onMounted(load)
       <table class="tbl">
         <thead>
           <tr>
-            <th>Template</th>
-            <th>Applies to</th>
-            <th class="text-right">Actions</th>
+            <th>{{ t('guidance.prompt_templates_panel.th_template') }}</th>
+            <th>{{ t('guidance.prompt_templates_panel.th_applies_to') }}</th>
+            <th class="text-right">{{ t('guidance.prompt_templates_panel.th_actions') }}</th>
           </tr>
         </thead>
         <tbody>
-          <template v-for="t in visibleTemplates" :key="t.slug">
-            <tr :class="{ 'row-editing': editing === t.slug, 'tbl-row-active': editing === t.slug }">
+          <template v-for="tpl in visibleTemplates" :key="tpl.slug">
+            <tr :class="{ 'row-editing': editing === tpl.slug, 'tbl-row-active': editing === tpl.slug }">
               <td>
                 <div class="flex items-center gap-2">
-                  <span class="font-medium">{{ t.label }}</span>
-                  <Badge v-if="!t.builtin" color="blue" label="custom" />
+                  <span class="font-medium">{{ tpl.label }}</span>
+                  <Badge v-if="!tpl.builtin" color="blue" :label="t('guidance.prompt_templates_panel.custom_badge')" />
                 </div>
-                <div class="row-meta"><code class="row-slug">{{ t.slug }}</code></div>
-                <div v-if="t.description" class="row-desc">{{ t.description }}</div>
+                <div class="row-meta"><code class="row-slug">{{ tpl.slug }}</code></div>
+                <div v-if="tpl.description" class="row-desc">{{ tpl.description }}</div>
               </td>
               <td>
-                <span v-if="!(t.applies_to || []).length" class="text-slate-400">all</span>
+                <span v-if="!(tpl.applies_to || []).length" class="text-slate-400">{{ t('guidance.prompt_templates_panel.all') }}</span>
                 <span v-else class="flex flex-wrap gap-1">
-                  <Badge v-for="p in t.applies_to" :key="p" color="gray" :label="p" />
+                  <Badge v-for="p in tpl.applies_to" :key="p" color="gray" :label="p" />
                 </span>
               </td>
               <td class="text-right actions-cell">
-                <Button variant="secondary" size="sm" class="mr-1" @click="startEdit(t)">
-                  {{ editing === t.slug ? 'Close' : 'Edit' }}
+                <Button variant="secondary" size="sm" class="mr-1" @click="startEdit(tpl)">
+                  {{ editing === tpl.slug ? t('common.actions.close') : t('common.actions.edit') }}
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  :disabled="t.builtin || busy === `delete-${t.slug}`"
-                  :title="t.builtin ? 'Built-in templates cannot be deleted' : ''"
-                  @click="deleteTemplate(t)"
+                  :disabled="tpl.builtin || busy === `delete-${tpl.slug}`"
+                  :title="tpl.builtin ? t('guidance.prompt_templates_panel.builtin_no_delete') : ''"
+                  @click="deleteTemplate(tpl)"
                 >
-                  Delete
+                  {{ t('common.actions.delete') }}
                 </Button>
               </td>
             </tr>
           </template>
           <tr v-if="!sortedTemplates.length && editing !== '__new__'">
-            <td colspan="3" class="empty-row">No prompt templates yet. Click <em>New template</em> to create one.</td>
+            <i18n-t keypath="guidance.prompt_templates_panel.empty" tag="td" colspan="3" class="empty-row" scope="global">
+              <template #new><em>{{ t('guidance.prompt_templates_panel.new_template') }}</em></template>
+            </i18n-t>
           </tr>
         </tbody>
       </table>
       </div>
       <div v-if="editing" class="editor-block">
-        <div v-if="editingTemplate" class="editor-block-title">
-          Editing <span class="font-medium">{{ editingTemplate.label }}</span>
-        </div>
-        <div v-else class="editor-block-title">New template</div>
+        <i18n-t v-if="editingTemplate" keypath="guidance.prompt_templates_panel.editing" tag="div" class="editor-block-title" scope="global">
+          <template #label><span class="font-medium">{{ editingTemplate.label }}</span></template>
+        </i18n-t>
+        <div v-else class="editor-block-title">{{ t('guidance.prompt_templates_panel.new_template') }}</div>
         <PromptFragmentEditor
           :template="editingTemplate"
           :busy="busy"

@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useFlash } from '../composables/useFlash'
 import MarkdownContent from './MarkdownContent.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['saved'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 
 const editing = ref(false)
@@ -35,7 +37,7 @@ async function save() {
   })
   saving.value = false
   if (!result.ok) {
-    flash(result.msg || 'Failed to save', 'error')
+    flash(result.msg || t('common.errors.failed_to_save'), 'error')
     return
   }
   flash(result.msg)
@@ -50,12 +52,12 @@ function cancel() {
 
 <template>
   <div class="pdv-section-head">
-    <h2 class="pdv-section-title">Content</h2>
+    <h2 class="pdv-section-title">{{ t('guidance.pattern_content_editor.title') }}</h2>
     <div v-if="!editing">
       <Button
         variant="secondary"
         size="sm"
-        @click="startEditing">Edit</Button>
+        @click="startEditing">{{ t('common.actions.edit') }}</Button>
     </div>
     <div v-else class="btn-row">
       <Button
@@ -63,23 +65,23 @@ function cancel() {
         size="sm"
         :disabled="saving"
         @click="save">
-        {{ saving ? 'Saving...' : 'Save' }}
+        {{ saving ? t('guidance.pattern_content_editor.saving') : t('common.actions.save') }}
       </Button>
       <Button
         variant="secondary"
         size="sm"
-        @click="cancel">Cancel</Button>
+        @click="cancel">{{ t('common.actions.cancel') }}</Button>
     </div>
   </div>
   <div v-if="editing">
     <textarea
       v-model="editBody"
       rows="30"
-      aria-label="Pattern content markdown"
+      :aria-label="t('guidance.pattern_content_editor.textarea_aria')"
       class="w-full font-mono text-sm border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none bg-gray-50"
       spellcheck="false"></textarea>
     <p class="text-xs text-gray-400 mt-1">
-      Markdown format. Frontmatter (title, procedure, etc.) is preserved automatically.
+      {{ t('guidance.pattern_content_editor.hint') }}
     </p>
   </div>
   <MarkdownContent v-else :markdown="bodyMd" :concealed-texts="concealedTexts" />

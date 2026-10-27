@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { fmtLocalDateTime } from '../../utils/time.js'
@@ -10,6 +11,7 @@ import Select from '../ui/Select.vue'
 import ProposalReviewNoteCard from './ProposalReviewNoteCard.vue'
 
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const props = defineProps({
   repoName: { type: String, required: true },
@@ -38,7 +40,7 @@ const anchorOptions = computed(() => {
   const options = [
     {
       value: 'general',
-      label: 'General review note',
+      label: t('guidance.proposal_comments_sidebar.anchor.general'),
       anchorKind: 'general',
       proposalTopicId: null,
       anchor: { section: 'revision-overview' },
@@ -49,7 +51,7 @@ const anchorOptions = computed(() => {
   options.push(
     {
       value: 'topic-summary',
-      label: 'Selected topic summary',
+      label: t('guidance.proposal_comments_sidebar.anchor.topic_summary'),
       anchorKind: 'proposal_summary',
       proposalTopicId: props.selectedTopic.id,
       anchor: { topic_id: props.selectedTopic.id, section: 'summary' },
@@ -57,7 +59,7 @@ const anchorOptions = computed(() => {
     },
     {
       value: 'topic-intent',
-      label: 'Selected topic intent',
+      label: t('guidance.proposal_comments_sidebar.anchor.topic_intent'),
       anchorKind: 'topic_field',
       proposalTopicId: props.selectedTopic.id,
       anchor: { topic_id: props.selectedTopic.id, field: 'intent' },
@@ -65,7 +67,7 @@ const anchorOptions = computed(() => {
     },
     {
       value: 'topic-aliases',
-      label: 'Selected topic aliases',
+      label: t('guidance.proposal_comments_sidebar.anchor.topic_aliases'),
       anchorKind: 'topic_field',
       proposalTopicId: props.selectedTopic.id,
       anchor: { topic_id: props.selectedTopic.id, field: 'aliases' },
@@ -73,7 +75,7 @@ const anchorOptions = computed(() => {
     },
     {
       value: 'wiki-preview',
-      label: 'Wiki preview',
+      label: t('guidance.proposal_comments_sidebar.anchor.wiki_preview'),
       anchorKind: 'wiki_range',
       proposalTopicId: props.selectedTopic.id,
       anchor: { topic_id: props.selectedTopic.id, section: 'wiki-preview' },
@@ -104,14 +106,14 @@ const selectedTopicThreadCount = computed(() => {
 function threadTargetLabel(thread) {
   if (thread.proposal_topic_id) {
     if (thread.anchor_kind === 'topic_field') {
-      const field = thread.anchor?.field || 'field'
-      return `${thread.proposal_topic_id} · ${field}`
+      const field = thread.anchor?.field || t('guidance.proposal_comments_sidebar.target.field_fallback')
+      return t('guidance.proposal_comments_sidebar.target.field', { topic: thread.proposal_topic_id, field })
     }
-    if (thread.anchor_kind === 'wiki_range') return `${thread.proposal_topic_id} · wiki`
-    if (thread.anchor_kind === 'proposal_summary') return `${thread.proposal_topic_id} · summary`
+    if (thread.anchor_kind === 'wiki_range') return t('guidance.proposal_comments_sidebar.target.wiki', { topic: thread.proposal_topic_id })
+    if (thread.anchor_kind === 'proposal_summary') return t('guidance.proposal_comments_sidebar.target.summary', { topic: thread.proposal_topic_id })
     return thread.proposal_topic_id
   }
-  return 'General'
+  return t('guidance.proposal_comments_sidebar.target.general')
 }
 
 function threadTone(thread) {
@@ -137,7 +139,7 @@ async function createThread() {
   if (!props.proposalId || composerBusy.value) return
   const body = composerBody.value.trim()
   if (!body) {
-    composerError.value = 'Comment body is required.'
+    composerError.value = t('guidance.proposal_comments_sidebar.body_required')
     return
   }
   composerBusy.value = true
@@ -158,7 +160,7 @@ async function createThread() {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to add comment thread'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.add_thread')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -183,7 +185,7 @@ async function submitReply(threadId) {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to reply'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.reply')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -204,7 +206,7 @@ async function setResolution(threadId, resolutionState) {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to update thread'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.update_thread')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -225,7 +227,7 @@ async function dismissDrift(thread) {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to dismiss drift'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.dismiss_drift')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -260,7 +262,7 @@ async function saveEditComment(threadId, commentId) {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to edit comment'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.edit_comment')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -271,9 +273,9 @@ async function saveEditComment(threadId, commentId) {
 async function deleteComment(threadId, commentId, isLastComment) {
   if (!props.proposalId || commentBusy.value) return
   const message = isLastComment
-    ? 'Delete this comment? It is the only comment, so the whole thread will be removed.'
-    : 'Delete this comment?'
-  if (!(await confirm('Delete comment', message, true))) return
+    ? t('guidance.proposal_comments_sidebar.delete_last_body')
+    : t('guidance.proposal_comments_sidebar.delete_body')
+  if (!(await confirm(t('guidance.proposal_comments_sidebar.delete_title'), message, true))) return
   commentBusy.value = true
   composerError.value = ''
   try {
@@ -286,7 +288,7 @@ async function deleteComment(threadId, commentId, isLastComment) {
       emit('updated')
       return
     }
-    composerError.value = res?.msg || res?.error || 'Failed to delete comment'
+    composerError.value = res?.msg || res?.error || t('guidance.proposal_comments_sidebar.err.delete_comment')
   } catch (err) {
     composerError.value = err?.message || String(err)
   } finally {
@@ -311,8 +313,8 @@ watch(
     <header class="space-y-1">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-semibold text-slate-900">Review comments</h3>
-          <p class="text-xs text-slate-500">Keep discussion in sidebar threads instead of editing review notes into the draft body.</p>
+          <h3 class="text-base font-semibold text-slate-900">{{ t('guidance.proposal_comments_sidebar.title') }}</h3>
+          <p class="text-xs text-slate-500">{{ t('guidance.proposal_comments_sidebar.subtitle') }}</p>
         </div>
         <Badge color="purple" :label="String(threads.length)" />
       </div>
@@ -323,7 +325,7 @@ watch(
           :class="{ 'border-blue-300 bg-blue-50 text-blue-900': filterMode === 'all' }"
           @click="filterMode = 'all'"
         >
-          All threads
+          {{ t('guidance.proposal_comments_sidebar.all_threads') }}
         </Button>
         <Button
           v-if="selectedTopic"
@@ -332,7 +334,7 @@ watch(
           :class="{ 'border-blue-300 bg-blue-50 text-blue-900': filterMode === 'selected' }"
           @click="filterMode = 'selected'"
         >
-          Selected topic
+          {{ t('guidance.proposal_comments_sidebar.selected_topic') }}
           <span class="ml-1 text-slate-500">({{ selectedTopicThreadCount }})</span>
         </Button>
       </div>
@@ -340,27 +342,27 @@ watch(
 
     <div class="space-y-2 rounded border border-slate-200 bg-slate-50 p-3">
       <label class="block text-xs text-slate-600">
-        Anchor
+        {{ t('guidance.proposal_comments_sidebar.anchor_label') }}
         <Select
           v-model="composerAnchor"
           :options="anchorOptions"
           block
-          aria-label="Anchor"
+          :aria-label="t('guidance.proposal_comments_sidebar.anchor_label')"
           class="mt-1"
         />
       </label>
       <label class="block text-xs text-slate-600">
-        Comment
+        {{ t('guidance.proposal_comments_sidebar.comment_label') }}
         <textarea
           v-model="composerBody"
           rows="4"
           class="mt-1 w-full topics-input text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-          placeholder="Add review guidance, a concern, or regenerate instructions"
+          :placeholder="t('guidance.proposal_comments_sidebar.comment_placeholder')"
         />
       </label>
       <p v-if="composerError" class="text-xs text-red-700">{{ composerError }}</p>
       <p v-if="readonly" class="text-xs text-slate-500">
-        Historical revisions are read-only. Switch back to the latest revision to add comments or replies.
+        {{ t('guidance.proposal_comments_sidebar.readonly') }}
       </p>
       <div v-else class="flex justify-end">
         <Button
@@ -368,13 +370,13 @@ watch(
           :disabled="composerBusy || !proposalId"
           @click="createThread"
         >
-          {{ composerBusy ? 'Adding…' : 'Add thread' }}
+          {{ composerBusy ? t('guidance.proposal_comments_sidebar.adding') : t('guidance.proposal_comments_sidebar.add_thread') }}
         </Button>
       </div>
     </div>
 
     <div v-if="!visibleThreads.length" class="rounded border border-dashed border-slate-300 bg-white px-4 py-5 text-sm text-slate-500">
-      No review threads yet.
+      {{ t('guidance.proposal_comments_sidebar.empty') }}
     </div>
 
     <template v-for="thread in visibleThreads" :key="thread.id">
@@ -393,10 +395,10 @@ watch(
             <Badge :color="threadTone(thread)" :label="thread.resolution_state || 'open'" />
             <span class="text-xs font-medium text-slate-700">{{ threadTargetLabel(thread) }}</span>
             <span v-if="thread.revision_number" class="text-[11px] text-slate-500">
-              opened in r{{ thread.revision_number }}
+              {{ t('guidance.proposal_comments_sidebar.opened_in', { n: thread.revision_number }) }}
             </span>
             <span v-if="thread.resolution_state === 'addressed' && thread.addressed_in_revision_number" class="text-[11px] text-slate-500">
-              addressed in r{{ thread.addressed_in_revision_number }}
+              {{ t('guidance.proposal_comments_sidebar.addressed_in', { n: thread.addressed_in_revision_number }) }}
             </span>
           </div>
           <p v-if="thread.quoted_text" class="text-xs text-slate-500 line-clamp-3 break-words">“{{ thread.quoted_text }}”</p>
@@ -423,7 +425,7 @@ watch(
                 :disabled="commentBusy"
                 @click="cancelEditComment"
               >
-                Cancel
+                {{ t('common.actions.cancel') }}
               </Button>
               <Button
                 variant="primary"
@@ -431,7 +433,7 @@ watch(
                 :disabled="commentBusy || !editDraft.trim()"
                 @click="saveEditComment(thread.id, comment.id)"
               >
-                {{ commentBusy ? 'Saving…' : 'Save' }}
+                {{ commentBusy ? t('common.status.saving') : t('common.actions.save') }}
               </Button>
             </div>
           </template>
@@ -445,7 +447,7 @@ watch(
                 class="text-[11px] text-slate-500 hover:text-blue-700"
                 @click="startEditComment(comment)"
               >
-                Edit
+                {{ t('common.actions.edit') }}
               </Button>
               <Button
                 variant="link"
@@ -453,7 +455,7 @@ watch(
                 :disabled="commentBusy"
                 @click="deleteComment(thread.id, comment.id, (thread.comments || []).length === 1)"
               >
-                Delete
+                {{ t('common.actions.delete') }}
               </Button>
             </div>
           </template>
@@ -465,7 +467,7 @@ watch(
           v-model="replyDrafts[thread.id]"
           rows="3"
           class="w-full topics-input text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-          placeholder="Reply to this thread"
+          :placeholder="t('guidance.proposal_comments_sidebar.reply_placeholder')"
         />
         <div class="flex justify-end gap-2">
           <Button
@@ -474,7 +476,7 @@ watch(
             :disabled="replyBusy"
             @click="cancelReply"
           >
-            Cancel
+            {{ t('common.actions.cancel') }}
           </Button>
           <Button
             variant="primary"
@@ -482,7 +484,7 @@ watch(
             :disabled="replyBusy"
             @click="submitReply(thread.id)"
           >
-            {{ replyBusy ? 'Replying…' : 'Reply' }}
+            {{ replyBusy ? t('guidance.proposal_comments_sidebar.replying') : t('guidance.proposal_comments_sidebar.reply') }}
           </Button>
         </div>
       </div>
@@ -492,10 +494,10 @@ watch(
           variant="secondary"
           size="sm"
           :disabled="resolveBusyThreadId === thread.id"
-          title="This code change didn't affect the wiki: sync the drift baseline to current code and dismiss this note so it won't re-fire."
+          :title="t('guidance.proposal_comments_sidebar.dismiss_drift_title')"
           @click="dismissDrift(thread)"
         >
-          {{ resolveBusyThreadId === thread.id ? 'Dismissing…' : 'Not a real drift' }}
+          {{ resolveBusyThreadId === thread.id ? t('guidance.proposal_comments_sidebar.dismissing') : t('guidance.proposal_comments_sidebar.not_real_drift') }}
         </Button>
         <Button
           v-if="!isResolvedThread(thread)"
@@ -504,7 +506,7 @@ watch(
           :disabled="resolveBusyThreadId === thread.id"
           @click="setResolution(thread.id, 'resolved')"
         >
-          {{ resolveBusyThreadId === thread.id ? 'Resolving…' : 'Resolve' }}
+          {{ resolveBusyThreadId === thread.id ? t('guidance.proposal_comments_sidebar.resolving') : t('guidance.proposal_comments_sidebar.resolve') }}
         </Button>
         <Button
           v-else
@@ -513,14 +515,14 @@ watch(
           :disabled="resolveBusyThreadId === thread.id"
           @click="setResolution(thread.id, 'open')"
         >
-          {{ resolveBusyThreadId === thread.id ? 'Reopening…' : 'Reopen' }}
+          {{ resolveBusyThreadId === thread.id ? t('guidance.proposal_comments_sidebar.reopening') : t('guidance.proposal_comments_sidebar.reopen') }}
         </Button>
         <Button
           variant="secondary"
           size="sm"
           @click="startReply(thread.id)"
         >
-          Reply
+          {{ t('guidance.proposal_comments_sidebar.reply') }}
         </Button>
       </div>
       </div>

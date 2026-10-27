@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 import { renderPreview, unknownVariables } from '../composables/usePromptPreview'
 
@@ -10,9 +11,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['save', 'cancel', 'reset'])
 
+const { t } = useI18n()
+
 const draftBody = ref(props.skeleton.body || '')
 const bodyRef = ref(null)
-const validationError = ref('')
+// A message key + params, not text, so a locale switch re-renders a shown error.
+const validationError = ref(null)
 
 // Editable auto-tags: the custom session tags a run from this surface applies
 // to its session. Slugs are normalized/validated server-side on save.
@@ -67,14 +71,16 @@ function insertVar(name) {
 }
 
 function onSave() {
-  validationError.value = ''
+  validationError.value = null
   if (!draftBody.value.trim()) {
-    validationError.value = 'Body cannot be empty.'
+    validationError.value = { key: 'guidance.prompt_skeleton_editor.body_empty' }
     return
   }
   if (unknownVars.value.length) {
-    validationError.value = `Unknown variable(s): ${unknownVarsLabel.value}. `
-      + 'Only the declared variables above are filled at render time — remove these or a run falls back to the default.'
+    validationError.value = {
+      key: 'guidance.prompt_skeleton_editor.unknown_vars_error',
+      params: { vars: unknownVarsLabel.value },
+    }
     return
   }
   emit('save', { body: draftBody.value, tags: draftTags.value })
@@ -86,12 +92,12 @@ function onSave() {
     <div class="editor-head">
       <code class="text-xs text-slate-500">{{ skeleton.slug }}</code>
       <Button variant="secondary" size="sm" :disabled="busy === 'reset'" @click="emit('reset')">
-        Reset to default
+        {{ t('guidance.prompt_skeleton_editor.reset_to_default') }}
       </Button>
     </div>
 
     <div v-if="vars.length" class="var-palette">
-      <span class="palette-label">Variables</span>
+      <span class="palette-label">{{ t('guidance.prompt_skeleton_editor.variables') }}</span>
       <Button
         v-for="v in vars"
         :key="v.name"
@@ -102,29 +108,29 @@ function onSave() {
         @click="insertVar(v.name)"
       >
         {{ varToken(v.name) }}
-        <span v-if="v.required === false" class="var-optional">opt</span>
+        <span v-if="v.required === false" class="var-optional">{{ t('guidance.prompt_skeleton_editor.opt') }}</span>
       </Button>
     </div>
 
     <div class="tag-editor">
-      <span class="palette-label">Auto tags</span>
-      <span class="tag-hint">Sessions from this prompt self-apply these as removable auto tags.</span>
+      <span class="palette-label">{{ t('guidance.prompt_skeleton_editor.auto_tags') }}</span>
+      <span class="tag-hint">{{ t('guidance.prompt_skeleton_editor.tag_hint') }}</span>
       <div class="tag-row">
-        <span v-for="t in draftTags" :key="t" class="tag-pill">
-          {{ t }}
+        <span v-for="tag in draftTags" :key="tag" class="tag-pill">
+          {{ tag }}
           <button
             type="button"
             class="tag-pill__x focus-visible:outline-2 focus-visible:outline-blue-500"
-            :aria-label="`Remove tag ${t}`"
-            @click="removeTag(t)"
+            :aria-label="t('guidance.prompt_skeleton_editor.remove_tag_aria', { tag })"
+            @click="removeTag(tag)"
           >×</button>
         </span>
         <input
           v-model="tagDraft"
           type="text"
           class="tag-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          placeholder="add tag…"
-          aria-label="Add an auto tag slug"
+          :placeholder="t('guidance.prompt_skeleton_editor.add_tag_placeholder')"
+          :aria-label="t('guidance.prompt_skeleton_editor.add_tag_aria')"
           maxlength="40"
           @keydown.enter.prevent="addTag"
           @keydown.,.prevent="addTag"
@@ -134,7 +140,7 @@ function onSave() {
 
     <div class="editor-grid">
       <label class="block">
-        <span class="form-label">Body</span>
+        <span class="form-label">{{ t('guidance.prompt_skeleton_editor.body') }}</span>
         <textarea
           ref="bodyRef"
           v-model="draftBody"
@@ -143,22 +149,22 @@ function onSave() {
         ></textarea>
       </label>
       <div class="block">
-        <span class="form-label">Live preview (sample values)</span>
+        <span class="form-label">{{ t('guidance.prompt_skeleton_editor.live_preview') }}</span>
         <pre class="preview-pane">{{ preview }}</pre>
       </div>
     </div>
 
     <div v-if="unknownVars.length" class="alert alert-warn mt-2">
-      Unknown variable(s): {{ unknownVarsLabel }} — not filled at render time.
+      {{ t('guidance.prompt_skeleton_editor.unknown_vars_warn', { vars: unknownVarsLabel }) }}
     </div>
     <div v-if="validationError || saveError" class="alert alert-info mt-2">
-      {{ validationError || saveError }}
+      {{ validationError ? t(validationError.key, validationError.params || {}) : saveError }}
     </div>
 
     <div class="mt-4 flex gap-2 justify-end">
-      <Button variant="secondary" :disabled="busy === 'save'" @click="emit('cancel')">Close</Button>
+      <Button variant="secondary" :disabled="busy === 'save'" @click="emit('cancel')">{{ t('common.actions.close') }}</Button>
       <Button variant="primary" :disabled="busy === 'save' || !dirty || unknownVars.length > 0" @click="onSave">
-        {{ busy === 'save' ? 'Saving…' : 'Save' }}
+        {{ busy === 'save' ? t('common.status.saving') : t('common.actions.save') }}
       </Button>
     </div>
   </div>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
   sort: { type: String, default: 'recent' },
 })
 const emit = defineEmits(['select', 'bulk'])
+const { t } = useI18n()
 
 // Under a recall-ranked sort the count IS the ordering key, so surface it on
 // every row; otherwise it's incidental and shown only when non-zero (a fresh
@@ -92,15 +94,15 @@ function runBulk(action) {
         v-if="checked.size"
         class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center flex-wrap w-max max-w-[calc(100vw-1rem)] gap-x-3 px-4 py-1.5 rounded-3xl bg-white shadow-lg ring-1 ring-slate-200 text-sm"
       >
-        <span class="font-medium text-blue-800 whitespace-nowrap">{{ checked.size }} selected</span>
+        <span class="font-medium text-blue-800 whitespace-nowrap">{{ t('guidance.memory_list.selected', { n: checked.size }) }}</span>
         <span class="flex items-center flex-wrap justify-center gap-x-2">
-          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-emerald-700 hover:text-emerald-900 hover:no-underline" @click="runBulk('approve')">Approve</Button>
-          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-slate-600 hover:text-slate-900 hover:no-underline" @click="runBulk('retire')">Retire</Button>
-          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-emerald-700 hover:text-emerald-900 hover:no-underline" @click="runBulk('restore')">Restore</Button>
+          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-emerald-700 hover:text-emerald-900 hover:no-underline" @click="runBulk('approve')">{{ t('guidance.memory_list.approve') }}</Button>
+          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-slate-600 hover:text-slate-900 hover:no-underline" @click="runBulk('retire')">{{ t('guidance.memory_list.retire') }}</Button>
+          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-emerald-700 hover:text-emerald-900 hover:no-underline" @click="runBulk('restore')">{{ t('guidance.memory_list.restore') }}</Button>
           <span class="w-px h-5 bg-slate-200" aria-hidden="true"></span>
-          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-red-600 hover:text-red-800 hover:no-underline" @click="runBulk('forget')">Forget</Button>
+          <Button variant="link" size="sm" class="min-h-9 px-1 font-medium text-red-600 hover:text-red-800 hover:no-underline" @click="runBulk('forget')">{{ t('guidance.memory_list.forget') }}</Button>
           <span class="w-px h-5 bg-slate-200" aria-hidden="true"></span>
-          <Button variant="link" size="sm" class="min-h-9 px-1 text-slate-400 hover:text-slate-700 hover:no-underline" @click="checked = new Set()">Clear</Button>
+          <Button variant="link" size="sm" class="min-h-9 px-1 text-slate-400 hover:text-slate-700 hover:no-underline" @click="checked = new Set()">{{ t('common.actions.clear') }}</Button>
         </span>
       </div>
     </Teleport>
@@ -108,17 +110,17 @@ function runBulk(action) {
     <div v-if="memories.length" class="flex items-center gap-2 px-1 mb-1">
       <Checkbox
         :model-value="allChecked"
-        aria-label="Select all memories"
+        :aria-label="t('guidance.memory_list.select_all')"
         @update:model-value="toggleAll"
       />
-      <span class="text-[11px] text-slate-400">{{ memories.length }} shown</span>
+      <span class="text-[11px] text-slate-400">{{ t('guidance.memory_list.shown', { n: memories.length }) }}</span>
     </div>
 
     <div v-if="busy && !memories.length" class="text-slate-500 text-sm py-16 text-center">
-      Loading…
+      {{ t('common.status.loading') }}
     </div>
     <div v-else-if="!memories.length" class="text-slate-500 text-sm py-16 text-center">
-      Nothing here.
+      {{ t('guidance.memory_list.empty') }}
     </div>
     <ul
       v-else
@@ -139,7 +141,7 @@ function runBulk(action) {
         <Checkbox
           :model-value="checked.has(m.id)"
           :class="expanded ? 'mt-1' : ''"
-          :aria-label="`Select ${m.title || m.kind}`"
+          :aria-label="t('guidance.memory_list.select_one', { title: m.title || m.kind })"
           @update:model-value="toggle(m.id)"
         />
         <Button
@@ -164,7 +166,7 @@ function runBulk(action) {
             <span
               v-if="recallSorted || m.recall_count"
               class="flex items-center gap-1 text-[10px] font-mono tabular-nums font-medium text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 shrink-0"
-              :title="`Recalled ${m.recall_count || 0} time${(m.recall_count || 0) === 1 ? '' : 's'}`"
+              :title="t('guidance.memory_list.recalled_title', { n: m.recall_count || 0 }, m.recall_count || 0)"
             ><Icon name="refresh-cw" :size="10" />{{ m.recall_count || 0 }}</span>
             <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ timeLabel(m.updated_at) }}</span>
           </div>

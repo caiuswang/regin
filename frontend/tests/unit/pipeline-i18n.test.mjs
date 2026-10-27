@@ -76,3 +76,17 @@ test('test_pipeline_area_has_no_raw_text', () => {
   assert.deepEqual(errors, [])
   assert.match(readLocale('zh-CN').pipeline.pipeline_view.title, /[一-鿿]/)
 })
+
+const S5_DIRS = ['components/memory/', 'components/topics/']
+const S5_VIEWS = ['PatternsView', 'PatternDetailView', 'RulesView', 'RuleDetailView', 'SkillsView',
+  'SkillDetailView', 'SkillReadsView', 'PromptTemplatesView', 'MemoryView', 'RepoTopicsView', 'LibraryView']
+  .map(v => `views/${v}.vue`)
+
+test('test_guidance_area_has_no_raw_text', () => {
+  for (const p of [...S5_DIRS, ...S5_VIEWS]) assert.ok(RAW_TEXT_PATHS.includes(p), `${p} is not under the raw-text gate`)
+  assert.ok(S5_DIRS.flatMap(vueFilesUnder).length > 35)
+
+  const { errors } = runCheck(FRONTEND)
+  assert.deepEqual(errors, [])
+  assert.match(readLocale('zh-CN').guidance.library_view.title, /[一-鿿]/)
+})

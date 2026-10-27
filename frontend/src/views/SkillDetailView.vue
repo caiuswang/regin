@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -17,6 +18,7 @@ import { useProviderPaths } from '../composables/useProviderPaths'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const { flash } = useFlash()
 const { confirm } = useConfirm()
 const data = ref(null)
@@ -30,11 +32,15 @@ const selectedRepos = ref([])
 const pushing = ref(false)
 
 const stateBadge = {
-  in_sync: { color: 'green', label: 'deployed', scope: 'global' },
-  drifted: { color: 'yellow', label: 'out of sync', scope: 'global' },
-  deployed_only: { color: 'blue', label: 'orphan (source missing)' },
-  source_only: { color: 'purple', label: 'not deployed' },
-  project_only: { color: 'green', label: 'deployed', scope: 'project' },
+  in_sync: { color: 'green', scope: 'global' },
+  drifted: { color: 'yellow', scope: 'global' },
+  deployed_only: { color: 'blue' },
+  source_only: { color: 'purple' },
+  project_only: { color: 'green', scope: 'project' },
+}
+
+function stateLabel(state) {
+  return stateBadge[state] ? t(`guidance.skills_view.state.${state}`) : state
 }
 
 const { globalDir, projectSubpath, providerName, providerBadge } = useProviderPaths(data)
@@ -127,7 +133,7 @@ onMounted(load)
 
 async function pull() {
   const result = await api.post(`/skills/${data.value.skill_id}/pull`)
-  if (!result.ok) { flash(result.msg || 'Failed to pull', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_pull'), 'error'); return }
   flash(result.msg)
   await load()
 }
@@ -135,10 +141,10 @@ async function push(opts = {}) {
   const result = await api.post(`/skills/${data.value.skill_id}/push`, opts)
   if (!result.ok) {
     if (result.confirm_force) {
-      const ok = await confirm('Force push', result.msg, false)
+      const ok = await confirm(t('guidance.skill_detail_view.force_push'), result.msg, false)
       if (ok) { await push({ force: true }); return }
     } else {
-      flash(result.msg || 'Failed to push', 'error')
+      flash(result.msg || t('guidance.skill_detail_view.failed_to_push'), 'error')
     }
     return
   }
@@ -146,47 +152,47 @@ async function push(opts = {}) {
   await load()
 }
 async function forcePush() {
-  const ok = await confirm('Force push', 'Overwrite deployed skill with source version?', false)
+  const ok = await confirm(t('guidance.skill_detail_view.force_push'), t('guidance.skill_detail_view.force_push_confirm'), false)
   if (!ok) return
   const result = await api.post(`/skills/${data.value.skill_id}/push`, { force: true })
-  if (!result.ok) { flash(result.msg || 'Failed to push', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_push'), 'error'); return }
   flash(result.msg)
   await load()
 }
 async function regenerate() {
   const result = await api.post(`/skills/${data.value.skill_id}/regenerate`)
-  if (!result.ok) { flash(result.msg || 'Failed to regenerate', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_regenerate'), 'error'); return }
   flash(result.msg)
   await load()
 }
 async function undeploy() {
-  const ok = await confirm('Undeploy', `Remove ${globalDir}/${data.value.skill_id}/? Source stays. Re-push later.`, true)
+  const ok = await confirm(t('guidance.skill_detail_view.undeploy'), t('guidance.skill_detail_view.undeploy_confirm', { dir: `${globalDir}`, skill: data.value.skill_id }), true)
   if (!ok) return
   const result = await api.post(`/skills/${data.value.skill_id}/undeploy`)
-  if (!result.ok) { flash(result.msg || 'Failed to undeploy', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_undeploy'), 'error'); return }
   flash(result.msg)
   await load()
 }
 async function deleteSkill() {
   if (!isPatternSkill.value) {
-    flash('Only pattern skills can be deleted', 'error')
+    flash(t('guidance.skill_detail_view.only_pattern_deletable'), 'error')
     return
   }
   const slug = data.value.entry.procedure_id
   const ok = await confirm(
-    'Delete skill',
-    `Permanently delete "${data.value.doc?.title || slug}"? This removes the source directory, any deployed skill copies, and deployment records.`,
+    t('guidance.skill_detail_view.delete_skill'),
+    t('guidance.skill_detail_view.delete_confirm', { title: data.value.doc?.title || slug }),
     true,
   )
   if (!ok) return
   const result = await api.post(`/patterns/${slug}/delete`)
-  if (!result.ok) { flash(result.msg || 'Failed to delete', 'error'); return }
-  flash(result.msg || `Deleted ${slug}`)
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_delete'), 'error'); return }
+  flash(result.msg || t('guidance.skill_detail_view.deleted', { slug }))
   router.push('/skills')
 }
 async function pushToProject(opts = {}) {
   if (!selectedRepos.value.length) {
-    flash('Select at least one project', 'error')
+    flash(t('guidance.skill_detail_view.select_project'), 'error')
     return
   }
   pushing.value = true
@@ -207,7 +213,7 @@ async function pushToProject(opts = {}) {
 
   if (needsForce.length) {
     const names = needsForce.map(({ repo }) => repo.name).join(', ')
-    const ok = await confirm('Force push to projects', `Drift detected on: ${names}. Force overwrite?`, false)
+    const ok = await confirm(t('guidance.skill_detail_view.force_push_projects'), t('guidance.skill_detail_view.drift_confirm', { names }), false)
     if (ok) {
       selectedRepos.value = needsForce.map(({ repo }) => repo)
       await pushToProject({ force: true })
@@ -216,10 +222,12 @@ async function pushToProject(opts = {}) {
   }
 
   if (succeeded.length) {
-    flash(`Pushed to ${succeeded.length} project${succeeded.length > 1 ? 's' : ''}: ${succeeded.map(({ repo }) => repo.name).join(', ')}`)
+    const names = succeeded.map(({ repo }) => repo.name).join(', ')
+    flash(t('guidance.skill_detail_view.pushed_to', { n: succeeded.length, names }, succeeded.length))
   }
   if (failed.length) {
-    flash(`Failed: ${failed.map(({ repo, res }) => `${repo.name} (${res.msg})`).join('; ')}`, 'error')
+    const list = failed.map(({ repo, res }) => `${repo.name} (${res.msg})`).join('; ')
+    flash(t('guidance.skill_detail_view.push_failed', { list }), 'error')
   }
   clearAllSelected()
   await loadDeployments()
@@ -227,59 +235,62 @@ async function pushToProject(opts = {}) {
 
 async function removeProjectDeployment(projectId, projectName) {
   const ok = await confirm(
-    'Remove project deployment',
-    `Delete ${data.value.skill_id} from ${projectName} (${projectSubpath}/)? Source stays.`,
+    t('guidance.skill_detail_view.remove_deployment'),
+    t('guidance.skill_detail_view.remove_deployment_confirm', {
+      skill: data.value.skill_id, project: projectName, subpath: `${projectSubpath}`,
+    }),
     true,
   )
   if (!ok) return
   const result = await api.del(`/skills/${data.value.skill_id}/project-deployment/${projectId}`)
-  if (!result.ok) { flash(result.msg || 'Failed to remove', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('guidance.skill_detail_view.failed_to_remove'), 'error'); return }
   flash(result.msg)
   await loadDeployments()
 }
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading skill…</div>
+  <div v-if="loading" class="empty-state">{{ t('guidance.skill_detail_view.loading') }}</div>
   <div v-else-if="notFound">
     <Breadcrumb :items="[
-      { label: 'Skills', to: '/skills' },
+      { label: t('guidance.skill_detail_view.breadcrumb_skills'), to: '/skills' },
       { label: route.params.id },
     ]" />
     <div class="empty-state">
-      <p class="text-gray-500 text-sm">
-        <code class="cell-code">{{ route.params.id }}</code> is not managed by regin — it may be a bundled {{ providerName }} skill or installed externally.
-      </p>
-      <router-link to="/skills" class="text-link text-sm mt-3 inline-flex items-center gap-1"><Icon name="chevron-left" :size="14" />Back to Skills</router-link>
+      <i18n-t keypath="guidance.skill_detail_view.not_managed" tag="p" class="text-gray-500 text-sm" scope="global">
+        <template #id><code class="cell-code">{{ route.params.id }}</code></template>
+        <template #provider>{{ providerName }}</template>
+      </i18n-t>
+      <router-link to="/skills" class="text-link text-sm mt-3 inline-flex items-center gap-1"><Icon name="chevron-left" :size="14" />{{ t('guidance.skill_detail_view.back_to_skills') }}</router-link>
     </div>
   </div>
   <div v-else>
     <Breadcrumb :items="[
-      { label: 'Skills', to: '/skills' },
+      { label: t('guidance.skill_detail_view.breadcrumb_skills'), to: '/skills' },
       { label: data.skill_id },
     ]" />
 
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Skill</div>
+        <div class="page-eyebrow">{{ t('guidance.skill_detail_view.eyebrow') }}</div>
         <h1 class="page-title">
           <code class="cell-code text-base">{{ data.skill_id }}</code>
           <Badge color="gray" :label="data.entry.type" />
-          <Badge :color="stateBadge[data.state]?.color || 'gray'" :label="stateBadge[data.state]?.label || data.state" />
-          <Badge v-if="stateBadge[data.state]?.scope" color="gray" :label="stateBadge[data.state].scope" />
+          <Badge :color="stateBadge[data.state]?.color || 'gray'" :label="stateLabel(data.state)" />
+          <Badge v-if="stateBadge[data.state]?.scope" color="gray" :label="t(`guidance.skills_view.scope.${stateBadge[data.state].scope}`)" />
         </h1>
       </div>
     </header>
 
     <Card>
-      <h2 class="card-header">Paths</h2>
+      <h2 class="card-header">{{ t('guidance.skill_detail_view.paths') }}</h2>
       <dl class="meta-list">
-        <dt>Source</dt>
+        <dt>{{ t('guidance.skill_detail_view.source') }}</dt>
         <dd><code class="cell-code">{{ data.source_rel }}</code></dd>
-        <dt>Deployed</dt>
+        <dt>{{ t('guidance.skill_detail_view.deployed') }}</dt>
         <dd><code class="cell-code">{{ deployedPath }}</code></dd>
         <template v-if="data.entry.type === 'pattern'">
-          <dt>Guide</dt>
+          <dt>{{ t('guidance.skill_detail_view.guide') }}</dt>
           <dd>
             <router-link :to="`/patterns/${data.entry.procedure_id}`"
               class="text-link focus-visible:outline-2 focus-visible:outline-blue-500">
@@ -294,31 +305,33 @@ async function removeProjectDeployment(projectId, projectName) {
       <h2 class="card-header">{{ providerName }}</h2>
       <div class="btn-row">
         <template v-if="data.entry.type !== 'auto'">
-          <Button variant="secondary" @click="pull"><span class="inline-flex items-center gap-1">Pull (deployed <Icon name="arrow-up-right" :size="13" /> source)</span></Button>
-          <Button variant="secondary" @click="push"><span class="inline-flex items-center gap-1">Push (source <Icon name="arrow-up-right" :size="13" /> deployed)</span></Button>
-          <Button v-if="data.state === 'drifted'" variant="primary" @click="forcePush">Force push</Button>
+          <Button variant="secondary" @click="pull"><i18n-t keypath="guidance.skill_detail_view.pull" tag="span" class="inline-flex items-center gap-1" scope="global"><template #arrow><Icon name="arrow-up-right" :size="13" /></template></i18n-t></Button>
+          <Button variant="secondary" @click="push"><i18n-t keypath="guidance.skill_detail_view.push" tag="span" class="inline-flex items-center gap-1" scope="global"><template #arrow><Icon name="arrow-up-right" :size="13" /></template></i18n-t></Button>
+          <Button v-if="data.state === 'drifted'" variant="primary" @click="forcePush">{{ t('guidance.skill_detail_view.force_push') }}</Button>
         </template>
-        <Button v-else variant="primary" @click="regenerate">Regenerate</Button>
-        <Button v-if="['in_sync','drifted','deployed_only'].includes(data.state)" variant="danger" @click="undeploy">Undeploy</Button>
-        <Button v-if="isPatternSkill" variant="danger" @click="deleteSkill">Delete skill</Button>
+        <Button v-else variant="primary" @click="regenerate">{{ t('guidance.skill_detail_view.regenerate') }}</Button>
+        <Button v-if="['in_sync','drifted','deployed_only'].includes(data.state)" variant="danger" @click="undeploy">{{ t('guidance.skill_detail_view.undeploy') }}</Button>
+        <Button v-if="isPatternSkill" variant="danger" @click="deleteSkill">{{ t('guidance.skill_detail_view.delete_skill') }}</Button>
       </div>
     </Card>
 
     <Card v-if="data.entry.type === 'pattern'">
       <h2 class="card-header flex items-center gap-2">
-        <span>Deployments</span>
-        <Badge color="blue" :label="`1 global${globalDeployment ? '' : ' (not recorded)'}`" />
-        <Badge color="green" :label="`${projectDeployments.length} project${projectDeployments.length !== 1 ? 's' : ''}`" />
+        <span>{{ t('guidance.skill_detail_view.deployments') }}</span>
+        <Badge color="blue" :label="globalDeployment ? t('guidance.skill_detail_view.one_global') : t('guidance.skill_detail_view.one_global_not_recorded')" />
+        <Badge color="green" :label="t('guidance.skill_detail_view.n_projects', { n: projectDeployments.length }, projectDeployments.length)" />
       </h2>
-      <p class="text-xs text-gray-500 mb-4">
-        <strong>Global</strong> = <code>{{ globalDir }}/</code> (visible everywhere).
-        <strong>Project</strong> = <code>&lt;repo&gt;/{{ projectSubpath }}/</code> (visible only in that repo).
-      </p>
+      <i18n-t keypath="guidance.skill_detail_view.scope_legend" tag="p" class="text-xs text-gray-500 mb-4" scope="global">
+        <template #global><strong>{{ t('guidance.skill_detail_view.global_word') }}</strong></template>
+        <template #global_dir><code>{{ globalDir }}/</code></template>
+        <template #project><strong>{{ t('guidance.skill_detail_view.project_word') }}</strong></template>
+        <template #project_dir><code>&lt;repo&gt;/{{ projectSubpath }}/</code></template>
+      </i18n-t>
 
       <!-- Global row -->
       <div v-if="globalDeployment"
         class="flex items-center gap-3 px-3 py-2 bg-blue-50/50 border border-blue-100 rounded-md text-sm mb-3">
-        <Badge color="blue" label="global" />
+        <Badge color="blue" :label="t('guidance.skills_view.scope.global')" />
         <Badge color="gray" :label="providerBadge(globalDeployment.provider)" />
         <code class="text-xs text-gray-600 flex-1 truncate">{{ globalDeployment.deployed_path }}</code>
         <span class="text-xs text-gray-400 tabular-nums">{{ globalDeployment.deployed_at }}</span>
@@ -328,7 +341,7 @@ async function removeProjectDeployment(projectId, projectName) {
       <ul v-if="projectDeployments.length" class="space-y-2 mb-4">
         <li v-for="d in projectDeployments" :key="`${d.id}:${d.provider || 'active'}`"
           class="group flex items-center gap-3 px-3 py-2 bg-green-50/40 border border-green-100 hover:bg-green-50 rounded-md text-sm transition-colors">
-          <Badge color="green" label="project" />
+          <Badge color="green" :label="t('guidance.skills_view.scope.project')" />
           <Badge color="gray" :label="providerBadge(d.provider)" />
           <span class="font-medium text-green-800">{{ d.project_name }}</span>
           <code class="text-xs text-gray-500 flex-1 truncate" :title="d.deployed_path">{{ d.deployed_path }}</code>
@@ -337,8 +350,8 @@ async function removeProjectDeployment(projectId, projectName) {
             variant="ghost"
             size="icon"
             class="text-gray-400 hover:text-red-600 opacity-60 group-hover:opacity-100 transition-opacity"
-            :title="`Remove from ${d.project_name}`"
-            :aria-label="`Remove ${data.skill_id} from ${d.project_name}`"
+            :title="t('guidance.skill_detail_view.remove_from', { project: d.project_name })"
+            :aria-label="t('guidance.skill_detail_view.remove_skill_from', { skill: data.skill_id, project: d.project_name })"
             @click="removeProjectDeployment(d.project_id, d.project_name)">
             <Icon name="x" :size="16" />
           </Button>
@@ -355,8 +368,8 @@ async function removeProjectDeployment(projectId, projectName) {
                 <code>{{ r.name }}</code>
                 <button type="button" @click="removeSelected(r)"
                   class="text-blue-600 hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-blue-500"
-                  :aria-label="`Remove ${r.name}`"
-                  :title="`Remove ${r.name}`">
+                  :aria-label="t('guidance.skill_detail_view.remove_repo', { name: r.name })"
+                  :title="t('guidance.skill_detail_view.remove_repo', { name: r.name })">
                   <Icon name="x" :size="12" />
                 </button>
               </span>
@@ -368,14 +381,14 @@ async function removeProjectDeployment(projectId, projectName) {
                 @keydown.esc="repoPickerOpen = false"
                 @keydown.enter.prevent="filteredRepos[0] && pickRepo(filteredRepos[0])"
                 @keydown.backspace="!repoQuery && selectedRepos.length && removeSelected(selectedRepos[selectedRepos.length - 1])"
-                :placeholder="selectedRepos.length ? '' : 'Type to filter repos…'"
+                :placeholder="selectedRepos.length ? '' : t('guidance.skill_detail_view.filter_repos_placeholder')"
                 class="flex-1 min-w-[140px] text-sm border-0 outline-none focus-visible:outline-none focus:ring-0 bg-transparent p-0"
-                aria-label="Filter project repos">
+                :aria-label="t('guidance.skill_detail_view.filter_repos_aria')">
             </div>
           </div>
           <Button variant="primary" class="whitespace-nowrap"
             :disabled="!selectedRepos.length || pushing" @click="pushToProject()">
-            {{ pushing ? 'Pushing…' : selectedRepos.length > 1 ? `Push to ${selectedRepos.length} Projects` : 'Push to Project' }}
+            {{ pushing ? t('guidance.skill_detail_view.pushing') : selectedRepos.length > 1 ? t('guidance.skill_detail_view.push_to_n_projects', { n: selectedRepos.length }) : t('guidance.skill_detail_view.push_to_project') }}
           </Button>
         </div>
 
@@ -383,7 +396,7 @@ async function removeProjectDeployment(projectId, projectName) {
           @mousedown.prevent
           class="absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 max-h-64 overflow-auto"
           role="listbox"
-          aria-label="Repo suggestions"
+          :aria-label="t('guidance.skill_detail_view.repo_suggestions_aria')"
           style="width: calc(100% - 200px)">
           <button v-for="r in filteredRepos" :key="r.id"
             type="button"
@@ -396,7 +409,7 @@ async function removeProjectDeployment(projectId, projectName) {
         <div v-else-if="repoPickerOpen && repoQuery && !filteredRepos.length"
           class="absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 px-3 py-2 text-sm text-gray-400"
           style="width: calc(100% - 200px)">
-          No repos match "{{ repoQuery }}"
+          {{ t('guidance.skill_detail_view.no_repos_match', { query: repoQuery }) }}
         </div>
       </div>
       <aside v-if="repoPickerOpen" class="fixed inset-0 z-0"
@@ -406,14 +419,14 @@ async function removeProjectDeployment(projectId, projectName) {
     </Card>
 
     <Card v-if="data.files?.length">
-      <h2 class="card-header">Files ({{ data.files.length }})</h2>
+      <h2 class="card-header">{{ t('guidance.skill_detail_view.files', { n: data.files.length }) }}</h2>
       <ul class="list-none text-sm space-y-1">
         <li v-for="f in data.files" :key="f"><code class="text-xs">{{ f }}</code></li>
       </ul>
     </Card>
 
     <Card v-if="isPatternSkill && data.doc">
-      <h2 class="card-header">Description</h2>
+      <h2 class="card-header">{{ t('guidance.skill_detail_view.description') }}</h2>
       <PatternDescriptionEditor
         :slug="data.entry.procedure_id"
         :description="data.description"
@@ -421,7 +434,7 @@ async function removeProjectDeployment(projectId, projectName) {
     </Card>
 
     <Card v-if="isPatternSkill">
-      <h2 class="card-header">Tags</h2>
+      <h2 class="card-header">{{ t('guidance.skill_detail_view.tags') }}</h2>
       <PatternTagsEditor
         :slug="data.entry.procedure_id"
         :tags="data.tags"
@@ -430,7 +443,7 @@ async function removeProjectDeployment(projectId, projectName) {
     </Card>
 
     <Card v-if="data.body_md">
-      <h2 class="card-header">SKILL.md preview</h2>
+      <h2 class="card-header">{{ t('guidance.skill_detail_view.skill_md_preview') }}</h2>
       <template v-if="isPatternSkill">
         <PatternContentEditor
           :slug="data.entry.procedure_id"

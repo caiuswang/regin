@@ -6,6 +6,7 @@
  * page renders one card per topic id present in either revision.
  */
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { diffTopicRefs, diffTopicMeta, hasMetaChange, formatRef, formatEdge } from '../../utils/topicDiff'
 import WikiContentDiff from './WikiContentDiff.vue'
 import WordDiffInline from './WordDiffInline.vue'
@@ -15,14 +16,16 @@ const props = defineProps({
   before: { type: Object, default: null },
   after: { type: Object, default: null },
   topicId: { type: String, required: true },
-  beforeLabel: { type: String, default: 'Base' },
-  afterLabel: { type: String, default: 'Compare' },
+  beforeLabel: { type: String, default: '' },
+  afterLabel: { type: String, default: '' },
 })
+
+const { t } = useI18n()
 
 const label = computed(() => props.after?.label || props.before?.label || props.topicId)
 const presence = computed(() => {
-  if (!props.before) return { tone: 'add', text: 'added in this revision' }
-  if (!props.after) return { tone: 'remove', text: 'removed in this revision' }
+  if (!props.before) return { tone: 'add', text: t('guidance.topic_comparison_card.added') }
+  if (!props.after) return { tone: 'remove', text: t('guidance.topic_comparison_card.removed') }
   return null
 })
 
@@ -44,27 +47,27 @@ const metaChanged = computed(() => hasMetaChange(meta.value))
     </header>
 
     <section class="tcc__section">
-      <div class="tcc__section-label">Wiki content</div>
+      <div class="tcc__section-label">{{ t('guidance.topic_comparison_card.wiki_content') }}</div>
       <WikiContentDiff
         :before="before?.wiki || ''"
         :after="after?.wiki || ''"
-        :before-label="beforeLabel"
-        :after-label="afterLabel"
+        :before-label="beforeLabel || t('guidance.topic_comparison_card.base')"
+        :after-label="afterLabel || t('guidance.topic_comparison_card.compare')"
       />
     </section>
 
     <section class="tcc__section">
-      <div class="tcc__section-label">Reference files</div>
+      <div class="tcc__section-label">{{ t('guidance.topic_comparison_card.reference_files') }}</div>
       <AddRemoveList
         :adds="refAdds"
         :removes="refRemoves"
-        :unchanged-note="`${refCount} reference file${refCount === 1 ? '' : 's'} — unchanged`"
+        :unchanged-note="t('guidance.topic_comparison_card.ref_unchanged', { n: refCount }, refCount)"
       />
     </section>
 
     <section class="tcc__section">
-      <div class="tcc__section-label">Graph metadata</div>
-      <p v-if="!metaChanged" class="tcc__empty">No metadata changes.</p>
+      <div class="tcc__section-label">{{ t('guidance.topic_comparison_card.graph_metadata') }}</div>
+      <p v-if="!metaChanged" class="tcc__empty">{{ t('guidance.topic_comparison_card.no_metadata') }}</p>
       <div v-else class="tcc__meta">
         <dl v-if="meta.scalars.length" class="tcc__scalars">
           <div v-for="(s, i) in meta.scalars" :key="'sc-' + i" class="tcc__scalar">
@@ -75,10 +78,10 @@ const metaChanged = computed(() => hasMetaChange(meta.value))
             </dd>
           </div>
         </dl>
-        <AddRemoveList title="Aliases" :adds="meta.aliases.adds" :removes="meta.aliases.removes" />
-        <AddRemoveList title="Edges" :adds="meta.edges.adds.map(formatEdge)" :removes="meta.edges.removes.map(formatEdge)" />
-        <AddRemoveList title="Include globs" :adds="meta.includeGlobs.adds" :removes="meta.includeGlobs.removes" />
-        <AddRemoveList title="Exclude globs" :adds="meta.excludeGlobs.adds" :removes="meta.excludeGlobs.removes" />
+        <AddRemoveList :title="t('guidance.topic_comparison_card.aliases')" :adds="meta.aliases.adds" :removes="meta.aliases.removes" />
+        <AddRemoveList :title="t('guidance.topic_comparison_card.edges')" :adds="meta.edges.adds.map(formatEdge)" :removes="meta.edges.removes.map(formatEdge)" />
+        <AddRemoveList :title="t('guidance.topic_comparison_card.include_globs')" :adds="meta.includeGlobs.adds" :removes="meta.includeGlobs.removes" />
+        <AddRemoveList :title="t('guidance.topic_comparison_card.exclude_globs')" :adds="meta.excludeGlobs.adds" :removes="meta.excludeGlobs.removes" />
       </div>
     </section>
   </article>

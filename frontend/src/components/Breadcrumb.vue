@@ -1,4 +1,7 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 defineProps({
   items: { type: Array, required: true },
   // items: [{ label: 'Rules', to: '/rules' }, { label: 'entity_checks', to: null }]
@@ -6,7 +9,7 @@ defineProps({
 </script>
 
 <template>
-  <nav class="breadcrumb" aria-label="Breadcrumb">
+  <nav class="breadcrumb" :aria-label="t('common.breadcrumb.aria')">
     <template v-for="(item, pos) in items" :key="`${item.to ?? ''}|${item.label}`">
       <svg v-if="pos > 0" class="breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
       <router-link

@@ -9,6 +9,7 @@
 // parent) prunes to matches + their ancestors, force-expands the path, and
 // highlights the matched substring.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 
 const props = defineProps({
@@ -18,6 +19,7 @@ const props = defineProps({
   filter: { type: String, default: '' },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 const expanded = ref(new Set())
 // Union roots into the expanded set (buckets open by default) rather than
@@ -160,7 +162,7 @@ function onKey(e, row) {
 </script>
 
 <template>
-  <ul role="tree" aria-label="Topic wiki pages" class="space-y-0.5">
+  <ul role="tree" :aria-label="t('guidance.wiki_tree.aria')" class="space-y-0.5">
     <li
       v-for="row in rows"
       :key="row.id"
@@ -191,18 +193,18 @@ function onKey(e, row) {
           <template v-for="(s, i) in segments(row.node.label)" :key="i"><mark v-if="s.hit" class="bg-warning-soft text-warning-strong rounded-sm px-0.5">{{ s.t }}</mark><template v-else>{{ s.t }}</template></template>
         </span>
         <!-- curated-wiki indicator -->
-        <span v-if="row.node.has_wiki" class="shrink-0 h-1.5 w-1.5 rounded-full bg-success" title="has a curated wiki page" />
+        <span v-if="row.node.has_wiki" class="shrink-0 h-1.5 w-1.5 rounded-full bg-success" :title="t('guidance.wiki_tree.has_wiki')" />
         <!-- broken-ref count (danger) -->
         <span
           v-if="row.node.broken_ref_count"
           class="shrink-0 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-danger-soft text-danger-strong"
-          title="references pointing at missing files"
+          :title="t('guidance.wiki_tree.broken_refs')"
         >{{ row.node.broken_ref_count }}</span>
         <!-- ref count -->
         <span
           v-else-if="row.node.ref_count"
           class="shrink-0 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-surface-2 text-fg-subtle"
-          title="references in this topic"
+          :title="t('guidance.wiki_tree.refs')"
         >{{ row.node.ref_count }}</span>
       </div>
     </li>

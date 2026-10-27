@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Badge from './Badge.vue'
 import Button from './ui/Button.vue'
@@ -19,6 +20,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:visible', 'imported'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 
 const defaultFolderPath = ref('~/.claude/skills')
@@ -69,13 +71,13 @@ function closeFolderImport() {
 
 async function scanFolder() {
   const path = folderPath.value.trim()
-  if (!path) { flash('Enter a folder path', 'error'); return }
+  if (!path) { flash(t('guidance.pattern_folder_import_modal.enter_path'), 'error'); return }
   folderScanning.value = true
   folderResults.value = []
   try {
     const payload = await api.post('/patterns/import-dir/scan', { path })
     if (!payload.ok) {
-      flash(payload.msg || 'Scan failed', 'error')
+      flash(payload.msg || t('guidance.pattern_folder_import_modal.scan_failed'), 'error')
       folderCandidates.value = []
       folderResolvedPath.value = ''
       return
@@ -85,7 +87,7 @@ async function scanFolder() {
     selectedNames.value = new Set(importableNames.value)
     folderResolvedPath.value = payload.path || ''
     if (!folderCandidates.value.length) {
-      flash(`No <name>/SKILL.md found under ${payload.path}`, 'warn')
+      flash(t('guidance.pattern_folder_import_modal.none_found_under', { file: '<name>/SKILL.md', path: payload.path }), 'warn')
     }
   } finally {
     folderScanning.value = false
@@ -93,7 +95,7 @@ async function scanFolder() {
 }
 
 async function runFolderImport() {
-  if (!folderCandidates.value.length) { flash('Scan first', 'error'); return }
+  if (!folderCandidates.value.length) { flash(t('guidance.pattern_folder_import_modal.scan_first'), 'error'); return }
   folderImporting.value = true
   try {
     const payload = await api.post('/patterns/import-dir', {
@@ -101,15 +103,17 @@ async function runFolderImport() {
       on_conflict: folderOnConflict.value,
       selected: [...selectedNames.value],
     })
-    if (!payload.ok) { flash(payload.msg || 'Import failed', 'error'); return }
+    if (!payload.ok) { flash(payload.msg || t('guidance.pattern_folder_import_modal.import_failed'), 'error'); return }
     folderResults.value = payload.results || []
     folderCounts.value = payload.counts || {}
     folderResultPath.value = payload.path || ''
     const c = payload.counts || {}
     const imported = (c.imported || 0) + (c.overwritten || 0) + (c.renamed || 0)
     const gritTotal = (payload.results || []).reduce((n, r) => n + ((r.grit_rules || []).length), 0)
-    const gritNote = gritTotal ? ` (+${gritTotal} grit rule(s))` : ''
-    flash(`Imported ${imported} skill(s) from ${payload.path}${gritNote}`, imported ? 'success' : 'warn')
+    const msg = gritTotal
+      ? t('guidance.pattern_folder_import_modal.imported_grit', { n: imported, path: payload.path, grit: gritTotal })
+      : t('guidance.pattern_folder_import_modal.imported', { n: imported, path: payload.path })
+    flash(msg, imported ? 'success' : 'warn')
     emit('imported')
   } finally {
     folderImporting.value = false
@@ -154,6 +158,10 @@ const folderResultGlyph = {
   failed: '!',
   planned: '·',
 }
+
+function resultStatusLabel(status) {
+  return status in folderResultGlyph ? t(`guidance.pattern_folder_import_modal.result_status.${status}`) : status
+}
 </script>
 
 <template>
@@ -169,17 +177,16 @@ const folderResultGlyph = {
     >
       <div class="modal-card modal-card-wide">
         <div class="modal-body">
-          <h2 id="folder-import-title" class="modal-title">Batch import skills from folder</h2>
-          <p class="modal-text">
-            Walks each <code>&lt;folder&gt;/&lt;name&gt;/SKILL.md</code> and imports it as a pattern.
-            Path is resolved on the regin server (this machine).
-          </p>
+          <h2 id="folder-import-title" class="modal-title">{{ t('guidance.pattern_folder_import_modal.title') }}</h2>
+          <i18n-t keypath="guidance.pattern_folder_import_modal.intro" tag="p" class="modal-text" scope="global">
+            <template #path><code>&lt;folder&gt;/&lt;name&gt;/SKILL.md</code></template>
+          </i18n-t>
 
           <div class="flex gap-2 mt-3">
             <input
               v-model="folderPath"
               type="text"
-              aria-label="Folder path to scan"
+              :aria-label="t('guidance.pattern_folder_import_modal.path_aria')"
               :placeholder="defaultFolderPath"
               class="input font-mono flex-1 focus-visible:outline-2 focus-visible:outline-blue-500"
               @keydown.enter.prevent="scanFolder"
@@ -187,11 +194,11 @@ const folderResultGlyph = {
             <Button variant="secondary"
                     :disabled="folderScanning || folderImporting"
                     @click="scanFolder">
-              {{ folderScanning ? 'Scanning…' : 'Scan' }}
+              {{ folderScanning ? t('guidance.pattern_folder_import_modal.scanning') : t('guidance.pattern_folder_import_modal.scan') }}
             </Button>
           </div>
           <p v-if="folderResolvedPath" class="text-[11px] text-slate-500 mt-1 font-mono">
-            resolved → {{ folderResolvedPath }}
+            {{ t('guidance.pattern_folder_import_modal.resolved', { path: folderResolvedPath }) }}
           </p>
 
           <div v-if="folderCandidates.length" class="mt-4 max-h-72 overflow-x-auto overflow-y-auto border border-slate-200 rounded">
@@ -201,10 +208,10 @@ const folderResultGlyph = {
                   <th class="w-8 text-center">
                     <Checkbox
                       :model-value="allImportableSelected"
-                      aria-label="Select all importable skills"
+                      :aria-label="t('guidance.pattern_folder_import_modal.select_all_aria')"
                       @update:model-value="toggleAll" />
                   </th>
-                  <th>Folder</th><th>Derived slug</th><th>Status</th>
+                  <th>{{ t('guidance.pattern_folder_import_modal.col.folder') }}</th><th>{{ t('guidance.pattern_folder_import_modal.col.derived_slug') }}</th><th>{{ t('guidance.pattern_folder_import_modal.col.status') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,15 +220,15 @@ const folderResultGlyph = {
                     <Checkbox
                       :model-value="selectedNames.has(c.name)"
                       :disabled="!!c.error"
-                      :aria-label="`Import ${c.name}`"
+                      :aria-label="t('guidance.pattern_folder_import_modal.import_aria', { name: c.name })"
                       @update:model-value="(v) => toggleCandidate(c.name, v)" />
                   </td>
                   <td class="font-mono text-[12px]">{{ c.name }}</td>
                   <td class="font-mono text-[12px]">{{ c.derived_slug || '—' }}</td>
                   <td>
                     <Badge v-if="c.error" color="red" :label="c.error" />
-                    <Badge v-else-if="c.conflict" color="yellow" label="already exists" />
-                    <Badge v-else color="green" label="new" />
+                    <Badge v-else-if="c.conflict" color="yellow" :label="t('guidance.pattern_folder_import_modal.already_exists')" />
+                    <Badge v-else color="green" :label="t('guidance.pattern_folder_import_modal.new')" />
                   </td>
                 </tr>
               </tbody>
@@ -229,21 +236,21 @@ const folderResultGlyph = {
           </div>
 
           <div v-if="folderCandidates.length" class="mt-4">
-            <label class="block text-sm font-medium text-slate-700 mb-1">On conflict:</label>
+            <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.pattern_folder_import_modal.on_conflict') }}</label>
             <RadioGroup
               v-model="folderOnConflict"
               inline
               :options="[
-                { value: 'skip', label: 'Skip' },
-                { value: 'overwrite', label: 'Overwrite' },
-                { value: 'rename', label: 'Rename (-2, -3, …)' },
+                { value: 'skip', label: t('guidance.pattern_folder_import_modal.conflict.skip') },
+                { value: 'overwrite', label: t('guidance.pattern_folder_import_modal.conflict.overwrite') },
+                { value: 'rename', label: t('guidance.pattern_folder_import_modal.conflict.rename') },
               ]" />
           </div>
 
           <div v-if="folderResults.length" class="mt-4 max-h-72 overflow-x-auto overflow-y-auto border border-slate-200 rounded">
             <table class="tbl tbl-compact">
               <thead>
-                <tr><th></th><th>Folder</th><th>Slug</th><th>Status</th><th>Note</th></tr>
+                <tr><th></th><th>{{ t('guidance.pattern_folder_import_modal.col.folder') }}</th><th>{{ t('guidance.pattern_folder_import_modal.col.slug') }}</th><th>{{ t('guidance.pattern_folder_import_modal.col.status') }}</th><th>{{ t('guidance.pattern_folder_import_modal.col.note') }}</th></tr>
               </thead>
               <tbody>
                 <tr v-for="r in folderResults" :key="r.name">
@@ -259,13 +266,13 @@ const folderResultGlyph = {
                             : r.status === 'renamed' ? 'purple'
                             : r.status === 'skipped' ? 'gray'
                             : r.status === 'failed' ? 'red' : 'gray'"
-                      :label="r.status"
+                      :label="resultStatusLabel(r.status)"
                     />
                   </td>
                   <td class="text-[12px] text-slate-600">
-                    {{ r.error || (r.file_count != null ? `${r.file_count} file(s)` : '') }}
+                    {{ r.error || (r.file_count != null ? t('guidance.pattern_folder_import_modal.file_count', { n: r.file_count }) : '') }}
                     <span v-if="r.grit_rules && r.grit_rules.length" class="text-emerald-600">
-                      +{{ r.grit_rules.length }} grit rule(s)
+                      {{ t('guidance.pattern_folder_import_modal.grit_rules', { n: r.grit_rules.length }) }}
                     </span>
                   </td>
                 </tr>
@@ -277,14 +284,14 @@ const folderResultGlyph = {
           <Button variant="secondary"
                   :disabled="folderScanning || folderImporting"
                   @click="closeFolderImport">
-            {{ folderResults.length ? 'Close' : 'Cancel' }}
+            {{ folderResults.length ? t('common.actions.close') : t('common.actions.cancel') }}
           </Button>
           <Button v-if="folderCandidates.length && !folderResults.length"
                   variant="primary"
                   :disabled="folderImporting || folderImportableCount === 0"
                   @click="runFolderImport">
-            {{ folderImporting ? 'Importing…'
-               : `Import ${folderImportableCount} skill${folderImportableCount === 1 ? '' : 's'}` }}
+            {{ folderImporting ? t('guidance.pattern_folder_import_modal.importing')
+               : t('guidance.pattern_folder_import_modal.import_n', { n: folderImportableCount }, folderImportableCount) }}
           </Button>
         </div>
       </div>

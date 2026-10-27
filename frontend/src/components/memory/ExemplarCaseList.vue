@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -12,6 +13,7 @@ const props = defineProps({
   targetId: { type: String, required: true },
 })
 const emit = defineEmits(['changed'])
+const { t } = useI18n()
 
 const rows = ref([])
 const loading = ref(false)
@@ -72,15 +74,15 @@ defineExpose({ reload })
 
 <template>
   <div class="px-3 py-2 bg-slate-50/60">
-    <p v-if="loading && !rows.length" class="text-[11px] text-slate-400">loading cases…</p>
-    <p v-else-if="!rows.length" class="text-[11px] text-slate-400">no exemplars yet</p>
+    <p v-if="loading && !rows.length" class="text-[11px] text-slate-400">{{ t('guidance.exemplar_case_list.loading') }}</p>
+    <p v-else-if="!rows.length" class="text-[11px] text-slate-400">{{ t('guidance.exemplar_case_list.empty') }}</p>
     <template v-else>
       <ul v-if="queried.length" class="space-y-1">
         <li v-for="r in queried" :key="r.id" class="flex items-center gap-2 text-[12px]">
           <span
             class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0"
             :class="r.polarity > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'"
-          >{{ r.polarity > 0 ? 'protect' : 'suppress' }}</span>
+          >{{ r.polarity > 0 ? t('guidance.exemplar_case_list.protect') : t('guidance.exemplar_case_list.suppress') }}</span>
           <span class="text-[9px] uppercase tracking-wider text-slate-400 shrink-0">{{ r.source }}</span>
           <span class="text-slate-700 truncate" :title="r.query">{{ r.query }}</span>
           <span class="font-mono text-[10px] text-slate-300 ml-auto shrink-0">{{ when(r.created_at) }}</span>
@@ -89,8 +91,8 @@ defineExpose({ reload })
             size="sm"
             class="px-1 h-auto text-slate-400 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-red-400 shrink-0"
             :disabled="busy === r.id"
-            aria-label="Revert this case (delete)"
-            title="Revert this case (delete)"
+            :aria-label="t('guidance.exemplar_case_list.revert_one')"
+            :title="t('guidance.exemplar_case_list.revert_one')"
             @click="remove(r.id)"
           ><Icon name="x" :size="14" /></Button>
         </li>
@@ -105,19 +107,19 @@ defineExpose({ reload })
       >
         <Icon name="archive" :size="13" class="shrink-0 text-slate-300" />
         <span class="truncate">
-          {{ blank.length }} {{ blank.length === 1 ? 'case' : 'cases' }} with no recorded query
-          <template v-if="blankSummary.suppress && blankSummary.protect">· {{ blankSummary.suppress }} suppress, {{ blankSummary.protect }} protect</template>
-          <template v-else-if="blankSummary.suppress">· suppress</template>
-          <template v-else>· protect</template>
+          {{ t('guidance.exemplar_case_list.blank_count', { n: blank.length }, blank.length) }}
+          <template v-if="blankSummary.suppress && blankSummary.protect">{{ t('guidance.exemplar_case_list.blank_mixed', blankSummary) }}</template>
+          <template v-else-if="blankSummary.suppress">{{ t('guidance.exemplar_case_list.blank_suppress') }}</template>
+          <template v-else>{{ t('guidance.exemplar_case_list.blank_protect') }}</template>
         </span>
         <Button
           variant="ghost"
           size="sm"
           class="ml-auto px-1.5 h-auto text-slate-400 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-red-400 shrink-0"
           :disabled="busy === -1"
-          title="Revert all queryless cases"
+          :title="t('guidance.exemplar_case_list.revert_blank')"
           @click="removeBlank"
-        >Clear</Button>
+        >{{ t('common.actions.clear') }}</Button>
       </div>
     </template>
   </div>

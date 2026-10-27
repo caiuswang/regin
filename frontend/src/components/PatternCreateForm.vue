@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from './Card.vue'
 import Button from './ui/Button.vue'
@@ -20,6 +21,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close'])
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const router = useRouter()
 
@@ -36,7 +38,7 @@ function autoSlug() {
 }
 
 async function createPattern() {
-  if (!newTitle.value.trim()) { flash('Title is required', 'error'); return }
+  if (!newTitle.value.trim()) { flash(t('guidance.pattern_create_form.title_required'), 'error'); return }
   creating.value = true
   const result = await api.post('/patterns/create', {
     title: newTitle.value.trim(),
@@ -49,44 +51,44 @@ async function createPattern() {
     flash(result.msg)
     router.push(`/${props.redirectTo}/${result.slug}`)
   } else {
-    flash(result.msg || 'Failed to create', 'error')
+    flash(result.msg || t('guidance.pattern_create_form.create_failed'), 'error')
   }
 }
 </script>
 
 <template>
   <Card>
-    <h2 class="card-header">Create new pattern</h2>
+    <h2 class="card-header">{{ t('guidance.pattern_create_form.heading') }}</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Title</label>
-        <Input v-model="newTitle" type="text" aria-label="Pattern title" @blur="autoSlug" placeholder="e.g. Distributed Lock with RLockUtil" />
+        <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.pattern_create_form.title') }}</label>
+        <Input v-model="newTitle" type="text" :aria-label="t('guidance.pattern_create_form.title_aria')" @blur="autoSlug" :placeholder="t('guidance.pattern_create_form.title_placeholder')" />
       </div>
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Slug</label>
-        <Input v-model="newSlug" type="text" aria-label="Pattern slug" placeholder="auto-generated from title" class="font-mono" />
+        <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.pattern_create_form.slug') }}</label>
+        <Input v-model="newSlug" type="text" :aria-label="t('guidance.pattern_create_form.slug_aria')" :placeholder="t('guidance.pattern_create_form.slug_placeholder')" class="font-mono" />
       </div>
       <div class="col-span-2">
-        <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
-        <Textarea v-model="newDescription" :rows="2" aria-label="Pattern description" placeholder="What this pattern covers…" />
+        <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.pattern_create_form.description') }}</label>
+        <Textarea v-model="newDescription" :rows="2" :aria-label="t('guidance.pattern_create_form.description_aria')" :placeholder="t('guidance.pattern_create_form.description_placeholder')" />
       </div>
       <div class="col-span-2" v-if="tags?.length">
-        <label class="block text-sm font-medium text-slate-700 mb-1">Tags</label>
+        <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('guidance.pattern_create_form.tags') }}</label>
         <div class="flex flex-wrap gap-1.5">
-          <label v-for="t in tags" :key="t.name" class="tag-pick"
-            :class="{ 'is-active': newTags.includes(t.name) }">
-            <input type="checkbox" :value="t.name" v-model="newTags" :aria-label="t.name" class="hidden">
-            {{ t.name }}
+          <label v-for="tag in tags" :key="tag.name" class="tag-pick"
+            :class="{ 'is-active': newTags.includes(tag.name) }">
+            <input type="checkbox" :value="tag.name" v-model="newTags" :aria-label="tag.name" class="hidden">
+            {{ tag.name }}
           </label>
         </div>
       </div>
     </div>
     <div class="mt-4 flex gap-2">
       <Button variant="primary" @click="createPattern" :disabled="creating">
-        {{ creating ? 'Creating…' : 'Create' }}
+        {{ creating ? t('guidance.pattern_create_form.creating') : t('common.actions.create') }}
       </Button>
       <Button variant="secondary" @click="emit('close')">
-        Cancel
+        {{ t('common.actions.cancel') }}
       </Button>
     </div>
   </Card>

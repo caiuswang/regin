@@ -12,6 +12,11 @@ let libs = null
 // lands, so a slow render never paints over a newer one. A source mermaid
 // cannot parse shows the source and mermaid's message, and writes nothing.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { i18n } from '../../i18n'
+
+// The global composer, not useI18n(): the read view mounts each diagram with a
+// bare `render()`, outside the app, where no i18n instance is injected.
+const { t } = i18n.global
 
 const props = defineProps({
   source: { type: String, default: '' },
@@ -54,7 +59,10 @@ function clean(purifier, svg) {
   })
 }
 
-const firstLine = (err) => String(err?.message ?? err ?? 'Unknown error').split('\n')[0]
+function firstLine(err) {
+  const message = err?.message ?? err
+  return message == null ? null : String(message).split('\n')[0]
+}
 
 async function draw() {
   const id = ++renderId
@@ -83,16 +91,16 @@ onBeforeUnmount(() => { renderId += 1 })
     :data-theme="theme"
     contenteditable="false"
   >
-    <p v-if="empty" class="md-mermaid-note">Type a mermaid diagram</p>
+    <p v-if="empty" class="md-mermaid-note">{{ t('common.mermaid_diagram.empty') }}</p>
     <div v-else-if="state.kind === 'rendered'" class="md-mermaid-svg" v-html="state.svg" />
     <template v-else-if="state.kind === 'error'">
       <pre v-if="showSource" class="md-mermaid-source"><code>{{ state.source }}</code></pre>
       <p class="md-mermaid-error" role="status">
-        <strong>Diagram did not render</strong> — {{ state.message }}
+        <strong>{{ t('common.mermaid_diagram.did_not_render') }}</strong> — {{ state.message ?? t('common.mermaid_diagram.unknown_error') }}
       </p>
     </template>
     <pre v-else-if="showSource" class="md-mermaid-source" aria-busy="true"><code>{{ source }}</code></pre>
-    <p v-else class="md-mermaid-note" aria-busy="true">Rendering…</p>
+    <p v-else class="md-mermaid-note" aria-busy="true">{{ t('common.mermaid_diagram.rendering') }}</p>
   </div>
 </template>
 

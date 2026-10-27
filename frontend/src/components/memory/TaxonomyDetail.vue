@@ -5,6 +5,7 @@
 // topics (from edges[]), Source refs, and a collapsible Wiki narrative.
 // Fetch/loading/error state is owned by the parent and passed in.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -27,6 +28,7 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 const emit = defineEmits(['select-memory', 'select-node', 'topics-changed', 'classify'])
+const { t } = useI18n()
 
 // The editable classifier prompt lives in prompt management under this slug.
 const CLASSIFY_SURFACE = 'memory-topic-classify'
@@ -79,15 +81,15 @@ watch(() => props.detail?.id, () => {
 <template>
   <div class="flex h-full flex-col min-w-0">
     <p v-if="!selectedId" class="text-sm text-fg-faint pt-1">
-      Pick a topic to read its wiki, source refs, and the memories filed under it.
+      {{ t('guidance.taxonomy_detail.empty') }}
     </p>
-    <p v-else-if="loading" class="text-sm text-fg-faint pt-1">Loading…</p>
+    <p v-else-if="loading" class="text-sm text-fg-faint pt-1">{{ t('common.status.loading') }}</p>
     <p v-else-if="error" class="text-sm text-danger pt-1">{{ error }}</p>
 
     <Card v-else-if="detail" class="flex h-full flex-col overflow-hidden p-0">
       <!-- Sticky header: breadcrumb + title + meta chips -->
       <header class="shrink-0 border-b border-border-subtle bg-surface px-4 pt-3 pb-2.5">
-        <nav v-if="ancestors.length" class="flex items-center flex-wrap gap-x-1 gap-y-0.5 mb-1.5 text-xs text-fg-subtle" aria-label="Breadcrumb">
+        <nav v-if="ancestors.length" class="flex items-center flex-wrap gap-x-1 gap-y-0.5 mb-1.5 text-xs text-fg-subtle" :aria-label="t('guidance.taxonomy_detail.breadcrumb')">
           <template v-for="a in ancestors" :key="a.id">
             <Button
               variant="link"
@@ -107,16 +109,16 @@ watch(() => props.detail?.id, () => {
 
         <div class="flex items-center flex-wrap gap-1.5 mt-2 text-[11px]">
           <span class="inline-flex items-center gap-1 rounded bg-surface-2 text-fg-muted px-1.5 py-0.5 font-mono tabular-nums">
-            {{ detail.memory_total }} memories
+            {{ t('guidance.taxonomy_detail.memories_chip', { n: detail.memory_total }) }}
           </span>
           <span class="inline-flex items-center gap-1 rounded bg-surface-2 text-fg-muted px-1.5 py-0.5 font-mono tabular-nums">
-            {{ refs.length }} refs
+            {{ t('guidance.taxonomy_detail.refs_chip', { n: refs.length }) }}
           </span>
           <span
             class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono"
             :class="detail.wiki?.exists ? 'bg-success-soft text-success-strong' : 'bg-surface-2 text-fg-faint'"
           >
-            <Icon :name="detail.wiki?.exists ? 'check' : 'x'" :size="11" /> wiki
+            <Icon :name="detail.wiki?.exists ? 'check' : 'x'" :size="11" /> {{ t('guidance.taxonomy_detail.wiki_chip') }}
           </span>
         </div>
       </header>
@@ -132,21 +134,21 @@ watch(() => props.detail?.id, () => {
             class="mb-3 flex items-center flex-wrap gap-2 rounded-md border border-border-subtle bg-surface-2 px-3 py-2"
           >
             <span class="text-xs text-fg-muted min-w-0">
-              Auto-file these {{ detail.memory_total }} unfiled memories under authoritative topics.
+              {{ t('guidance.taxonomy_detail.auto_file', { n: detail.memory_total }) }}
             </span>
             <Button
               variant="primary" size="sm"
               class="ml-auto h-7 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
               :disabled="classifying"
               @click="emit('classify')"
-            >{{ classifying ? 'Classifying…' : 'Classify all with agent' }}</Button>
+            >{{ classifying ? t('guidance.taxonomy_detail.classifying') : t('guidance.taxonomy_detail.classify_all') }}</Button>
             <router-link
               :to="{ path: '/prompt-templates', query: { surface: CLASSIFY_SURFACE } }"
               class="text-link text-xs hover:underline whitespace-nowrap"
-            >configure →</router-link>
+            >{{ t('guidance.taxonomy_detail.configure') }}</router-link>
           </div>
           <h4 class="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle mb-2">
-            Memories <span class="font-mono text-fg-faint normal-case tracking-normal">{{ detail.memory_total }}</span>
+            {{ t('guidance.taxonomy_detail.memories') }} <span class="font-mono text-fg-faint normal-case tracking-normal">{{ detail.memory_total }}</span>
           </h4>
           <ul v-if="memories.length" class="space-y-1.5">
             <li v-for="m in memories" :key="m.id">
@@ -156,10 +158,10 @@ watch(() => props.detail?.id, () => {
                 <Select
                   :model-value="pick[m.id] || ''"
                   :options="topics"
-                  placeholder="File under topic…"
+                  :placeholder="t('guidance.taxonomy_detail.file_placeholder')"
                   :disabled="busy === m.id"
                   class="text-xs h-7 max-md:h-9 py-0!"
-                  :aria-label="`File ${m.title || m.kind} under a topic`"
+                  :aria-label="t('guidance.taxonomy_detail.file_aria', { title: m.title || m.kind })"
                   @update:model-value="v => pick = { ...pick, [m.id]: v }"
                 />
                 <Button
@@ -168,27 +170,27 @@ watch(() => props.detail?.id, () => {
                   :disabled="!pick[m.id] || busy === m.id"
                   @click="assign(m.id)"
                 >
-                  <Icon name="plus" :size="12" /> File
+                  <Icon name="plus" :size="12" /> <span>{{ t('guidance.taxonomy_detail.file') }}</span>
                 </Button>
                 <Button
                   v-if="canUnlink"
                   variant="ghost" size="sm"
                   class="h-7 max-md:h-9 gap-1 text-fg-faint hover:text-danger focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                   :disabled="busy === m.id"
-                  :title="`Unfile from ${detail.label}`"
+                  :title="t('guidance.taxonomy_detail.unfile_title', { topic: detail.label })"
                   @click="unlink(m.id)"
                 >
-                  <Icon name="x" :size="12" /> Unfile here
+                  <Icon name="x" :size="12" /> <span>{{ t('guidance.taxonomy_detail.unfile') }}</span>
                 </Button>
               </div>
             </li>
           </ul>
-          <p v-else class="text-sm text-fg-faint">No memories filed under this topic yet.</p>
+          <p v-else class="text-sm text-fg-faint">{{ t('guidance.taxonomy_detail.no_memories') }}</p>
         </section>
 
         <!-- Related topics — surfaced from edges[], previously unused -->
         <section v-if="edges.length" class="border-t border-border-subtle pt-4">
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-fg-subtle mb-2">Related topics</h4>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-fg-subtle mb-2">{{ t('guidance.taxonomy_detail.related') }}</h4>
           <div class="flex flex-wrap gap-1.5">
             <Button
               v-for="e in edges"
@@ -207,7 +209,7 @@ watch(() => props.detail?.id, () => {
 
         <!-- Source refs, role-tagged -->
         <section v-if="refs.length" class="border-t border-border-subtle pt-4">
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-fg-subtle mb-2">Source refs</h4>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-fg-subtle mb-2">{{ t('guidance.taxonomy_detail.refs') }}</h4>
           <ul class="space-y-1">
             <li v-for="(r, i) in refs" :key="i" class="flex items-baseline gap-2 text-xs">
               <code class="text-fg-muted truncate">{{ r.path }}</code>
@@ -224,15 +226,14 @@ watch(() => props.detail?.id, () => {
             :aria-expanded="wikiOpen"
             @click="wikiOpen = !wikiOpen"
           >
-            <span class="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Wiki</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-fg-subtle">{{ t('guidance.taxonomy_detail.wiki') }}</span>
             <Icon :name="wikiOpen ? 'chevron-down' : 'chevron-right'" :size="14" class="text-fg-faint" />
           </Button>
           <div v-if="wikiOpen" class="mt-2">
             <MarkdownContent v-if="detail.wiki?.body" :markdown="detail.wiki.body" class="text-sm" />
-            <p v-else class="text-sm text-fg-faint">
-              No curated wiki page — <code class="text-[11px]">{{ detail.wiki?.path }}</code> doesn't exist
-              (buckets and un-accepted topics have none).
-            </p>
+            <i18n-t v-else keypath="guidance.taxonomy_detail.no_wiki" tag="p" class="text-sm text-fg-faint" scope="global">
+              <template #path><code class="text-[11px]">{{ detail.wiki?.path }}</code></template>
+            </i18n-t>
           </div>
         </section>
       </div>

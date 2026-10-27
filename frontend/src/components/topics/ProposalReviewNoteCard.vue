@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtLocalDateTime } from '../../utils/time.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
 const emit = defineEmits(['regenerate', 'dismiss'])
 
 const { copyText, isCopied } = useCopy()
+const { t } = useI18n()
 
 // The reviewer writes the note as free-form markdown; copy hands back that same
 // source text (all comments joined), not the rendered HTML.
@@ -55,8 +57,8 @@ const passedTopicCount = computed(() => {
 
 const regenerateLabel = computed(() => (
   failedTopicIds.value.length
-    ? `Regenerate ${failedTopicIds.value.length} topic${failedTopicIds.value.length > 1 ? 's' : ''}`
-    : 'Regenerate'
+    ? t('guidance.proposal_review_note_card.regenerate_n', { n: failedTopicIds.value.length }, failedTopicIds.value.length)
+    : t('guidance.proposal_review_note_card.regenerate')
 ))
 
 const isClosed = computed(() => (
@@ -74,15 +76,15 @@ const showActions = computed(() => !props.readonly && !isClosed.value)
   >
     <div class="flex items-start justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <Badge color="purple" label="Automated review" />
+        <Badge color="purple" :label="t('guidance.proposal_review_note_card.automated_review')" />
         <Badge :color="recommendationColor" :label="recommendation" data-testid="review-note-recommendation" />
         <Badge
           v-if="thread.resolution_state === 'dismissed'"
           color="gray"
-          label="dismissed"
+          :label="t('guidance.proposal_review_note_card.dismissed')"
         />
         <span v-if="thread.revision_number" class="text-[11px] text-slate-500">
-          opened in r{{ thread.revision_number }}
+          {{ t('guidance.proposal_review_note_card.opened_in', { n: thread.revision_number }) }}
         </span>
       </div>
       <div class="flex items-center gap-1 whitespace-nowrap">
@@ -92,12 +94,12 @@ const showActions = computed(() => !props.readonly && !isClosed.value)
           size="sm"
           class="gap-1 px-1 py-0.5 text-[11px] text-slate-500 hover:text-slate-800"
           :class="isCopied(copyBody) && 'text-success hover:text-success'"
-          title="Copy review note"
+          :title="t('guidance.proposal_review_note_card.copy_title')"
           data-testid="review-note-copy"
           @click.stop="copyText(copyBody)"
         >
           <Icon :name="isCopied(copyBody) ? 'check' : 'copy'" :size="12" class="shrink-0" />
-          {{ isCopied(copyBody) ? 'Copied' : 'Copy' }}
+          {{ isCopied(copyBody) ? t('common.status.copied') : t('common.actions.copy') }}
         </Button>
         <span class="text-[11px] text-slate-400">{{ fmtLocalDateTime(thread.updated_at) }}</span>
       </div>
@@ -118,10 +120,10 @@ const showActions = computed(() => !props.readonly && !isClosed.value)
       class="rounded border border-indigo-200 bg-white/70 px-2 py-1.5 text-[11px] text-slate-600"
       data-testid="review-note-verdicts"
     >
-      <span class="font-medium text-slate-700">Redrafts:</span>
+      <span class="font-medium text-slate-700">{{ t('guidance.proposal_review_note_card.redrafts') }}</span>
       <code v-for="id in failedTopicIds" :key="id" class="ml-1 text-rose-700">{{ id }}</code>
       <span v-if="passedTopicCount" class="ml-1 text-slate-500">
-        · {{ passedTopicCount }} page{{ passedTopicCount > 1 ? 's' : '' }} passed and stay unchanged
+        · {{ t('guidance.proposal_review_note_card.passed', { n: passedTopicCount }, passedTopicCount) }}
       </span>
     </div>
 
@@ -132,7 +134,7 @@ const showActions = computed(() => !props.readonly && !isClosed.value)
         :disabled="busy"
         @click="emit('dismiss')"
       >
-        Dismiss
+        {{ t('guidance.proposal_review_note_card.dismiss') }}
       </Button>
       <Button
         variant="primary"

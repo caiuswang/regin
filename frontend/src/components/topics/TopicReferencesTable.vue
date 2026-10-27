@@ -1,11 +1,14 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import Badge from '../Badge.vue'
 import Icon from '../ui/Icon.vue'
 
 defineProps({
   refs: { type: Array, default: () => [] },
-  title: { type: String, default: 'References' },
+  title: { type: String, default: '' },
 })
+
+const { t } = useI18n()
 
 // Trailing slash = the whole subtree cited as one ref (lib/topics/core.py::is_dir_ref).
 function isDirRef(path) {
@@ -22,7 +25,7 @@ function roleColor(role) {
 
 <template>
   <div>
-    <h3 class="topics-subsection-title">{{ title }}</h3>
+    <h3 class="topics-subsection-title">{{ title || t('guidance.topic_references_table.title') }}</h3>
     <ul class="sm:hidden space-y-2">
       <li v-for="ref in (refs || [])" :key="`m:${ref.role}:${ref.path}`" class="rounded-md border border-border px-2.5 py-2">
         <div class="flex items-center gap-1.5 mb-1">
@@ -34,11 +37,11 @@ function roleColor(role) {
           <code class="text-xs break-all">{{ ref.path }}</code>
         </span>
       </li>
-      <li v-if="!(refs || []).length" class="text-sm text-gray-500">No references recorded.</li>
+      <li v-if="!(refs || []).length" class="text-sm text-gray-500">{{ t('guidance.topic_references_table.empty') }}</li>
     </ul>
     <div class="overflow-x-auto max-sm:hidden">
       <table class="tbl">
-        <thead><tr><th>Role</th><th>Tier</th><th>Path</th></tr></thead>
+        <thead><tr><th>{{ t('guidance.topic_references_table.col.role') }}</th><th>{{ t('guidance.topic_references_table.col.tier') }}</th><th>{{ t('guidance.topic_references_table.col.path') }}</th></tr></thead>
         <tbody>
           <tr v-for="ref in (refs || [])" :key="`${ref.role}:${ref.path}`">
             <td><Badge :color="roleColor(ref.role)" :label="ref.role" /></td>
@@ -51,7 +54,7 @@ function roleColor(role) {
             </td>
           </tr>
           <tr v-if="!(refs || []).length">
-            <td colspan="3" class="text-gray-500">No references recorded.</td>
+            <td colspan="3" class="text-gray-500">{{ t('guidance.topic_references_table.empty') }}</td>
           </tr>
         </tbody>
       </table>

@@ -7,6 +7,7 @@
 // `?topic=` (the existing chooseTopic contract) so a deep-link re-opens the
 // same page; the tree stays visible in both the selected and unselected state.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
@@ -21,6 +22,7 @@ defineEmits(['refresh-all', 'error'])
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const filter = ref('')
 
@@ -64,20 +66,20 @@ function chooseTopic(id) {
     >
       <div class="p-2 border-b border-border-subtle space-y-2">
         <div class="flex items-baseline justify-between px-1 text-[11px] text-fg-faint font-mono tabular-nums">
-          <span>{{ roots.length }} buckets</span>
-          <span>{{ filter.trim() ? `${matchCount} / ${leaves.length}` : leaves.length }} pages</span>
+          <span>{{ t('guidance.wiki_workspace.buckets', { n: roots.length }) }}</span>
+          <span>{{ t('guidance.wiki_workspace.pages', { count: filter.trim() ? `${matchCount} / ${leaves.length}` : leaves.length }) }}</span>
         </div>
         <div class="relative">
           <Icon name="search" :size="14" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-faint pointer-events-none" />
-          <Input v-model="filter" placeholder="Filter pages…" aria-label="Filter wiki pages" class="pl-8!" />
+          <Input v-model="filter" :placeholder="t('guidance.wiki_workspace.filter_placeholder')" :aria-label="t('guidance.wiki_workspace.filter_aria')" class="pl-8!" />
         </div>
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto p-2">
         <p v-if="!roots.length" class="text-sm text-fg-faint px-1 py-2">
-          No approved topics yet. Use Scan Topics or Generate Wiki above.
+          {{ t('guidance.wiki_workspace.empty') }}
         </p>
         <p v-else-if="!hasMatches" class="text-sm text-fg-faint px-1 py-2">
-          No pages match your filter.
+          {{ t('guidance.wiki_workspace.no_match') }}
         </p>
         <WikiTree
           v-else
@@ -105,7 +107,7 @@ function chooseTopic(id) {
       <div v-else class="grid place-items-center h-full min-h-[20rem] p-6 text-center">
         <div class="space-y-2 text-fg-faint">
           <Icon name="tag" :size="26" class="mx-auto" />
-          <p class="text-sm">Select a page from the tree to view its wiki.</p>
+          <p class="text-sm">{{ t('guidance.wiki_workspace.select_prompt') }}</p>
         </div>
       </div>
     </div>
