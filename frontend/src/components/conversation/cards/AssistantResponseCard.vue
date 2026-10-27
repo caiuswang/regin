@@ -1,6 +1,7 @@
 <script setup>
 import MarkdownContent from '../../MarkdownContent.vue'
-import { fmtDuration, fmtTokens, fullLabel } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fmtTokens, fullLabel } from '../../../utils/traceFormatters.js'
 import { plainText } from '../../../utils/plainText.js'
 import CopyButton from './CopyButton.vue'
 import ProseClamp from '../../present/ProseClamp.vue'

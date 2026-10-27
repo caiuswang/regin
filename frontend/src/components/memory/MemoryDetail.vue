@@ -8,6 +8,7 @@ import Button from '../ui/Button.vue'
 import CopyId from '../ui/CopyId.vue'
 import Icon from '../ui/Icon.vue'
 import Select from '../ui/Select.vue'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   memoryId: { type: String, default: null },
@@ -159,10 +160,7 @@ async function forget() {
 
 function timeLabel(iso) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleString([], {
-    month: 'short', day: 'numeric', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
+  return fmtLocalDateTime(iso, 'long', '—')
 }
 </script>
 

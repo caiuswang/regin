@@ -1,9 +1,6 @@
 <script setup>
-import {
-  fmtDuration,
-  askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote,
-  askModeLabel, askModeMark, askOptMark,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote, askModeLabel, askModeMark, askOptMark } from '../../../utils/traceFormatters.js'
 
 // AskUserQuestion: full Q&A cards inline. Both approved and denied calls land
 // here — denied ones are synthesized by turn_trace from the transcript when

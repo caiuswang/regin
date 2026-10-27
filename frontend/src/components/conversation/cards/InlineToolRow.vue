@@ -1,9 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import {
-  denyBadgeLabel, fmtDuration, mcpParts, rowParts, toolRowTextClass,
-  taskRowStatus, taskRowIcon, taskRowIconClass,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { denyBadgeLabel, mcpParts, rowParts, toolRowTextClass, taskRowStatus, taskRowIcon, taskRowIconClass } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
 import { openFilePreview } from '../../../composables/useFilePreview.js'
 import { readSpanSource } from '../../files/source.js'

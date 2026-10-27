@@ -3,12 +3,8 @@ import { plainText, searchText } from './plainText.js'
 // functions in this module are stateless: given the same input they
 // produce the same output, with no closure over component state or
 // reactive dependencies. SFCs that need them should import from here
-// rather than re-declaring locally.
-//
-// Sibling views (SessionTraceView, SessionTerminalLog, SessionsView,
-// MCPCallsView) still have their own near-duplicate copies; folding
-// those in is a follow-up since they each have small drift
-// (e.g. SessionsView.fmtDate, SessionTraceView.fmtLocalClock).
+// rather than re-declaring locally. Ages, durations and dates are
+// utils/time.js's, which renders them in the UI locale.
 
 // ── Time / number / text ─────────────────────────────────────
 
@@ -17,6 +13,7 @@ import { plainText, searchText } from './plainText.js'
 // rejects the long fraction). Every wall-clock formatter parses through
 // parseLocalIso, which handles both naive and explicitly-zoned inputs.
 import { parseLocalIso } from './sessionActivity.js'
+import { fmtElapsedSeconds } from './time.js'
 
 export function fmtTime(iso) {
   const d = parseLocalIso(iso)
@@ -33,61 +30,6 @@ export function fmtClock(iso) {
   const mm = String(d.getMinutes()).padStart(2, '0')
   const ss = String(d.getSeconds()).padStart(2, '0')
   return `${hh}:${mm}:${ss}`
-}
-
-// Full local date + time for a stored UTC ISO timestamp (the backend
-// emits e.g. "2026-05-25T14:32:45Z"). `toLocaleString` renders it in the
-// viewer's own timezone. Empty string for missing/unparseable input so
-// callers render nothing rather than "Invalid Date".
-export function fmtLocalDateTime(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString()
-}
-
-export function fmtDuration(ms) {
-  if (!ms || ms <= 0) return ''
-  if (ms < 1000) return `${ms}ms`
-  if (ms < 60000) return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`
-  const minutes = Math.floor(ms / 60000)
-  const seconds = Math.floor((ms / 1000) % 60)
-  if (minutes < 10 && seconds) return `${minutes}m${String(seconds).padStart(2, '0')}s`
-  return `${minutes}m`
-}
-
-// Live elapsed readout for an in-flight span, in whole seconds with unit
-// rollover: 45 → "45s", 489 → "8m09s", 3900 → "1h05m". Distinct from
-// fmtDuration (which ms-formats completed sub-second spans): the input is
-// a client-ticked second count anchored to the span's start_time, so a
-// long-running pending tool reads as minutes/hours, never "489s".
-export function fmtElapsedSeconds(secs) {
-  if (!Number.isFinite(secs) || secs < 0) return ''
-  if (secs < 60) return `${secs}s`
-  const mins = Math.floor(secs / 60)
-  if (mins < 60) return `${mins}m${String(secs % 60).padStart(2, '0')}s`
-  return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m`
-}
-
-// Relative "time ago" for a timestamp. Coarse buckets (just now / Nm /
-// Nh / Nd) up to a week, then a plain Y-M-D date. Empty string for
-// missing/unparseable input so callers can render nothing.
-export function fmtAgo(iso) {
-  if (!iso) return ''
-  const then = parseLocalIso(iso)?.getTime() ?? NaN
-  if (Number.isNaN(then)) return ''
-  const secs = Math.floor((Date.now() - then) / 1000)
-  if (secs < 60) return 'just now'
-  const mins = Math.floor(secs / 60)
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  const d = new Date(then)
-  const mo = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${mo}-${day}`
 }
 
 export function fmtTokens(n) {

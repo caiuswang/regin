@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue'
-import { fmtElapsedSeconds } from '../../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../../utils/time.js'
 import { agentElapsedSeconds } from '../../composables/useAgentElapsed.js'
 import api from '../../api'
 

@@ -5,6 +5,7 @@
 // ROW_CAP data rows are drawn, and the notice says how many were left out.
 import Papa from 'papaparse'
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { rawUrl } from './source'
 
@@ -24,7 +25,8 @@ const header = computed(() => rows.value?.[0] || [])
 const total = computed(() => Math.max((rows.value?.length || 0) - 1, 0))
 const shown = computed(() => (rows.value ? rows.value.slice(1, ROW_CAP + 1) : []))
 const truncated = computed(() => total.value > ROW_CAP)
-const fmt = (n) => n.toLocaleString('en-US')
+const { n: fmtNumber } = useI18n()
+const fmt = (v) => fmtNumber(v)
 
 onMounted(async () => {
   try {

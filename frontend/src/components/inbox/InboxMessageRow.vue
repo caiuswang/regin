@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { inboxTypeMeta } from '../../constants/inboxTypes'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -48,9 +49,7 @@ const preview = computed(() => (props.message.body || '')
 
 const timeLabel = computed(() => {
   if (!props.message.created_at) return ''
-  return new Date(props.message.created_at).toLocaleTimeString([], {
-    hour: '2-digit', minute: '2-digit',
-  })
+  return fmtLocalDateTime(props.message.created_at, 'time')
 })
 </script>
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { fmtLocalDateTime } from '../../utils/traceFormatters'
+import { fmtLocalDateTime } from '../../utils/time.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'

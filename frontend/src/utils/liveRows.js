@@ -18,8 +18,8 @@ import {
   categoryOf,
   SPAN_CATEGORIES,
   spanMatchesSearch,
-  fmtDuration,
 } from './traceFormatters.js'
+import { fmtDuration } from './time.js'
 import { badgeTasks, countTasks } from './taskScope.js'
 
 // The filter sheet renders the same 10 buckets as the desktop Terminal

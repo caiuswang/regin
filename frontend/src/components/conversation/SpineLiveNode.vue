@@ -28,7 +28,7 @@ import { computed } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TraceTerminalPeek from '../trace/TraceTerminalPeek.vue'
-import { fmtElapsedSeconds } from '../../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../../utils/time.js'
 
 // One bundle, one binding: the host template is a few directives under its
 // budget and every consumer of this node pays for its own props there.

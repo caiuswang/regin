@@ -1,6 +1,6 @@
 <script setup>
 import Badge from '../Badge.vue'
-import { fmtLocalDateTime } from '../../utils/traceFormatters'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 defineProps({
   thread: { type: Object, required: true },

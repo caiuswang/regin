@@ -20,7 +20,7 @@
 import { computed } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
-import { fmtElapsedSeconds } from '../../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../../utils/time.js'
 
 const props = defineProps({
   screen: { type: Object, default: null },

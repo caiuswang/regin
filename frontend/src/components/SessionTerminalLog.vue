@@ -4,6 +4,11 @@ import {
   terminalSpanLabel, terminalSpanDetail,
   EDIT_TOOL_NAMES, categoryOf, SPAN_CATEGORIES, spanMatchesSearch,
 } from '../utils/traceFormatters.js'
+import { DURATION, fmtDuration } from '../utils/time.js'
+
+// Seconds stay on past the minute and sub-10s spans keep two decimals: the
+// terminal log is read for timing, not skimmed.
+const TERMINAL_SPAN = { ...DURATION.span, trim: false, decimals: ms => (ms < 10_000 ? 2 : 1) }
 
 const props = defineProps({
   spans: { type: Array, default: () => [] },
@@ -88,15 +93,6 @@ function fmtTime(iso) {
   const ss = String(d.getSeconds()).padStart(2, '0')
   const ms = String(d.getMilliseconds()).padStart(3, '0')
   return `${hh}:${mm}:${ss}.${ms}`
-}
-
-function fmtDuration(ms) {
-  if (!ms || ms <= 0) return ''
-  if (ms < 1000) return `${ms}ms`
-  if (ms < 60000) return `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)}s`
-  const minutes = Math.floor(ms / 60000)
-  const seconds = Math.floor((ms / 1000) % 60)
-  return `${minutes}m${String(seconds).padStart(2, '0')}s`
 }
 
 // Semantic dot color per span name. Same palette family as
@@ -331,7 +327,7 @@ onUnmounted(() => document.removeEventListener('keydown', handleKey))
             </td>
             <td class="px-4 py-2 align-middle text-right text-[11px] font-mono"
                 :class="isSelected(span) ? 'text-blue-700 font-semibold' : 'text-slate-500'">
-              {{ fmtDuration(span.duration_ms) }}
+              {{ fmtDuration(span.duration_ms, TERMINAL_SPAN) }}
             </td>
           </tr>
         </tbody>

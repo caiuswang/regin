@@ -3,6 +3,7 @@ import { ref, onMounted, watch } from 'vue'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Select from '../components/ui/Select.vue'
+import { fmtLocalDateTime } from '../utils/time.js'
 
 const plans = ref([])
 const loading = ref(true)
@@ -45,8 +46,7 @@ watch(repoFilter, (v) => {
 
 function fmtDate(iso) {
   if (!iso) return '-'
-  const d = new Date(iso)
-  return d.toLocaleString()
+  return fmtLocalDateTime(iso, 'long', '-')
 }
 </script>
 

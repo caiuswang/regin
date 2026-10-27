@@ -13,6 +13,7 @@
 // vanishing cell would reflow the grid on every live poll).
 import { computed } from 'vue'
 import { fmtTokens, fmtCost } from '../utils/traceFormatters.js'
+import { DURATION, fmtDuration } from '../utils/time.js'
 
 const props = defineProps({
   session: { type: Object, required: true },
@@ -26,22 +27,6 @@ const props = defineProps({
 })
 
 const EMPTY = '—'
-
-function fmtDuration(ms) {
-  if (!ms) return EMPTY
-  if (ms < 1000) return `${ms}ms`
-  const units = [
-    { value: Math.floor(ms / 86400000), label: 'd' },
-    { value: Math.floor(ms / 3600000) % 24, label: 'h' },
-    { value: Math.floor(ms / 60000) % 60, label: 'm' },
-    { value: Math.floor(ms / 1000) % 60, label: 's' },
-  ]
-  const start = units.findIndex(u => u.value > 0)
-  if (start === -1) return EMPTY
-  let end = units.length - 1
-  while (end > start && units[end].value === 0) end--
-  return units.slice(start, end + 1).map(u => `${u.value}${u.label}`).join('')
-}
 
 const toolCalls = computed(() => {
   const rows = props.rollupData?.rollup
@@ -133,7 +118,7 @@ const cells = computed(() => [
   {
     key: 'duration',
     label: 'Duration',
-    value: fmtDuration(Math.round(props.traceDuration)),
+    value: fmtDuration(Math.round(props.traceDuration), { ...DURATION.units, empty: EMPTY }),
     sub: subOf(activePct.value, p => `${p}% active`),
     tone: 'text-slate-900',
     title: 'wall-clock from first to last span — includes user-idle gaps between turns',

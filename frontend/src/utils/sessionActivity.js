@@ -46,25 +46,6 @@ export function serverAgeMs(iso, clock, nowMs = Date.now()) {
   return (anchor.getTime() - d.getTime()) + (nowMs - clock.atMs)
 }
 
-// Relative "time ago" for an age in ms (pair with serverAgeMs so the age is
-// timezone-safe). Negative ages only ever mean clock skew — render the
-// closest honest label.
-export function fmtRelativeAge(ms) {
-  if (ms == null) return '-'
-  if (ms < 0) return 'just now'
-  const sec = Math.floor(ms / 1000)
-  if (sec < 60) return `${sec}s ago`
-  const min = Math.floor(sec / 60)
-  if (min < 60) return `${min}m ago`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h ago`
-  const day = Math.floor(hr / 24)
-  if (day < 30) return `${day}d ago`
-  const mo = Math.floor(day / 30)
-  if (mo < 12) return `${mo}mo ago`
-  return `${Math.floor(mo / 12)}y ago`
-}
-
 // A session that never fired SessionEnd (crash, SIGKILL, a worktree deleted
 // under it) keeps status='active' forever with no server heartbeat to correct
 // it, so the marker alone cannot answer "what is this doing NOW" — the recency
@@ -82,7 +63,7 @@ export function sessionLiveness(row, nowMs = Date.now(), ageMs = null) {
   // No readable last_seen is not evidence of death: fall back to the marker.
   if (!Number.isFinite(seenMs)) return row.status === 'active' ? 'active' : 'idle'
   const age = ageMs != null ? ageMs : nowMs - seenMs
-  // A NEGATIVE age is clock skew, never death — fmtRelativeAge below already
+  // A NEGATIVE age is clock skew, never death — fmtAge (utils/time.js) already
   // reads one as "just now", and the server's `last_seen >= cutoff` counts it
   // active. Flooring it at 0 here would render "idle · just now" and put the
   // badge at odds with the active_count above it.

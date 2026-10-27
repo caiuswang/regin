@@ -8,7 +8,7 @@
 // `{ node }`) / `toggle-node` (the node), the same contract the parent's
 // `onNodeSelect` / `toggleTimelineNode` handlers already expect.
 import { computed } from 'vue'
-import { fmtDuration } from '../utils/traceFormatters.js'
+import { fmtDuration } from '../utils/time.js'
 import { runStateOf } from '../utils/liveRows.js'
 import TimelineSpineRow from './TimelineSpineRow.vue'
 

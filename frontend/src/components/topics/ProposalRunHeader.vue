@@ -2,7 +2,7 @@
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import RegenerateScopeMenu from './RegenerateScopeMenu.vue'
-import { fmtAgo } from '../../utils/traceFormatters'
+import { AGO_DATED, fmtAgo } from '../../utils/time.js'
 
 const props = defineProps({
   selectedRun: { type: Object, default: null },
@@ -61,7 +61,7 @@ function proposalReviewColor(status) {
       <h2 class="topics-run-title" :title="selectedRun.topic_request || ''">{{ selectedRun.title || 'Untitled run' }}</h2>
       <div class="topics-run-header-id">
         <code class="text-xs text-slate-500">{{ selectedRun.id }}</code>
-        <span v-if="fmtAgo(selectedRun.last_activity_at)" class="text-xs text-slate-500">· updated {{ fmtAgo(selectedRun.last_activity_at) }}</span>
+        <span v-if="fmtAgo(selectedRun.last_activity_at, AGO_DATED)" class="text-xs text-slate-500">· updated {{ fmtAgo(selectedRun.last_activity_at, AGO_DATED) }}</span>
         <Badge :color="proposalStateColor(selectedRun.state)" :label="selectedRun.state || 'completed'" />
         <span class="text-xs text-slate-500">{{ selectedRun.provider }}<span v-if="selectedRun.agent"> · {{ selectedRun.agent }}</span></span>
         <Badge

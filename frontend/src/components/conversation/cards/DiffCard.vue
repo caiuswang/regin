@@ -2,9 +2,8 @@
 import { computed } from 'vue'
 import DiffBlock from '../../DiffBlock.vue'
 import Button from '../../ui/Button.vue'
-import {
-  fmtDuration, fmtBytes, diffOpLabel, diffFileName,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fmtBytes, diffOpLabel, diffFileName } from '../../../utils/traceFormatters.js'
 import { openFilePreview } from '../../../composables/useFilePreview.js'
 import { spanPathSource } from '../../files/source.js'
 import CopyButton from './CopyButton.vue'

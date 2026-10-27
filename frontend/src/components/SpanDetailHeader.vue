@@ -6,7 +6,8 @@
 // window) are preserved as a demoted meta block below the hero grid so nothing
 // is lost. Presentational; the per-kind detail blocks stay in SpanDetailPanel.
 import { computed } from 'vue'
-import { spanLabel, fmtTokens, fmtCost, fmtDuration, mcpParts } from '../utils/traceFormatters.js'
+import { fmtDate, fmtDuration } from '../utils/time.js'
+import { spanLabel, fmtTokens, fmtCost, mcpParts } from '../utils/traceFormatters.js'
 import { barColor } from '../utils/spanColors.js'
 
 const props = defineProps({
@@ -32,7 +33,7 @@ function fmtClock(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleTimeString() + '.' + String(d.getMilliseconds()).padStart(3, '0')
+  return fmtDate(d, 'seconds') + '.' + String(d.getMilliseconds()).padStart(3, '0')
 }
 </script>
 

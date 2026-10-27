@@ -1,7 +1,7 @@
 <script setup>
 // "Features" (F148 A): the features still being specced or built, most
 // recently active first — the loop's first stage, ahead of the tasks it cuts.
-import { ago } from '../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
 
 defineProps({
   flight: { type: Object, required: true },
@@ -39,7 +39,7 @@ const STAGE_LINKS = [{ stage: 'spec', label: 'spec' }, { stage: 'building', labe
           {{ row.title }}
         </router-link>
         <span class="fif-stage" :class="`is-${row.stage}`" data-testid="features-in-flight-stage">{{ row.stage }}</span>
-        <span class="fif-ago">{{ ago(row.last_activity_at) }}</span>
+        <span class="fif-ago">{{ fmtAgo(row.last_activity_at, AGO_COMPACT) }}</span>
       </li>
     </ul>
   </section>

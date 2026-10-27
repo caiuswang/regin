@@ -1,8 +1,7 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
-import {
-  fmtDuration, fmtBytes, fullLabel, bashEditSummary, hasBashEdits, backgroundShell,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fmtBytes, fullLabel, bashEditSummary, hasBashEdits, backgroundShell } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
 import BashEditDiffs from './BashEditDiffs.vue'
 import { useAgentElapsed } from '../../../composables/useAgentElapsed.js'

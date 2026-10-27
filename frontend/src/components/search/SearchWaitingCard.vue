@@ -3,7 +3,7 @@
 // nothing (Non-goals): there is no approve, deny or reply here, only the
 // sentence saying where those happen.
 import { computed } from 'vue'
-import { ago } from '../../utils/pipelineFormat.js'
+import { fmtAgo } from '../../utils/time.js'
 
 const props = defineProps({
   waiting: { type: Object, required: true },
@@ -11,8 +11,8 @@ const props = defineProps({
 
 const kicker = computed(() => {
   const label = props.waiting.kind === 'question' ? 'Asking you' : 'Wants approval'
-  const since = props.waiting.since ? ago(props.waiting.since) : ''
-  return since && since !== '—' ? `${label} · ${since}` : label
+  const since = fmtAgo(props.waiting.since, { style: 'compact' })
+  return since ? `${label} · ${since}` : label
 })
 </script>
 

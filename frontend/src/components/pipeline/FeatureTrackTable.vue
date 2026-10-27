@@ -9,7 +9,8 @@ import PlSlot from './PlSlot.vue'
 import FeatureExpansion from './FeatureExpansion.vue'
 import FeatureNextStep from '../features/FeatureNextStep.vue'
 import FeatureFollowsChips from '../features/FeatureFollowsChips.vue'
-import { ago, defectTally } from '../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
+import { defectTally } from '../../utils/pipelineFormat.js'
 import { money } from '../../utils/ledgerFormat'
 import { defectsLink, tasksLink } from '../../utils/featureLinks'
 import { useJustCreated } from '../../composables/useJustCreated.js'
@@ -109,7 +110,7 @@ function cost(row) {
               >{{ defectTally(row.defects) }}</router-link>
               <span v-else>{{ defectTally(row.defects) }}</span>
             </span>
-            <span role="cell" class="num muted" data-pl-part="stat">{{ ago(row.last_activity) }}</span>
+            <span role="cell" class="num muted" data-pl-part="stat">{{ fmtAgo(row.last_activity, AGO_COMPACT) }}</span>
           </PlSlot>
         </div>
         <div v-if="expanded.has(row.id)" class="ftt-expansion" data-pl-part="row-expansion">

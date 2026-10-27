@@ -6,7 +6,7 @@
 import { ref, watch, onUnmounted } from 'vue'
 import Button from './ui/Button.vue'
 import { agentStatusLabel } from '../utils/liveRows.js'
-import { fmtElapsedSeconds } from '../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../utils/time.js'
 import { agentElapsedSeconds } from '../composables/useAgentElapsed.js'
 
 const props = defineProps({

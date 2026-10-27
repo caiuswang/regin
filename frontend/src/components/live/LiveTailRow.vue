@@ -7,7 +7,8 @@
 // classes in style.css reshape it into a full-bleed row surface.
 import { computed } from 'vue'
 import Button from '../ui/Button.vue'
-import { fmtTime, fmtClock, fmtDuration, toolRowDotClass } from '../../utils/traceFormatters.js'
+import { fmtDuration } from '../../utils/time.js'
+import { fmtTime, fmtClock, toolRowDotClass } from '../../utils/traceFormatters.js'
 import {
   humanMain, isSignal, isHotSpan, rowKind, qaRowModel, phaseBandLabel,
 } from '../../utils/liveRows.js'

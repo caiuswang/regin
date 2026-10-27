@@ -20,7 +20,7 @@ defineProps({
 
 defineEmits(['update:resetPolicy', 'save-thresholds', 'reset-log'])
 
-const { t } = useI18n()
+const { t, n: fmtNumber } = useI18n()
 </script>
 
 <template>
@@ -116,7 +116,7 @@ const { t } = useI18n()
         <dl class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm">
           <div>
             <dt class="text-xs text-gray-500">{{ t('shell.settings_rule_triggers.total_events') }}</dt>
-            <dd class="font-mono text-base text-gray-900">{{ stats.total.toLocaleString() }}</dd>
+            <dd class="font-mono text-base text-gray-900">{{ fmtNumber(stats.total) }}</dd>
           </div>
           <div>
             <dt class="text-xs text-gray-500">{{ t('shell.settings_rule_triggers.distinct_rules') }}</dt>
@@ -136,7 +136,7 @@ const { t } = useI18n()
               :disabled="resetting || !isAdmin" />
           </label>
           <span class="text-xs text-gray-500 font-mono">
-            → {{ t('shell.settings_rule_triggers.rows', { count: resetCount.toLocaleString() }, resetCount) }}
+            → {{ t('shell.settings_rule_triggers.rows', { count: fmtNumber(resetCount) }, resetCount) }}
           </span>
           <Button variant="danger"
             :disabled="resetting || !isAdmin || resetCount === 0"

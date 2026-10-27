@@ -1,4 +1,5 @@
 import { createReginI18n } from './instance.js'
+import { bindFormatter } from './active.js'
 import { DEFAULT_LOCALE, STORAGE_KEY, isSupportedLocale, resolveLocale } from './locales.js'
 
 export { SUPPORTED_LOCALES, LOCALE_NAMES, STORAGE_KEY } from './locales.js'
@@ -27,6 +28,8 @@ export const i18n = createReginI18n({
   messages: { [DEFAULT_LOCALE]: assemble(Object.entries(EN_FILES)) },
   dev: import.meta.env.DEV,
 })
+
+bindFormatter(i18n.global)
 
 export const locale = i18n.global.locale
 

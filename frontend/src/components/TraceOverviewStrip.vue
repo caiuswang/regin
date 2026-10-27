@@ -10,6 +10,7 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { spanLabel } from '../utils/traceFormatters.js'
 import Button from './ui/Button.vue'
+import { fmtDuration } from '../utils/time.js'
 
 const props = defineProps({
   treeNodes: { type: Array, default: () => [] },
@@ -26,26 +27,6 @@ defineEmits(['select-node'])
 
 // Local copy of SessionTraceView's duration formatter (its traceFormatters
 // sibling behaves differently — see that file's note); kept in sync by hand.
-function fmtDuration(ms) {
-  if (!ms) return '-'
-  if (ms < 1000) return `${ms}ms`
-  const seconds = Math.floor(ms / 1000) % 60
-  const minutes = Math.floor(ms / 60000) % 60
-  const hours = Math.floor(ms / 3600000) % 24
-  const days = Math.floor(ms / 86400000)
-  const units = [
-    { value: days, label: 'd' },
-    { value: hours, label: 'h' },
-    { value: minutes, label: 'm' },
-    { value: seconds, label: 's' },
-  ]
-  const start = units.findIndex(u => u.value > 0)
-  if (start === -1) return '-'
-  let end = units.length - 1
-  while (end > start && units[end].value === 0) end--
-  return units.slice(start, end + 1).map(u => `${u.value}${u.label}`).join('')
-}
-
 // Bars are colored by what the span DID, not by its position in the list. The
 // old rotating palette made adjacent bars different colors for no reason, which
 // meant the strip could never carry a legend — the one thing that turns a row
@@ -146,8 +127,8 @@ const timelineTicks = computed(() => {
   const total = props.traceDuration || 0
   return [0, 0.25, 0.5, 0.75, 1].map(p => ({
     pct: p * 100,
-    // fmtDuration(0) is "-", which reads as "no data" at the origin of an axis.
-    label: p === 0 ? '0' : fmtDuration(Math.round(total * p)),
+    // fmtDuration(0, 'units') is "-", which reads as "no data" at the origin of an axis.
+    label: p === 0 ? '0' : fmtDuration(Math.round(total * p), 'units'),
   }))
 })
 
@@ -296,7 +277,7 @@ const placedFlags = computed(() => {
           selectedTurnUuid && !spanIdsInSelectedTurn.has(node.data.span_id) ? 'opacity-20 hover:opacity-50' : 'opacity-90 hover:opacity-100',
         ]"
         :style="{ left: offsetPct(node.data.start_time) + '%', width: Math.max(widthPct(node.data.start_time, node.data.end_time), 0.45) + '%' }"
-        :title="spanLabel(node.data) + ' — ' + fmtDuration(node.data.duration_ms)"
+        :title="spanLabel(node.data) + ' — ' + fmtDuration(node.data.duration_ms, 'units')"
         @click="$emit('select-node', node)"
       ></div>
       <!-- Turn boundary markers — faint vertical lines so the user

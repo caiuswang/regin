@@ -3,7 +3,8 @@
 // `none declared` is not `$0.00`, a gap name keeps its hyphen, and a stage
 // nobody fetched wears no chip at all.
 
-import { localDay, parseUtc } from './time.js'
+import { formatter } from '../i18n/active.js'
+import { localDay, localStamp } from './time.js'
 
 // TaskLinkCard.vue's map, shared rather than forked. It is deliberately NOT
 // extended: `unknown` may never become a key here, because a missing stage
@@ -24,20 +25,7 @@ export const GAP_BLURB = {
 
 export function money(value) {
   if (value === null || value === undefined) return 'none declared'
-  return `$${Number(value).toLocaleString('en-US', {
-    minimumFractionDigits: 2, maximumFractionDigits: 2,
-  })}`
-}
-
-export function duration(ms) {
-  if (!ms || ms <= 0) return '—'
-  const total = Math.round(ms / 1000)
-  const seconds = total % 60
-  const minutes = Math.floor(total / 60) % 60
-  const hours = Math.floor(total / 3600)
-  return hours
-    ? `${hours}h ${String(minutes).padStart(2, '0')}m`
-    : `${minutes}m ${String(seconds).padStart(2, '0')}s`
+  return formatter().n(Number(value), 'usd')
 }
 
 export function plural(count, noun) {
@@ -45,11 +33,11 @@ export function plural(count, noun) {
 }
 
 export function percent(part, whole) {
-  return whole ? `${((100 * part) / whole).toFixed(1)}%` : '—'
+  return whole ? formatter().n(part / whole, 'percent') : '—'
 }
 
 export function num(value) {
-  return Number(value || 0).toLocaleString('en-US')
+  return formatter().n(Number(value || 0))
 }
 
 export function gapList(gaps) {
@@ -70,14 +58,11 @@ export function shortDate(iso) {
   return localDay(iso)
 }
 
-// "as of 14 Sep, 03:12" — a stage is a dated local fact, never a live read.
+// "as of Sep 14, 03:12" — a stage is a dated local fact, never a live read.
 export function asOf(iso) {
   if (!iso) return null
-  const parsed = parseUtc(iso)
-  if (!parsed) return iso
-  return parsed.toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  })
+  const stamp = localStamp(iso)
+  return stamp === '—' ? iso : stamp
 }
 
 // The ledger's session rows, keyed by the task whose run produced them. Read

@@ -13,6 +13,7 @@
 
 import { parseLocalIso, serverAgeMs } from './sessionActivity.js'
 import { statusFromPhase, statusMeta } from './sessionStatus.js'
+import { fmtAge, fmtDuration, fmtDurationAgo } from './time.js'
 
 export function stateOf(row) {
   return statusFromPhase(row?.phase)
@@ -82,45 +83,34 @@ export function rowName(row) {
   return id.length > ID_PREFIX_LEN ? `${id.slice(0, ID_PREFIX_LEN)}…` : id
 }
 
-const HOUR_MS = 3600_000
-
-function _duration(ms) {
-  if (ms == null || ms < 0) return '0m'
-  if (ms < HOUR_MS) return `${Math.floor(ms / 60000)}m`
-  return `${Math.floor(ms / HOUR_MS)}h ${Math.floor((ms % HOUR_MS) / 60000)}m`
-}
-
 // Two different questions, and which one applies depends on the state. A
 // session that is moving answers "running for"; one that stopped answers "how
 // long ago" — counting up from its start after it went quiet would report
 // hours of work that never happened.
-export function elapsedLabel(row, clock) {
-  if (!row) return '—'
-  const measuredFrom = ACTIVE_STATES.has(stateOf(row))
-    ? (row.last_start_at || row.started_at)
-    : row.last_seen
-  const ms = serverAgeMs(measuredFrom, clock)
-  if (ms == null) return '—'
-  return ACTIVE_STATES.has(stateOf(row)) ? _duration(ms) : `${_duration(ms)} ago`
+export function sessionElapsed(row, clock) {
+  if (!row) return null
+  const running = ACTIVE_STATES.has(stateOf(row))
+  const ms = serverAgeMs(running ? (row.last_start_at || row.started_at) : row.last_seen, clock)
+  return ms == null ? null : { ms: Math.max(0, ms), running }
+}
+
+export function sessionElapsedText(row, clock) {
+  const e = sessionElapsed(row, clock)
+  if (!e) return '—'
+  return e.running ? fmtDuration(e.ms, 'coarse') : fmtDurationAgo(e.ms, 'coarse')
 }
 
 // The entity preview's compact age ("14m", "2h", "3d"). Session stamps are
 // naive host-local, so they go through the server clock like the roster's do;
 // read as UTC, every session in a UTC+N browser is hours in the future.
 export function sessionAge(iso, clock) {
-  const ms = serverAgeMs(iso, clock)
-  if (ms == null) return ''
-  const min = Math.floor(ms / 60000)
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min}m`
-  const hr = Math.floor(min / 60)
-  return hr < 24 ? `${hr}h` : `${Math.floor(hr / 24)}d`
+  return fmtAge(serverAgeMs(iso, clock), { style: 'compact' })
 }
 
 export function rosterMeta(row, clock) {
   const parts = [`t${row?.turn ?? 0}`]
   if (row?.context_pct != null) parts.push(`ctx ${Math.round(row.context_pct)}%`)
-  parts.push(elapsedLabel(row, clock))
+  parts.push(sessionElapsedText(row, clock))
   return parts.join(' · ')
 }
 

@@ -7,6 +7,7 @@ import Badge from '../components/Badge.vue'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import Breadcrumb from '../components/Breadcrumb.vue'
 import { shortTraceId } from '../utils/traceFormatters.js'
+import { fmtLocalDateTime } from '../utils/time.js'
 
 const route = useRoute()
 const plan = ref(null)
@@ -34,8 +35,7 @@ onMounted(async () => {
 
 function fmtDate(iso) {
   if (!iso) return '-'
-  const d = new Date(iso)
-  return d.toLocaleString()
+  return fmtLocalDateTime(iso, 'long', '-')
 }
 </script>
 

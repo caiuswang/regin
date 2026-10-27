@@ -4,10 +4,11 @@
 // identity line leads and the metrics become a two-column definition list.
 import { computed } from 'vue'
 import { shortTraceId } from '../../utils/traceFormatters.js'
-import { fmtRelativeAge, sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
+import { sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
+import { AGO_SESSION, fmtAge, fmtDuration } from '../../utils/time.js'
 import { statusOfRow, statusLabel as labelOf } from '../../utils/sessionStatus.js'
 import {
-  featureLine, featureListTitle, featureMoreLabel, fmtDuration, primaryRepo,
+  featureLine, featureListTitle, featureMoreLabel, primaryRepo,
   rowTitle, rowTitleFull, timeTitle, totalMs,
 } from '../../utils/sessionRowFormat.js'
 import Button from '../ui/Button.vue'
@@ -87,9 +88,9 @@ const repo = computed(() => primaryRepo(props.s))
 
     <dl class="scard__stats">
       <div><dt>Activity</dt><dd>{{ s.span_count }} spans · {{ s.file_edits }} edits</dd></div>
-      <div><dt>Elapsed</dt><dd>{{ fmtDuration(totalMs(s)) }}<template v-if="s.active_work_ms != null"> / {{ fmtDuration(s.active_work_ms) }}</template></dd></div>
+      <div><dt>Elapsed</dt><dd>{{ fmtDuration(totalMs(s), 'units') }}<template v-if="s.active_work_ms != null"> / {{ fmtDuration(s.active_work_ms, 'units') }}</template></dd></div>
       <div><dt>Context</dt><dd><SessionContextMeter :s="s" /></dd></div>
-      <div><dt>Last seen</dt><dd :title="timeTitle(s)">{{ fmtRelativeAge(serverAgeMs(s.last_seen, clock)) }}</dd></div>
+      <div><dt>Last seen</dt><dd :title="timeTitle(s)">{{ fmtAge(serverAgeMs(s.last_seen, clock), AGO_SESSION) }}</dd></div>
     </dl>
 
     <div class="scard__actions">

@@ -1,5 +1,5 @@
 <script setup>
-import { fmtDuration } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
 import Button from '../../ui/Button.vue'
 
 // Dynamic-workflow launch: the Workflow tool call as a first-class row with an

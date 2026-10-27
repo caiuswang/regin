@@ -28,5 +28,18 @@
   "items": "{n} 项",
   "locale": {
     "label": "语言"
+  },
+  "time": {
+    "just_now": "刚刚",
+    "ago": "{span}前",
+    "unit": {
+      "millisecond": "{n}毫秒",
+      "second": "{n}秒",
+      "minute": "{n}分钟",
+      "hour": "{n}小时",
+      "day": "{n}天",
+      "month": "{n}个月",
+      "year": "{n}年"
+    }
   }
 }

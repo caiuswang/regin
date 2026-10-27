@@ -5,7 +5,7 @@ import PlSlot from './PlSlot.vue'
 import FeatureExpansion from './FeatureExpansion.vue'
 import FeatureNextStep from '../features/FeatureNextStep.vue'
 import FeatureFollowsChips from '../features/FeatureFollowsChips.vue'
-import { ago } from '../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
 import { useJustCreated } from '../../composables/useJustCreated.js'
 
 defineProps({
@@ -20,7 +20,7 @@ const justCreated = useJustCreated()
     <header class="fc-head">
       <span class="fc-id" data-testid="feature-id" data-pl-part="row-id">#{{ feature.id }}</span>
       <router-link :to="`/features/${feature.id}`" class="fc-title focus-visible:outline-2 focus-visible:outline-blue-500">{{ feature.title }}</router-link>
-      <span class="fc-ago" data-pl-part="card-meta">{{ ago(feature.last_activity) }}</span>
+      <span class="fc-ago" data-pl-part="card-meta">{{ fmtAgo(feature.last_activity, AGO_COMPACT) }}</span>
     </header>
     <div class="fc-line">
       <PlSlot name="StageTrack" :stage="feature.stage" compact />

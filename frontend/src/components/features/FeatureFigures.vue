@@ -16,7 +16,8 @@
 // the count it qualifies — the point at which the absence is the larger fact.
 import { computed, nextTick } from 'vue'
 import Icon from '../ui/Icon.vue'
-import { duration, gapList, gapTotal, money, num, percent } from '../../utils/ledgerFormat'
+import { gapList, gapTotal, money, num, percent } from '../../utils/ledgerFormat'
+import { fmtDuration } from '../../utils/time.js'
 import { defectTally } from '../../utils/pipelineFormat'
 import { DEFECTS_ANCHOR, SESSIONS_ANCHOR, defectsLink, reveal, revealSessions } from '../../utils/featureLinks'
 
@@ -48,7 +49,7 @@ const tiles = computed(() => {
     tile({
       key: 'work', label: 'work time', qualifier: 'upper bound',
       glyph: l.work_time.active_work_ms ? '≤' : '',
-      value: duration(l.work_time.active_work_ms),
+      value: fmtDuration(l.work_time.active_work_ms, 'clock'),
       empty: !l.work_time.active_work_ms,
       sub: 'active span time, whole sessions',
       gaps: l.work_time.gaps, qualifies: sessions,

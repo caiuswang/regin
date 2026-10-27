@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, watch, nextTick } from 'vue'
-import { fmtTime, fmtDuration, fmtCost } from '../../utils/traceFormatters.js'
+import { fmtDuration } from '../../utils/time.js'
+import { fmtTime, fmtCost } from '../../utils/traceFormatters.js'
 import ConversationTurnMeta from './ConversationTurnMeta.vue'
 
 // Hover detail for a collapsed (mini) TOC chip. `position: fixed` so it

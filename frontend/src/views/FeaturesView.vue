@@ -8,6 +8,7 @@
 // nothing here filters or counts a loaded array.
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { usePipelineHeaderPublisher, usePipelineTabActive } from '../composables/usePipelineHeader'
 import { SCOPE_ALL, SCOPE_NONE, scopeOf, scopeParam } from '../composables/usePipelineScope'
 import { usePage } from '../composables/usePage'
@@ -71,8 +72,9 @@ const status = computed(() => listStatusState({
 const cards = computed(() => [...items.value].sort((a, b) =>
   Number(b.stage === 'escaped') - Number(a.stage === 'escaped')))
 
+const { n } = useI18n()
 function dollars(v) {
-  return `$${Math.round(Number(v || 0)).toLocaleString('en-US')}`
+  return n(Math.round(Number(v || 0)), 'usd_whole')
 }
 watch(() => extras.value.attribution, (a) => {
   if (!a) return

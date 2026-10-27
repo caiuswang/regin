@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
-import { fmtLocalDateTime } from '../../utils/traceFormatters'
+import { fmtLocalDateTime } from '../../utils/time.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import ClampedText from '../ui/ClampedText.vue'

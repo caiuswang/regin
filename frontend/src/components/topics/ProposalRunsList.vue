@@ -7,7 +7,7 @@ import Badge from '../Badge.vue'
 import Card from '../Card.vue'
 import Button from '../ui/Button.vue'
 import Select from '../ui/Select.vue'
-import { fmtAgo } from '../../utils/traceFormatters'
+import { AGO_DATED, fmtAgo } from '../../utils/time.js'
 
 const props = defineProps({
   repo: { type: String, required: true },
@@ -231,7 +231,7 @@ function activityTs(run) {
             <Badge :color="proposalReviewColor(run.review_state)" :label="(run.review_state || 'pending_review').replaceAll('_', ' ')" />
             <Badge v-if="run.open_drift_note_count" color="yellow" :label="`wiki drift · ${run.open_drift_note_count}`" />
           </span>
-          <span class="text-xs text-fg-muted">{{ run.provider }}<template v-if="run.agent"> · {{ run.agent }}</template><template v-if="fmtAgo(run.last_activity_at)"> · updated {{ fmtAgo(run.last_activity_at) }}</template></span>
+          <span class="text-xs text-fg-muted">{{ run.provider }}<template v-if="run.agent"> · {{ run.agent }}</template><template v-if="fmtAgo(run.last_activity_at, AGO_DATED)"> · updated {{ fmtAgo(run.last_activity_at, AGO_DATED) }}</template></span>
           <span v-if="run.error" class="text-xs text-danger line-clamp-2">{{ run.error }}</span>
         </Button>
         <div class="flex justify-end px-4 pb-2">
@@ -274,7 +274,7 @@ function activityTs(run) {
               <div class="topics-row-title line-clamp-2" :title="run.topic_request || run.title || ''">{{ run.title || 'Untitled run' }}</div>
               <div class="topics-row-meta text-slate-500">
                 <code class="text-[11px]">{{ run.id }}</code>
-                <span v-if="fmtAgo(run.last_activity_at)" class="ml-1 text-[11px]">· updated {{ fmtAgo(run.last_activity_at) }}</span>
+                <span v-if="fmtAgo(run.last_activity_at, AGO_DATED)" class="ml-1 text-[11px]">· updated {{ fmtAgo(run.last_activity_at, AGO_DATED) }}</span>
               </div>
               <div v-if="run.open_drift_note_count" class="topics-row-meta mt-0.5">
                 <Badge

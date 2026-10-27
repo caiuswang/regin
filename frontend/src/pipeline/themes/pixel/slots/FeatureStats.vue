@@ -3,7 +3,8 @@
 // defect tally when any defect is blamed. Same fields and links as classic's
 // four cells, so the testids carry over.
 import { computed } from 'vue'
-import { ago, defectTally } from '../../../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../../../utils/time.js'
+import { defectTally } from '../../../../utils/pipelineFormat.js'
 import { defectsLink, tasksLink } from '../../../../utils/featureLinks'
 
 const props = defineProps({
@@ -29,7 +30,7 @@ const rounds = computed(() => {
       <span v-else>0/0 tasks</span>
     </span>
     <span data-pl-part="stat-line" data-testid="feature-rounds" :aria-label="`${row.rounds} rounds`">
-      <span data-pl-part="stat-mark" aria-hidden="true">↻</span><span data-pl-part="stat-text"><span>{{ rounds }} ·</span> <span>{{ ago(row.last_activity) }}</span></span>
+      <span data-pl-part="stat-mark" aria-hidden="true">↻</span><span data-pl-part="stat-text"><span>{{ rounds }} ·</span> <span>{{ fmtAgo(row.last_activity, AGO_COMPACT) }}</span></span>
     </span>
     <span v-if="row.defects.total" data-pl-part="stat-line" :data-warn="row.defects.open ? '' : undefined">
       <span data-pl-part="stat-mark" aria-hidden="true">✱</span>

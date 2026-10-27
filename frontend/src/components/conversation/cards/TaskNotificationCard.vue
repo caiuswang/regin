@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { fmtDuration, fmtTokens } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fmtTokens } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
 
 const props = defineProps({

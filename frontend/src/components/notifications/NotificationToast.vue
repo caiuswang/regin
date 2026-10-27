@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { inboxTypeMeta } from '../../constants/inboxTypes'
 import { useNotificationPrefs } from '../../composables/useNotificationPrefs'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -17,10 +18,7 @@ const meta = computed(() => inboxTypeMeta(props.message.msg_type))
 const time = computed(() => {
   const stamp = props.message.created_at
   if (!stamp) return ''
-  const parsed = new Date(stamp)
-  return Number.isNaN(parsed.getTime())
-    ? ''
-    : parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return fmtLocalDateTime(stamp, 'time')
 })
 </script>
 
