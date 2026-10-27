@@ -42,7 +42,8 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, te } = useI18n()
+const statusLabel = s => (te(`misc.defect_row.status.${s}`) ? t(`misc.defect_row.status.${s}`) : s)
 const open = ref(!props.collapsible)
 const head = ref(null)
 const anchor = computed(() => `defect-${props.defect.id}`)
@@ -139,7 +140,7 @@ async function collapse() {
         <span class="ledger-tag"
               :class="defect.status === 'open' ? 'ledger-tag-amber' : 'ledger-tag-green'"
               data-pl-part="tag" :data-tone="defect.status === 'open' ? 'warn' : 'ship'"
-        >{{ t(`misc.defect_row.status.${defect.status}`) }}</span>
+        >{{ statusLabel(defect.status) }}</span>
       </span>
       <span class="cell" data-cell="fix">
         <DefectFixCell :defect="defect" :item="fixItem" />
