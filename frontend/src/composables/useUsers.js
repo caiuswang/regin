@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // The people a task can be assigned to. Module-scoped for the same reason as
 // `useProjects`: the assignee filter and any row chip naming the same handful
@@ -22,7 +23,7 @@ export function useUsers() {
       const rows = Array.isArray(data) ? data : (data?.users || [])
       items.value = rows.map(u => ({
         id: u.id,
-        name: u.display_name || u.username || `user ${u.id}`,
+        name: u.display_name || u.username || formatter().t('pipeline.use_users.unnamed', { id: u.id }),
       }))
       loaded = true
     } catch (e) {

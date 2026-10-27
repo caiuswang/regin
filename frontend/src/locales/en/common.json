@@ -18,7 +18,10 @@
     "stop": "Stop",
     "send": "Send",
     "done": "Done",
-    "create": "Create"
+    "create": "Create",
+    "download": "Download",
+    "dismiss": "Dismiss",
+    "confirm": "Confirm"
   },
   "status": {
     "loading": "Loading…",
@@ -27,7 +30,8 @@
     "enabled": "Enabled",
     "disabled": "Disabled",
     "copied": "Copied",
-    "refreshing": "Refreshing…"
+    "refreshing": "Refreshing…",
+    "sending": "Sending…"
   },
   "confirm": {
     "title": "Confirm",
@@ -41,7 +45,6 @@
     "failed_to_save": "Failed to save",
     "locale_load_failed": "Couldn't load that language."
   },
-  "items": "no items | one item | {n} items",
   "locale": {
     "label": "Language"
   },
@@ -120,7 +123,8 @@
   "launch": {
     "use_server_setting_of": "use server setting ({configured})",
     "noun_default": "{noun} default",
-    "custom_model": "custom…"
+    "custom_model": "custom…",
+    "not_on_path": "{name} — {binary} not on PATH"
   },
   "breadcrumb": {
     "aria": "Breadcrumb"

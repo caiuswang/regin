@@ -19,6 +19,7 @@
 import { ref, onUnmounted } from 'vue'
 import api from '../api'
 import { imageFilesFrom, toBase64 } from '../utils/imageFiles'
+import { formatter } from '../i18n/active.js'
 
 // Re-exported because both composers reach for the extractor next to the
 // composable that uses it.
@@ -62,12 +63,12 @@ export function useImagePaste() {
       `/sessions/${encodeURIComponent(sessionId)}/bridge-attachments`,
       { data_b64 },
     )
-    if (!res || res.error) throw new Error(res?.error || 'upload failed')
+    if (!res || res.error) throw new Error(res?.error || formatter().t('sessions.use_image_paste.upload_failed'))
     staged.value = [...staged.value, {
       idx: res.idx,
       marker: res.marker,
       url: URL.createObjectURL(file),
-      name: file.name || `image ${res.idx}`,
+      name: file.name || formatter().t('sessions.use_image_paste.image_n', { idx: res.idx }),
     }]
     return res.marker
   }
@@ -90,7 +91,7 @@ export function useImagePaste() {
       // Partial success is kept: the markers already handed back are in the
       // draft and their rows are staged, so discarding them would strand the
       // bytes and blank text the operator can see on screen.
-      error.value = e?.message || 'could not attach the image'
+      error.value = e?.message || formatter().t('sessions.use_image_paste.attach_failed')
     } finally {
       uploading.value = false
     }

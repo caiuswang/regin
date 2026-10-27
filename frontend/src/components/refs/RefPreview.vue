@@ -6,9 +6,9 @@
 // It is read-only inside a menu that never takes focus: a link in the body
 // would navigate away from a half-typed draft, so a click on one does nothing.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import MarkdownContent from '../MarkdownContent.vue'
-import { KIND_LABELS } from '../../composables/useRefMentions.js'
 import { REF_GLYPHS, shortKey } from './refDisplay.js'
 
 const props = defineProps({
@@ -19,6 +19,8 @@ const props = defineProps({
   // The selected project's id: another project's row names its own.
   project: { type: Number, default: null },
 })
+const { t } = useI18n()
+const kindLabel = kind => t(`misc.use_ref_mentions.kind.${kind}`)
 
 const answer = computed(() => (props.preview?.ref === props.row?.item?.ref ? props.preview : null))
 const item = computed(() => answer.value?.data?.item ?? props.row?.item ?? null)
@@ -34,11 +36,13 @@ const placement = computed(() => {
 
 const notice = computed(() => {
   const a = answer.value
-  if (!a || a.loading) return 'Loading preview…'
-  if (a.failed) return 'Preview unavailable'
-  if (!a.data?.item) return 'Not found'
-  if (a.data.item.restricted) return 'Sessions are visible to admins only'
-  if (!a.data.body) return `This ${KIND_LABELS[a.data.item.kind].toLowerCase()} has no body yet`
+  if (!a || a.loading) return t('misc.ref_preview.loading')
+  if (a.failed) return t('misc.ref_preview.unavailable')
+  if (!a.data?.item) return t('misc.ref_preview.not_found')
+  if (a.data.item.restricted) return t('misc.ref_preview.restricted')
+  if (!a.data.body) {
+    return t('misc.ref_preview.no_body', { kind: t(`misc.use_ref_mentions.kind_lower.${a.data.item.kind}`) })
+  }
   return ''
 })
 
@@ -49,21 +53,21 @@ function swallowLinks(event) {
 
 <template>
   <aside class="ref-preview" aria-live="polite" data-testid="ref-preview" @click="swallowLinks">
-    <p v-if="!row" class="ref-preview-note">Highlight a row to preview it</p>
+    <p v-if="!row" class="ref-preview-note">{{ t('misc.ref_preview.highlight') }}</p>
     <template v-else-if="row.type === 'kind'">
       <p class="ref-preview-head">
         <Icon :name="REF_GLYPHS[row.kind]" :size="13" />
-        <span>{{ KIND_LABELS[row.kind] }}</span>
+        <span>{{ kindLabel(row.kind) }}</span>
       </p>
       <p class="ref-preview-note">
-        Search {{ KIND_LABELS[row.kind].toLowerCase() }}s only — same as typing
+        {{ t('misc.ref_preview.search_only', { kinds: t(`misc.use_ref_mentions.kind_plural.${row.kind}`) }) }}
         <code>@{{ row.kind }}:</code>
       </p>
     </template>
     <template v-else-if="item">
       <p class="ref-preview-head">
         <Icon :name="REF_GLYPHS[item.kind]" :size="13" />
-        <span class="ref-preview-key">{{ item.kind === 'file' ? KIND_LABELS.file : shortKey(item) }}</span>
+        <span class="ref-preview-key">{{ item.kind === 'file' ? kindLabel('file') : shortKey(item) }}</span>
         <span v-if="item.status" class="ref-preview-status">{{ item.status }}</span>
       </p>
       <h3 class="ref-preview-title" data-testid="ref-preview-title">{{ item.title || shortKey(item) }}</h3>
@@ -75,7 +79,7 @@ function swallowLinks(event) {
         <MarkdownContent v-if="answer.data.format === 'markdown'" :markdown="answer.data.body" />
         <pre v-else-if="answer.data.format === 'code'" class="ref-preview-code">{{ answer.data.body }}</pre>
         <p v-else class="ref-preview-text">{{ answer.data.body }}</p>
-        <p v-if="answer.data.truncated" class="ref-preview-note">… open it to read the rest</p>
+        <p v-if="answer.data.truncated" class="ref-preview-note">{{ t('misc.ref_preview.truncated') }}</p>
       </div>
     </template>
   </aside>

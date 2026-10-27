@@ -58,13 +58,15 @@ export const SLASH_ITEMS = [
 // What the menu lists for `query` (the text after `/`): everything when it is
 // empty, otherwise items whose label or a keyword starts with it, then those
 // that merely contain it. A table cell cannot hold a table, and the image item
-// needs a host that can attach.
-export function slashItems(query, { inTable = false, canAttach = true } = {}) {
+// needs a host that can attach. `label(item)` is the name the menu shows, which
+// matches too, so a query typed in the reader's language finds its item.
+export function slashItems(query, { inTable = false, canAttach = true, label = null } = {}) {
   const q = (query ?? '').toLowerCase()
   const offered = SLASH_ITEMS.filter((item) =>
     !(inTable && item.id === 'table') && !(!canAttach && item.id === 'image'))
   if (!q) return offered
-  const words = (item) => [item.label.toLowerCase(), ...item.keywords]
+  const shown = (item) => (label ? [label(item).toLowerCase()] : [])
+  const words = (item) => [item.label.toLowerCase(), ...shown(item), ...item.keywords]
   const prefix = offered.filter((item) => words(item).some((w) => w.startsWith(q)))
   const inner = offered.filter((item) => !prefix.includes(item) && words(item).some((w) => w.includes(q)))
   return [...prefix, ...inner]
@@ -91,8 +93,8 @@ export function runSlashItem(editor, range, item, { pickImage } = {}) {
 
 // `blockedBy` is the other suggestion's key. `canAttach()` says whether the
 // host takes pictures; `pickImage()` opens its file picker.
-export function SlashCommand({ render, blockedBy, canAttach = () => false, pickImage }) {
-  const options = (state) => ({ inTable: isInTable(state), canAttach: canAttach() })
+export function SlashCommand({ render, blockedBy, canAttach = () => false, pickImage, label = null }) {
+  const options = (state) => ({ inTable: isInTable(state), canAttach: canAttach(), label })
   const queryAt = (state, range) => state.doc.textBetween(range.from, range.to).slice(1)
   return Extension.create({
     name: 'slashCommand',

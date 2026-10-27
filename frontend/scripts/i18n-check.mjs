@@ -2,8 +2,8 @@
 // i18n consistency gate, run before every `npm run build`:
 //   1. every locale has exactly en's area files and key sets (I2),
 //   2. no message value carries HTML (I9),
-//   3. every key literal referenced from src/ exists in en (I2) — unused en
-//      keys are reported as warnings,
+//   3. every key literal referenced from src/ exists in en, and every en key
+//      is referenced (I2),
 //   4. no raw English text in the template of a migrated file (R2).
 // `--root <dir>` (or I18N_CHECK_ROOT) points it at another frontend tree; the
 // unit tests use that to check fixtures.
@@ -14,104 +14,13 @@ import { parse } from 'vue/compiler-sfc'
 
 const SOURCE_LOCALE = 'en'
 
-// Paths under src/ whose templates are migrated — grows one slice at a time.
-// An entry ending in `/` covers every .vue below that directory.
-export const RAW_TEXT_PATHS = [
-  'components/AppLayout.vue',
-  'components/AppSidebar.vue',
-  'components/LocaleSwitcher.vue',
-  'components/SettingsApiKeys.vue',
-  'components/SettingsBlock.vue',
-  'components/SettingsHookInstallers.vue',
-  'components/SettingsProviders.vue',
-  'components/SettingsRuleTriggers.vue',
-  'views/LoginView.vue',
-  'views/NotFoundView.vue',
-  'views/SettingsView.vue',
-  'views/UsersView.vue',
-  'views/InboxView.vue',
-  'components/pipeline/',
-  'components/tasks/',
-  'components/projects/',
-  'components/features/FeatureNextStep.vue',
-  'pipeline/',
-  'views/PipelineView.vue',
-  'views/FeaturesView.vue',
-  'views/FeatureLedgerView.vue',
-  'views/TasksView.vue',
-  'views/TaskDetailView.vue',
-  'views/DefectsView.vue',
-  'views/DefectDetailView.vue',
-  'views/PlansView.vue',
-  'views/PlanDetailView.vue',
-  'views/ProjectStagesView.vue',
-  'components/conversation/',
-  'components/trace/',
-  'components/sessions/',
-  'components/live/',
-  'components/McpCallDetail.vue',
-  'components/SessionConversationView.vue',
-  'components/SessionMessagesView.vue',
-  'components/SessionTags.vue',
-  'components/SessionTerminalLog.vue',
-  'components/SessionTimelineSpine.vue',
-  'components/SessionTraceHeader.vue',
-  'components/SessionTurnsSidebar.vue',
-  'components/TraceAgentPane.vue',
-  'components/TraceAgentRoster.vue',
-  'components/TraceAgentsPopover.vue',
-  'components/TraceConversationRegion.vue',
-  'components/TraceOverviewStrip.vue',
-  'components/TraceProjectChip.vue',
-  'components/TraceQueuedPrompts.vue',
-  'components/TraceScopeBar.vue',
-  'components/TraceScopeIdentity.vue',
-  'components/TraceSessionRail.vue',
-  'components/TraceSpendLeaderboard.vue',
-  'components/TraceSpendPanel.vue',
-  'components/TraceViewModeMenu.vue',
-  'components/TraceVitalsStrip.vue',
-  'views/SessionsView.vue',
-  'views/SessionTraceView.vue',
-  'views/TraceView.vue',
-  'views/LiveSessionView.vue',
-  'views/TerminalPageView.vue',
-  'views/MCPCallsView.vue',
-  'components/memory/',
-  'components/topics/',
-  'components/Breadcrumb.vue',
-  'components/ChannelRow.vue',
-  'components/PageControls.vue',
-  'components/PatternContentEditor.vue',
-  'components/PatternCreateForm.vue',
-  'components/PatternDescriptionEditor.vue',
-  'components/PatternFolderImportModal.vue',
-  'components/PatternProjectsPicker.vue',
-  'components/PatternRulesPanel.vue',
-  'components/PatternTagPanel.vue',
-  'components/PatternTagsEditor.vue',
-  'components/PromptBody.vue',
-  'components/PromptCategoryBar.vue',
-  'components/PromptFragmentEditor.vue',
-  'components/PromptSkeletonEditor.vue',
-  'components/PromptSkeletonsPanel.vue',
-  'components/PromptTemplatesPanel.vue',
-  'components/SkillRoiTable.vue',
-  'components/SurfaceAgentPicker.vue',
-  'components/markdown/MermaidDiagram.vue',
-  'components/ui/ClampedText.vue',
-  'views/PatternsView.vue',
-  'views/PatternDetailView.vue',
-  'views/RulesView.vue',
-  'views/RuleDetailView.vue',
-  'views/SkillsView.vue',
-  'views/SkillDetailView.vue',
-  'views/SkillReadsView.vue',
-  'views/PromptTemplatesView.vue',
-  'views/MemoryView.vue',
-  'views/RepoTopicsView.vue',
-  'views/LibraryView.vue',
-]
+// Paths under src/ whose templates are checked for raw text. An entry ending
+// in `/` covers every .vue below that directory; '' is all of src/.
+export const RAW_TEXT_PATHS = ['']
+
+export function underRawText(rel, rawPaths = RAW_TEXT_PATHS) {
+  return rawPaths.some(p => p === rel || ((p === '' || p.endsWith('/')) && rel.startsWith(p)))
+}
 
 // Attributes whose static value is read by a person.
 const TEXT_ATTRS = new Set(['placeholder', 'title', 'aria-label', 'alt', 'label', 'header'])
@@ -203,7 +112,7 @@ function lineOf(text, index) {
   return text.slice(0, index).split('\n').length
 }
 
-function checkReferences(srcDir, locales, errors, warnings) {
+function checkReferences(srcDir, locales, errors) {
   const enKeys = new Set(Object.values(locales[SOURCE_LOCALE] || {}).flatMap(a => Object.keys(a)))
   const areas = Object.keys(locales[SOURCE_LOCALE] || {})
   if (!areas.length) return
@@ -228,7 +137,7 @@ function checkReferences(srcDir, locales, errors, warnings) {
   }
   for (const key of enKeys) {
     if (used.has(key) || prefixes.some(p => key.startsWith(p))) continue
-    warnings.push(`unused key ${key}`)
+    errors.push(`src/locales/${SOURCE_LOCALE}: unused key ${key}`)
   }
 }
 
@@ -246,7 +155,7 @@ function walkTemplate(node, visit, inVerbatim = false) {
 
 function expandRawPaths(srcDir, rawPaths) {
   return rawPaths.flatMap(rel => {
-    if (!rel.endsWith('/')) return [rel]
+    if (rel !== '' && !rel.endsWith('/')) return [rel]
     const dir = path.join(srcDir, rel)
     return walkSources(dir).filter(f => f.endsWith('.vue'))
       .map(f => path.relative(srcDir, f).split(path.sep).join('/'))
@@ -277,14 +186,13 @@ function checkRawText(srcDir, rawPaths, errors) {
 export function runCheck(root, { rawPaths = RAW_TEXT_PATHS } = {}) {
   const srcDir = path.join(root, 'src')
   const errors = []
-  const warnings = []
   const locales = loadLocales(path.join(srcDir, 'locales'), errors)
   if (!locales[SOURCE_LOCALE]) errors.push('src/locales/en: missing source locale')
   checkKeySets(locales, errors)
   checkValues(locales, errors)
-  checkReferences(srcDir, locales, errors, warnings)
+  checkReferences(srcDir, locales, errors)
   checkRawText(srcDir, rawPaths, errors)
-  return { errors, warnings }
+  return { errors }
 }
 
 function main() {
@@ -292,8 +200,7 @@ function main() {
   const here = path.dirname(fileURLToPath(import.meta.url))
   const root = argIdx > -1 ? process.argv[argIdx + 1]
     : (process.env.I18N_CHECK_ROOT || path.resolve(here, '..'))
-  const { errors, warnings } = runCheck(path.resolve(root))
-  if (warnings.length) console.warn(`i18n-check: ${warnings.length} warning(s)\n  ${warnings.join('\n  ')}`)
+  const { errors } = runCheck(path.resolve(root))
   if (errors.length) {
     console.error(`i18n-check: ${errors.length} error(s)\n  ${errors.join('\n  ')}`)
     process.exit(1)

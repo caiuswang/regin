@@ -5,6 +5,7 @@
 // to a dashed-amber banner instead of a full row. Presentational only — it
 // takes a raw span + display flags and emits select / toggle back to the spine.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDuration } from '../utils/time.js'
 import { spanLabel, fmtTokens, fmtCost, mcpParts } from '../utils/traceFormatters.js'
 import { barColor } from '../utils/spanColors.js'
@@ -29,6 +30,8 @@ const props = defineProps({
   foldedRunState: { type: String, default: '' },
 })
 const emit = defineEmits(['select', 'toggle'])
+
+const { t } = useI18n()
 
 const isCompact = computed(() => (props.span.name || '').startsWith('compact.'))
 const dotColor = computed(() => barColor(props.span.name || ''))
@@ -67,15 +70,15 @@ const PILL = {
 const pill = computed(() => {
   const n = props.span.name || ''
   const a = props.span.attributes || {}
-  if (n === 'tool.failure') return { text: 'failed', cls: PILL.red }
-  if (a.rejected || a.denied) return { text: 'blocked', cls: PILL.red }
-  if (n === 'rule.check' && (a.violating_rule_count || 0) > 0) return { text: 'violations', cls: PILL.red }
-  if (n === 'rewind') return { text: 'rewind', cls: PILL.red }
-  if (mcpParts(n)) return { text: 'MCP', cls: PILL.cyan }
+  if (n === 'tool.failure') return { key: 'failed', cls: PILL.red }
+  if (a.rejected || a.denied) return { key: 'blocked', cls: PILL.red }
+  if (n === 'rule.check' && (a.violating_rule_count || 0) > 0) return { key: 'violations', cls: PILL.red }
+  if (n === 'rewind') return { key: 'rewind', cls: PILL.red }
+  if (mcpParts(n)) return { key: 'mcp', cls: PILL.cyan }
   // Not the name: a parked ask is merged into its `permission.request`, which
   // would otherwise read as a plain permission gate on the spine.
-  if (isAskSpan(props.span)) return { text: 'question', cls: PILL.blue }
-  if (n === 'subagent.start' || n === 'tool.Agent') return { text: 'subagent', cls: PILL.slate }
+  if (isAskSpan(props.span)) return { key: 'question', cls: PILL.blue }
+  if (n === 'subagent.start' || n === 'tool.Agent') return { key: 'subagent', cls: PILL.slate }
   return null
 })
 </script>
@@ -144,8 +147,8 @@ const pill = computed(() => {
           variant="ghost"
           size="sm"
           data-testid="spine-toggle"
-          :title="expanded ? 'Collapse' : 'Expand'"
-          :aria-label="expanded ? 'Collapse children' : `Expand ${childCount} children`"
+          :title="expanded ? t('misc.timeline_spine_row.collapse') : t('misc.timeline_spine_row.expand')"
+          :aria-label="expanded ? t('misc.timeline_spine_row.collapse_children') : t('misc.timeline_spine_row.expand_children', { n: childCount })"
           class="h-auto shrink-0 gap-0.5 rounded px-1 py-0 font-mono text-[10px] text-slate-400 hover:text-slate-600"
           @click.stop="emit('toggle')"
         >
@@ -170,7 +173,7 @@ const pill = computed(() => {
         <span
           v-if="tokTotal > 0"
           class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500"
-        >{{ tokTxt }} tok</span>
+        >{{ t('misc.timeline_spine_row.tokens', { tokens: tokTxt }) }}</span>
         <span
           v-if="showCostChip"
           class="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700"
@@ -179,7 +182,7 @@ const pill = computed(() => {
           v-if="pill"
           class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
           :class="pill.cls"
-        >{{ pill.text }}</span>
+        >{{ t(`misc.timeline_spine_row.pill.${pill.key}`) }}</span>
       </div>
     </div>
   </div>

@@ -1465,5 +1465,59 @@
   },
   "pipeline_theme": {
     "load_failed": "{theme}主题加载失败——改为显示{fallback}"
+  },
+  "use_task_exec": {
+    "refused": "服务器拒绝了此操作。",
+    "attempt_started": "#{id} 的第 {attempt} 次尝试已启动",
+    "started": "#{id} 已启动",
+    "watch": "查看",
+    "not_taken": {
+      "run": "运行未接受此次运行请求",
+      "stop": "运行未接受停止请求",
+      "interrupt": "运行未接受中断请求"
+    },
+    "stopped": "已停止 #{id}",
+    "interrupted": "已中断 #{id}"
+  },
+  "use_run_slots": {
+    "close_not_taken": "会话未接受关闭请求"
+  },
+  "use_task_edit": {
+    "title_required": "标题为必填项。",
+    "title_too_long": "标题不能超过 {max} 个字符——当前为 {n} 个。",
+    "refused": "服务器拒绝了此次编辑。"
+  },
+  "use_task_runs": {
+    "load_failed": "无法读取此任务的尝试记录。"
+  },
+  "use_task_graph": {
+    "load_failed": "无法读取任务图。",
+    "untitled": "任务 {id}"
+  },
+  "use_quick_capture": {
+    "refused": "服务器拒绝了这个想法。"
+  },
+  "use_task_arm": {
+    "workspace_label": "工作区：{name}（{n} 个仓库）",
+    "options_failed": "无法加载启动选项。",
+    "launch_default": "{name}（默认）",
+    "launch_hint": {
+      "sdk": "服务器重启后结束",
+      "tmux": "服务器重启后仍保留"
+    },
+    "server_cwd": "服务器工作目录",
+    "non_git_root": "工作区根目录不是 git 仓库，因此无法使用工作树",
+    "use_server_setting": "使用服务器设置",
+    "refused": "服务器拒绝了这些参数。"
+  },
+  "use_attached_images": {
+    "image_n": "图片 {idx}",
+    "pasted_image": "粘贴的图片",
+    "attach_failed": "无法附加图片",
+    "remove_failed": "无法移除此图片",
+    "saved_without_image": "想法已保存，但有图片未能保存"
+  },
+  "use_users": {
+    "unnamed": "用户 {id}"
   }
 }

@@ -16,6 +16,7 @@
 // sentence, and one that names a way out carries it as a button.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { refusalOf, runRemedy } from '../../composables/useDefectRemedy'
@@ -37,6 +38,7 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const router = useRouter()
+const { t } = useI18n()
 const { confirm } = useConfirm()
 
 const form = ref('')
@@ -52,9 +54,6 @@ const offered = ref(false)
 const created = ref(null)
 const filePick = ref(null)
 
-// A task no feature owns is an orphan, so the store refuses the create.
-const ATTRIBUTE_FIRST = 'Attribute it to a feature to create its fix task.'
-
 const state = computed(() => defectState(props.defect))
 // Only where Attribute is on offer: a declined row has no such verb, so the
 // note would point at a control that is not there.
@@ -62,21 +61,26 @@ const attributeNote = computed(() => !props.defect.feature_id && !props.defect.f
   && MENU[state.value].includes('attribute'))
 
 const VERB = {
-  attribute: d => ({ label: d.feature_id ? 'Re-attribute' : 'Attribute', run: () => reveal('attribute'),
+  attribute: d => ({ label: d.feature_id ? t('misc.defect_actions.verb.reattribute') : t('misc.defect_actions.verb.attribute'),
+                     run: () => reveal('attribute'),
                      testid: `defect-attribute-reveal-${d.id}` }),
-  close: () => ({ label: 'Close', run: () => reveal('close') }),
-  reopen: () => ({ label: 'Reopen', run: reopen }),
-  restore: () => ({ label: 'Restore', run: () => act('restore', 'restored to the queue') }),
-  unsnooze: () => ({ label: 'Unsnooze', run: () => act('unsnooze', 'back in the triage queue') }),
-  snooze: () => ({ label: 'Snooze', run: () => act('snooze', 'snoozed until something touches it') }),
-  decline: () => ({ label: 'Decline…', run: () => reveal('decline') }),
+  close: () => ({ label: t('common.actions.close'), run: () => reveal('close') }),
+  reopen: () => ({ label: t('misc.defect_actions.verb.reopen'), run: reopen }),
+  restore: () => ({ label: t('misc.defect_actions.verb.restore'),
+                    run: () => act('restore', 'misc.defect_actions.done.restored') }),
+  unsnooze: () => ({ label: t('misc.defect_actions.verb.unsnooze'),
+                     run: () => act('unsnooze', 'misc.defect_actions.done.unsnoozed') }),
+  snooze: () => ({ label: t('misc.defect_actions.verb.snooze'),
+                   run: () => act('snooze', 'misc.defect_actions.done.snoozed') }),
+  decline: () => ({ label: t('misc.defect_actions.verb.decline'), run: () => reveal('decline') }),
   fix_create: d => ((d.fix_task_id || offered.value) ? null
-    : { label: 'Create fix task', run: createFixTask, testid: `defect-fix-create-row-${d.id}` }),
-  fix_link: d => ({ label: d.fix_task_id ? 'Move to another task…' : 'Link to a task…',
+    : { label: t('misc.defect_actions.create_fix_task'), run: createFixTask,
+        testid: `defect-fix-create-row-${d.id}` }),
+  fix_link: d => ({ label: d.fix_task_id ? t('misc.defect_actions.verb.move_task') : t('misc.defect_actions.verb.link_task'),
                     run: () => reveal('fix-item'), testid: `defect-fix-item-reveal-${d.id}` }),
-  fix_clear: d => (d.fix_task_id ? { label: 'Unlink task', run: clearFixTask } : null),
-  merge: () => ({ label: 'Merge into…', run: () => reveal('merge'), testid: 'defect-merge-reveal' }),
-  attach: () => ({ label: 'Attach image…', run: () => filePick.value?.click() }),
+  fix_clear: d => (d.fix_task_id ? { label: t('misc.defect_actions.verb.unlink_task'), run: clearFixTask } : null),
+  merge: () => ({ label: t('misc.defect_actions.verb.merge'), run: () => reveal('merge'), testid: 'defect-merge-reveal' }),
+  attach: () => ({ label: t('misc.defect_actions.verb.attach'), run: () => filePick.value?.click() }),
 }
 
 function verbItem(verb) {
@@ -131,9 +135,9 @@ async function call(send) {
   }
 }
 
-async function act(verb, done) {
+async function act(verb, doneKey) {
   const body = await call(() => api.post(`/defects/${props.defect.id}/${verb}`))
-  if (body) emit('changed', `#${props.defect.id} ${done}.`)
+  if (body) emit('changed', t(doneKey, { id: props.defect.id }))
 }
 
 async function submit(raw = value.value) {
@@ -146,14 +150,14 @@ async function submit(raw = value.value) {
   if (which === 'merge') {
     // The row this page named no longer exists — the store deletes the
     // duplicate — and the response carries the keeper.
-    emit('changed', `#${props.defect.id} folded into #${body.defect.id}.`,
+    emit('changed', t('misc.defect_actions.done.merged', { id: props.defect.id, into: body.defect.id }),
          { keeper: body.defect.id })
     return
   }
   // Only a close raises the offer, and only when nothing is pointed at yet:
   // silently proposing a SECOND task is how the board grows duplicates.
   offered.value = which === 'close' && !props.defect.fix_task_id
-  emit('changed', `#${props.defect.id} ${spec.done}.`)
+  emit('changed', spec.done(props.defect.id))
 }
 
 // The check just named is a test somebody has to write, and this is the only
@@ -163,7 +167,7 @@ async function createFixTask() {
   if (!body) return
   offered.value = false
   created.value = body.defect.fix_task_id
-  emit('changed', `#${props.defect.id} will be fixed by task #${body.defect.fix_task_id}.`)
+  emit('changed', t('misc.defect_actions.done.fix_created', { id: props.defect.id, task: body.defect.fix_task_id }))
 }
 
 // For the defect nobody can place: the agent names a live feature, the server
@@ -177,11 +181,15 @@ async function autoAttribute(fixTask) {
   offered.value = false
   const filedOk = fixTask && !body.fix_error
   if (filedOk) created.value = body.defect.fix_task_id
-  if (body.fix_error) refuse(`Attributed, but the fix task was refused — ${body.fix_error}`)
-  const named = body.defect.feature_title || `feature #${body.defect.feature_id}`
-  const filed = filedOk ? ` and filed task #${body.defect.fix_task_id}` : ''
-  emit('changed', `AI attributed #${props.defect.id} to ${named}${filed}`
-    + (body.reason ? ` — ${body.reason}` : '.'))
+  if (body.fix_error) refuse(t('misc.defect_actions.auto.fix_refused', { why: body.fix_error }))
+  const params = {
+    id: props.defect.id,
+    feature: body.defect.feature_title || t('misc.defect_actions.feature_fallback', { id: body.defect.feature_id }),
+    task: body.defect.fix_task_id,
+    reason: body.reason,
+  }
+  const variant = (filedOk ? 'filed' : 'plain') + (body.reason ? '_reason' : '')
+  emit('changed', t(`misc.defect_actions.auto.${variant}`, params))
 }
 
 // The fix drift's two ways out: the task was not finished after all, or a
@@ -189,29 +197,27 @@ async function autoAttribute(fixTask) {
 async function reopenFixTask() {
   const taskId = props.defect.fix_task_id
   const body = await call(() => api.patch(`/tasks/${taskId}`, { status: 'idea' }))
-  if (body) emit('changed', `Task #${taskId} reopened for #${props.defect.id}.`)
+  if (body) emit('changed', t('misc.defect_actions.done.fix_reopened', { task: taskId, id: props.defect.id }))
 }
 
 async function clearFixTask() {
-  const ok = await confirm('Unlink task',
-    `Unlink defect #${props.defect.id} from task #${props.defect.fix_task_id}? The task itself is kept.`)
+  const ok = await confirm(t('misc.defect_actions.verb.unlink_task'),
+    t('misc.defect_actions.unlink_confirm', { id: props.defect.id, task: props.defect.fix_task_id }))
   if (!ok) return
   const body = await call(() => api.del(`/defects/${props.defect.id}/fix-item`))
-  if (body) emit('changed', `#${props.defect.id} unlinked from its task.`)
+  if (body) emit('changed', t('misc.defect_actions.done.unlinked', { id: props.defect.id }))
 }
 
 // Reopening is not undo: the round it bumps is a permanent figure on the
 // feature that caused it, so it is asked for once, out loud.
 async function reopen() {
   const ok = await confirm(
-    'Reopen',
-    `Reopen defect #${props.defect.id}? This records that the fix did not hold `
-    + `and takes it to round ${props.defect.round + 1} — a figure its feature `
-    + 'keeps for good.',
+    t('misc.defect_actions.verb.reopen'),
+    t('misc.defect_actions.reopen_confirm', { id: props.defect.id, round: props.defect.round + 1 }),
     true)
   if (!ok) return
   const body = await call(() => api.post(`/defects/${props.defect.id}/reopen`))
-  if (body) emit('changed', `#${props.defect.id} reopened at round ${body.defect.round}.`)
+  if (body) emit('changed', t('misc.defect_actions.done.reopened', { id: props.defect.id, round: body.defect.round }))
 }
 
 async function attach(event) {
@@ -227,7 +233,7 @@ async function attachFiles(files) {
     const body = await call(() => api.post(`/defects/${props.defect.id}/images`, { data_b64 }))
     if (!body) return
   }
-  emit('changed', `#${props.defect.id}: ${files.length} image${files.length === 1 ? '' : 's'} attached.`)
+  emit('changed', t('misc.defect_actions.done.images_attached', { id: props.defect.id, n: files.length }, files.length))
 }
 
 async function onRemedy(remedy) {
@@ -261,23 +267,23 @@ async function onRemedy(remedy) {
       <DropdownMenu :items="menuItems" align="start" :head="`D-${defect.id}`">
         <template #trigger>
           <Button variant="ghost" size="sm" class="ledger-reveal"
-                  :aria-label="`More actions for defect #${defect.id}`"
+                  :aria-label="t('misc.defect_actions.more_aria', { id: defect.id })"
                   :data-testid="`defect-more-${defect.id}`" data-pl-part="key">⋯</Button>
         </template>
       </DropdownMenu>
       <template v-if="defect.fix_drift">
         <Button variant="secondary" size="sm" :disabled="busy"
                 :data-testid="`defect-fix-reopen-${defect.id}`"
-                @click="reopenFixTask">Reopen fix task</Button>
+                @click="reopenFixTask">{{ t('misc.defect_actions.reopen_fix_task') }}</Button>
         <Button variant="secondary" size="sm" :disabled="busy"
                 :data-testid="`defect-fix-replace-${defect.id}`"
-                @click="createFixTask">Create fix task</Button>
+                @click="createFixTask">{{ t('misc.defect_actions.create_fix_task') }}</Button>
       </template>
       <span v-if="attributeNote" class="note" data-pl-part="hint"
-            :data-testid="`defect-fix-create-blocked-${defect.id}`">{{ ATTRIBUTE_FIRST }}</span>
+            :data-testid="`defect-fix-create-blocked-${defect.id}`">{{ t('misc.defect_actions.attribute_first') }}</span>
       <Button v-if="attributeNote" variant="secondary" size="sm" :disabled="busy"
               :data-testid="`defect-auto-attribute-fix-${defect.id}`"
-              @click="autoAttribute(true)">{{ busy ? 'Attributing…' : 'Let AI attribute & create task' }}</Button>
+              @click="autoAttribute(true)">{{ busy ? t('misc.defect_actions.attributing') : t('misc.defect_actions.auto_attribute_fix') }}</Button>
       <input
         ref="filePick" type="file" accept="image/*" multiple class="sr-only"
         tabindex="-1" aria-hidden="true"
@@ -295,16 +301,16 @@ async function onRemedy(remedy) {
     <form v-else-if="form === 'attribute'" class="form" @submit.prevent="submit()">
       <FeaturePicker
         v-model="value" class="grow" :disabled="busy"
-        label="The feature that caused this"
+        :label="t('misc.defect_actions.feature_label')"
         :testid="`defect-attribute-picker-${defect.id}`"
       />
       <Button type="submit" size="sm" :disabled="busy || !value"
               :data-testid="`defect-attribute-submit-${defect.id}`">
-        {{ defect.feature_id ? 'Re-attribute' : 'Attribute' }} #{{ defect.id }}
+        {{ t(defect.feature_id ? 'misc.defect_actions.reattribute_id' : 'misc.defect_actions.attribute_id', { id: defect.id }) }}
       </Button>
       <Button v-if="!defect.feature_id" type="button" variant="ghost" size="sm" :disabled="busy"
               :data-testid="`defect-auto-attribute-${defect.id}`"
-              @click="autoAttribute(false)">Can't find it? Let AI pick</Button>
+              @click="autoAttribute(false)">{{ t('misc.defect_actions.auto_pick') }}</Button>
       <p class="hint">{{ FORMS.attribute.hint }}</p>
     </form>
     <DefectTaskPicker
@@ -321,24 +327,30 @@ async function onRemedy(remedy) {
 
     <div v-if="offered" class="offer" role="status"
          :data-testid="`defect-fix-offer-${defect.id}`">
-      <span>Closed. <b>{{ defect.missing_check }}</b> still has to be written — file the task?</span>
+      <i18n-t keypath="misc.defect_actions.offer" tag="span" scope="global">
+        <template #check><b>{{ defect.missing_check }}</b></template>
+      </i18n-t>
       <Button
         variant="secondary" size="sm" :disabled="busy"
-        :title="defect.feature_id ? '' : 'Unattributed — the agent picks its feature first.'"
+        :title="defect.feature_id ? '' : t('misc.defect_actions.offer_unattributed')"
         :data-testid="`defect-fix-create-${defect.id}`"
         @click="defect.feature_id ? createFixTask() : autoAttribute(true)"
-      >{{ defect.feature_id ? 'Create fix task' : 'Let AI attribute & create task' }}</Button>
+      >{{ defect.feature_id ? t('misc.defect_actions.create_fix_task') : t('misc.defect_actions.auto_attribute_fix') }}</Button>
       <Button variant="ghost" size="sm" :disabled="busy"
-              @click="offered = false">Not now</Button>
+              @click="offered = false">{{ t('misc.defect_actions.not_now') }}</Button>
     </div>
 
-    <p v-if="created && created === defect.fix_task_id" class="created" role="status"
-       :data-testid="`defect-fix-created-${defect.id}`">
-      Created
-      <router-link :to="`/tasks/${created}`"><b>task #{{ created }}</b></router-link>
-      to fix #{{ defect.id }} — listed under
-      <router-link :to="`/features/${defect.feature_id}`">{{ defect.feature_title || `feature #${defect.feature_id}` }}</router-link>'s tasks.
-    </p>
+    <i18n-t v-if="created && created === defect.fix_task_id" keypath="misc.defect_actions.created"
+            tag="p" class="created" role="status" scope="global"
+            :data-testid="`defect-fix-created-${defect.id}`">
+      <template #id>{{ defect.id }}</template>
+      <template #task>
+        <router-link :to="`/tasks/${created}`"><b>{{ t('misc.defect_actions.created_task', { id: created }) }}</b></router-link>
+      </template>
+      <template #feature>
+        <router-link :to="`/features/${defect.feature_id}`">{{ defect.feature_title || t('misc.defect_actions.feature_fallback', { id: defect.feature_id }) }}</router-link>
+      </template>
+    </i18n-t>
 
     <DefectRefusal v-if="refusal" :refusal="refusal" :busy="busy"
                    :testid="`defect-refusal-${defect.id}`" @remedy="onRemedy" />

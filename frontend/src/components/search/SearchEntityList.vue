@@ -3,7 +3,10 @@
 // can follow, and an "All N →" node when the server holds rows back. An empty
 // list is one muted line, never a header over nothing.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
+
+const { t } = useI18n()
 
 const props = defineProps({
   list: { type: Object, required: true },
@@ -12,13 +15,14 @@ const props = defineProps({
 })
 defineEmits(['follow'])
 
+// Keyed by the server's list label, which is data and renders as sent.
 const EMPTY = {
-  Tasks: 'No tasks yet',
-  'Open defects': 'No open defects',
-  'Recent sessions': 'No sessions yet',
-  Runs: 'No runs yet',
-  'Defects it fixes': 'Fixes no defects',
-  'Defects reported here': 'No defects reported here',
+  Tasks: 'tasks',
+  'Open defects': 'open_defects',
+  'Recent sessions': 'recent_sessions',
+  Runs: 'runs',
+  'Defects it fixes': 'fixes',
+  'Defects reported here': 'reported',
 }
 
 const rows = computed(() => props.list.items.map((row, i) => ({
@@ -27,11 +31,15 @@ const rows = computed(() => props.list.items.map((row, i) => ({
 const allKey = computed(() => `all:${props.index}`)
 const more = computed(() => props.list.total > props.list.items.length)
 const noun = computed(() => props.list.label.toLowerCase())
+const emptyText = computed(() => {
+  const key = EMPTY[props.list.label]
+  return key ? t(`misc.search_entity_list.empty.${key}`) : t('misc.search_entity_list.empty_other', { noun: noun.value })
+})
 </script>
 
 <template>
   <section class="ent-list" :aria-label="list.label">
-    <p v-if="!list.total" class="ent-empty">{{ EMPTY[list.label] || `No ${noun}` }}</p>
+    <p v-if="!list.total" class="ent-empty">{{ emptyText }}</p>
     <template v-else>
       <h3 class="ent-kicker">{{ list.label }} <span>{{ list.total }}</span></h3>
       <Button
@@ -58,7 +66,7 @@ const noun = computed(() => props.list.label.toLowerCase())
         :class="{ 'is-picked': allKey === pickKey }"
         :data-pick="allKey"
         @click="$emit('follow', allKey)"
-      >All {{ list.total }} {{ noun }} →</Button>
+      >{{ t('misc.search_entity_list.all', { n: list.total, noun }) }}</Button>
     </template>
   </section>
 </template>

@@ -8,6 +8,7 @@
 // "Where am I" is driven by IntersectionObserver callbacks against the scroll
 // pane, never by a scroll listener or a poll.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { reveal } from '../../utils/featureLinks'
 
@@ -20,6 +21,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const { t } = useI18n()
 const nav = ref(null)
 const current = ref('')
 let lineObserver = null
@@ -132,7 +134,7 @@ function jump(entry) {
 </script>
 
 <template>
-  <nav ref="nav" class="fsn" aria-label="Sections of this feature" data-testid="feature-section-nav">
+  <nav ref="nav" class="fsn" :aria-label="t('misc.feature_section_nav.aria')" data-testid="feature-section-nav">
     <ul class="fsn-list">
       <li v-for="e in entries" :key="e.key">
         <a

@@ -26,6 +26,7 @@
 // Refresh control goes with it — `canRefresh` is `canWrite && !live`, which
 // hides the control without the endpoint behind it changing at all.
 import { computed, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -33,6 +34,7 @@ import FeatureNextStep from './FeatureNextStep.vue'
 import FeatureTitle from './FeatureTitle.vue'
 import { STAGE_COLOR, asOf } from '../../utils/ledgerFormat'
 import { DEFECTS_ANCHOR, reveal } from '../../utils/featureLinks'
+import { stageWord } from '../../utils/featureStages'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
@@ -64,6 +66,7 @@ const props = defineProps({
   live: { type: Boolean, default: false },
 })
 defineEmits(['refresh', 'ship', 'abandon', 'reopen', 'renamed'])
+const { t } = useI18n()
 
 const color = computed(() => STAGE_COLOR[props.stage?.stage] || 'gray')
 // Only a successful fetch writes it, so a feature nobody has synced has no
@@ -102,25 +105,35 @@ function revealDefects() {
         data-testid="stage-ref"
       >{{ externalRef }}</a>
 
-      <Badge :color="color" :label="stage.stage" />
+      <Badge :color="color" :label="stageWord(stage.stage, t)" />
 
       <span class="stage-blurb">{{ stage.blurb }}</span>
 
       <span class="stage-counts">
-        <span><b>{{ stage.rounds }}</b> rounds</span>
+        <i18n-t keypath="misc.feature_stage_line.rounds" tag="span" scope="global">
+          <template #n><b>{{ stage.rounds }}</b></template>
+        </i18n-t>
         <!-- Replace, not push: an in-page jump is not a place Back returns to. -->
         <router-link
           v-if="stage.open_defects" replace :to="{ hash: `#${DEFECTS_ANCHOR}` }"
           class="stage-count-link focus-visible:outline-2 focus-visible:outline-blue-500"
           data-testid="stage-open-link" @click="revealDefects"
-        ><b>{{ stage.open_defects }}</b> open</router-link>
-        <span v-else><b>0</b> open</span>
+        ><i18n-t keypath="misc.feature_stage_line.open" scope="global">
+          <template #n><b>{{ stage.open_defects }}</b></template>
+        </i18n-t></router-link>
+        <i18n-t v-else keypath="misc.feature_stage_line.open" tag="span" scope="global">
+          <template #n><b>0</b></template>
+        </i18n-t>
         <router-link
           v-if="stage.escapes" replace :to="{ hash: `#${DEFECTS_ANCHOR}` }"
           class="stage-count-link text-amber-700 focus-visible:outline-2 focus-visible:outline-blue-500"
           data-testid="stage-escaped-link" @click="revealDefects"
-        ><b>{{ stage.escapes }}</b> escaped</router-link>
-        <span v-else><b>0</b> escaped</span>
+        ><i18n-t keypath="misc.feature_stage_line.escaped" scope="global">
+          <template #n><b>{{ stage.escapes }}</b></template>
+        </i18n-t></router-link>
+        <i18n-t v-else keypath="misc.feature_stage_line.escaped" tag="span" scope="global">
+          <template #n><b>0</b></template>
+        </i18n-t>
       </span>
 
       <slot name="project" />
@@ -129,7 +142,7 @@ function revealDefects() {
            says nothing about when it was last read — the question does not
            arise. -->
       <span v-if="live" class="stage-live" data-testid="stage-live">
-        <span class="stage-dot" aria-hidden="true"></span>live
+        <span class="stage-dot" aria-hidden="true"></span>{{ t('misc.feature_stage_line.live') }}
       </span>
 
       <!-- The last successful fetch survives an in-flight refresh: blanking it
@@ -137,9 +150,9 @@ function revealDefects() {
            freshness. -->
       <span v-else-if="synced || refreshing" class="stage-freshness">
         <span v-if="refreshing" class="stage-spin" aria-hidden="true"></span>
-        <template v-if="synced">as of {{ synced }}</template>
+        <template v-if="synced">{{ t('misc.feature_stage_line.as_of', { time: synced }) }}</template>
         <template v-if="refreshing">
-          <template v-if="synced"> · </template>asking the tracker…
+          <template v-if="synced"> · </template>{{ t('misc.feature_stage_line.asking') }}
         </template>
       </span>
 
@@ -148,11 +161,11 @@ function revealDefects() {
         class="stage-refresh"
         variant="secondary" size="sm"
         :disabled="refreshing"
-        :aria-label="`Refresh ${externalRef} from the tracker`"
+        :aria-label="t('misc.feature_stage_line.refresh_aria', { ref: externalRef })"
         @click="$emit('refresh')"
       >
         <Icon name="refresh-cw" :size="12" />
-        {{ refreshing ? 'Refreshing' : 'Refresh stage' }}
+        {{ refreshing ? t('misc.feature_stage_line.refreshing') : t('misc.feature_stage_line.refresh') }}
       </Button>
 
       <!-- The done-claim, and the only control that writes it. A run settling
@@ -163,11 +176,11 @@ function revealDefects() {
         variant="secondary" size="sm"
         data-testid="ship-feature"
         :disabled="Boolean(busy)"
-        :aria-label="`Claim ${title} shipped`"
+        :aria-label="t('misc.feature_stage_line.ship_aria', { title })"
         @click="$emit('ship')"
       >
         <Icon name="check" :size="12" />
-        {{ busy === 'ship' ? 'Shipping…' : 'Ship' }}
+        {{ busy === 'ship' ? t('misc.feature_stage_line.shipping') : t('misc.feature_stage_line.ship') }}
       </Button>
 
       <Button
@@ -176,11 +189,11 @@ function revealDefects() {
         variant="secondary" size="sm"
         data-testid="reopen-feature"
         :disabled="Boolean(busy)"
-        :aria-label="`Reopen ${title}`"
+        :aria-label="t('misc.feature_stage_line.reopen_aria', { title })"
         @click="$emit('reopen')"
       >
         <Icon name="refresh-cw" :size="12" />
-        {{ busy === 'reopen' ? 'Reopening…' : 'Reopen' }}
+        {{ busy === 'reopen' ? t('misc.feature_stage_line.reopening') : t('misc.feature_stage_line.reopen') }}
       </Button>
 
       <!-- Taking it down. `abandoned` is a stage, not a delete: the events are
@@ -193,11 +206,11 @@ function revealDefects() {
         variant="danger" size="sm"
         data-testid="abandon-feature"
         :disabled="Boolean(busy)"
-        :aria-label="`Abandon ${title}`"
+        :aria-label="t('misc.feature_stage_line.abandon_aria', { title })"
         @click="$emit('abandon')"
       >
         <Icon name="trash" :size="12" />
-        {{ busy === 'abandon' ? 'Abandoning…' : 'Abandon' }}
+        {{ busy === 'abandon' ? t('misc.feature_stage_line.abandoning') : t('misc.feature_stage_line.abandon') }}
       </Button>
     </div>
 
@@ -208,10 +221,8 @@ function revealDefects() {
     <p v-if="failed" class="stage-fail" role="status">
       <Icon name="alert-triangle" :size="12" />
       <span>
-        The tracker could not answer — {{ failed }}.
-        The stage beside it is unchanged<template v-if="synced">, still as of
-        {{ synced }}</template>.
-        Every other figure on this page is local and unaffected.
+        {{ synced ? t('misc.feature_stage_line.failed_as_of', { error: failed, time: synced })
+          : t('misc.feature_stage_line.failed', { error: failed }) }}
       </span>
     </p>
   </section>

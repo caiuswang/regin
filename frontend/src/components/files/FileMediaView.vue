@@ -5,6 +5,7 @@
 // what it would sniff. An SVG goes through <img> only: an image document never
 // runs its scripts (I2). A PDF opens in the browser's own viewer (D3).
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import { rawUrl } from './source'
@@ -16,6 +17,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed'])
 
+const { t } = useI18n()
 const url = ref('')
 const error = ref('')
 const actualSize = ref(false)
@@ -30,7 +32,7 @@ onMounted(async () => {
     }
     url.value = blobUrl
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
   }
 })
@@ -44,13 +46,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="fmv" data-testid="file-media-view" :data-preview="meta.preview">
     <p v-if="error" class="fmv-note fmv-error" role="alert">{{ error }}</p>
-    <p v-else-if="!url" class="fmv-note" role="status">Loading…</p>
+    <p v-else-if="!url" class="fmv-note" role="status">{{ t('common.status.loading') }}</p>
 
     <template v-else-if="meta.preview === 'image' || meta.preview === 'svg'">
       <div class="fmv-bar">
         <Button size="sm" variant="secondary" data-testid="file-media-zoom"
                 :aria-pressed="actualSize ? 'true' : 'false'" @click="actualSize = !actualSize">
-          {{ actualSize ? 'Fit' : '1:1' }}
+          {{ actualSize ? t('misc.file_media_view.fit') : '1:1' }}
         </Button>
       </div>
       <div class="fmv-stage" :class="{ 'fmv-stage-actual': actualSize }">

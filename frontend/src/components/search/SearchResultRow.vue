@@ -3,6 +3,7 @@
 // arrives with a server-built `PaletteRow` and renders as one; a document
 // (span / pattern / file) keeps its title-and-best-line shape.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import SearchMark from './SearchMark.vue'
 import SearchPaletteRow from './SearchPaletteRow.vue'
@@ -19,6 +20,7 @@ const props = defineProps({
   peak: { type: Number, default: 1 },
 })
 defineEmits(['select', 'open'])
+const { t } = useI18n()
 
 const doc = computed(() => props.entry.doc)
 const meta = computed(() => KIND_META[doc.value.kind] || KIND_META.span)
@@ -58,7 +60,7 @@ const titlePart = computed(() => snippet(path.value.name, props.query, 24, 96))
 const hitLabel = computed(() => {
   const n = props.entry.hits
   if (!n) return ''
-  return n === 1 ? '1 match' : `${n} matches`
+  return t('misc.search_preview.matches', { n }, n)
 })
 const hitWeight = computed(() =>
   `${Math.round(((props.entry.hits || 0) / props.peak) * 100)}%`)

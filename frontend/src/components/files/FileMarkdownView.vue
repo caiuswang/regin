@@ -5,6 +5,7 @@
 // the viewer instead of the SPA. The notebook view passes `text` for its
 // markdown cells, so they resolve against the notebook's own directory.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { rawUrl } from './source'
 import { resolveRelative, sanitizeMarkdown, splitFrontmatter } from './render'
@@ -17,6 +18,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed', 'navigate'])
 
+const { t } = useI18n()
 const fetched = ref(null)
 const error = ref('')
 const container = ref(null)
@@ -91,7 +93,7 @@ onMounted(async () => {
   try {
     fetched.value = await api.getText(rawUrl(props.source))
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
   }
 })
@@ -112,7 +114,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="fmd" :class="{ 'fmd-page': text == null }" data-testid="file-markdown-view">
     <p v-if="error" class="fmd-note fmd-error" role="alert">{{ error }}</p>
-    <p v-else-if="body == null" class="fmd-note" role="status">Loading…</p>
+    <p v-else-if="body == null" class="fmd-note" role="status">{{ t('common.status.loading') }}</p>
     <template v-else>
       <pre v-if="parts.frontmatter" class="fmd-frontmatter" data-testid="file-markdown-frontmatter"><code>{{ parts.frontmatter }}</code></pre>
       <!-- eslint-disable-next-line vue/no-v-html -- sanitized by DOMPurify in sanitizeMarkdown -->

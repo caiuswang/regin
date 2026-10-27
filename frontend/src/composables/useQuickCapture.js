@@ -3,6 +3,7 @@ import api from '../api'
 import { draftBody, draftError } from './useTasks.js'
 import { invalidatePipelineCounts } from './usePipelineCounts.js'
 import { shellProjectId } from './usePipelineScope.js'
+import { formatter } from '../i18n/active.js'
 
 // Broadcast rather than a shared store: the only listener is whichever task
 // feed happens to be mounted, and a capture from the bubble must refresh it
@@ -53,7 +54,7 @@ export function useQuickCapture() {
     if (scoped != null && body.project_id == null) body.project_id = scoped
     const result = await api.post('/tasks', body)
     if (result.ok === false) {
-      error.value = result.msg || 'The server refused this idea.'
+      error.value = result.msg || formatter().t('pipeline.use_quick_capture.refused')
       return null
     }
     error.value = ''

@@ -1,9 +1,12 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import Badge from './Badge.vue'
 
 defineProps({
   detail: { type: Object, required: true },
 })
+
+const { t } = useI18n()
 
 function pretty(obj) {
   if (obj === null || obj === undefined) return ''
@@ -27,33 +30,33 @@ function relevantSubschema(detail) {
 <template>
   <div class="detail-grid">
     <section>
-      <div class="detail-heading">Schema</div>
+      <div class="detail-heading">{{ t('misc.drift_detail_grid.schema') }}</div>
       <dl class="meta-kv">
-        <dt>Baseline</dt>
+        <dt>{{ t('misc.drift_detail_grid.baseline') }}</dt>
         <dd><code class="cell-code">{{ detail.baseline_path }}</code></dd>
-        <dt>Overlay</dt>
+        <dt>{{ t('misc.drift_detail_grid.overlay') }}</dt>
         <dd class="meta-kv__overlay">
           <code class="cell-code">{{ detail.overlay_path }}</code>
           <Badge
             v-if="!detail.overlay_exists"
-            color="gray" label="not yet"
+            color="gray" :label="t('misc.drift_detail_grid.not_yet')"
           />
         </dd>
       </dl>
     </section>
     <section>
-      <div class="detail-heading">Current schema (slice)</div>
+      <div class="detail-heading">{{ t('misc.drift_detail_grid.current_slice') }}</div>
       <pre class="code-block">{{ pretty(relevantSubschema(detail)) }}</pre>
     </section>
     <section v-if="detail.proposed_change">
-      <div class="detail-heading">Ratify would add</div>
+      <div class="detail-heading">{{ t('misc.drift_detail_grid.ratify_would_add') }}</div>
       <pre class="code-block code-block-add">{{ pretty({ [detail.proposed_change.leaf]: detail.proposed_change.schema_to_insert }) }}</pre>
     </section>
     <section>
-      <div class="detail-heading">Raw payload</div>
-      <p v-if="!detail.payload" class="empty-state-inline">
-        Not in <code class="cell-code">~/.claude/hook-payloads.jsonl</code> (rotated past).
-      </p>
+      <div class="detail-heading">{{ t('misc.drift_detail_grid.raw_payload') }}</div>
+      <i18n-t v-if="!detail.payload" keypath="misc.drift_detail_grid.not_in_log" tag="p" class="empty-state-inline" scope="global">
+        <template #path><code class="cell-code">~/.claude/hook-payloads.jsonl</code></template>
+      </i18n-t>
       <pre v-else class="code-block">{{ pretty(detail.payload) }}</pre>
     </section>
   </div>

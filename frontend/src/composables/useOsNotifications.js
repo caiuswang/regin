@@ -1,4 +1,5 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { formatter } from '../i18n/active.js'
 import { notificationTier } from '../constants/inboxTypes'
 import { useNotificationPrefs } from './useNotificationPrefs'
 
@@ -10,7 +11,12 @@ import { useNotificationPrefs } from './useNotificationPrefs'
 const SUPPORTED = typeof window !== 'undefined' && 'Notification' in window
 
 const permission = ref(SUPPORTED ? Notification.permission : 'unsupported')
-const lastPost = ref('')
+// The outcome, not its sentence: the text is drawn at read time so it follows
+// a locale switch.
+const lastOutcome = ref(null)
+const lastPost = computed(() => (lastOutcome.value
+  ? formatter().t(`misc.use_os_notifications.${lastOutcome.value.key}`, lastOutcome.value.params)
+  : ''))
 
 export function useOsNotifications() {
   const { prefs, set } = useNotificationPrefs()
@@ -28,7 +34,9 @@ export function useOsNotifications() {
     if (!shouldPost(tier)) return false
     try {
       const notification = new Notification(
-        `${(message.msg_type || '').toUpperCase()} · ${tier === 1 ? 'agent paused' : 'new message'}`,
+        formatter().t(
+          tier === 1 ? 'misc.use_os_notifications.title_paused' : 'misc.use_os_notifications.title_message',
+          { type: (message.msg_type || '').toUpperCase() }),
         {
           body: [message.title, message.session_title].filter(Boolean).join('\n')
             || message.body || '',
@@ -44,15 +52,13 @@ export function useOsNotifications() {
         onOpen?.(message)
         notification.close()
       }
-      lastPost.value = tier === 1
-        ? 'Sent — blockers always post.'
-        : 'Sent — the tab was hidden.'
+      lastOutcome.value = { key: tier === 1 ? 'sent_blocker' : 'sent_hidden' }
       return true
     } catch (err) {
       // Chrome throws here on Android without a service worker, and Safari
       // before the page is installed to the Home Screen. Report it rather than
       // silently looking enabled.
-      lastPost.value = `Blocked by the browser: ${err.message}`
+      lastOutcome.value = { key: 'blocked', params: { error: err.message } }
       return false
     }
   }

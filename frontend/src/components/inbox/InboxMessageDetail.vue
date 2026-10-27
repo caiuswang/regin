@@ -69,7 +69,7 @@ const timeLabel = computed(() => {
       <path d="M22 12h-6l-2 3h-4l-2-3H2" />
       <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
     </svg>
-    <p>Select a message to read it here.</p>
+    <p>{{ t('misc.inbox_message_detail.empty') }}</p>
   </div>
 
   <div v-else class="inbox-detail">
@@ -80,19 +80,19 @@ const timeLabel = computed(() => {
           variant="ghost"
           size="sm"
           class="inbox-detail-back focus-visible:outline-2 focus-visible:outline-blue-500"
-          aria-label="Back to message list"
+          :aria-label="t('misc.inbox_message_detail.back_aria')"
           @click="emit('back')"
         >
           <svg
             width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
           ><polyline points="15 18 9 12 15 6" /></svg>
-          Inbox
+          {{ t('misc.inbox_message_detail.back') }}
         </Button>
         <span class="inbox-pill" :class="typeMeta.pill">{{ t(typeMeta.labelKey) }}</span>
         <span class="inbox-detail-time">{{ timeLabel }}</span>
         <span v-if="isUnread" class="inbox-detail-unread">
-          <span class="inbox-detail-unread-dot" aria-hidden="true"></span>Unread
+          <span class="inbox-detail-unread-dot" aria-hidden="true"></span>{{ t('misc.inbox_message_detail.unread') }}
         </span>
       </div>
 
@@ -102,18 +102,18 @@ const timeLabel = computed(() => {
           variant="secondary"
           size="sm"
           @click="emit('read', message)"
-        >Mark read</Button>
+        >{{ t('misc.inbox_message_detail.mark_read') }}</Button>
         <Button
           variant="secondary"
           size="sm"
           @click="emit('dismiss', message)"
-        >Dismiss</Button>
+        >{{ t('common.actions.dismiss') }}</Button>
         <router-link
           v-if="sessionHref"
           :to="sessionHref"
           class="inbox-detail-trace no-underline"
           @click="emit('open', message)"
-        >Open in trace</router-link>
+        >{{ t('misc.inbox_message_detail.open_trace') }}</router-link>
       </div>
     </header>
 
@@ -121,7 +121,7 @@ const timeLabel = computed(() => {
          so a screen reader would otherwise get no signal that the content
          changed. -->
     <div class="inbox-detail-scroll inbox-scroll" aria-live="polite" aria-atomic="false">
-      <h2 class="inbox-detail-title">{{ message.title || 'Untitled message' }}</h2>
+      <h2 class="inbox-detail-title">{{ message.title || t('misc.inbox_message_detail.untitled') }}</h2>
 
       <div class="inbox-detail-source">
         <router-link v-if="sessionHref" :to="sessionHref" class="inbox-detail-session" @click="emit('open', message)">
@@ -161,7 +161,7 @@ const timeLabel = computed(() => {
             v-else
             variant="ghost"
             size="sm"
-            :title="isCopied(lnk.href) ? 'Copied path' : `Copy path: ${lnk.href}`"
+            :title="isCopied(lnk.href) ? t('misc.inbox_message_detail.copied_path') : t('misc.inbox_message_detail.copy_path', { path: lnk.href })"
             class="inbox-detail-link inbox-detail-link-file"
             :class="isCopied(lnk.href) && 'text-success'"
             @click="copyText(lnk.href)"

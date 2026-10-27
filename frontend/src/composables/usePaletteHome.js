@@ -1,16 +1,18 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { rowDoc, rowKey } from '../utils/searchDocs.js'
 
 // Desk order is R1's. Needs me is the only group drawn when empty: its calm
 // line is the answer to "is anything waiting on me", which an absent group
 // would leave unsaid.
+// `aside` / `calm` name whether the group has one; the text is the
+// `misc.use_palette_home.<key>.*` message, read when the desk is drawn.
 const DESK = [
-  { key: 'needs_me', noun: 'waiting', tone: 'needs', aside: 'sessions first · oldest wait first',
-    calm: 'Nothing is waiting on you. Active work is below.' },
-  { key: 'active_now', noun: 'active', aside: 'running tasks fold into their session' },
-  { key: 'active_features', noun: 'features' },
-  { key: 'sessions', noun: 'sessions', aside: 'latest not shown above' },
+  { key: 'needs_me', tone: 'needs', aside: true, calm: true },
+  { key: 'active_now', aside: true },
+  { key: 'active_features' },
+  { key: 'sessions', aside: true },
 ]
 
 function markHere(row, traceId) {
@@ -21,6 +23,8 @@ function markHere(row, traceId) {
 const toEntry = row => ({ type: 'doc', key: rowKey(rowDoc(row)), doc: rowDoc(row), hits: 0 })
 
 export function deskSections(data, traceId) {
+  const { t } = formatter()
+  const say = (spec, part) => t(`misc.use_palette_home.${spec.key}.${part}`)
   return DESK.map((spec) => {
     const group = data?.[spec.key]
     if (!group) return null
@@ -28,19 +32,19 @@ export function deskSections(data, traceId) {
     if (!rows.length && !spec.calm) return null
     const more = group.total > rows.length ? {
       type: 'more', key: `more:home:${spec.key}`, home: spec.key,
-      total: group.total, label: `Show all ${group.total} ${spec.noun} →`,
+      total: group.total, label: t(`misc.use_palette_home.${spec.key}.more`, { n: group.total }),
     } : null
     return {
       key: spec.key, label: group.label, total: group.total, rows, more,
-      tone: spec.tone || null, aside: rows.length ? spec.aside || '' : '',
-      calm: rows.length ? '' : spec.calm,
+      tone: spec.tone || null, aside: rows.length && spec.aside ? say(spec, 'aside') : '',
+      calm: rows.length || !spec.calm ? '' : say(spec, 'calm'),
     }
   }).filter(Boolean)
 }
 
 export function chainSection(data) {
   const rows = (data?.chain || []).map(r => toEntry(r))
-  return { key: 'chain', label: "This session's chain", total: rows.length, rows, more: null }
+  return { key: 'chain', label: formatter().t('misc.use_palette_home.chain'), total: rows.length, rows, more: null }
 }
 
 // The empty query's desk (R1 Home), from `/api/palette/home`. Module state,

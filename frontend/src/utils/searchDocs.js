@@ -6,6 +6,20 @@
 // flight. It is NOT the corpus: the trace view loads shallowly and
 // paginated, so `allSpans` holds a window of a long session, and the server
 // group supersedes these rows by `span_id` the moment it lands.
+//
+// Strings that feed the index or scoring (a span's `sub`, `crumb`, `tag`,
+// the redacted body) mirror lib/fulltext/span_docs.py and stay untranslated:
+// they are matched against the query and replaced by the server's copy.
+
+import { formatter } from '../i18n/active.js'
+
+// `label` is a getter so every reader renders through the active locale.
+function labelled(entry) {
+  return Object.defineProperty(entry, 'label', {
+    get() { return formatter().t(this.labelKey) },
+    enumerable: true,
+  })
+}
 
 export const MIN_QUERY_CHARS = 2
 // `#` is an ADDRESS sigil, not a search term: what follows it is a trace-id
@@ -22,14 +36,15 @@ export const MIN_ID_CHARS = 4
 // that prefix. `title` is empty for the second — it is a plain answer, not a
 // state to wait out.
 export function lookupNote(prefix) {
+  const { t } = formatter()
   if (prefix.length < MIN_ID_CHARS) {
     return {
-      title: 'Keep typing the session id',
-      body: `Session ids resolve from ${MIN_ID_CHARS} characters — “#${prefix}” could be several `
-        + `sessions. Type ${MIN_ID_CHARS - prefix.length} more, or search the prompt text instead.`,
+      title: t('misc.search_docs.lookup.short_title'),
+      body: t('misc.search_docs.lookup.short_body',
+        { min: MIN_ID_CHARS, prefix, left: MIN_ID_CHARS - prefix.length }),
     }
   }
-  return { title: '', body: `No session id starts with ${prefix}.` }
+  return { title: '', body: t('misc.search_docs.lookup.none', { prefix }) }
 }
 
 // The trace-id prefix a query addresses, or null if it is an ordinary search.
@@ -79,48 +94,48 @@ export const KIND_ORDER = ['span', 'feature', 'task', 'defect', 'session', 'patt
 // a pattern's space slug, a session's span count, a file's ± diff. Rendering
 // all four as one muted run made every row look alike.
 export const KIND_META = {
-  feature: {
-    label: 'Features',
+  feature: labelled({
+    labelKey: 'misc.search_docs.kind.feature',
     accent: 'var(--search-accent-feature)',
     icon: 'flag',
     tagStyle: 'plain',
-  },
-  task: {
-    label: 'Tasks',
+  }),
+  task: labelled({
+    labelKey: 'misc.search_docs.kind.task',
     accent: 'var(--search-accent-task)',
     icon: 'list-checks',
     tagStyle: 'plain',
-  },
-  defect: {
-    label: 'Defects',
+  }),
+  defect: labelled({
+    labelKey: 'misc.search_docs.kind.defect',
     accent: 'var(--search-accent-defect)',
     icon: 'alert-triangle',
     tagStyle: 'plain',
-  },
-  span: {
-    label: 'This session · spans',
+  }),
+  span: labelled({
+    labelKey: 'misc.search_docs.kind.span',
     accent: 'var(--search-accent-span)',
     icon: 'terminal',
     tagStyle: 'category',
-  },
-  pattern: {
-    label: 'Patterns & wiki',
+  }),
+  pattern: labelled({
+    labelKey: 'misc.search_docs.kind.pattern',
     accent: 'var(--search-accent-pattern)',
     icon: 'tag',
     tagStyle: 'chip',
-  },
-  session: {
-    label: 'Sessions',
+  }),
+  session: labelled({
+    labelKey: 'misc.search_docs.kind.session',
     accent: 'var(--search-accent-session)',
     icon: 'workflow',
     tagStyle: 'plain',
-  },
-  file: {
-    label: 'Files & diffs',
+  }),
+  file: labelled({
+    labelKey: 'misc.search_docs.kind.file',
     accent: 'var(--search-accent-file)',
     icon: 'file',
     tagStyle: 'diff',
-  },
+  }),
 }
 
 const CATEGORY_TINTS = new Set([
@@ -151,9 +166,9 @@ export function diffTagParts(tag) {
 // old ⌘F did by pinning the Spans chip — makes "everything in this session"
 // and "spans anywhere" unsayable, and leaves chips that cannot have results.
 export const SCOPES = [
-  { value: 'session', label: 'This session' },
-  { value: 'global', label: 'Everywhere' },
-]
+  { value: 'session', labelKey: 'misc.search_docs.scope.session' },
+  { value: 'global', labelKey: 'misc.search_docs.scope.global' },
+].map(labelled)
 
 // Which kinds each scope can honestly answer. A pattern page and another
 // session are not things that live *inside* one session, and "this session's
@@ -166,6 +181,8 @@ export const SCOPE_KINDS = {
   global: ['feature', 'task', 'defect', 'session', 'pattern', 'file'],
 }
 
+// A facet's `label` is its IDENTITY — persisted, compared, emitted — and so
+// stays the English word in every locale; what the chip prints is `title`.
 const KIND_FACET_LABEL = {
   span: 'Spans', pattern: 'Patterns', session: 'Sessions', file: 'Files',
   feature: 'Features', task: 'Tasks', defect: 'Defects',
@@ -173,16 +190,19 @@ const KIND_FACET_LABEL = {
 
 export const kindFacetLabel = kind => KIND_FACET_LABEL[kind] || 'All'
 
-const KIND_NOUN = {
-  span: ['span', 'spans'], pattern: ['pattern', 'patterns'],
-  session: ['session', 'sessions'], file: ['file', 'files'],
-  feature: ['feature', 'features'], task: ['task', 'tasks'],
-  defect: ['defect', 'defects'],
+const FACET_KIND = Object.fromEntries(Object.entries(KIND_FACET_LABEL).map(([k, l]) => [l, k]))
+
+export function facetTitle(label) {
+  const kind = FACET_KIND[label]
+  return formatter().t(kind ? `misc.search_docs.facet.${kind}` : 'misc.search_docs.facet.all')
 }
 
-export function kindNoun(kind, n) {
-  const [one, many] = KIND_NOUN[kind] || ['result', 'results']
-  return n === 1 ? one : many
+const COUNTED_KINDS = new Set(['span', 'pattern', 'session', 'file', 'feature', 'task', 'defect'])
+
+// `5 tasks`, `1 span`: the count and its noun as one phrase.
+export function kindCount(kind, n) {
+  const key = COUNTED_KINDS.has(kind) ? kind : 'result'
+  return formatter().t(`misc.search_docs.count.${key}`, { n }, n)
 }
 
 // What a facet or group header prints for a kind whose answer is
@@ -241,8 +261,10 @@ export function rowDoc(row) {
 export function facetsFor(scope) {
   const kinds = SCOPE_KINDS[scope] || SCOPE_KINDS.global
   return [
-    { label: 'All', kind: null },
-    ...kinds.map(kind => ({ label: KIND_FACET_LABEL[kind], kind })),
+    { label: 'All', kind: null, get title() { return facetTitle('All') } },
+    ...kinds.map(kind => ({
+      label: KIND_FACET_LABEL[kind], kind, get title() { return facetTitle(KIND_FACET_LABEL[kind]) },
+    })),
   ]
 }
 

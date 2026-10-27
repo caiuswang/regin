@@ -9,6 +9,7 @@
 // slot — so agent 4's question silently replaced agents 1-3's, with no sign
 // the others were ever there.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 
@@ -21,18 +22,19 @@ const props = defineProps({
 const {
   blocker, blockerCount, blockerPos, blockerWaitedFor, nextBlocker, prevBlocker,
 } = useNotificationCenter()
+const { t } = useI18n()
 
 const paged = computed(() => blockerCount.value > 1)
-const position = computed(() => `Decision ${blockerPos.value + 1} of ${blockerCount.value}`)
+const position = computed(() => t('misc.blocker_head.position', { n: blockerPos.value + 1, total: blockerCount.value }))
 const heading = computed(
-  () => props.title || blocker.value?.title || 'Agent paused · awaiting your decision')
+  () => props.title || blocker.value?.title || t('misc.blocker_head.default_title'))
 const session = computed(() => blocker.value?.session_title || '')
 </script>
 
 <template>
   <div class="blocker-head">
     <span class="blocker-dot blocker-dot-pulse" aria-hidden="true" />
-    <span class="inbox-pill inbox-pill-red">Blocker</span>
+    <span class="inbox-pill inbox-pill-red">{{ t('misc.blocker_head.pill') }}</span>
 
     <!-- Both of these shrink and ellipsize rather than pushing the actions off
          the row: a nowrap header clipped Dismiss out of reach at ~900px. -->
@@ -41,17 +43,17 @@ const session = computed(() => blocker.value?.session_title || '')
       ↳ {{ session }}
     </span>
 
-    <span v-if="showClock" class="blocker-meta">waiting {{ blockerWaitedFor }}</span>
+    <span v-if="showClock" class="blocker-meta">{{ t('misc.blocker_head.waiting', { span: blockerWaitedFor }) }}</span>
 
     <!-- aria-live so a screen reader hears which decision it moved to; the
          visible label is the same string, so there is nothing extra to keep
          in step. -->
-    <div v-if="paged" class="blocker-pager" role="group" aria-label="Waiting decisions">
+    <div v-if="paged" class="blocker-pager" role="group" :aria-label="t('misc.blocker_head.pager_aria')">
       <Button
         size="sm"
         variant="ghost"
         class="blocker-pager-btn"
-        aria-label="Previous decision"
+        :aria-label="t('misc.blocker_head.prev_aria')"
         @click="prevBlocker"
       >‹</Button>
       <span class="blocker-pager-label" aria-live="polite">{{ position }}</span>
@@ -59,7 +61,7 @@ const session = computed(() => blocker.value?.session_title || '')
         size="sm"
         variant="ghost"
         class="blocker-pager-btn"
-        aria-label="Next decision"
+        :aria-label="t('misc.blocker_head.next_aria')"
         @click="nextBlocker"
       >›</Button>
     </div>

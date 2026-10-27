@@ -15,6 +15,7 @@
 // four ghost rows above two real ones would make the page look like it is
 // mostly absence.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import { gapList, gapTotal, money } from '../../utils/ledgerFormat'
@@ -30,6 +31,7 @@ const props = defineProps({
   canUndeclare: { type: Boolean, default: true },
 })
 defineEmits(['undeclare'])
+const { t } = useI18n()
 
 const gaps = computed(() => gapList(props.gaps))
 const ghosts = computed(() => gapTotal(props.gaps) > props.rows.length)
@@ -50,12 +52,10 @@ function provenanceTag(r) {
        this page is where "9 sessions" resolves. -->
   <div :id="SESSIONS_ANCHOR" class="ev">
     <div v-if="!rows.length" class="ev-empty" data-testid="none-declared">
-      <strong>none declared</strong>
-      <p>
-        No session has been declared as building this feature. That is not
-        <span class="ev-zero">$0.00</span> — regin has nothing to add up.
-        Attribution is declared, never inferred.
-      </p>
+      <strong>{{ t('misc.feature_evidence.none_declared') }}</strong>
+      <i18n-t keypath="misc.feature_evidence.none_declared_body" tag="p" scope="global">
+        <template #zero><span class="ev-zero">$0.00</span></template>
+      </i18n-t>
     </div>
 
     <ul v-else class="ledger-list ledger-grid ev-list">
@@ -74,7 +74,7 @@ function provenanceTag(r) {
         <span class="ev-title" :title="r.title">{{ r.display_title || r.title || '—' }}</span>
         <span v-if="r.command && r.display_title !== r.title" class="ev-cmd">{{ r.command }}</span>
 
-        <span v-if="!r.is_primary" class="ledger-tag ledger-tag-amber">shared</span>
+        <span v-if="!r.is_primary" class="ledger-tag ledger-tag-amber">{{ t('misc.feature_evidence.shared') }}</span>
         <!-- The tag is the reason this session is counted, so a `run` one
              that names no task is a provenance nobody can audit. A declared
              session a run also produced links its task the same way. -->
@@ -82,16 +82,16 @@ function provenanceTag(r) {
           v-else-if="r.task_id"
           class="ledger-tag"
           :to="`/tasks/${r.task_id}`"
-        >task #{{ r.task_id }}</router-link>
+        >{{ t('misc.feature_evidence.task', { id: r.task_id }) }}</router-link>
         <span v-if="provenanceTag(r)" class="ledger-tag">{{ provenanceTag(r) }}</span>
-        <span v-if="r.round" class="ledger-tag">round {{ r.round }}</span>
+        <span v-if="r.round" class="ledger-tag">{{ t('misc.feature_evidence.round', { n: r.round }) }}</span>
 
         <span
           class="ev-cost"
           :class="r.cost_usd === null ? 'is-gap' : (r.cost_usd === 0 ? 'is-elsewhere' : '')"
         >
-          <template v-if="r.cost_usd === null">no usage</template>
-          <template v-else-if="r.cost_usd === 0">charged elsewhere</template>
+          <template v-if="r.cost_usd === null">{{ t('misc.feature_evidence.no_usage') }}</template>
+          <template v-else-if="r.cost_usd === 0">{{ t('misc.feature_evidence.charged_elsewhere') }}</template>
           <template v-else>{{ money(r.cost_usd) }}</template>
         </span>
 
@@ -103,8 +103,8 @@ function provenanceTag(r) {
           v-if="canUndeclare && r.provenance !== 'run'"
           class="ev-undeclare ledger-reveal"
           variant="ghost" size="sm"
-          :aria-label="`Un-declare ${r.short_trace} from this feature`"
-          :title="`Un-declare ${r.short_trace}`"
+          :aria-label="t('misc.feature_evidence.undeclare_aria', { id: r.short_trace })"
+          :title="t('misc.feature_evidence.undeclare', { id: r.short_trace })"
           @click="$emit('undeclare', r)"
         ><Icon name="trash" :size="12" /></Button>
       </li>
@@ -114,7 +114,7 @@ function provenanceTag(r) {
           <span class="ev-date">—</span>
           <span class="ev-id">×{{ g.count }}</span>
           <span class="ev-title">{{ g.label }} — {{ g.blurb }}</span>
-          <span class="ev-cost is-gap">not counted</span>
+          <span class="ev-cost is-gap">{{ t('misc.feature_evidence.not_counted') }}</span>
         </li>
       </template>
     </ul>

@@ -4,6 +4,8 @@ import { notificationTier } from '../constants/inboxTypes'
 import { useNotificationPrefs } from './useNotificationPrefs'
 import { useOsNotifications } from './useOsNotifications'
 import { useRealtime } from './useRealtime'
+import { formatter } from '../i18n/active.js'
+import { fmtDuration } from '../utils/time.js'
 
 // The notification state machine: one live tier-1 blocker, a bounded stack of
 // tier-2 toasts, and the set of messages that popped and were folded away.
@@ -171,11 +173,14 @@ function cardKey(card) {
 export const blockerAnswers = computed(
   () => choices.value[cardKey(blocker.value)] || [])
 
+// "45s", then "3m 5s" — minutes never roll up into hours.
+const WAITED = { largest: 'minute', parts: 2, sep: ' ', trim: false, ms: false }
+
 function waitedFor(row) {
   const since = row && parkedSince.get(row.trace_id)
   if (!since) return ''
   const secs = Math.max(1, Math.round((now.value - since) / 1000))
-  return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`
+  return fmtDuration(secs * 1000, WAITED)
 }
 
 export const blockerWaitedFor = computed(() => waitedFor(blocker.value))
@@ -495,7 +500,7 @@ async function markRead(id) {
 // leaves the agent parked, so a banner that closed anyway would be a surface
 // claiming an answer that never arrived.
 async function deliver(row, path, payload) {
-  if (!row?.trace_id) return { delivered: false, detail: 'no session' }
+  if (!row?.trace_id) return { delivered: false, detail: formatter().t('misc.use_notification_center.no_session') }
   let res = null
   try {
     res = await api.post(`/sessions/${row.trace_id}/${path}`, payload)
@@ -503,7 +508,7 @@ async function deliver(row, path, payload) {
     res = null
   }
   if (res?.delivered) clearBlocker(row, { resumed: true })
-  return res || { delivered: false, detail: 'send failed' }
+  return res || { delivered: false, detail: formatter().t('misc.use_notification_center.send_failed') }
 }
 
 // `option_index` is the span's own ordering, carried through from

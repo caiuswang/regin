@@ -6,6 +6,7 @@
 // same `lib/tasks` functions, so the ledger and a terminal cannot slice one
 // spec two ways.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -28,6 +29,8 @@ const props = defineProps({
   branch: { type: String, default: null },
 })
 const emit = defineEmits(['changed', 'branch-saved'])
+const { t, te } = useI18n()
+const statusWord = s => te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s
 
 const report = ref(null)
 const loadError = ref('')
@@ -62,7 +65,7 @@ async function send(verb, path) {
   const res = await api.post(`/features/${props.featureId}${path}`)
   busy.value = ''
   if (res?.ok === false) {
-    failed.value = res.msg || `the ${verb} was refused`
+    failed.value = res.msg || t(`misc.feature_slices.refused.${verb}`)
     return null
   }
   return res
@@ -108,25 +111,25 @@ async function onArmed() {
   <Card :id="SLICES_ANCHOR" data-testid="feature-slices">
     <div class="fs-head">
       <div>
-        <h2 class="card-header fs-title">Slices</h2>
-        <p class="fs-sub">the spec's slice table — transcribe it into tasks, then arm them</p>
+        <h2 class="card-header fs-title">{{ t('misc.feature_slices.title') }}</h2>
+        <p class="fs-sub">{{ t('misc.feature_slices.sub') }}</p>
         <p v-if="problems.length" class="fs-coverage" data-testid="slices-coverage">
-          {{ coverage.covered }}/{{ coverage.total }} scenarios covered
+          {{ t('misc.feature_slices.coverage', { covered: coverage.covered, total: coverage.total }) }}
         </p>
       </div>
       <div v-if="report" class="fs-verbs">
         <Button
           v-if="canTail" variant="ghost" size="sm" :disabled="!!busy"
           data-testid="slices-tail" @click="addTail"
-        >{{ busy === 'tail' ? 'Adding…' : 'Add tail rows' }}</Button>
+        >{{ busy === 'tail' ? t('misc.feature_slices.adding') : t('misc.feature_slices.add_tail') }}</Button>
         <Button
           v-if="canTranscribe" variant="secondary" size="sm" :disabled="!!busy"
           data-testid="slices-transcribe" @click="transcribe"
-        >{{ busy === 'transcribe' ? 'Transcribing…' : 'Transcribe' }}</Button>
+        >{{ busy === 'transcribe' ? t('misc.feature_slices.transcribing') : t('misc.feature_slices.transcribe') }}</Button>
         <Button
           v-if="canWrite && ideas.length" variant="primary" size="sm" :disabled="!!busy"
           data-testid="slices-arm-all" @click="arming = true"
-        >Arm {{ ideas.length }}</Button>
+        >{{ t('misc.feature_slices.arm', { n: ideas.length }) }}</Button>
       </div>
     </div>
 
@@ -150,16 +153,16 @@ async function onArmed() {
     </div>
 
     <p v-if="report && !rows.length" class="fs-note" data-testid="slices-empty">
-      No slice table in the spec yet.
+      {{ t('misc.feature_slices.empty') }}
     </p>
     <div v-else-if="rows.length" class="ledger-grid fs-grid">
       <div class="fs-row ledger-colhead" data-pl-part="ledger-colhead" data-testid="slices-header">
         <span class="ledger-cell">#</span>
-        <span class="ledger-cell">Slice</span>
-        <span class="ledger-cell">Tests</span>
-        <span class="ledger-cell fs-wide">After</span>
-        <span class="ledger-cell fs-wide">Base</span>
-        <span class="ledger-cell">Task</span>
+        <span class="ledger-cell">{{ t('misc.feature_slices.col.slice') }}</span>
+        <span class="ledger-cell">{{ t('misc.feature_slices.col.tests') }}</span>
+        <span class="ledger-cell fs-wide">{{ t('misc.feature_slices.col.after') }}</span>
+        <span class="ledger-cell fs-wide">{{ t('misc.feature_slices.col.base') }}</span>
+        <span class="ledger-cell">{{ t('misc.feature_slices.col.task') }}</span>
       </div>
       <ul class="ledger-list fs-list" data-testid="slices-rows">
         <li
@@ -171,7 +174,7 @@ async function onArmed() {
             <span class="ledger-ellipsis" :data-testid="`slice-title-${r.n}`">{{ r.title }}</span>
           </span>
           <span class="ledger-cell fs-meta" data-cell="tests" :title="r.tests?.join('\n') || undefined"
-                :data-testid="`slice-tests-${r.n}`">{{ r.tests?.length ? `${r.tests.length} tests` : '' }}</span>
+                :data-testid="`slice-tests-${r.n}`">{{ r.tests?.length ? t('misc.feature_slices.tests', { n: r.tests.length }) : '' }}</span>
           <span class="ledger-cell fs-meta fs-wide" data-cell="after"
                 :title="r.depends_on.join(', ') || undefined">
             <span class="ledger-ellipsis">{{ r.depends_on.join(', ') }}</span>
@@ -185,16 +188,16 @@ async function onArmed() {
               :data-testid="`slice-task-${r.n}`"
             >
               <TaskStatusIcon :status="r.task_status" :size="12" />
-              #{{ r.task_id }} <span class="ledger-ellipsis">{{ r.task_status }}</span>
+              #{{ r.task_id }} <span class="ledger-ellipsis">{{ statusWord(r.task_status) }}</span>
             </router-link>
-            <span v-else class="fs-meta">not transcribed</span>
+            <span v-else class="fs-meta">{{ t('misc.feature_slices.not_transcribed') }}</span>
             <router-link
               v-for="d in r.fixes_defects || []" :key="d"
               class="ledger-tag" :class="{ 'ledger-tag-amber': r.fixes_open_defects?.includes(d) }"
               :to="`/defects/${d}`" data-pl-part="tag"
               :data-tone="r.fixes_open_defects?.includes(d) ? 'warn' : undefined"
               :data-testid="`slice-fixes-${r.n}-${d}`"
-            >fixes #{{ d }}</router-link>
+            >{{ t('misc.feature_slices.fixes', { id: d }) }}</router-link>
           </span>
         </li>
       </ul>

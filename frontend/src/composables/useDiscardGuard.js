@@ -1,5 +1,6 @@
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useConfirm } from './useConfirm'
+import { formatter } from '../i18n/active.js'
 
 // An edited draft is not thrown away without asking: Cancel and navigating off
 // the page both confirm while the draft differs from what was opened. A jump
@@ -10,7 +11,8 @@ export function useDiscardGuard(dirty) {
 
   async function confirmDiscard() {
     if (!dirty()) return true
-    return confirm('Discard changes?', 'Your edits to this text have not been saved.', true)
+    const { t } = formatter()
+    return confirm(t('misc.use_discard_guard.title'), t('misc.use_discard_guard.message'), true)
   }
 
   onBeforeRouteLeave(() => confirmDiscard())

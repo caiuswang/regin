@@ -6,6 +6,7 @@
 // Every write answers with the fresh `links`, which is handed up so the ledger
 // that owns them re-seats them; this card keeps no copy of its own.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -13,6 +14,7 @@ import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
 import RefBacklinks from '../refs/RefBacklinks.vue'
 import { RELATED_ANCHOR } from '../../utils/featureLinks'
+import { stageWord } from '../../utils/featureStages'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
@@ -21,19 +23,21 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['changed'])
+const { t } = useI18n()
 
 // `followed_by` is written as the other feature following this one, so the
 // request goes out from the other side.
 const GROUPS = [
-  { key: 'follows', label: 'Follows', kind: 'follows' },
-  { key: 'followed_by', label: 'Followed by', kind: 'follows' },
-  { key: 'related', label: 'Related', kind: 'related' },
+  { key: 'follows', labelKey: 'misc.feature_related.group.follows', kind: 'follows' },
+  { key: 'followed_by', labelKey: 'misc.feature_related.group.followed_by', kind: 'follows' },
+  { key: 'related', labelKey: 'misc.feature_related.group.related', kind: 'related' },
 ]
 const KIND_OPTIONS = [
-  { value: 'follows', label: 'This follows' },
-  { value: 'followed_by', label: 'Followed by' },
-  { value: 'related', label: 'Related to' },
+  { value: 'follows', labelKey: 'misc.feature_related.kind.follows' },
+  { value: 'followed_by', labelKey: 'misc.feature_related.kind.followed_by' },
+  { value: 'related', labelKey: 'misc.feature_related.kind.related' },
 ]
+const kindOptions = computed(() => KIND_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) })))
 
 const groups = computed(() => GROUPS.map(g => ({ ...g, rows: props.links?.[g.key] || [] })))
 const empty = computed(() => groups.value.every(g => !g.rows.length))
@@ -82,14 +86,14 @@ async function write(promise) {
   try {
     const body = await promise
     if (body?.ok === false) {
-      failed.value = body.msg || 'that link was refused'
+      failed.value = body.msg || t('misc.feature_related.refused')
       return false
     }
     // A link written from the other side answers with THAT feature's links.
     emit('changed')
     return true
   } catch (e) {
-    failed.value = `the link could not be sent — ${e?.message || e}`
+    failed.value = t('misc.feature_related.send_failed', { error: e?.message || String(e) })
     return false
   } finally {
     busy.value = false
@@ -117,28 +121,28 @@ function remove(group, otherId) {
 <template>
   <section :id="RELATED_ANCHOR" class="card" data-testid="feature-related">
     <header class="mb-2">
-      <h2 class="h2">Related</h2>
-      <p class="h2-sub">the phases around this one, and the features it sits beside</p>
+      <h2 class="h2">{{ t('misc.feature_related.title') }}</h2>
+      <p class="h2-sub">{{ t('misc.feature_related.sub') }}</p>
     </header>
 
-    <p v-if="empty && !referencedBy.length && !canWrite" class="fr-empty">No related features.</p>
+    <p v-if="empty && !referencedBy.length && !canWrite" class="fr-empty">{{ t('misc.feature_related.empty') }}</p>
 
     <dl class="fr-groups">
       <template v-for="g in groups" :key="g.key">
         <div v-if="g.rows.length" class="fr-group" :data-testid="`related-${g.key}`">
-          <dt class="fr-label">{{ g.label }}</dt>
+          <dt class="fr-label">{{ t(g.labelKey) }}</dt>
           <dd class="fr-rows">
             <span v-for="r in g.rows" :key="r.id" class="fr-chip" :data-testid="`related-${g.key}-${r.id}`">
               <router-link :to="`/features/${r.id}`" class="fr-link focus-visible:outline-2 focus-visible:outline-blue-500">
                 #{{ r.id }} {{ r.title }}
               </router-link>
-              <span class="fr-stage">{{ r.stage }}</span>
+              <span class="fr-stage">{{ stageWord(r.stage, t) }}</span>
               <Button
                 v-if="canWrite"
                 variant="ghost"
                 size="icon"
                 class="fr-remove"
-                :aria-label="`Remove link to #${r.id}`"
+                :aria-label="t('misc.feature_related.remove_aria', { id: r.id })"
                 :data-testid="`related-remove-${g.key}-${r.id}`"
                 :disabled="busy"
                 @click="remove(g.key, r.id)"
@@ -150,9 +154,9 @@ function remove(group, otherId) {
     </dl>
 
     <form v-if="canWrite" class="fr-add" data-testid="related-add" @submit.prevent="search">
-      <Select v-model="kind" :options="KIND_OPTIONS" aria-label="Kind of link" data-testid="related-kind" />
-      <Input v-model="query" class="fr-query" placeholder="feature id or title" aria-label="Find a feature to link" data-testid="related-query" />
-      <Button type="submit" variant="secondary" size="sm" data-testid="related-search">Find</Button>
+      <Select v-model="kind" :options="kindOptions" :aria-label="t('misc.feature_related.kind_aria')" data-testid="related-kind" />
+      <Input v-model="query" class="fr-query" :placeholder="t('misc.feature_related.query_placeholder')" :aria-label="t('misc.feature_related.query_aria')" data-testid="related-query" />
+      <Button type="submit" variant="secondary" size="sm" data-testid="related-search">{{ t('misc.feature_related.find') }}</Button>
     </form>
     <ul v-if="candidates.length" class="fr-candidates" data-testid="related-candidates">
       <li v-for="c in candidates" :key="c.id">
@@ -161,7 +165,7 @@ function remove(group, otherId) {
         </Button>
       </li>
     </ul>
-    <p v-else-if="searched" class="fr-empty">No feature matches.</p>
+    <p v-else-if="searched" class="fr-empty">{{ t('misc.feature_related.no_match') }}</p>
     <p v-if="failed" class="fr-fail" role="alert" data-testid="related-refusal">{{ failed }}</p>
 
     <RefBacklinks :items="referencedBy" compact testid="feature-backlinks" class="mt-2" />

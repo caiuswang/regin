@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import api from '../api'
 import { useConfirm } from './useConfirm.js'
 import { useFlash } from './useFlash.js'
+import { formatter } from '../i18n/active.js'
 
 export const KEY_SCOPES = ['task:capture']
 
@@ -27,7 +28,7 @@ export function useApiKeys() {
     try {
       keys.value = (await api.get('/api-keys')).keys || []
     } catch (e) {
-      flash(e.message || 'Could not load API keys', 'error')
+      flash(e.message || formatter().t('shell.use_api_keys.load_failed'), 'error')
       keys.value = []
     } finally {
       loading.value = false
@@ -37,14 +38,14 @@ export function useApiKeys() {
   async function mint(name) {
     const label = (name || '').trim()
     if (!label) {
-      formError.value = 'A name is required.'
+      formError.value = formatter().t('shell.use_api_keys.name_required')
       return false
     }
     saving.value = true
     const result = await api.post('/api-keys', { name: label, scopes: KEY_SCOPES })
     saving.value = false
     if (result.ok === false) {
-      formError.value = result.msg || 'The server refused this key.'
+      formError.value = result.msg || formatter().t('shell.use_api_keys.refused')
       return false
     }
     formError.value = ''
@@ -54,16 +55,17 @@ export function useApiKeys() {
   }
 
   async function revoke(key) {
+    const { t } = formatter()
     const ok = await confirm(
-      'Revoke API key',
-      `Revoke "${key.name}"? Anything using it stops working immediately.`, true)
+      t('shell.use_api_keys.revoke_title'),
+      t('shell.use_api_keys.revoke_message', { name: key.name }), true)
     if (!ok) return false
     const result = await api.del(`/api-keys/${key.id}`)
     if (result.ok === false) {
-      flash(result.msg || 'Could not revoke this key', 'error')
+      flash(result.msg || t('shell.use_api_keys.revoke_failed'), 'error')
       return false
     }
-    flash('API key revoked')
+    flash(t('shell.use_api_keys.revoked'))
     await load()
     return true
   }

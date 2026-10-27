@@ -4,6 +4,7 @@
 // Both controls write the one value the submit posts, so picking a task and
 // then correcting its id by hand cannot send two different answers.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
 })
 const value = defineModel({ type: String, default: '' })
 const emit = defineEmits(['submit'])
+const { t } = useI18n()
 
 const spec = FORMS['fix-item']
 const tasks = ref([])
@@ -49,8 +51,8 @@ onMounted(async () => {
       class="dtp-grow"
       :options="options"
       :disabled="busy"
-      placeholder="A task of this feature"
-      :aria-label="`Task to fix defect #${defect.id}`"
+      :placeholder="t('misc.defect_task_picker.placeholder')"
+      :aria-label="t('misc.defect_task_picker.aria', { id: defect.id })"
       :data-testid="`defect-fix-item-picker-${defect.id}`"
     />
     <label class="sr-only" :for="`f-${defect.id}`">{{ spec.placeholder }}</label>
@@ -70,7 +72,7 @@ onMounted(async () => {
     <p v-if="error" class="dtp-problem" role="alert">{{ error }}</p>
     <p v-else-if="loaded && !options.length" class="dtp-hint"
        :data-testid="`defect-fix-item-none-${defect.id}`">
-      This feature has no unfinished task to pick — enter an id.
+      {{ t('misc.defect_task_picker.none') }}
     </p>
     <p class="dtp-hint">{{ spec.hint }}</p>
     <p v-if="problem && value" class="dtp-problem" role="alert"

@@ -1,9 +1,10 @@
 import { ref, computed, watch } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import {
   KIND_META, KIND_ORDER, MIN_QUERY_CHARS, SCOPE_KINDS, SPAN_ROW_CAP,
-  addressOf, countText, facetsFor, groupCap, idPrefixOf, kindFacetLabel,
-  kindNoun, rowDoc, rowKey, searchLocalSpans,
+  addressOf, countText, facetsFor, groupCap, idPrefixOf, kindCount, kindFacetLabel,
+  rowDoc, rowKey, searchLocalSpans,
 } from '../utils/searchDocs.js'
 import { listDrillId, usePaletteDrill } from './usePaletteDrill.js'
 import { chainSection, deskSections, usePaletteHome } from './usePaletteHome.js'
@@ -22,8 +23,9 @@ const DRILL_TAIL = 'drill:tail'
 // `/api/palette/list/<kind>`. Sessions are not here — their empty query is
 // the roster.
 const LISTED_KINDS = new Set(['feature', 'task', 'defect'])
-const LIST_LABEL = { needs_me: 'Needs me', active_now: 'Active now', active_features: 'Active features' }
-const LIST_NOUN = { needs_me: 'waiting', active_now: 'active', active_features: 'features' }
+// The desk's listed groups, by the Home key that opened them.
+const LISTED_GROUPS = new Set(['needs_me', 'active_now', 'active_features'])
+const tr = (...args) => formatter().t(...args)
 
 function readStored(key, fallback) {
   try {
@@ -42,7 +44,6 @@ function readRecents() {
 
 const toRow = doc => ({ type: 'doc', key: rowKey(doc), doc, hits: doc.bodyHits || 0 })
 const moreEntry = (kind, total) => ({ type: 'more', key: `more:${kind}`, kind, total })
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const open = ref(false)
 const query = ref('')
@@ -75,7 +76,8 @@ const homeList = ref(null)
 const recents = ref(readRecents())
 // Set when ⌃S asks for a scope that has no referent (R8: a no-op with a
 // notice). Cleared by the next thing the reader does to the query or scope,
-// so it always describes the keystroke just made.
+// so it always describes the keystroke just made. Holds a message key, so the
+// notice follows a locale switch while it is up.
 const scopeNotice = ref('')
 // The entry the keyboard is on, held by key rather than by index: new spans
 // stream into a live session and each kind's answer lands out of band, so an
@@ -301,9 +303,13 @@ export function useFullTextSearch() {
       tail = { type: 'load', key: DRILL_TAIL, left: d.total - d.items.length,
         loading: d.status === 'loading' }
     }
+    const label = LISTED_GROUPS.has(kind)
+      ? tr(`misc.use_full_text_search.list.${kind}`)
+      : KIND_META[kind]?.label || kind
     return {
-      kind, label: LIST_LABEL[kind] || KIND_META[kind]?.label || kind, total,
-      query: listed ? '' : drillQuery.value, back: listed ? '← Home' : '← All kinds',
+      kind, label, total,
+      query: listed ? '' : drillQuery.value,
+      back: tr(listed ? 'misc.use_full_text_search.back_home' : 'misc.use_full_text_search.back_kinds'),
       rows: d.items, tail, status: d.status,
       done: d.status === 'ok' && d.items.length >= d.total,
     }
@@ -332,7 +338,8 @@ export function useFullTextSearch() {
     const text = (data?.text || []).map((g) => {
       const rows = (g.items || []).map(r => toRow(rowDoc(r)))
       return {
-        kind: g.kind, label: `${KIND_META[g.kind]?.label || g.kind} · text`,
+        kind: g.kind,
+        label: tr('misc.use_full_text_search.text_group', { kind: KIND_META[g.kind]?.label || g.kind }),
         total: g.total, rows,
         more: g.total > rows.length ? moreEntry(g.kind, g.total) : null,
       }
@@ -386,25 +393,36 @@ export function useFullTextSearch() {
 
   const headerCount = computed(() => {
     const hv = homeView.value
-    if (hv?.chain) return 'this session'
-    if (hv?.status === 'ok') return hv.waiting ? `${hv.waiting} waiting on you` : 'nothing waiting'
+    if (hv?.chain) return tr('misc.use_full_text_search.count.this_session')
+    if (hv?.status === 'ok') {
+      return hv.waiting
+        ? tr('misc.use_full_text_search.count.waiting', { n: hv.waiting })
+        : tr('misc.use_full_text_search.count.nothing_waiting')
+    }
     const dv = drillView.value
-    if (dv) return `${dv.total} ${LIST_NOUN[dv.kind] || kindNoun(dv.kind, dv.total)}`
-    if (mode.value === 'held') return activeScope.value === 'session' ? 'this session' : 'Everything indexed'
+    if (dv) {
+      return LISTED_GROUPS.has(dv.kind)
+        ? tr(`misc.use_full_text_search.list_count.${dv.kind}`, { n: dv.total })
+        : kindCount(dv.kind, dv.total)
+    }
+    if (mode.value === 'held') {
+      return tr(activeScope.value === 'session'
+        ? 'misc.use_full_text_search.count.this_session'
+        : 'misc.use_full_text_search.count.everything')
+    }
     if (mode.value === 'address') {
       const st = addressState(null)
-      if (st.status === 'pending') return 'resolving…'
-      if (st.status === 'failed') return 'offline'
-      return st.total ? plural(st.total, 'result') : '0 resolved'
+      if (st.status === 'pending') return tr('misc.use_full_text_search.count.resolving')
+      if (st.status === 'failed') return tr('misc.use_full_text_search.count.offline')
+      return st.total ? kindCount(null, st.total) : tr('misc.use_full_text_search.count.none_resolved')
     }
-    if (offline.value) return 'offline'
-    if (activeKind.value) {
-      const n = counts.value[activeKind.value] ?? 0
-      return `${n} ${kindNoun(activeKind.value, n)}`
-    }
-    const out = [`${allText()} ${counts.value.All === 1 ? 'result' : 'results'}`]
-    if (pendingKinds.value.length) out.push(`${plural(pendingKinds.value.length, 'kind')} loading`)
-    if (failedKinds.value.length) out.push(`${plural(failedKinds.value.length, 'kind')} failed`)
+    if (offline.value) return tr('misc.use_full_text_search.count.offline')
+    if (activeKind.value) return kindCount(activeKind.value, counts.value[activeKind.value] ?? 0)
+    const out = [tr('misc.search_docs.count.result', { n: allText() }, counts.value.All)]
+    const nPending = pendingKinds.value.length
+    const nFailed = failedKinds.value.length
+    if (nPending) out.push(tr('misc.use_full_text_search.count.kinds_loading', { n: nPending }, nPending))
+    if (nFailed) out.push(tr('misc.use_full_text_search.count.kinds_failed', { n: nFailed }, nFailed))
     return out.join(' · ')
   })
 
@@ -593,8 +611,7 @@ export function useFullTextSearch() {
   function toggleScope() {
     const next = activeScope.value === 'session' ? 'global' : 'session'
     if (next === 'session' && !sessionAvailable.value && !addressing.value) {
-      scopeNotice.value = 'No session is open, so there is no “This session” to search. '
-        + 'Open a trace to scope to it.'
+      scopeNotice.value = 'misc.use_full_text_search.scope_notice'
       return
     }
     setScope(next)

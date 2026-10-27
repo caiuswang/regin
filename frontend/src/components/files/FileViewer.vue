@@ -5,6 +5,7 @@
 // the content itself (I7). The view mode, diff layout and line anchor are the
 // mount's state, not the viewer's: /files keeps them in its URL (I8).
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import FileActions from './FileActions.vue'
 import { rendererFor } from './registry'
@@ -22,12 +23,13 @@ const emit = defineEmits(['navigate', 'update:view', 'update:layout', 'update:an
 
 // Axis A of the spec's lifecycle.
 const STATUS_BY_HTTP = { 403: 'denied', 404: 'missing' }
-const MESSAGES = {
-  denied: 'You do not have access to this file, or it lies outside its root.',
-  missing: 'This file does not exist.',
-  failed: 'The file could not be read.',
+const MESSAGE_KEYS = {
+  denied: 'misc.file_viewer.denied',
+  missing: 'misc.file_viewer.missing',
+  failed: 'misc.file_viewer.failed',
 }
 
+const { t } = useI18n()
 const status = ref('loading')
 const meta = ref(null)
 const errorDetail = ref('')
@@ -59,7 +61,7 @@ async function load() {
   errorDetail.value = ''
   if (!props.source) {
     status.value = 'failed'
-    errorDetail.value = 'No file selected.'
+    errorDetail.value = t('misc.file_viewer.no_file')
     return
   }
   status.value = 'loading'
@@ -117,10 +119,10 @@ watch([sourceKey, effectiveView, () => props.anchor], () => { selection.value = 
     </header>
 
     <div class="fv-body">
-      <p v-if="status === 'loading'" class="fv-note" role="status">Loading…</p>
+      <p v-if="status === 'loading'" class="fv-note" role="status">{{ t('common.status.loading') }}</p>
       <div v-else-if="status === 'denied' || status === 'missing' || status === 'failed'"
            class="fv-note fv-error" role="alert" :data-testid="`file-viewer-${status}`">
-        <p>{{ MESSAGES[status] }}</p>
+        <p>{{ t(MESSAGE_KEYS[status]) }}</p>
         <p v-if="errorDetail" class="fv-detail">{{ errorDetail }}</p>
       </div>
       <component

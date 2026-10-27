@@ -5,12 +5,15 @@
 // Usage: <Dialog v-model:open="x" title="…"> body </Dialog> with optional
 // #trigger and #footer slots.
 import { useAttrs } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { DialogRoot, DialogTrigger, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription, DialogClose } from 'reka-ui'
 import { usePlScope } from '../../composables/usePipelineTheme'
 import { EDITOR_OVERLAYS } from '../../editor/overlays.js'
 
 // Attributes belong on the dialog box: DialogRoot renders nothing of its own.
 defineOptions({ inheritAttrs: false })
+
+const { t } = useI18n()
 
 const open = defineModel('open', { type: Boolean, default: false })
 // Reka's own auto-focus stays prevented; a consumer that wants a specific
@@ -96,7 +99,7 @@ function keepForRefMenu(event) {
         <div v-if="$slots.footer" class="ds-dialog-footer" :data-pl-part="part('dialog-foot')" :data-pl-hint="(plScope && hint) || undefined">
           <slot name="footer" />
         </div>
-        <DialogClose class="ds-dialog-x" :data-pl-part="part('dialog-close')" aria-label="Close">✕</DialogClose>
+        <DialogClose class="ds-dialog-x" :data-pl-part="part('dialog-close')" :aria-label="t('common.actions.close')">✕</DialogClose>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

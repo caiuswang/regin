@@ -6,6 +6,7 @@
 // `feature:<id>:<stage>`, so there is one per stage, and the page that asked
 // has already turned an existing step into a link before this opens.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -24,11 +25,12 @@ const props = defineProps({
   stage: { type: Object, default: null },
 })
 const router = useRouter()
+const { t } = useI18n()
 
 const body = ref('')
 const busy = ref(false)
 const failed = ref('')
-const label = computed(() => props.stage?.label || 'Step')
+const label = computed(() => props.stage?.label || t('misc.feature_step_dialog.step'))
 const isSpec = computed(() => props.stage?.role !== 'build')
 const prompt = computed(() => (props.stage?.prompt_body || '').trim())
 // The step task does not exist until Create, so a pasted image is held in the
@@ -74,7 +76,7 @@ async function submit() {
       stage: props.stage.key, body: body.value.trim() || null,
     })
     if (res?.ok === false || !res?.task) {
-      failed.value = res?.msg || 'the step was refused'
+      failed.value = res?.msg || t('misc.feature_step_dialog.refused')
       return
     }
     // An existing step keeps its own body, so nothing in it would cite these.
@@ -93,20 +95,20 @@ async function submit() {
   <Dialog
     v-model:open="open"
     :title="label"
-    :description="`The ${label} step for this feature. Arm and run it on its task page.`"
+    :description="t('misc.feature_step_dialog.description', { label })"
     data-pl-part="dialog"
     data-testid="feature-step-dialog"
   >
     <form class="fs-form" @submit.prevent="submit" @paste="onPaste" @dragover.prevent @drop="onDrop">
       <div class="fs-prompt" data-testid="feature-step-prompt">
-        <span class="fs-label" data-pl-part="field-label">Stage prompt</span>
+        <span class="fs-label" data-pl-part="field-label">{{ t('misc.feature_step_dialog.stage_prompt') }}</span>
         <div v-if="prompt" class="fs-prompt__body"><PromptBody :text="prompt" /></div>
         <p v-else class="fs-optional" data-testid="feature-step-prompt-empty">
-          This stage has no prompt of its own.
+          {{ t('misc.feature_step_dialog.no_prompt') }}
         </p>
       </div>
       <label class="fs-label" :for="`fs-body-${featureId}`" data-pl-part="field-label">
-        Instructions <span class="fs-optional">(optional)</span>
+        {{ t('misc.feature_step_dialog.instructions') }} <span class="fs-optional">{{ t('misc.feature_step_dialog.optional') }}</span>
       </label>
       <MarkdownEditor
         :id="`fs-body-${featureId}`"
@@ -116,8 +118,8 @@ async function submit() {
         :expandable="false" :outline="false" mode-scope="compose"
         preview-testid="feature-step-body-rich"
         :rows="4" :disabled="busy"
-        :placeholder="isSpec ? 'what the spec must settle' : 'what the build must respect'"
-        aria-label="Step instructions markdown"
+        :placeholder="isSpec ? t('misc.feature_step_dialog.placeholder_spec') : t('misc.feature_step_dialog.placeholder_build')"
+        :aria-label="t('misc.feature_step_dialog.input_aria')"
         data-pl-part="input"
         data-testid="feature-step-body"
         @submit="submit"
@@ -133,11 +135,11 @@ async function submit() {
     </form>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" :disabled="busy" @click="open = false">Cancel</Button>
+      <Button variant="ghost" data-pl-part="key" :disabled="busy" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary" data-pl-part="key--primary" :disabled="busy || !stage"
         data-testid="feature-step-submit" @click="submit"
-      >{{ busy ? 'Creating…' : 'Create' }}</Button>
+      >{{ busy ? t('misc.feature_step_dialog.creating') : t('common.actions.create') }}</Button>
     </template>
   </Dialog>
 </template>

@@ -9,6 +9,7 @@
 // The attribute route takes the row's integer id, so only a clicked row can be
 // declared — typed text is a search, never an id.
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -16,12 +17,14 @@ import Checkbox from '../ui/Checkbox.vue'
 import Dialog from '../ui/Dialog.vue'
 import Input from '../ui/Input.vue'
 import { STAGE_COLOR } from '../../utils/ledgerFormat'
+import { stageWord } from '../../utils/featureStages'
 
 const props = defineProps({
   traceId: { type: String, required: true },
   declared: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['close', 'declared'])
+const { t } = useI18n()
 
 const query = ref('')
 const chosen = ref(null)
@@ -62,14 +65,14 @@ async function declare() {
   <Dialog
     :open="true"
     wide
-    title="Declare what this session built"
-    description="Every feature regin knows. Pick the one this session built."
+    :title="t('misc.declare_feature_dialog.title')"
+    :description="t('misc.declare_feature_dialog.description')"
     @update:open="emit('close')"
   >
     <Input
       v-model="query"
       class="w-full"
-      placeholder="search feature title, then pick a row"
+      :placeholder="t('misc.declare_feature_dialog.placeholder')"
       @keydown.enter.prevent="search"
     />
 
@@ -97,38 +100,35 @@ async function declare() {
         <Badge
           v-if="r.stage"
           :color="STAGE_COLOR[r.stage] || 'gray'"
-          :label="r.stage"
+          :label="stageWord(r.stage, t)"
         />
-        <span v-else class="flex-none text-[11px] italic text-slate-400">no stage</span>
+        <span v-else class="flex-none text-[11px] italic text-slate-400">{{ t('misc.declare_feature_dialog.no_stage') }}</span>
         <span class="min-w-0 flex-1 truncate text-sm text-slate-700">{{ r.title || '—' }}</span>
-        <span v-if="declared.includes(r.id)" class="flex-none text-[10px] text-slate-400">already declared</span>
+        <span v-if="declared.includes(r.id)" class="flex-none text-[10px] text-slate-400">{{ t('misc.declare_feature_dialog.already_declared') }}</span>
       </li>
       <li v-if="!rows.length" class="px-2 py-3 text-xs text-slate-500">
-        Nothing matches. Declare the feature first, then attribute this session to it.
+        {{ t('misc.declare_feature_dialog.empty') }}
       </li>
     </ul>
 
     <Checkbox v-model="primary" class="mt-3 items-start">
       <span class="text-xs text-slate-600">
-        <strong class="font-semibold text-slate-800">Make this the session's primary feature.</strong>
-        Off by default. Turning it on moves this whole session's cost —
-        the figure shown above — onto the feature you picked.
+        <strong class="font-semibold text-slate-800">{{ t('misc.declare_feature_dialog.primary_title') }}</strong>
+        {{ t('misc.declare_feature_dialog.primary_body') }}
       </span>
     </Checkbox>
 
     <p v-if="declared.length" class="mt-2 text-[11px] text-slate-500">
-      This session already declares {{ declared.map(id => `#${id}`).join(', ') }}. A second
-      declaration is allowed, but `regin defects blame @session` then refuses
-      to guess which of the two a bug came from.
+      {{ t('misc.declare_feature_dialog.already_declares', { ids: declared.map(id => `#${id}`).join(', ') }) }}
     </p>
 
     <template #footer>
-      <Button variant="secondary" @click="emit('close')">Cancel</Button>
+      <Button variant="secondary" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         :disabled="saving || chosen == null"
         @click="declare"
-      >{{ saving ? 'Declaring…' : 'Declare' }}</Button>
+      >{{ saving ? t('misc.declare_feature_dialog.declaring') : t('misc.declare_feature_dialog.declare') }}</Button>
     </template>
   </Dialog>
 </template>

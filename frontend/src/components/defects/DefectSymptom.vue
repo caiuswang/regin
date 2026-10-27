@@ -12,6 +12,7 @@
 // leaving mid-edit detaches it, and Save detaches whatever the saved wording
 // no longer cites. Evidence the defect already carried is never touched.
 import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { refusalOf, runRemedy } from '../../composables/useDefectRemedy'
 import { useConfirm } from '../../composables/useConfirm'
@@ -32,6 +33,7 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const { confirm } = useConfirm()
+const { t } = useI18n()
 const editing = ref(false)
 const value = ref('')
 const busy = ref(false)
@@ -76,7 +78,7 @@ async function cancel() {
   refusal.value = null
   const dropped = pasted
   pasted = new Set()
-  if (await detach(dropped)) emit('changed', `#${props.defect.id}: unsaved image removed.`)
+  if (await detach(dropped)) emit('changed', t('misc.defect_symptom.unsaved_removed', { id: props.defect.id }))
 }
 
 async function save() {
@@ -96,7 +98,7 @@ async function save() {
     const orphaned = [...pasted].filter(idx => !kept.has(idx))
     pasted = new Set()
     await detach(orphaned)
-    emit('changed', `#${props.defect.id} edited.`)
+    emit('changed', t('misc.defect_symptom.edited', { id: props.defect.id }))
   } catch (e) {
     refusal.value = refusalOf(e?.message || String(e))
   } finally {
@@ -121,7 +123,7 @@ async function onPaste(e) {
   field.value?.insertImages(taken, e)
   if (props.images.error.value) refusal.value = refusalOf(props.images.error.value)
   if (taken.length) {
-    emit('changed', `#${props.defect.id}: ${taken.length} image${taken.length === 1 ? '' : 's'} attached.`)
+    emit('changed', t('misc.defect_actions.done.images_attached', { id: props.defect.id, n: taken.length }, taken.length))
   }
 }
 
@@ -140,7 +142,7 @@ async function onRemedy(remedy) {
 
 <template>
   <form v-if="editing" class="ds-edit" @submit.prevent="save">
-    <label class="sr-only" :for="`ds-${defect.id}`">Symptom of defect #{{ defect.id }}</label>
+    <label class="sr-only" :for="`ds-${defect.id}`">{{ t('misc.defect_symptom.field_label', { id: defect.id }) }}</label>
     <MarkdownEditor
       :id="`ds-${defect.id}`"
       ref="field"
@@ -159,11 +161,11 @@ async function onRemedy(remedy) {
     />
     <div class="ds-actions">
       <Button type="submit" size="sm" :disabled="busy || blank"
-              :data-testid="`defect-edit-submit-${defect.id}`">Save</Button>
+              :data-testid="`defect-edit-submit-${defect.id}`">{{ t('common.actions.save') }}</Button>
       <Button variant="ghost" size="sm" :disabled="busy"
               :data-testid="`defect-edit-cancel-${defect.id}`"
-              @click="cancel">Cancel</Button>
-      <span class="ds-hint">⌘↵ to save · Esc to cancel · paste a screenshot to attach it</span>
+              @click="cancel">{{ t('common.actions.cancel') }}</Button>
+      <span class="ds-hint">{{ t('misc.defect_symptom.hint') }}</span>
     </div>
     <DefectRefusal v-if="refusal" :refusal="refusal" :busy="busy"
                    :testid="`defect-edit-refusal-${defect.id}`" @remedy="onRemedy" />
@@ -172,8 +174,8 @@ async function onRemedy(remedy) {
     v-else-if="editable"
     class="symptom ds-editable cursor-pointer hover:bg-[var(--color-surface-2)] focus-visible:outline-2 focus-visible:outline-blue-500"
     data-pl-part="symptom"
-    role="button" tabindex="0" title="Click to edit"
-    :aria-label="`Edit the symptom of defect #${defect.id}`"
+    role="button" tabindex="0" :title="t('misc.defect_symptom.click_to_edit')"
+    :aria-label="t('misc.defect_symptom.edit_aria', { id: defect.id })"
     :data-testid="`defect-symptom-${defect.id}`"
     @click="start"
     @keydown.enter.self.prevent="start"

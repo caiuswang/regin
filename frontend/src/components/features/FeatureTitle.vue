@@ -3,6 +3,7 @@
 // by every Refresh from the issue, so an edit here would be silently undone —
 // the same reason its spec is read-only (D4).
 import { nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
   editable: { type: Boolean, default: false },
 })
 const emit = defineEmits(['saved'])
+const { t } = useI18n()
 
 const editing = ref(false)
 const draft = ref('')
@@ -39,7 +41,7 @@ async function save() {
   const res = await api.patch(`/features/${props.featureId}`, { title: name })
   busy.value = false
   if (res?.ok === false) {
-    failed.value = res.msg || 'the rename was refused'
+    failed.value = res.msg || t('misc.feature_title.refused')
     return
   }
   editing.value = false
@@ -54,7 +56,7 @@ async function save() {
       ref="input"
       v-model="draft"
       class="ftl-input"
-      aria-label="Feature title"
+      :aria-label="t('misc.feature_title.aria')"
       data-testid="feature-title-input"
       maxlength="200"
       :disabled="busy"
@@ -66,7 +68,7 @@ async function save() {
       v-else-if="editable"
       variant="ghost" size="sm"
       class="ftl-key ftl-editable"
-      title="Rename"
+      :title="t('misc.feature_title.rename')"
       data-testid="feature-title"
       @click="start"
     >{{ title }}</Button>

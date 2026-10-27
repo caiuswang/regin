@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import SearchRowTag from './SearchRowTag.vue'
 import SearchLinePreview from './SearchLinePreview.vue'
@@ -29,6 +30,7 @@ const emit = defineEmits([
   'open', 'open-file', 'step', 'pick-hit', 'mode',
   'follow', 'pop-to', 'act', 'go', 'retry',
 ])
+const { t } = useI18n()
 
 const doc = computed(() => props.row?.doc || null)
 const meta = computed(() => KIND_META[doc.value?.kind] || KIND_META.span)
@@ -59,9 +61,10 @@ const capped = computed(() => hits.value.length >= HIT_LINE_CAP)
 const hitLabel = computed(() => {
   const n = props.row?.hits || 0
   const lines = hits.value.length
-  if (!n) return props.query ? 'matched on title' : 'preview'
-  if (!lines) return `${n} ${n === 1 ? 'match' : 'matches'}`
-  return `${n} ${n === 1 ? 'match' : 'matches'} · ${lines} ${lines === 1 ? 'line' : 'lines'}`
+  if (!n) return t(props.query ? 'misc.search_preview.title_match' : 'misc.search_preview.preview')
+  const matches = t('misc.search_preview.matches', { n }, n)
+  if (!lines) return matches
+  return `${matches} · ${t('misc.search_preview.lines', { n: lines }, lines)}`
 })
 
 const steppable = computed(() =>
@@ -74,15 +77,12 @@ watch(() => [doc.value?.id, hits.value.length], () => {
   if (props.hitIndex >= hits.value.length) emit('step', -props.hitIndex)
 })
 
-const OPEN_LABEL = {
-  span: 'Open span in trace',
-  pattern: 'Open pattern',
-  session: 'Open session',
-  // The footer follows the row's href, which is the edit span; the file
-  // itself opens from the preview's own Open file.
-  file: 'Open edit in trace',
-}
-const openLabel = computed(() => OPEN_LABEL[doc.value?.kind] || 'Open')
+// A file's footer follows the row's href, which is the edit span; the file
+// itself opens from the preview's own Open file.
+const OPEN_KINDS = new Set(['span', 'pattern', 'session', 'file'])
+const openLabel = computed(() => (OPEN_KINDS.has(doc.value?.kind)
+  ? t(`misc.search_preview.open.${doc.value.kind}`)
+  : t('common.actions.open')))
 </script>
 
 <template>
@@ -123,21 +123,21 @@ const openLabel = computed(() => OPEN_LABEL[doc.value?.kind] || 'Open')
             @click="$emit('mode', mode === 'read' ? 'hits' : 'read')"
           >
             <Icon :name="mode === 'read' ? 'list' : 'file'" :size="13" />
-            {{ mode === 'read' ? 'Hit list' : 'Read' }}<kbd>⌥L</kbd>
+            {{ mode === 'read' ? t('misc.search_preview.hit_list') : t('misc.search_preview.read') }}<kbd>⌥L</kbd>
           </button>
 
-          <div v-if="steppable" class="preview-stepper" role="group" aria-label="Walk hits">
+          <div v-if="steppable" class="preview-stepper" role="group" :aria-label="t('misc.search_preview.walk_hits')">
             <button
               type="button"
               class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Previous hit"
+              :aria-label="t('misc.search_preview.prev_hit')"
               @click="$emit('step', -1)"
             ><Icon name="arrow-up" :size="11" /></button>
             <span class="preview-pos">{{ position }}</span>
             <button
               type="button"
               class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Next hit"
+              :aria-label="t('misc.search_preview.next_hit')"
               @click="$emit('step', 1)"
             ><Icon name="arrow-down" :size="11" /></button>
             <span class="preview-chord" aria-hidden="true">⌥↑↓</span>
@@ -191,20 +191,18 @@ const openLabel = computed(() => OPEN_LABEL[doc.value?.kind] || 'Open')
     </template>
 
     <div v-else class="preview-explainer">
-      <h2>Full-text search</h2>
-      <p>
-        One palette over two questions. <strong>This session</strong> reads its
-        spans — prose, thinking, diffs, shell output and rule checks — and the
-        files it touched; <strong>Everywhere</strong> reads wiki pages, every
-        other session and files touched anywhere.
-      </p>
+      <h2>{{ t('misc.search_preview.explainer_title') }}</h2>
+      <i18n-t keypath="misc.search_preview.explainer_body" tag="p">
+        <template #session><strong>{{ t('misc.search_docs.scope.session') }}</strong></template>
+        <template #everywhere><strong>{{ t('misc.search_docs.scope.global') }}</strong></template>
+      </i18n-t>
       <dl class="preview-legend">
-        <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>move between results</dd></div>
-        <div><dt><kbd>↵</kbd></dt><dd>open the highlighted result</dd></div>
-        <div><dt><kbd>⌥</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>walk the hits inside one result</dd></div>
-        <div><dt><kbd>⌥</kbd><kbd>L</kbd></dt><dd>list every hit, instead of reading</dd></div>
-        <div><dt><kbd>tab</kbd></dt><dd>cycle the kind</dd></div>
-        <div><dt><kbd>esc</kbd></dt><dd>close, keeping the query</dd></div>
+        <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>{{ t('misc.search_preview.legend.move') }}</dd></div>
+        <div><dt><kbd>↵</kbd></dt><dd>{{ t('misc.search_preview.legend.open') }}</dd></div>
+        <div><dt><kbd>⌥</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>{{ t('misc.search_preview.legend.walk') }}</dd></div>
+        <div><dt><kbd>⌥</kbd><kbd>L</kbd></dt><dd>{{ t('misc.search_preview.legend.list') }}</dd></div>
+        <div><dt><kbd>tab</kbd></dt><dd>{{ t('misc.search_preview.legend.cycle') }}</dd></div>
+        <div><dt><kbd>esc</kbd></dt><dd>{{ t('misc.search_preview.legend.close') }}</dd></div>
       </dl>
     </div>
   </div>

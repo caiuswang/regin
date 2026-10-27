@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import api from '../api'
 import { useFlash } from './useFlash.js'
+import { formatter } from '../i18n/active.js'
 
 /**
  * useTaskExec — the three control routes a task row offers (`run`, `stop`,
@@ -61,7 +62,7 @@ export function useTaskExec(reload) {
     refusals.value = {
       ...refusals.value,
       [id]: {
-        message: result.msg || 'The server refused this.',
+        message: result.msg || formatter().t('pipeline.use_task_exec.refused'),
         blocking: result.body?.blocking || [],
         slots,
         release: slots ? releaseTrace : undefined,
@@ -102,16 +103,22 @@ export function useTaskExec(reload) {
       return false
     }
     clearRefusal(task.id)
+    const { t } = formatter()
     const link = { to: `/tasks/${task.id}`, label: `#${task.id}` }
     if (action === 'run') {
       const attempt = result.run?.attempt
       const traceId = result.run?.trace_id
-      flash(attempt ? `Attempt ${attempt} of #${task.id} started` : `#${task.id} started`,
+      flash(attempt
+        ? t('pipeline.use_task_exec.attempt_started', { attempt, id: task.id })
+        : t('pipeline.use_task_exec.started', { id: task.id }),
         'success', { link: { to: traceId ? `/trace/sessions/${traceId}` : `/tasks/${task.id}`,
-                             label: 'Watch' } })
+                             label: t('pipeline.use_task_exec.watch') } })
     } else if (result.delivered === false) {
-      flash(result.detail || `The run did not take the ${action}`, 'error', { link })
-    } else flash(`${action === 'stop' ? 'Stopped' : 'Interrupted'} #${task.id}`, 'success', { link })
+      flash(result.detail || t(`pipeline.use_task_exec.not_taken.${action}`), 'error', { link })
+    } else {
+      flash(t(action === 'stop' ? 'pipeline.use_task_exec.stopped' : 'pipeline.use_task_exec.interrupted',
+        { id: task.id }), 'success', { link })
+    }
     await reload()
     return true
   }

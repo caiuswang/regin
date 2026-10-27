@@ -18,7 +18,10 @@
     "stop": "停止",
     "send": "发送",
     "done": "完成",
-    "create": "创建"
+    "create": "创建",
+    "download": "下载",
+    "dismiss": "关闭",
+    "confirm": "确认"
   },
   "status": {
     "loading": "加载中…",
@@ -27,7 +30,8 @@
     "enabled": "已启用",
     "disabled": "已停用",
     "copied": "已复制",
-    "refreshing": "正在刷新…"
+    "refreshing": "正在刷新…",
+    "sending": "发送中…"
   },
   "confirm": {
     "title": "确认",
@@ -41,7 +45,6 @@
     "failed_to_save": "保存失败",
     "locale_load_failed": "无法加载该语言。"
   },
-  "items": "{n} 项",
   "locale": {
     "label": "语言"
   },
@@ -120,7 +123,8 @@
   "launch": {
     "use_server_setting_of": "使用服务器设置（{configured}）",
     "noun_default": "{noun} 默认",
-    "custom_model": "自定义…"
+    "custom_model": "自定义…",
+    "not_on_path": "{name} — PATH 中找不到 {binary}"
   },
   "breadcrumb": {
     "aria": "面包屑导航"

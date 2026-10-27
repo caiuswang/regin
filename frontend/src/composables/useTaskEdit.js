@@ -8,6 +8,7 @@
 import { ref } from 'vue'
 import api from '../api'
 import { TITLE_MAX } from './useTasks.js'
+import { formatter } from '../i18n/active.js'
 
 function draftFrom(task) {
   return {
@@ -40,10 +41,11 @@ export function useTaskEdit(task) {
   const editError = ref('')
 
   function localError() {
+    const { t } = formatter()
     const title = draft.value.title.trim()
-    if (!title) return 'A title is required.'
+    if (!title) return t('pipeline.use_task_edit.title_required')
     if (title.length > TITLE_MAX) {
-      return `Title must be ${TITLE_MAX} characters or fewer — this one is ${title.length}.`
+      return t('pipeline.use_task_edit.title_too_long', { max: TITLE_MAX, n: title.length })
     }
     return ''
   }
@@ -73,7 +75,7 @@ export function useTaskEdit(task) {
     })
     saving.value = false
     if (result.ok === false) {
-      editError.value = result.msg || 'The server refused this edit.'
+      editError.value = result.msg || formatter().t('pipeline.use_task_edit.refused')
       return false
     }
     return true

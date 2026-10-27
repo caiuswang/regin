@@ -24,13 +24,13 @@ const hookDefinitions = [
     key: 'hook_manager',
     titleKey: 'shell.settings_hook_installers.hook_manager.title',
     subtitleKey: 'shell.settings_hook_installers.hook_manager.subtitle',
-    description: 'Installs the unified hook dispatcher for this provider. This is what makes the handler toggles above active.',
+    descriptionKey: 'shell.settings_hook_installers.hook_manager.description',
   },
   {
     key: 'debug',
     titleKey: 'shell.settings_hook_installers.debug.title',
     subtitleKey: 'shell.settings_hook_installers.debug.subtitle',
-    description: 'Logs raw hook payloads for this provider. It does <strong>not</strong> enable the handler toggles above.',
+    descriptionKey: 'shell.settings_hook_installers.debug.description',
   },
 ]
 
@@ -93,7 +93,6 @@ function refreshHook(providerId, name) {
           :key="`${provider.id}:${h.key}`"
           :title="t(h.titleKey)"
           :subtitle="t(h.subtitleKey)"
-          :description="h.description"
           :installed="provider[h.key]?.installed ?? null"
           :loading="hooksLoading[`${provider.id}:${h.key}`]"
           :stale="provider[h.key]?.stale ?? false"
@@ -107,7 +106,13 @@ function refreshHook(providerId, name) {
           @toggle="toggleHook(provider, h.key)"
           @refresh="refreshHook(provider.id, h.key)"
           @adopt="run(provider.id, h.key, 'adopt')"
-        />
+        >
+          <template #description>
+            <i18n-t :keypath="h.descriptionKey" scope="global">
+              <template #not><strong>{{ t('shell.settings_hook_installers.debug.not') }}</strong></template>
+            </i18n-t>
+          </template>
+        </HookCard>
       </div>
     </Card>
   </div>

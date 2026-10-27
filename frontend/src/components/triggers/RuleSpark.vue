@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   // Zero-filled per-bucket fire counts, oldest → newest. Length is
@@ -10,6 +11,8 @@ const props = defineProps({
   width: { type: Number, default: 160 },
   height: { type: Number, default: 28 },
 })
+
+const { t } = useI18n()
 
 const max = computed(() => Math.max(1, ...props.buckets))
 const barColor = computed(() => ({
@@ -39,7 +42,7 @@ function barY(v) { return props.height - barHeight(v) }
     :viewBox="`0 0 ${width} ${height}`"
     preserveAspectRatio="none"
     role="img"
-    :aria-label="`spark: ${buckets.join(', ')}`"
+    :aria-label="t('misc.rule_spark.aria', { values: buckets.join(', ') })"
   >
     <rect
       v-for="(v, i) in buckets"

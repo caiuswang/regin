@@ -74,12 +74,12 @@ test('a selection of only whitespace shows nothing', () => {
 })
 
 test('the shortcut list carries the rows the spec names', () => {
-  const mac = Object.fromEntries(SHORTCUTS.map((row) => [row.action, shortcutLabel(row, true)]))
-  assert.equal(mac['Bold / Italic / Strike / Inline code'], '⌘B / ⌘I / ⌘⇧S / ⌘E')
-  assert.equal(mac['Heading 1–4'], '⌘⌥1 … ⌘⌥4')
-  assert.equal(mac.Save, '⌘Enter')
-  assert.equal(mac['Slash menu / Reference'], '/ · @')
-  assert.equal(mac['Focus mode on/off'], '⌘⇧F / Esc')
+  const mac = Object.fromEntries(SHORTCUTS.map((row) => [row.id, shortcutLabel(row, true)]))
+  assert.equal(mac.marks, '⌘B / ⌘I / ⌘⇧S / ⌘E')
+  assert.equal(mac.heading, '⌘⌥1 … ⌘⌥4')
+  assert.equal(mac.save, '⌘Enter')
+  assert.equal(mac.slash_ref, '/ · @')
+  assert.equal(mac.focus, '⌘⇧F / Esc')
 })
 
 test('off a Mac, ⌘ reads Ctrl and chords join with +', () => {

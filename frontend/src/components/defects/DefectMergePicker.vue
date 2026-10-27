@@ -6,6 +6,7 @@
 // the server (`GET /api/defects?q=`) so a keeper on another page is reachable.
 // The confirm names both ids, because merging deletes the duplicate.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['confirm', 'cancel'])
+const { t } = useI18n()
 
 const SIZE = 8
 const query = ref('')
@@ -78,8 +80,9 @@ const more = computed(() => {
 })
 
 const groups = computed(() => [
-  { key: 'same', label: 'Same feature', rows: sameFeature.value },
-  { key: 'found', label: query.value.trim() ? 'Matches' : 'Other open defects', rows: found.value },
+  { key: 'same', label: t('misc.defect_merge_picker.same_feature'), rows: sameFeature.value },
+  { key: 'found', label: query.value.trim() ? t('misc.defect_merge_picker.matches') : t('misc.defect_merge_picker.other_open'),
+    rows: found.value },
 ].filter(g => g.rows.length))
 
 function onEscape() {
@@ -91,24 +94,25 @@ function onEscape() {
 <template>
   <div class="mp" data-testid="merge-picker">
     <template v-if="!keeper">
-      <p class="mp-note" data-testid="merge-explain">
-        Same bug reported twice? Pick the report to keep — #{{ defect.id }} is folded into it and deleted.
-        Two different bugs one task should fix: use <b>Link to a task…</b> instead.
-      </p>
-      <label class="sr-only" :for="`mp-${defect.id}`">Find the defect to keep</label>
+      <i18n-t keypath="misc.defect_merge_picker.explain" tag="p" class="mp-note" scope="global"
+              data-testid="merge-explain">
+        <template #id>{{ defect.id }}</template>
+        <template #link><b>{{ t('misc.defect_actions.verb.link_task') }}</b></template>
+      </i18n-t>
+      <label class="sr-only" :for="`mp-${defect.id}`">{{ t('misc.defect_merge_picker.search_label') }}</label>
       <Input
         :id="`mp-${defect.id}`"
         ref="search"
         v-model="query"
         type="text"
-        placeholder="the defect to KEEP — search its symptom"
+        :placeholder="t('misc.defect_merge_picker.search_placeholder')"
         :disabled="busy"
         data-testid="merge-search"
         @input="lookup"
         @keydown.esc.stop.prevent="onEscape"
       />
       <p v-if="error" class="mp-note mp-note--error" role="alert">{{ error }}</p>
-      <p v-else-if="!groups.length" class="mp-note">No other open defect matches.</p>
+      <p v-else-if="!groups.length" class="mp-note">{{ t('misc.defect_merge_picker.none') }}</p>
       <div v-for="g in groups" :key="g.key" class="mp-group">
         <p class="mp-label">{{ g.label }}</p>
         <ul class="mp-list">
@@ -122,28 +126,27 @@ function onEscape() {
         </ul>
       </div>
       <p v-if="more > 0" class="mp-note" data-testid="merge-more">
-        {{ more }} more — keep typing to narrow
+        {{ t('misc.defect_merge_picker.more', { n: more }) }}
       </p>
-      <Button variant="ghost" size="sm" class="mp-cancel" @click="emit('cancel')">Cancel</Button>
+      <Button variant="ghost" size="sm" class="mp-cancel" @click="emit('cancel')">{{ t('common.actions.cancel') }}</Button>
     </template>
 
     <div v-else class="mp-preview" data-testid="merge-preview">
-      <p class="mp-label">Keep {{ defectRef(keeper.id) }}<template v-if="keeper.feature_title"> · {{ keeper.feature_title }}</template></p>
+      <p class="mp-label">{{ t('misc.defect_merge_picker.keep', { ref: defectRef(keeper.id) }) }}<template v-if="keeper.feature_title"> · {{ keeper.feature_title }}</template></p>
       <p class="mp-symptom">{{ keeper.symptom }}</p>
       <p v-if="keeper.suspect_paths?.length" class="mp-paths">{{ keeper.suspect_paths.join(' · ') }}</p>
       <DefectImages v-if="keeper.images?.length" :defect="keeper" />
       <p class="mp-note">
-        #{{ defect.id }} is deleted; its suspect paths, screenshots and fix task move to #{{ keeper.id }},
-        which keeps its own wording and round.
+        {{ t('misc.defect_merge_picker.consequence', { id: defect.id, keeper: keeper.id }) }}
       </p>
       <div class="mp-actions">
         <Button
           variant="danger" size="sm" :disabled="busy"
           data-testid="merge-confirm"
           @click="emit('confirm', keeper.id)"
-        >Delete #{{ defect.id }}, keep #{{ keeper.id }}</Button>
+        >{{ t('misc.defect_merge_picker.confirm', { id: defect.id, keeper: keeper.id }) }}</Button>
         <Button variant="ghost" size="sm" :disabled="busy" data-testid="merge-back"
-                @click="keeper = null">Back</Button>
+                @click="keeper = null">{{ t('common.actions.back') }}</Button>
       </div>
     </div>
   </div>

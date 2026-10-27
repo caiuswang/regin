@@ -4,6 +4,7 @@
 //   status word · context · aside
 // Each line clips on its own, so a long prompt cannot push the row to three.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SearchMark from './SearchMark.vue'
 import { snippet } from '../../utils/searchDocs.js'
 
@@ -11,6 +12,7 @@ const props = defineProps({
   row: { type: Object, required: true },
   query: { type: String, default: '' },
 })
+const { t } = useI18n()
 
 // A defect's aside ("fix T430" / "no fix") qualifies its status, so it reads
 // next to it; a session's ("approval · 18m") is a clock and keeps the edge.
@@ -23,7 +25,7 @@ const asideLeads = computed(() => props.row.kind === 'defect')
       <span class="pr-dot" :data-bucket="row.status?.bucket" aria-hidden="true" />
       <span class="pr-ref">{{ row.ref }}</span>
       <SearchMark class="pr-title" :part="snippet(row.title, query, 24, 96)" />
-      <span v-if="row.here" class="pr-here">HERE</span>
+      <span v-if="row.here" class="pr-here">{{ t('misc.search_palette_row.here') }}</span>
       <span v-if="row.owners?.length" class="pr-owners">
         <span
           v-for="chip in row.owners"

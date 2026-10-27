@@ -7,24 +7,26 @@
 // The title shown is the session's own unless it is only a skill line; the
 // task the row sits under already says what the session built.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
-import { costSum, money, plural } from '../../utils/ledgerFormat'
+import { costSum, money } from '../../utils/ledgerFormat'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
   rows: { type: Array, default: () => [] },
   canOpenTrace: { type: Boolean, default: true },
 })
+const { t } = useI18n()
 
 const open = ref(false)
 const summary = computed(() =>
-  `${plural(props.rows.length, 'session')} · ${costSum(props.rows)}`)
+  t('misc.feature_task_sessions.summary', { n: props.rows.length, cost: costSum(props.rows) }, props.rows.length))
 const listId = computed(() => `ft-sessions-${props.taskId}`)
 
 function cost(r) {
-  if (r.cost_usd === null || r.cost_usd === undefined) return 'no usage'
-  if (r.cost_usd === 0 && !r.is_primary) return 'charged elsewhere'
+  if (r.cost_usd === null || r.cost_usd === undefined) return t('misc.feature_task_sessions.no_usage')
+  if (r.cost_usd === 0 && !r.is_primary) return t('misc.feature_task_sessions.charged_elsewhere')
   return money(r.cost_usd)
 }
 </script>
@@ -35,7 +37,7 @@ function cost(r) {
       v-if="rows.length"
       variant="ghost" size="sm" class="fts-toggle"
       :aria-expanded="open" :aria-controls="listId"
-      :aria-label="`${open ? 'Hide' : 'Show'} ${summary} of task #${taskId}`"
+      :aria-label="t(open ? 'misc.feature_task_sessions.hide_aria' : 'misc.feature_task_sessions.show_aria', { summary, id: taskId })"
       :title="summary"
       :data-testid="`feature-task-sessions-${taskId}`"
       @click="open = !open"

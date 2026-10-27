@@ -15,6 +15,7 @@
 // alarm stops meaning anything, so it fires only where a gap count exceeds
 // the count it qualifies — the point at which the absence is the larger fact.
 import { computed, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import { gapList, gapTotal, money, num, percent } from '../../utils/ledgerFormat'
 import { fmtDuration } from '../../utils/time.js'
@@ -24,6 +25,7 @@ import { DEFECTS_ANCHOR, SESSIONS_ANCHOR, defectsLink, reveal, revealSessions } 
 const props = defineProps({
   ledger: { type: Object, required: true },
 })
+const { t } = useI18n()
 
 function tile(spec) {
   const gaps = gapList(spec.gaps)
@@ -35,29 +37,30 @@ const tiles = computed(() => {
   const sessions = l.sessions.rows.length
   return [
     tile({
-      key: 'cost', label: 'cost', qualifier: 'upper bound',
+      key: 'cost', label: t('misc.feature_figures.cost'), qualifier: t('misc.feature_figures.upper_bound'),
       glyph: l.cost.usd === null ? '' : '≤',
-      value: l.cost.usd === null ? 'none declared' : money(l.cost.usd),
+      value: l.cost.usd === null ? t('misc.feature_figures.none_declared') : money(l.cost.usd),
       empty: l.cost.usd === null,
       sub: l.cost.usd === null
-        ? 'no session declared — not $0.00'
-        : `${l.cost.sessions} attributed`
-          + (l.cost.recalled ? ` · ${l.cost.recalled} recalled` : '')
-          + (l.cost.shared ? ` · ${l.cost.shared} shared` : ''),
+        ? t('misc.feature_figures.no_session_declared')
+        : [t('misc.feature_figures.attributed', { n: l.cost.sessions }),
+           l.cost.recalled ? t('misc.feature_figures.recalled', { n: l.cost.recalled }) : '',
+           l.cost.shared ? t('misc.feature_figures.shared', { n: l.cost.shared }) : '',
+          ].filter(Boolean).join(' · '),
       gaps: l.cost.gaps, qualifies: l.cost.sessions,
     }),
     tile({
-      key: 'work', label: 'work time', qualifier: 'upper bound',
+      key: 'work', label: t('misc.feature_figures.work_time'), qualifier: t('misc.feature_figures.upper_bound'),
       glyph: l.work_time.active_work_ms ? '≤' : '',
       value: fmtDuration(l.work_time.active_work_ms, 'clock'),
       empty: !l.work_time.active_work_ms,
-      sub: 'active span time, whole sessions',
+      sub: t('misc.feature_figures.work_sub'),
       gaps: l.work_time.gaps, qualifies: sessions,
     }),
     tile({
-      key: 'sessions', label: 'sessions', qualifier: 'declared',
-      glyph: '', value: sessions || 'none', empty: !sessions,
-      sub: 'declared, never inferred',
+      key: 'sessions', label: t('misc.feature_figures.sessions'), qualifier: t('misc.feature_figures.declared'),
+      glyph: '', value: sessions || t('misc.feature_figures.none'), empty: !sessions,
+      sub: t('misc.feature_figures.sessions_sub'),
       gaps: l.sessions.gaps, qualifies: sessions,
       // The evidence list below, which is where the traces are — the sessions
       // LIST takes no feature parameter, so a `/trace/sessions?feature=` would
@@ -70,10 +73,10 @@ const tiles = computed(() => {
       onClick: sessions ? () => nextTick(revealSessions) : null,
     }),
     tile({
-      key: 'defects', label: 'defects', qualifier: 'local',
+      key: 'defects', label: t('misc.feature_figures.defects'), qualifier: t('misc.feature_figures.local'),
       glyph: '', value: defectTally(l.defects),
       empty: !l.defects.total,
-      sub: `${l.defects.escapes} escaped — blamed after a ship`,
+      sub: t('misc.feature_figures.defects_sub', { n: l.defects.escapes }),
       gaps: l.defects.gaps, qualifies: l.defects.total,
       // A count with no way through to what it counts is how a defect stays
       // reported and unread. The list is this page's own, so the click has
@@ -101,28 +104,28 @@ const tokenLine = computed(() => {
   <div class="space-y-3">
     <div class="grid gap-3 grid-cols-2 lg:grid-cols-4">
       <div
-        v-for="t in tiles"
-        :key="t.key"
-        :class="['fig', t.escalate ? 'is-escalated' : '']"
-        :data-testid="`figure-${t.key}`"
+        v-for="fig in tiles"
+        :key="fig.key"
+        :class="['fig', fig.escalate ? 'is-escalated' : '']"
+        :data-testid="`figure-${fig.key}`"
       >
         <div class="fig-head">
-          <span class="fig-label">{{ t.label }}</span>
-          <span class="fig-qual">{{ t.qualifier }}</span>
+          <span class="fig-label">{{ fig.label }}</span>
+          <span class="fig-qual">{{ fig.qualifier }}</span>
         </div>
-        <div :class="['fig-value', t.empty ? 'is-empty' : '']">
+        <div :class="['fig-value', fig.empty ? 'is-empty' : '']">
           <span
-            v-if="t.glyph"
+            v-if="fig.glyph"
             class="fig-glyph"
-            aria-label="at most"
-          >{{ t.glyph }}</span>{{ t.glyph ? ' ' : '' }}<router-link
-            v-if="t.to" class="fig-link" :to="t.to" @click="t.onClick?.()"
-          >{{ t.value }}</router-link><template v-else>{{ t.value }}</template>
+            :aria-label="t('misc.feature_figures.at_most')"
+          >{{ fig.glyph }}</span>{{ fig.glyph ? ' ' : '' }}<router-link
+            v-if="fig.to" class="fig-link" :to="fig.to" @click="fig.onClick?.()"
+          >{{ fig.value }}</router-link><template v-else>{{ fig.value }}</template>
         </div>
-        <div class="fig-sub">{{ t.sub }}</div>
-        <div v-if="t.gaps.length" class="fig-gaps">
+        <div class="fig-sub">{{ fig.sub }}</div>
+        <div v-if="fig.gaps.length" class="fig-gaps">
           <Icon name="alert-triangle" :size="11" />
-          <span v-for="g in t.gaps" :key="g.name" :title="g.blurb">
+          <span v-for="g in fig.gaps" :key="g.name" :title="g.blurb">
             <b>{{ g.count }}</b> {{ g.label }}
           </span>
         </div>
@@ -134,13 +137,14 @@ const tokenLine = computed(() => {
          thing on the page it permanently qualifies. -->
     <div class="cov">
       <div class="cov-head">
-        <span class="cov-label">coverage of everything regin has recorded</span>
+        <span class="cov-label">{{ t('misc.feature_figures.coverage') }}</span>
         <span class="cov-nums">
-          {{ cov.declared_sessions }} / {{ num(cov.all_sessions) }} sessions
-          ({{ percent(cov.declared_sessions, cov.all_sessions) }})
-          ·
-          {{ money(cov.declared_usd) }} / {{ money(cov.all_usd) }}
-          ({{ percent(cov.declared_usd, cov.all_usd) }})
+          {{ t('misc.feature_figures.coverage_nums', {
+            sessions: cov.declared_sessions, all_sessions: num(cov.all_sessions),
+            sessions_pct: percent(cov.declared_sessions, cov.all_sessions),
+            usd: money(cov.declared_usd), all_usd: money(cov.all_usd),
+            usd_pct: percent(cov.declared_usd, cov.all_usd),
+          }) }}
         </span>
       </div>
       <div class="cov-track">

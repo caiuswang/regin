@@ -1465,5 +1465,59 @@
   },
   "pipeline_theme": {
     "load_failed": "{theme} theme failed to load — showing {fallback}"
+  },
+  "use_task_exec": {
+    "refused": "The server refused this.",
+    "attempt_started": "Attempt {attempt} of #{id} started",
+    "started": "#{id} started",
+    "watch": "Watch",
+    "not_taken": {
+      "run": "The run did not take the run",
+      "stop": "The run did not take the stop",
+      "interrupt": "The run did not take the interrupt"
+    },
+    "stopped": "Stopped #{id}",
+    "interrupted": "Interrupted #{id}"
+  },
+  "use_run_slots": {
+    "close_not_taken": "The session did not take the close"
+  },
+  "use_task_edit": {
+    "title_required": "A title is required.",
+    "title_too_long": "Title must be {max} characters or fewer — this one is {n}.",
+    "refused": "The server refused this edit."
+  },
+  "use_task_runs": {
+    "load_failed": "Failed to read this task’s attempts."
+  },
+  "use_task_graph": {
+    "load_failed": "Failed to read the task graph.",
+    "untitled": "task {id}"
+  },
+  "use_quick_capture": {
+    "refused": "The server refused this idea."
+  },
+  "use_task_arm": {
+    "workspace_label": "workspace: {name} ({n} repo) | workspace: {name} ({n} repos)",
+    "options_failed": "Failed to load launch options.",
+    "launch_default": "{name} (default)",
+    "launch_hint": {
+      "sdk": "ends if the server restarts",
+      "tmux": "survives a server restart"
+    },
+    "server_cwd": "server working directory",
+    "non_git_root": "the workspace root is not a git repo, so it cannot use a worktree",
+    "use_server_setting": "use server setting",
+    "refused": "The server refused these parameters."
+  },
+  "use_attached_images": {
+    "image_n": "image {idx}",
+    "pasted_image": "pasted image",
+    "attach_failed": "could not attach the image",
+    "remove_failed": "could not remove this image",
+    "saved_without_image": "the idea was saved, but an image was not"
+  },
+  "use_users": {
+    "unnamed": "user {id}"
   }
 }

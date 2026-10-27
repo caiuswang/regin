@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useConfirm } from '../composables/useConfirm'
 import { useDiagnosticsState } from '../composables/useDiagnosticsState'
@@ -12,6 +13,7 @@ import Button from '../components/ui/Button.vue'
 import Input from '../components/ui/Input.vue'
 import Tabs from '../components/ui/Tabs.vue'
 
+const { t } = useI18n()
 const { confirm } = useConfirm()
 const { enabled: diagEnabled, setEnabled: setDiag } = useDiagnosticsState()
 
@@ -39,22 +41,21 @@ const loading = ref(false)
 const error = ref('')
 
 const STATE_COLOR = { clean: 'green', drift: 'yellow', overlaid: 'blue' }
-const STATE_LABEL = { clean: 'clean', drift: 'has drift', overlaid: 'overlaid' }
 
-const stateChips = [
-  { value: 'all',      label: 'All' },
-  { value: 'drift',    label: 'Has drift' },
-  { value: 'clean',    label: 'Clean' },
-  { value: 'overlaid', label: 'Overlaid' },
-]
+function stateLabel(state) {
+  return state in STATE_COLOR ? t(`misc.schema_drift_view.state.${state}`) : state
+}
+
+const stateChips = computed(() => ['all', 'drift', 'clean', 'overlaid'].map(value => ({
+  value, label: t(`misc.schema_drift_view.state_chip.${value}`),
+})))
 
 // Tools vs hook events are separate subject_kind axes sharing the same
 // table/UI. Default to tools so the page opens to its historical view.
 const kindFilter = ref('tool')
-const kindChips = [
-  { value: 'tool',       label: 'Tools' },
-  { value: 'hook_event', label: 'Hooks' },
-]
+const kindChips = computed(() => ['tool', 'hook_event'].map(value => ({
+  value, label: t(`misc.schema_drift_view.kind.${value}`),
+})))
 
 // Rows scoped to the selected agent tab (empty tab value = "All agents").
 // KPIs read off this so the strip reflects the active tab; the search/state
@@ -85,7 +86,7 @@ const filtered = computed(() => {
 // One pill per agent, plus an "All agents" tab when more than one exists.
 const agentTabs = computed(() => {
   const tabs = allAgents.value.map(a => ({ value: a, label: a }))
-  if (allAgents.value.length > 1) tabs.unshift({ value: '', label: 'All agents' })
+  if (allAgents.value.length > 1) tabs.unshift({ value: '', label: t('misc.schema_drift_view.all_agents') })
   return tabs
 })
 
@@ -246,8 +247,8 @@ async function ignore(r) {
 }
 
 async function discard(r) {
-  const ok = await confirm('Discard finding?',
-    `${r.field_path} — will reappear if seen again.`, true)
+  const ok = await confirm(t('misc.schema_drift_view.discard_title'),
+    t('misc.schema_drift_view.discard_body', { field: r.field_path }), true)
   if (!ok) return
   try {
     await api.delete(`/schema-drift/${r.id}`)
@@ -275,19 +276,18 @@ onMounted(loadSchemas)
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Diagnostics</div>
-        <h1 class="page-title">Schema drift</h1>
+        <div class="page-eyebrow">{{ t('misc.schema_drift_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('misc.schema_drift_view.title') }}</h1>
         <p class="page-subtitle">
-          Live payload fields that don't appear in the published schema — for
-          tool calls and hook events alike. Ratify to add them to your local overlay.
+          {{ t('misc.schema_drift_view.subtitle') }}
         </p>
       </div>
       <div class="page-actions">
         <ToggleSwitch
           :model-value="diagEnabled === true"
           @change="toggleDiagnostics"
-          on-label="Diagnostics on"
-          off-label="Diagnostics off"
+          :on-label="t('misc.schema_drift_view.diag_on')"
+          :off-label="t('misc.schema_drift_view.diag_off')"
         />
       </div>
     </header>
@@ -295,8 +295,8 @@ onMounted(loadSchemas)
     <!-- === false: null means the state fetch hasn't answered yet, and the
          warning must not flash for installs where diagnostics is on. -->
     <div v-if="diagEnabled === false" class="banner banner-warn">
-      <Badge color="yellow" label="off" />
-      Diagnostics is off — no new drift will be recorded. Rows below are historical.
+      <Badge color="yellow" :label="t('misc.schema_drift_view.off_badge')" />
+      {{ t('misc.schema_drift_view.off_banner') }}
     </div>
 
     <Tabs
@@ -304,7 +304,7 @@ onMounted(loadSchemas)
       :model-value="kindFilter"
       :tabs="kindChips"
       variant="segmented"
-      aria-label="Subject kind"
+      :aria-label="t('misc.schema_drift_view.kind_aria')"
       @update:model-value="setKind"
     />
 
@@ -312,41 +312,41 @@ onMounted(loadSchemas)
       v-if="agentTabs.length > 1"
       class="agent-tabs"
       role="tablist"
-      aria-label="Agent"
+      :aria-label="t('misc.schema_drift_view.agent_aria')"
     >
       <Button
-        v-for="t in agentTabs" :key="t.value || '__all__'"
+        v-for="tab in agentTabs" :key="tab.value || '__all__'"
         size="sm"
         class="text-xs"
         role="tab"
-        :aria-selected="agentFilter === t.value"
-        :variant="agentFilter === t.value ? 'primary' : 'secondary'"
-        @click="setAgent(t.value)"
-      >{{ t.label }}</Button>
+        :aria-selected="agentFilter === tab.value"
+        :variant="agentFilter === tab.value ? 'primary' : 'secondary'"
+        @click="setAgent(tab.value)"
+      >{{ tab.label }}</Button>
     </div>
 
     <div class="kpi-grid">
       <StatCard>
-        <div class="stat-label">Schemas</div>
+        <div class="stat-label">{{ t('misc.schema_drift_view.kpi_schemas') }}</div>
         <div class="stat-value">{{ kpi.total }}</div>
       </StatCard>
       <StatCard>
-        <div class="stat-label">Clean</div>
+        <div class="stat-label">{{ t('misc.schema_drift_view.kpi_clean') }}</div>
         <div class="stat-value">{{ kpi.clean }}</div>
       </StatCard>
       <StatCard>
-        <div class="stat-label">With drift</div>
+        <div class="stat-label">{{ t('misc.schema_drift_view.kpi_drift') }}</div>
         <div class="stat-value">{{ kpi.drift }}</div>
       </StatCard>
       <StatCard>
-        <div class="stat-label">Overlaid</div>
+        <div class="stat-label">{{ t('misc.schema_drift_view.kpi_overlaid') }}</div>
         <div class="stat-value">{{ kpi.overlaid }}</div>
       </StatCard>
       <StatCard>
-        <div class="stat-label">Pending findings</div>
+        <div class="stat-label">{{ t('misc.schema_drift_view.kpi_pending') }}</div>
         <div class="stat-value stat-value--with-tag">
           {{ kpi.pending_findings }}
-          <Badge v-if="kpi.pending_findings > 0" color="yellow" label="pending" />
+          <Badge v-if="kpi.pending_findings > 0" color="yellow" :label="t('misc.schema_drift_view.pending_badge')" />
         </div>
       </StatCard>
     </div>
@@ -356,15 +356,15 @@ onMounted(loadSchemas)
         <Input
           type="search"
           class="focus-visible:outline-2 focus-visible:outline-blue-500"
-          :placeholder="kindFilter === 'hook_event' ? 'Search event name…' : 'Search tool name…'"
+          :placeholder="kindFilter === 'hook_event' ? t('misc.schema_drift_view.search_event') : t('misc.schema_drift_view.search_tool')"
           v-model="search"
         />
       </div>
-      <span class="toolbar-count">{{ filtered.length }} schema<span v-if="filtered.length !== 1">s</span></span>
+      <span class="toolbar-count">{{ t('misc.schema_drift_view.schema_count', { n: filtered.length }, filtered.length) }}</span>
     </div>
 
     <div class="filter-row mb-4">
-      <span class="filter-row-label">State:</span>
+      <span class="filter-row-label">{{ t('misc.schema_drift_view.state_label') }}</span>
       <button
         v-for="c in stateChips" :key="c.value"
         type="button"
@@ -376,21 +376,21 @@ onMounted(loadSchemas)
 
     <p v-if="error" class="banner banner-error">{{ error }}</p>
 
-    <div v-if="loading" class="empty-state">Loading…</div>
-    <div v-else-if="!filtered.length" class="empty-state">No schemas match.</div>
+    <div v-if="loading" class="empty-state">{{ t('common.status.loading') }}</div>
+    <div v-else-if="!filtered.length" class="empty-state">{{ t('misc.schema_drift_view.no_match') }}</div>
 
     <Card v-else :no-padding="true">
       <table class="tbl schemas-tbl">
         <thead>
           <tr>
             <th class="caret-col"></th>
-            <th>Schema</th>
-            <th v-if="showAgentColumn">Agent</th>
-            <th>State</th>
-            <th class="text-right">Pending</th>
-            <th class="text-right">Ratified</th>
-            <th>Overlay</th>
-            <th>Last drift</th>
+            <th>{{ t('misc.schema_drift_view.col_schema') }}</th>
+            <th v-if="showAgentColumn">{{ t('misc.schema_drift_view.col_agent') }}</th>
+            <th>{{ t('misc.schema_drift_view.col_state') }}</th>
+            <th class="text-right">{{ t('misc.schema_drift_view.col_pending') }}</th>
+            <th class="text-right">{{ t('misc.schema_drift_view.col_ratified') }}</th>
+            <th>{{ t('misc.schema_drift_view.col_overlay') }}</th>
+            <th>{{ t('misc.schema_drift_view.col_last_drift') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -409,11 +409,11 @@ onMounted(loadSchemas)
               <td><code class="cell-code">{{ s.tool }}</code></td>
               <td v-if="showAgentColumn"><code class="cell-code">{{ s.agent }}</code></td>
               <td>
-                <Badge :color="STATE_COLOR[s.state] || 'gray'" :label="STATE_LABEL[s.state] || s.state" />
+                <Badge :color="STATE_COLOR[s.state] || 'gray'" :label="stateLabel(s.state)" />
               </td>
               <td class="text-right tabular">{{ s.pending || '—' }}</td>
               <td class="text-right tabular text-muted">{{ s.ratified || '—' }}</td>
-              <td class="text-muted">{{ s.overlay ? 'yes' : '—' }}</td>
+              <td class="text-muted">{{ s.overlay ? t('misc.schema_drift_view.yes') : '—' }}</td>
               <td class="text-muted text-xs">{{ s.last_drift_seen || '—' }}</td>
             </tr>
 

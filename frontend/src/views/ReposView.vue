@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -8,6 +9,7 @@ import AddProjectDialog from '../components/projects/AddProjectDialog.vue'
 import { useFlash } from '../composables/useFlash'
 import { useConfirm } from '../composables/useConfirm'
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { confirm } = useConfirm()
 
@@ -27,37 +29,39 @@ onMounted(async () => {
 })
 
 async function onAdded(added) {
-  flash(added.kind === 'workspace' ? `Workspace ${added.workspace.name} created` : `Added ${added.project?.name || added.cwd}`)
+  flash(added.kind === 'workspace'
+    ? t('misc.repos_view.flash_workspace_created', { name: added.workspace.name })
+    : t('misc.repos_view.flash_added', { name: added.project?.name || added.cwd }))
   await refresh()
 }
 
 async function removeRepo(repo) {
   const ok = await confirm(
-    'Remove repo',
-    `Drop "${repo.name}" from the registry?\n\nThe source tree on disk is untouched.`,
+    t('misc.repos_view.confirm_title'),
+    t('misc.repos_view.confirm_body', { name: repo.name }),
     true,
   )
   if (!ok) return
   const result = await api.del(`/repos/${encodeURIComponent(repo.name)}`)
   if (!result.ok) {
-    flash(result.msg || 'Remove failed', 'error')
+    flash(result.msg || t('misc.repos_view.remove_failed'), 'error')
     return
   }
-  flash(result.msg || 'Removed')
+  flash(result.msg || t('misc.repos_view.removed'))
   await refresh()
 }
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading repos…</div>
+  <div v-if="loading" class="empty-state">{{ t('misc.repos_view.loading') }}</div>
   <div v-else>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Library</div>
-        <h1 class="page-title">Repos</h1>
+        <div class="page-eyebrow">{{ t('misc.repos_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('misc.repos_view.title') }}</h1>
         <p class="page-subtitle">
-          {{ repos.length }} registered {{ repos.length === 1 ? 'repository' : 'repositories' }}.
-          Add a repo by its absolute filesystem path; remove drops the registry entry without touching the source tree.
+          {{ t('misc.repos_view.registered', { n: repos.length }, repos.length) }}
+          {{ t('misc.repos_view.subtitle') }}
         </p>
       </div>
       <div class="page-actions">
@@ -66,7 +70,7 @@ async function removeRepo(repo) {
           data-testid="repos-add"
           @click="showAdd = true"
         >
-          Add project
+          {{ t('misc.repos_view.add_project') }}
         </Button>
       </div>
     </header>
@@ -76,17 +80,19 @@ async function removeRepo(repo) {
       <table class="tbl">
         <thead>
           <tr>
-            <th>Repo</th>
-            <th>Path</th>
-            <th>Branch</th>
-            <th class="text-right">Patterns</th>
+            <th>{{ t('misc.repos_view.col_repo') }}</th>
+            <th>{{ t('misc.repos_view.col_path') }}</th>
+            <th>{{ t('misc.repos_view.col_branch') }}</th>
+            <th class="text-right">{{ t('misc.repos_view.col_patterns') }}</th>
             <th class="sticky right-0 bg-slate-50"></th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="!repos.length">
             <td colspan="5" class="text-center text-slate-400 text-sm py-8">
-              No repos registered. Click <span class="font-medium">Add project</span> to register one by path.
+              <i18n-t keypath="misc.repos_view.empty" tag="span">
+                <template #action><span class="font-medium">{{ t('misc.repos_view.add_project') }}</span></template>
+              </i18n-t>
             </td>
           </tr>
           <tr v-for="r in repos" :key="r.name">
@@ -107,7 +113,7 @@ async function removeRepo(repo) {
                 size="sm"
                 @click="removeRepo(r)"
               >
-                Remove
+                {{ t('common.actions.remove') }}
               </Button>
             </td>
           </tr>

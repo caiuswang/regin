@@ -5,6 +5,8 @@
 // forked it: the bridge's `useImagePaste` (bytes staged against a live trace)
 // and the tasks surface's `useAttachedImages` (bytes attached to an idea row).
 
+import { formatter } from '../i18n/active.js'
+
 /**
  * The image files in `source` — a ClipboardEvent's `clipboardData`, a
  * DataTransfer, or a file input element.
@@ -33,7 +35,7 @@ export function imageFilesFrom(source) {
 export function toBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('could not read the image'))
+    reader.onerror = () => reject(new Error(formatter().t('misc.image_files.read_failed')))
     // `result` is a data: URL; everything after the comma is the payload.
     reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
     reader.readAsDataURL(file)

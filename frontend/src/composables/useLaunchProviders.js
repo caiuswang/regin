@@ -54,7 +54,9 @@ export function useLaunchProviders(options) {
   // kimi is not offered.
   const providerOptions = computed(() => providers.value.map(p => ({
     value: p.id,
-    label: p.available ? p.display_name : `${p.display_name} — ${p.binary || p.id} not on PATH`,
+    label: p.available
+      ? p.display_name
+      : formatter().t('common.launch.not_on_path', { name: p.display_name, binary: p.binary || p.id }),
     disabled: !p.available,
   })))
 

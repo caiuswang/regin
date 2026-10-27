@@ -33,7 +33,7 @@ const time = computed(() => {
           variant="ghost"
           size="icon"
           class="ml-auto -mr-1 h-7 w-7"
-          aria-label="Dismiss notification"
+          :aria-label="t('misc.notification_toast.dismiss_aria')"
           @click="emit('dismiss', message.id)"
         >&times;</Button>
       </div>
@@ -43,9 +43,9 @@ const time = computed(() => {
       <div v-if="message.session_title" class="toast-session">↳ {{ message.session_title }}</div>
 
       <div class="flex items-center gap-2 pt-0.5">
-        <Button size="sm" variant="primary" @click="emit('open', message)">Open in trace</Button>
-        <Button size="sm" variant="secondary" @click="emit('mark-read', message.id)">Mark read</Button>
-        <span class="toast-tier">stays {{ prefs.toastDurationSec }}s · then badge</span>
+        <Button size="sm" variant="primary" @click="emit('open', message)">{{ t('misc.notification_toast.open_trace') }}</Button>
+        <Button size="sm" variant="secondary" @click="emit('mark-read', message.id)">{{ t('misc.notification_toast.mark_read') }}</Button>
+        <span class="toast-tier">{{ t('misc.notification_toast.stays', { n: prefs.toastDurationSec }) }}</span>
       </div>
     </div>
   </div>

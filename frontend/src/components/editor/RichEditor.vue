@@ -26,6 +26,7 @@
 // selection raises the mark bar (`EditorBubble`); Esc while it is up drops the
 // selection to its end, so the bar goes before anything else Esc does.
 import { onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Editor, EditorContent, VueNodeViewRenderer } from '@tiptap/vue-3'
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
 import { Slice } from '@tiptap/pm/model'
@@ -59,6 +60,7 @@ const props = defineProps({
   canAttach: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'link', 'pick-image'])
+const { t } = useI18n()
 
 let segments = []
 let retained = new WeakMap()
@@ -314,6 +316,7 @@ const editor = shallowRef(new Editor({
       render: slashRender,
       canAttach: () => props.canAttach,
       pickImage: () => emit('pick-image'),
+      label: (item) => t(`misc.slash_menu.item.${item.id}`),
     },
   }),
   editorProps: { attributes, handlePaste, handleDrop, handleKeyDown },

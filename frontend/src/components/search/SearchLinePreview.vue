@@ -5,6 +5,7 @@
 // when its source object cannot be reached. Prose bodies go to
 // SearchProsePreview instead, which renders the markdown they are written in.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SearchMark from './SearchMark.vue'
 import { markLine, previewWindow } from '../../utils/searchDocs.js'
 
@@ -16,6 +17,7 @@ const props = defineProps({
   // re-reading the same opening screen.
   hitIndex: { type: Number, default: 0 },
 })
+const { t } = useI18n()
 
 const win = computed(() => previewWindow(props.doc?.body || '', props.query, props.hitIndex))
 
@@ -39,7 +41,7 @@ watch(() => [props.doc?.id, props.hitIndex], async () => {
 </script>
 
 <template>
-  <p v-if="win.elidedAbove" class="preview-elision">⋯ {{ win.elidedAbove }} lines above the hit</p>
+  <p v-if="win.elidedAbove" class="preview-elision">{{ t('misc.search_line_preview.elided_above', { n: win.elidedAbove }) }}</p>
   <div
     v-for="(line, i) in lines"
     :key="line.key"
@@ -50,8 +52,8 @@ watch(() => [props.doc?.id, props.hitIndex], async () => {
     <span class="preview-bar" />
     <SearchMark class="preview-text" :part="line" :current="i === win.cursor" />
   </div>
-  <p v-if="!lines.length" class="preview-elision">No preview lines for this result.</p>
-  <p v-if="win.truncated" class="preview-elision">⋯ truncated</p>
+  <p v-if="!lines.length" class="preview-elision">{{ t('misc.search_line_preview.no_lines') }}</p>
+  <p v-if="win.truncated" class="preview-elision">{{ t('misc.search_line_preview.truncated') }}</p>
 </template>
 
 <style scoped>

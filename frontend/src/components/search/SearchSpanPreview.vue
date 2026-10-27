@@ -4,6 +4,7 @@
 // its diff. `presentFor` is pure over the span, so the palette can drive it
 // with nothing but the span object.
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PresentContent from '../present/PresentContent.vue'
 import SearchLinePreview from './SearchLinePreview.vue'
 import { presentFor } from '../../utils/presentModel.js'
@@ -15,6 +16,7 @@ const props = defineProps({
   query: { type: String, default: '' },
 })
 
+const { t } = useI18n()
 const { source } = useTraceSearchSource()
 const hydrating = ref(false)
 const hydrated = shallowRef(null)
@@ -58,7 +60,7 @@ watch(() => props.doc.id, async (id) => {
     :highlight="query"
   />
   <div v-else-if="hydrating" class="span-hydrating">
-    <span class="sr-only">Loading span…</span>
+    <span class="sr-only">{{ t('misc.search_span_preview.loading') }}</span>
     <span v-for="bar in 5" :key="bar" class="hydrate-bar" aria-hidden="true" />
   </div>
   <SearchLinePreview v-else :doc="doc" :query="query" />

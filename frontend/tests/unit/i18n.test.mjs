@@ -43,7 +43,10 @@ test('test_missing_key_falls_back_to_en_never_raw_key', () => {
 })
 
 test('test_plural_forms_per_locale', () => {
-  const g = createReginI18n({ locale: 'en', messages: bothLocales() }).global
+  const messages = bothLocales()
+  messages.en.common.items = 'no items | one item | {n} items'
+  messages['zh-CN'].common.items = '{n} 项'
+  const g = createReginI18n({ locale: 'en', messages }).global
   assert.deepEqual([0, 1, 5].map(n => g.t('common.items', n)), ['no items', 'one item', '5 items'])
   g.locale.value = 'zh-CN'
   assert.deepEqual([0, 1, 5].map(n => g.t('common.items', n)), ['0 项', '1 项', '5 项'])
@@ -104,6 +107,18 @@ test('test_i18n_check_fails_on_raw_text_in_migrated_area', () => {
   const r = runCheck(root)
   assert.notEqual(r.status, 0)
   assert.match(r.stderr, /src\/views\/SettingsView\.vue:4: raw text "Hello"/)
+})
+
+test('test_i18n_check_unused_key_is_error', () => {
+  const root = fixture({
+    en: { common: { save: 'Save', orphan: 'Orphan' } },
+    zh: { common: { save: '保存', orphan: '孤儿' } },
+    files: { 'components/Thing.vue': "<template><p>{{ t('common.save') }}</p></template>\n" },
+  })
+  const r = runCheck(root)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /unused key common\.orphan/)
+  assert.doesNotMatch(r.stderr, /unused key common\.save/)
 })
 
 test('test_build_runs_i18n_check', () => {

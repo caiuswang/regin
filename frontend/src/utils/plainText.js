@@ -5,6 +5,7 @@
 // backticked occurrence it was looking for. Raw markdown is handed ONLY to the
 // block renderer (the feed card's MarkdownContent and the presentation
 // reader); everything that truncates, previews, or matches runs through here.
+import { formatter } from '../i18n/active.js'
 export function plainText(s) {
   if (!s) return ''
   return String(s)
@@ -37,5 +38,5 @@ export function searchText(s) {
 export function readingMeta(text) {
   const words = plainText(text).split(/\s+/).filter(Boolean).length
   if (!words) return ''
-  return `${words} words · ~${Math.max(1, Math.ceil(words / 210))} min`
+  return formatter().t('misc.plain_text.reading_meta', { words, minutes: Math.max(1, Math.ceil(words / 210)) })
 }

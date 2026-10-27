@@ -7,6 +7,7 @@
 // `v-html` body. Navigation is the container's delegated click
 // (`followChip`), because a chip mounted into a body has no router of its own.
 import { computed } from 'vue'
+import { formatter } from '../../i18n/active.js'
 import Icon from '../ui/Icon.vue'
 import { REF_GLYPHS, shortKey } from './refDisplay.js'
 
@@ -51,9 +52,10 @@ const text = computed(() => {
 })
 
 const tip = computed(() => {
-  if (state.value === 'missing') return `${props.target} — not found`
-  if (state.value === 'restricted') return 'session — admin only'
-  if (state.value === 'gone') return `${text.value} — not in the repo`
+  const { t } = formatter()
+  if (state.value === 'missing') return t('misc.ref_chip.missing', { target: props.target })
+  if (state.value === 'restricted') return t('misc.ref_chip.restricted')
+  if (state.value === 'gone') return t('misc.ref_chip.gone', { text: text.value })
   if (!live.value) return undefined
   if (kind.value === 'file') return props.item.title
   const parent = props.item.feature_title ? ` · F${props.item.feature_id} ${props.item.feature_title}` : ''

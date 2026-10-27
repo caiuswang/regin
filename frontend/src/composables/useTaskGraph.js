@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import api from '../api'
 import { layoutGraph } from '../utils/taskGraphLayout.js'
 import { taskTitle } from '../utils/taskTitle.js'
+import { formatter } from '../i18n/active.js'
 
 export const DEPTH_MIN = 1
 export const DEPTH_MAX = 6
@@ -67,7 +68,7 @@ export function useTaskGraph({ cap = null } = {}) {
       totalNodes.value = data.total_nodes ?? nodes.value.length
       nodeCap.value = data.node_cap ?? 0
     } catch (e) {
-      error.value = e?.message || 'Failed to read the task graph.'
+      error.value = e?.message || formatter().t('pipeline.use_task_graph.load_failed')
     } finally {
       loading.value = false
     }
@@ -103,7 +104,7 @@ export function useTaskGraph({ cap = null } = {}) {
 
   function titleOf(taskId) {
     const node = nodes.value.find(n => n.id === taskId)
-    return (node && taskTitle(node)) || `task ${taskId}`
+    return (node && taskTitle(node)) || formatter().t('pipeline.use_task_graph.untitled', { id: taskId })
   }
 
   return {

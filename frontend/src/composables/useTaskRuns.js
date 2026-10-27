@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 /**
  * useTaskRuns — a task's attempt history from `/api/tasks/<id>/runs`.
@@ -27,7 +28,7 @@ export function useTaskRuns() {
       runs.value = data.runs || []
       fires.value = fired || []
     } catch (e) {
-      error.value = e?.message || 'Failed to read this task’s attempts.'
+      error.value = e?.message || formatter().t('pipeline.use_task_runs.load_failed')
     } finally {
       loading.value = false
     }

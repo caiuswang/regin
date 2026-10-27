@@ -175,7 +175,8 @@
     "value": "值",
     "key_default": "{key} · 默认 {default_value}",
     "save": "保存设置",
-    "add_command": "+ 添加命令"
+    "add_command": "+ 添加命令",
+    "entry_label": "{key} 条目"
   },
   "nav": {
     "groups": {
@@ -388,11 +389,14 @@
     "op_failed": "Hook 操作失败",
     "hook_manager": {
       "title": "Hook Manager",
-      "subtitle": "推荐"
+      "subtitle": "推荐",
+      "description": "为此提供方安装统一的钩子分发器。上方的处理器开关正是靠它才会生效。"
     },
     "debug": {
       "title": "调试 Hook",
-      "subtitle": "可选的负载记录器"
+      "subtitle": "可选的负载记录器",
+      "description": "记录此提供方的原始钩子载荷。它{not}启用上方的处理器开关。",
+      "not": "不会"
     }
   },
   "settings_providers": {
@@ -514,5 +518,14 @@
       "user_created": "用户已创建",
       "create_failed": "创建用户失败"
     }
+  },
+  "use_api_keys": {
+    "load_failed": "无法加载 API 密钥",
+    "name_required": "名称为必填项。",
+    "refused": "服务器拒绝了此密钥。",
+    "revoke_title": "吊销 API 密钥",
+    "revoke_message": "吊销“{name}”？所有使用它的地方将立即失效。",
+    "revoke_failed": "无法吊销此密钥",
+    "revoked": "API 密钥已吊销"
   }
 }

@@ -15,6 +15,7 @@
 //     search to that kind.
 import { computed, ref, toValue } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { KINDS, canonicalKind, codeRanges, isValidKey } from '../utils/refs.js'
 
 const DEBOUNCE_MS = 180
@@ -28,10 +29,8 @@ const LINE_BREAK = /[\r\n]/
 const KIND_PREFIX = /^([A-Za-z]+):(.*)$/s
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 
-export const KIND_LABELS = {
-  feature: 'Feature', task: 'Task', defect: 'Defect',
-  session: 'Session', file: 'File', memory: 'Memory',
-}
+const say = (key, values) => formatter().t(`misc.use_ref_mentions.${key}`, values)
+const kindLabel = kind => say(`kind.${kind}`)
 
 const URL_ROUTES = [
   ['feature', /^\/features\/([^/]+)\/?$/],
@@ -112,16 +111,18 @@ function screen(found, canReadSessions) {
     // Nothing to list; the note says why.
   } else if (found.query === '') {
     if (found.context.length) {
-      sections.push({ key: 'context', label: 'This feature', rows: found.context.map(itemRow) })
+      sections.push({ key: 'context', label: say('this_feature'), rows: found.context.map(itemRow) })
     }
     const recent = found.groups.flatMap((group) => group.items)
-    if (recent.length) sections.push({ key: 'recent', label: 'Recent', rows: recent.map(itemRow) })
+    if (recent.length) sections.push({ key: 'recent', label: say('recent'), rows: recent.map(itemRow) })
   } else {
     for (const group of [...found.groups].sort(byKind)) {
       sections.push({
         key: group.kind,
         kind: group.kind,
-        label: group.hint ? KIND_LABELS[group.kind] : `${KIND_LABELS[group.kind]} · ${group.total}`,
+        label: group.hint
+          ? kindLabel(group.kind)
+          : say('kind_count', { kind: kindLabel(group.kind), n: group.total }),
         hint: group.hint || '',
         rows: group.items.map(itemRow),
       })
@@ -131,7 +132,7 @@ function screen(found, canReadSessions) {
     const kinds = KINDS.filter((kind) => kind !== 'session' || canReadSessions)
     sections.push({
       key: 'kinds',
-      label: 'Search one kind',
+      label: say('search_one_kind'),
       rows: kinds.map((kind) => ({ type: 'kind', id: `kind:${kind}`, kind, index: index++ })),
     })
   }
@@ -173,10 +174,10 @@ export function useRefMentions({
   const rows = computed(() => sections.value.flatMap((section) => section.rows))
   const note = computed(() => {
     const found = answer.value
-    if (!found) return { kind: 'busy', text: 'Searching…' }
-    if (found.failed) return { kind: 'failed', text: 'Search failed — keep typing to retry' }
+    if (!found) return { kind: 'busy', text: say('searching') }
+    if (found.failed) return { kind: 'failed', text: say('failed') }
     if (found.query !== '' && !found.groups.length) {
-      return { kind: 'empty', text: `No matches for "${found.query}"` }
+      return { kind: 'empty', text: say('no_matches', { query: found.query }) }
     }
     return null
   })

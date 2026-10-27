@@ -12,6 +12,7 @@
 // page's alerts are refused writes, and a stale repo path must not outshout
 // them.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -24,6 +25,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['saved'])
+const { t } = useI18n()
 
 const view = ref(null)
 const loadError = ref('')
@@ -83,14 +85,14 @@ async function save() {
     const res = await api.patch(`/features/${props.featureId}`,
       { branch: draft.value.trim() || null })
     if (res?.ok === false) {
-      saveError.value = res.msg || 'the branch could not be saved'
+      saveError.value = res.msg || t('misc.feature_branch.save_failed')
       return
     }
     editing.value = false
     emit('saved', res)
     load()
   } catch (e) {
-    saveError.value = `the branch could not be sent — ${e?.message || e}`
+    saveError.value = t('misc.feature_branch.send_failed', { error: e?.message || String(e) })
   } finally {
     saving.value = false
   }
@@ -106,54 +108,54 @@ async function save() {
       @click="open = !open"
     >
       <Icon :name="open ? 'chevron-down' : 'chevron-right'" :size="11" />
-      <span class="fb-label">Integration branch</span>
+      <span class="fb-label">{{ t('misc.feature_branch.integration_branch') }}</span>
       <code v-if="integration?.name" class="fb-name ledger-ellipsis" :title="integration.name"
             data-testid="feature-branch-name">{{ integration.name }}</code>
-      <span v-else-if="integration" class="fb-meta" data-testid="feature-branch-name">none</span>
-      <span v-if="view" class="fb-meta" data-testid="feature-branch-run-count">· {{ runs.length }} run branch{{ runs.length === 1 ? '' : 'es' }}</span>
+      <span v-else-if="integration" class="fb-meta" data-testid="feature-branch-name">{{ t('misc.feature_branch.none') }}</span>
+      <span v-if="view" class="fb-meta" data-testid="feature-branch-run-count">· {{ t('misc.feature_branch.run_branches', { n: runs.length }, runs.length) }}</span>
     </Button>
 
     <p v-if="loadError" class="fb-fail" role="status">{{ loadError }}</p>
     <p v-if="view?.error" class="fb-fail" role="status" data-testid="feature-branch-error">
-      git could not be read: {{ view.error }}
+      {{ t('misc.feature_branch.git_unreadable', { error: view.error }) }}
     </p>
 
     <div v-if="open" :id="`fb-detail-${featureId}`" class="fb-detail" data-testid="feature-branch-detail">
       <div class="fb-row" data-testid="feature-branch-integration">
-        <span class="fb-label">integration</span>
+        <span class="fb-label">{{ t('misc.feature_branch.integration') }}</span>
         <template v-if="editing">
           <Input
             v-model="draft"
             class="fb-input"
             :placeholder="`f${featureId}/integration`"
-            aria-label="Integration branch"
+            :aria-label="t('misc.feature_branch.integration_branch')"
             data-testid="feature-branch-input"
             @keydown.enter="save"
           />
           <Button variant="primary" size="sm" :disabled="saving" data-testid="feature-branch-save" @click="save">
-            {{ saving ? 'Saving…' : 'Save' }}
+            {{ saving ? t('common.status.saving') : t('common.actions.save') }}
           </Button>
           <Button variant="ghost" size="sm" :disabled="saving" data-testid="feature-branch-cancel" @click="cancelEdit">
-            Cancel
+            {{ t('common.actions.cancel') }}
           </Button>
         </template>
         <template v-else-if="integration">
           <code v-if="integration.name" class="fb-name">{{ integration.name }}</code>
-          <span v-else class="fb-meta">none</span>
+          <span v-else class="fb-meta">{{ t('misc.feature_branch.none') }}</span>
           <span v-if="integration.source" class="fb-meta" data-testid="feature-branch-source">{{ integration.source }}</span>
-          <span v-if="integration.name" class="fb-meta">{{ integration.exists ? 'exists' : 'missing' }}</span>
+          <span v-if="integration.name" class="fb-meta">{{ integration.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
           <span v-if="integration.name" class="fb-meta">
-            {{ yesNo(integration.merged_into_default, 'merged', 'not merged') }}
+            {{ yesNo(integration.merged_into_default, t('misc.feature_branch.merged'), t('misc.feature_branch.not_merged')) }}
           </span>
           <Button v-if="canWrite" variant="ghost" size="sm" data-testid="feature-branch-edit" @click="startEdit">
-            Edit
+            {{ t('common.actions.edit') }}
           </Button>
         </template>
       </div>
       <p v-if="saveError" class="fb-fail" role="alert" data-testid="feature-branch-save-error">{{ saveError }}</p>
 
       <p v-if="view && !runs.length" class="fb-meta" data-testid="feature-branch-runs-empty">
-        No run of this feature was armed on a worktree branch.
+        {{ t('misc.feature_branch.runs_empty') }}
       </p>
       <ul v-else-if="runs.length" class="ledger-list" data-testid="feature-branch-runs">
         <li
@@ -161,13 +163,13 @@ async function save() {
           :data-testid="`feature-branch-run-${r.last_run_id}`"
         >
           <code class="fb-name">{{ r.branch }}</code>
-          <span v-if="r.base" class="fb-meta">from {{ r.base }}</span>
+          <span v-if="r.base" class="fb-meta">{{ t('misc.feature_branch.from', { base: r.base }) }}</span>
           <router-link class="fb-link" :to="`/tasks/${r.task_id}`">
-            #{{ r.task_id }} · run {{ r.last_run_id }}
+            {{ t('misc.feature_branch.task_run', { task: r.task_id, run: r.last_run_id }) }}
           </router-link>
-          <span class="fb-meta fb-path">{{ r.worktree_path || 'no worktree' }}</span>
-          <span class="fb-meta">{{ r.exists ? 'exists' : 'missing' }}</span>
-          <span class="fb-meta">{{ yesNo(r.merged_into_base, 'merged', 'not merged') }}</span>
+          <span class="fb-meta fb-path">{{ r.worktree_path || t('misc.feature_branch.no_worktree') }}</span>
+          <span class="fb-meta">{{ r.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
+          <span class="fb-meta">{{ yesNo(r.merged_into_base, t('misc.feature_branch.merged'), t('misc.feature_branch.not_merged')) }}</span>
         </li>
       </ul>
     </div>

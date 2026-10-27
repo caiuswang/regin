@@ -4,15 +4,18 @@
 // second inline expand. An inline expand would put the same 2k-token wall back
 // in the feed one click later, which is the shape this clamp exists to remove.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { plainText } from '../../utils/plainText.js'
 import Button from '../ui/Button.vue'
 
 const props = defineProps({
   // Raw source text — drives both the clamp trigger and the word count.
   text: { type: String, default: '' },
-  label: { type: String, default: 'Read full response' },
+  label: { type: String, default: '' },
 })
 defineEmits(['present'])
+
+const { t } = useI18n()
 
 const CLAMP_CHARS = 320
 const clamped = computed(() => (props.text || '').length > CLAMP_CHARS)
@@ -28,7 +31,7 @@ const words = computed(() => plainText(props.text).split(/\s+/).filter(Boolean).
       size="sm"
       class="prose-clamp-more mt-2 gap-2 px-1.5 text-[11.5px] font-semibold"
       @click.stop="$emit('present')"
-    >⤢ {{ label }}<span class="prose-clamp-words">{{ words }} words</span></Button>
+    >⤢ {{ label || t('misc.prose_clamp.read_full') }}<span class="prose-clamp-words">{{ t('misc.prose_clamp.words', { n: words }) }}</span></Button>
   </div>
 </template>
 

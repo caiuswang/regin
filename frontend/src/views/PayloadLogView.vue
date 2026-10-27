@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useDiagnosticsState } from '../composables/useDiagnosticsState'
 import Card from '../components/Card.vue'
@@ -11,6 +12,7 @@ import Input from '../components/ui/Input.vue'
 import Select from '../components/ui/Select.vue'
 import { shortTraceId } from '../utils/traceFormatters.js'
 
+const { t } = useI18n()
 const { enabled: diagEnabled, setEnabled: setDiag } = useDiagnosticsState()
 
 const entries = ref([])
@@ -30,7 +32,7 @@ const EVENT_OPTIONS = [
   '', 'PostToolUse', 'PreToolUse', 'UserPromptSubmit', 'SessionStart',
   'SessionEnd', 'SubagentStart', 'SubagentStop', 'PermissionRequest',
 ]
-const eventOptions = EVENT_OPTIONS.map(ev => ({ value: ev, label: ev || 'All' }))
+const eventOptions = computed(() => EVENT_OPTIONS.map(ev => ({ value: ev, label: ev || t('misc.payload_log_view.all_events') })))
 const limitOptions = [50, 200, 500, 1000].map(n => ({ value: String(n), label: String(n) }))
 
 const fileSizeMB = computed(() => (meta.value.size_bytes / 1024 / 1024).toFixed(1))
@@ -111,19 +113,18 @@ onMounted(load)
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Diagnostics</div>
-        <h1 class="page-title">Payload log</h1>
+        <div class="page-eyebrow">{{ t('misc.payload_log_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('misc.payload_log_view.title') }}</h1>
         <p class="page-subtitle">
-          Raw hook payloads regin captured from Claude Code.
-          Use this to inspect exactly what each event delivered.
+          {{ t('misc.payload_log_view.subtitle') }}
         </p>
       </div>
       <div class="page-actions">
         <ToggleSwitch
           :model-value="diagEnabled === true"
           @change="toggleDiagnostics"
-          on-label="Diagnostics on"
-          off-label="Diagnostics off"
+          :on-label="t('misc.payload_log_view.diag_on')"
+          :off-label="t('misc.payload_log_view.diag_off')"
         />
       </div>
     </header>
@@ -131,48 +132,48 @@ onMounted(load)
     <!-- === false: null means the state fetch hasn't answered yet, and the
          warning must not flash for installs where diagnostics is on. -->
     <div v-if="diagEnabled === false" class="banner banner-warn">
-      <Badge color="yellow" label="off" />
-      Diagnostics is off — new payloads aren't being logged. Entries below are historical.
+      <Badge color="yellow" :label="t('misc.payload_log_view.off_badge')" />
+      {{ t('misc.payload_log_view.off_banner') }}
     </div>
 
     <div
       v-if="agentTabs.length > 1"
       class="agent-tabs"
       role="tablist"
-      aria-label="Agent"
+      :aria-label="t('misc.payload_log_view.agent_aria')"
     >
       <Button
-        v-for="t in agentTabs" :key="t.value"
+        v-for="tab in agentTabs" :key="tab.value"
         size="sm"
         class="text-xs"
         role="tab"
-        :aria-selected="agentFilter === t.value"
-        :variant="agentFilter === t.value ? 'primary' : 'secondary'"
-        @click="setAgent(t.value)"
-      >{{ t.label }}</Button>
+        :aria-selected="agentFilter === tab.value"
+        :variant="agentFilter === tab.value ? 'primary' : 'secondary'"
+        @click="setAgent(tab.value)"
+      >{{ tab.label }}</Button>
     </div>
 
     <div class="kpi-grid">
       <StatCard>
-        <div class="stat-label">File size</div>
-        <div class="stat-value">{{ fileSizeMB }}<span class="stat-unit"> MB</span></div>
+        <div class="stat-label">{{ t('misc.payload_log_view.file_size') }}</div>
+        <div class="stat-value">{{ fileSizeMB }}<span class="stat-unit"> {{ t('misc.payload_log_view.unit_mb') }}</span></div>
       </StatCard>
       <StatCard>
-        <div class="stat-label">Entries shown</div>
+        <div class="stat-label">{{ t('misc.payload_log_view.entries_shown') }}</div>
         <div class="stat-value">{{ meta.returned }}</div>
       </StatCard>
       <StatCard class="kpi-path">
-        <div class="stat-label">File</div>
+        <div class="stat-label">{{ t('misc.payload_log_view.file') }}</div>
         <div v-if="meta.exists" class="kpi-path-value"><code class="cell-code">{{ meta.path }}</code></div>
         <div v-else class="kpi-path-value text-muted">
-          No payload log yet — fires when Diagnostics is on and a hook arrives.
+          {{ t('misc.payload_log_view.no_log') }}
         </div>
       </StatCard>
     </div>
 
     <div class="toolbar">
       <label class="field">
-        <span class="field-label">Event</span>
+        <span class="field-label">{{ t('misc.payload_log_view.event') }}</span>
         <Select
           v-model="eventFilter"
           :options="eventOptions"
@@ -180,33 +181,33 @@ onMounted(load)
         />
       </label>
       <label class="field">
-        <span class="field-label">Tool</span>
+        <span class="field-label">{{ t('misc.payload_log_view.tool') }}</span>
         <Input
-          type="search" placeholder="exact name…"
+          type="search" :placeholder="t('misc.payload_log_view.tool_placeholder')"
           class="focus-visible:outline-2 focus-visible:outline-blue-500"
           v-model="toolFilter" @change="load"
         />
       </label>
       <label class="field">
-        <span class="field-label">Limit</span>
+        <span class="field-label">{{ t('misc.payload_log_view.limit') }}</span>
         <Select
           :model-value="String(limit)"
           :options="limitOptions"
           @update:model-value="v => { limit = Number(v); load() }"
         />
       </label>
-      <Button variant="primary" @click="load">Refresh</Button>
-      <span class="toolbar-count">{{ entries.length }} entr<span v-if="entries.length === 1">y</span><span v-else>ies</span></span>
+      <Button variant="primary" @click="load">{{ t('common.actions.refresh') }}</Button>
+      <span class="toolbar-count">{{ t('misc.payload_log_view.entries', { n: entries.length }, entries.length) }}</span>
     </div>
 
     <p v-if="error" class="banner banner-error">{{ error }}</p>
 
-    <div v-if="loading" class="empty-state">Loading…</div>
+    <div v-if="loading" class="empty-state">{{ t('common.status.loading') }}</div>
     <div v-else-if="!entries.length && meta.exists" class="empty-state">
-      No entries match the current filters.
+      {{ t('misc.payload_log_view.no_match') }}
     </div>
     <div v-else-if="!entries.length" class="empty-state">
-      Payload log is empty. Enable Diagnostics and trigger any hook to start capturing.
+      {{ t('misc.payload_log_view.empty') }}
     </div>
 
     <Card v-else :no-padding="true">
@@ -214,10 +215,10 @@ onMounted(load)
         <thead>
           <tr>
             <th class="caret-col"></th>
-            <th>Time</th>
-            <th>Event</th>
-            <th>Tool</th>
-            <th>Session</th>
+            <th>{{ t('misc.payload_log_view.col_time') }}</th>
+            <th>{{ t('misc.payload_log_view.col_event') }}</th>
+            <th>{{ t('misc.payload_log_view.col_tool') }}</th>
+            <th>{{ t('misc.payload_log_view.col_session') }}</th>
           </tr>
         </thead>
         <tbody>

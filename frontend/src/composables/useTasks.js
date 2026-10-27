@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import api from '../api'
 import { followNewest } from '../utils/followNewest.js'
 import { useFlash } from './useFlash.js'
+import { formatter } from '../i18n/active.js'
 import { STATUS_FILTERS } from '../utils/taskMeta.js'
 
 export const TITLE_MAX = 200
@@ -23,9 +24,10 @@ function parseTags(raw) {
 
 export function draftError(draft) {
   const title = (draft.title || '').trim()
-  if (!title) return 'A title is required.'
+  const { t } = formatter()
+  if (!title) return t('misc.use_tasks.title_required')
   if (title.length > TITLE_MAX) {
-    return `Title must be ${TITLE_MAX} characters or fewer — this one is ${title.length}.`
+    return t('misc.use_tasks.title_too_long', { max: TITLE_MAX, n: title.length })
   }
   return ''
 }
@@ -157,6 +159,7 @@ export function useTaskCounts(params) {
 /** The mutations the list offers, each returning whether it landed. */
 export function useTaskMutations() {
   const { flash } = useFlash()
+  const t = (...args) => formatter().t(...args)
   const saving = ref(false)
   const formError = ref('')
 
@@ -167,7 +170,7 @@ export function useTaskMutations() {
     const result = await api.post('/tasks', draftBody(draft))
     saving.value = false
     if (result.ok === false) {
-      formError.value = result.msg || 'The server refused this idea.'
+      formError.value = result.msg || t('misc.use_tasks.server_refused')
       return null
     }
     formError.value = ''
@@ -177,7 +180,7 @@ export function useTaskMutations() {
   async function patch(task, fields) {
     const result = await api.patch(`/tasks/${task.id}`, fields)
     if (result.ok === false) {
-      flash(result.msg || 'Could not update this task', 'error')
+      flash(result.msg || t('misc.use_tasks.update_failed'), 'error')
       return false
     }
     return true
@@ -190,14 +193,14 @@ export function useTaskMutations() {
   async function bulk(ids, fields) {
     const result = await api.post('/tasks/bulk', { ids, ...fields })
     if (result.ok === false) {
-      flash(result.msg || 'Could not update these tasks', 'error')
+      flash(result.msg || t('misc.use_tasks.bulk_update_failed'), 'error')
       return null
     }
     const changed = result.changed?.length || 0
     const rejected = result.rejected?.length || 0
     flash(rejected
-      ? `${changed} updated, ${rejected} could not be`
-      : `${changed} updated`, rejected ? 'error' : 'success')
+      ? t('misc.use_tasks.updated_partial', { changed, rejected })
+      : t('misc.use_tasks.updated', { changed }), rejected ? 'error' : 'success')
     return result
   }
 
@@ -208,14 +211,14 @@ export function useTaskMutations() {
   async function bulkSchedule(ids, schedule) {
     const result = await api.post('/tasks/schedule/bulk', { task_ids: ids, schedule })
     if (result.ok === false) {
-      flash(result.msg || 'Could not schedule these tasks', 'error')
+      flash(result.msg || t('misc.use_tasks.schedule_failed'), 'error')
       return null
     }
     const applied = result.applied?.length || 0
     const refused = result.refused || []
     flash(refused.length
-      ? `${applied} scheduled, ${refused.length} could not be`
-      : `${applied} scheduled`, refused.length ? 'error' : 'success')
+      ? t('misc.use_tasks.scheduled_partial', { applied, refused: refused.length })
+      : t('misc.use_tasks.scheduled', { applied }), refused.length ? 'error' : 'success')
     return { changed: result.applied, rejected: refused.map(r => ({ id: r.id, reason: r.error })) }
   }
 
@@ -227,10 +230,10 @@ export function useTaskMutations() {
   async function remove(task) {
     const result = await api.del(`/tasks/${task.id}`)
     if (result.ok === false) {
-      flash(result.msg || 'Could not delete this task', 'error')
+      flash(result.msg || t('misc.use_tasks.delete_failed'), 'error')
       return false
     }
-    flash('Task deleted', 'success')
+    flash(t('misc.use_tasks.deleted'), 'success')
     return true
   }
 
@@ -238,14 +241,14 @@ export function useTaskMutations() {
   async function bulkRemove(ids) {
     const result = await api.del('/tasks/bulk', { ids })
     if (result.ok === false) {
-      flash(result.msg || 'Could not delete these tasks', 'error')
+      flash(result.msg || t('misc.use_tasks.bulk_delete_failed'), 'error')
       return null
     }
     const deleted = result.deleted?.length || 0
     const rejected = result.rejected?.length || 0
     flash(rejected
-      ? `${deleted} deleted, ${rejected} could not be`
-      : `${deleted} deleted`, rejected ? 'error' : 'success')
+      ? t('misc.use_tasks.bulk_deleted_partial', { deleted, rejected })
+      : t('misc.use_tasks.bulk_deleted', { deleted }), rejected ? 'error' : 'success')
     return result
   }
 

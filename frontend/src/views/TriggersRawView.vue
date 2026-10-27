@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -16,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const { flash } = useFlash()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const {
   items, extras, loading, loadingMore, hasNext,
@@ -52,21 +54,25 @@ function clearFilters() { router.push({ query: {} }) }
 async function resetTriggers() {
   const scope = ruleFilter.value ? `rule=${ruleFilter.value}`
     : sessionFilter.value ? `session=${shortTraceId(sessionFilter.value)}`
-    : 'all'
-  const ok = await confirm('Reset triggers', `Delete the currently-filtered trace rows (${scope})? This cannot be undone.`, true)
+    : t('misc.triggers_raw_view.scope_all')
+  const ok = await confirm(
+    t('misc.triggers_raw_view.reset_title'),
+    t('misc.triggers_raw_view.reset_message', { scope }),
+    true,
+  )
   if (!ok) return
   const body = {}
   if (ruleFilter.value) body.rule = ruleFilter.value
   if (sessionFilter.value) body.session = sessionFilter.value
   const result = await api.post('/triggers/reset', body)
-  if (!result.ok) { flash(result.msg || 'Failed to reset', 'error'); return }
+  if (!result.ok) { flash(result.msg || t('misc.triggers_raw_view.reset_failed'), 'error'); return }
   flash(result.msg)
   await load()
 }
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading triggers…</div>
+  <div v-if="loading" class="empty-state">{{ t('misc.triggers_raw_view.loading') }}</div>
   <div
     v-else
     class="sticky-page-root"
@@ -81,30 +87,32 @@ async function resetTriggers() {
       ref="stickyHeaderEl"
       class="sticky -top-4 lg:-top-6 z-20 bg-white -mx-4 -mt-4 px-4 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6 pb-3 mb-4 border-b border-slate-200 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.06)]"
     >
-    <p class="page-subtitle mb-4">Rows with <strong>matches &gt; 0</strong> mean the rule fired during a PostToolUse hook.</p>
+    <i18n-t keypath="misc.triggers_raw_view.subtitle" tag="p" class="page-subtitle mb-4" scope="global">
+      <template #matches><strong>{{ t('misc.triggers_raw_view.matches_gt_zero') }}</strong></template>
+    </i18n-t>
 
     <div class="toolbar">
-      <span class="toolbar-label">Filter</span>
+      <span class="toolbar-label">{{ t('misc.triggers_raw_view.filter') }}</span>
       <button type="button"
         class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="{ active: !ruleFilter && !onlyTriggered && !sessionFilter }"
-        @click="clearFilters">All</button>
+        @click="clearFilters">{{ t('misc.triggers_raw_view.all') }}</button>
       <button type="button"
         class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="{ active: onlyTriggered }"
-        @click="filterBy('triggered', onlyTriggered ? null : '1')">Triggered only</button>
+        @click="filterBy('triggered', onlyTriggered ? null : '1')">{{ t('misc.triggers_raw_view.triggered_only') }}</button>
       <Badge v-if="ruleFilter" color="yellow">
-        rule = {{ ruleFilter }}
+        {{ t('misc.triggers_raw_view.rule_eq', { rule: ruleFilter }) }}
         <button type="button" class="badge-x focus-visible:outline-2 focus-visible:outline-blue-500"
-          aria-label="Clear rule filter" @click="filterBy('rule', null)">&times;</button>
+          :aria-label="t('misc.triggers_raw_view.clear_rule_filter_aria')" @click="filterBy('rule', null)">&times;</button>
       </Badge>
       <Badge v-if="sessionFilter" color="blue">
-        session = {{ shortTraceId(sessionFilter) }}…
+        {{ t('misc.triggers_raw_view.session_eq', { session: shortTraceId(sessionFilter) }) }}
         <button type="button" class="badge-x focus-visible:outline-2 focus-visible:outline-blue-500"
-          aria-label="Clear session filter" @click="filterBy('session', null)">&times;</button>
+          :aria-label="t('misc.triggers_raw_view.clear_session_filter_aria')" @click="filterBy('session', null)">&times;</button>
       </Badge>
       <Button variant="danger" size="sm" class="ml-auto" @click="resetTriggers">
-        {{ ruleFilter || sessionFilter ? 'Reset filtered' : 'Reset all' }}
+        {{ ruleFilter || sessionFilter ? t('misc.triggers_raw_view.reset_filtered') : t('misc.triggers_raw_view.reset_all') }}
       </Button>
     </div>
     </div>
@@ -113,12 +121,15 @@ async function resetTriggers() {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
       <Card :no-padding="true">
         <div class="card-group-header">
-          <h2 class="card-group-title">Sessions <span class="text-slate-400 font-normal font-mono text-xs ml-1">recent 50</span></h2>
+          <h2 class="card-group-title">{{ t('misc.triggers_raw_view.sessions') }} <span class="text-slate-400 font-normal font-mono text-xs ml-1">{{ t('misc.triggers_raw_view.recent_n', { n: 50 }) }}</span></h2>
         </div>
         <div class="overflow-x-auto">
         <table v-if="sessions.length" class="tbl">
           <thead>
-            <tr><th>Session</th><th class="text-right">Checks</th><th class="text-right">Fired</th><th class="text-right">Rules</th><th class="text-right">Files</th><th>Plan</th><th>Last</th></tr>
+            <tr>
+              <th>{{ t('misc.triggers_raw_view.col.session') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.checks') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.fired') }}</th>
+              <th class="text-right">{{ t('misc.triggers_raw_view.col.rules') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.files') }}</th><th>{{ t('misc.triggers_raw_view.col.plan') }}</th><th>{{ t('misc.triggers_raw_view.col.last') }}</th>
+            </tr>
           </thead>
           <tbody>
             <tr v-for="s in sessions" :key="s.session_id" :class="{ 'tbl-row-active': sessionFilter === s.session_id }">
@@ -128,7 +139,7 @@ async function resetTriggers() {
                   @click="filterBy('session', s.session_id)">
                   <code class="cell-code">{{ shortTraceId(s.session_id) }}…</code>
                 </button>
-                <span v-else class="text-slate-400 text-xs">unknown</span>
+                <span v-else class="text-slate-400 text-xs">{{ t('misc.triggers_raw_view.unknown') }}</span>
               </td>
               <td class="text-right font-mono text-xs">{{ s.total }}</td>
               <td class="text-right">
@@ -149,18 +160,18 @@ async function resetTriggers() {
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty-state">No sessions yet.</p>
+        <p v-else class="empty-state">{{ t('misc.triggers_raw_view.no_sessions') }}</p>
         </div>
       </Card>
 
       <Card :no-padding="true">
         <div class="card-group-header">
-          <h2 class="card-group-title">Per-rule summary</h2>
+          <h2 class="card-group-title">{{ t('misc.triggers_raw_view.per_rule_summary') }}</h2>
         </div>
         <div class="overflow-x-auto">
         <table v-if="stats.length" class="tbl">
           <thead>
-            <tr><th>Rule</th><th class="text-right">Checks</th><th class="text-right">Fired</th><th>Last seen</th></tr>
+            <tr><th>{{ t('misc.triggers_raw_view.col.rule') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.checks') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.fired') }}</th><th>{{ t('misc.triggers_raw_view.col.last_seen') }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="s in stats" :key="s.rule_id">
@@ -180,19 +191,22 @@ async function resetTriggers() {
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty-state">No trace logs yet.</p>
+        <p v-else class="empty-state">{{ t('misc.triggers_raw_view.no_trace_logs') }}</p>
         </div>
       </Card>
     </div>
 
     <Card :no-padding="true">
       <div class="card-group-header">
-        <h2 class="card-group-title">Recent events</h2>
+        <h2 class="card-group-title">{{ t('misc.triggers_raw_view.recent_events') }}</h2>
       </div>
       <div class="overflow-x-auto">
       <table v-if="items.length" class="tbl hidden sm:table">
         <thead>
-          <tr><th>When</th><th>Rule</th><th class="text-right">Matches</th><th>Severity</th><th>File</th><th>Repo</th><th>Session</th></tr>
+          <tr>
+            <th>{{ t('misc.triggers_raw_view.col.when') }}</th><th>{{ t('misc.triggers_raw_view.col.rule') }}</th><th class="text-right">{{ t('misc.triggers_raw_view.col.matches') }}</th><th>{{ t('misc.triggers_raw_view.col.severity') }}</th>
+            <th>{{ t('misc.triggers_raw_view.col.file') }}</th><th>{{ t('misc.triggers_raw_view.col.repo') }}</th><th>{{ t('misc.triggers_raw_view.col.session') }}</th>
+          </tr>
         </thead>
         <tbody>
           <tr v-for="r in items" :key="r.id" :class="{ 'tbl-row-fired': r.triggered }">
@@ -223,13 +237,13 @@ async function resetTriggers() {
         </tbody>
       </table>
       </div>
-      <p v-if="!items.length" class="empty-state">No events match the current filter.</p>
+      <p v-if="!items.length" class="empty-state">{{ t('misc.triggers_raw_view.no_events_match') }}</p>
       <CursorControls
         v-if="items.length"
         :count="items.length"
         :has-next="hasNext"
         :loading-more="loadingMore"
-        label="events"
+        :label="t('common.cursor_controls.events')"
         @load-more="loadMore"
       />
     </Card>

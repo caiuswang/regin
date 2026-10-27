@@ -15,6 +15,7 @@
 // carried `ref` since the endpoint existed; until now nothing in the browser
 // could reach it, so an issue could only be adopted from the CLI.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -39,6 +40,7 @@ const props = defineProps({
   follows: { type: Object, default: null },
 })
 const emit = defineEmits(['declared'])
+const { t } = useI18n()
 const { items: projects, ensure: ensureProjects } = useProjects()
 
 const mode = ref('declare')
@@ -60,10 +62,8 @@ const {
 
 const adopting = computed(() => mode.value === 'adopt')
 const description = computed(() => (adopting.value
-  ? 'The issue keeps its own title and its own key. regin fetches it once, and'
-    + ' from then on the rounds, the cost and the defects are counted here.'
-  : 'What is being delivered. The spec is thin prose — no file paths, which at'
-    + ' this point would specify an implementation that does not exist yet.'))
+  ? t('misc.new_feature_dialog.description_adopt')
+  : t('misc.new_feature_dialog.description_declare')))
 
 // The typed draft outlives a close — an Escape is not a decision to throw the
 // words away — and ends only when the feature is declared or the operator
@@ -139,7 +139,7 @@ async function declare() {
   const ledger = await api.post('/features', payload)
   saving.value = false
   if (ledger?.ok === false) {
-    failed.value = ledger.msg || 'that feature was refused'
+    failed.value = ledger.msg || t('misc.new_feature_dialog.refused')
     return
   }
   // Uploaded before the caller reloads, so the new row renders already
@@ -156,14 +156,14 @@ async function declare() {
 <template>
   <Dialog
     v-model:open="open"
-    :title="adopting ? 'Adopt a tracker issue' : 'Declare a feature'"
+    :title="adopting ? t('misc.new_feature_dialog.adopt_issue') : t('misc.new_feature_dialog.title_declare')"
     :description="description"
-    kicker="New level · lands in spec"
+    :kicker="t('misc.new_feature_dialog.kicker')"
     data-pl-part="dialog"
     data-testid="new-feature"
   >
     <template #mark><PlGlyph kind="dialog.feature" :scale="2" /></template>
-    <div class="nf-modes" role="group" aria-label="How this feature comes into being">
+    <div class="nf-modes" role="group" :aria-label="t('misc.new_feature_dialog.modes_aria')">
       <Button
         :variant="adopting ? 'ghost' : 'secondary'"
         size="sm"
@@ -171,7 +171,7 @@ async function declare() {
         data-testid="mode-declare"
         :aria-pressed="!adopting"
         @click="mode = 'declare'"
-      >Declare new</Button>
+      >{{ t('misc.new_feature_dialog.declare_new') }}</Button>
       <Button
         :variant="adopting ? 'secondary' : 'ghost'"
         size="sm"
@@ -179,47 +179,49 @@ async function declare() {
         data-testid="mode-adopt"
         :aria-pressed="adopting"
         @click="mode = 'adopt'"
-      >Adopt a tracker issue</Button>
+      >{{ t('misc.new_feature_dialog.adopt_issue') }}</Button>
     </div>
 
     <form class="nf-form" @submit.prevent="declare" @paste="onPaste"
           @dragover.prevent @drop="onDrop">
       <template v-if="adopting">
-        <label class="nf-label" for="nf-ref" data-pl-part="field-label">Issue reference</label>
+        <label class="nf-label" for="nf-ref" data-pl-part="field-label">{{ t('misc.new_feature_dialog.issue_ref') }}</label>
         <Input
           id="nf-ref"
           v-model="reference"
           data-testid="adopt-ref"
           data-pl-part="input"
-          placeholder="CAI-274, or a full issue URL"
+          :placeholder="t('misc.new_feature_dialog.issue_ref_placeholder')"
         />
 
-        <label class="nf-label" for="nf-provider" data-pl-part="field-label">Provider</label>
+        <label class="nf-label" for="nf-provider" data-pl-part="field-label">{{ t('misc.new_feature_dialog.provider') }}</label>
         <Input
           id="nf-provider"
           v-model="provider"
           data-testid="adopt-provider"
           data-pl-part="input"
-          placeholder="leave blank to let the reference decide"
+          :placeholder="t('misc.new_feature_dialog.provider_placeholder')"
         />
       </template>
 
       <template v-else>
         <p v-if="follows" class="nf-follows" data-testid="declare-follows">
-          Follows <strong>#{{ follows.id }} {{ follows.title }}</strong>
+          <i18n-t keypath="misc.new_feature_dialog.follows" scope="global">
+            <template #target><strong>#{{ follows.id }} {{ follows.title }}</strong></template>
+          </i18n-t>
           <Button variant="ghost" size="sm" data-testid="declare-follows-clear"
-                  :aria-label="`Do not link to #${follows.id}`" @click="follows = null">Clear</Button>
+                  :aria-label="t('misc.new_feature_dialog.follows_clear_aria', { id: follows.id })" @click="follows = null">{{ t('common.actions.clear') }}</Button>
         </p>
-        <label class="nf-label" for="nf-title" data-pl-part="field-label">Title</label>
+        <label class="nf-label" for="nf-title" data-pl-part="field-label">{{ t('misc.new_feature_dialog.title') }}</label>
         <Input
           id="nf-title"
           v-model="title"
           data-testid="declare-title"
           data-pl-part="input"
-          placeholder="what is being delivered"
+          :placeholder="t('misc.new_feature_dialog.title_placeholder')"
         />
 
-        <label class="nf-label" for="nf-body" data-pl-part="field-label">Spec</label>
+        <label class="nf-label" for="nf-body" data-pl-part="field-label">{{ t('misc.new_feature_dialog.spec') }}</label>
         <MarkdownEditor
           id="nf-body"
           ref="bodyArea"
@@ -231,27 +233,27 @@ async function declare() {
           class="nf-body"
           data-testid="declare-body"
           data-pl-part="input"
-          aria-label="Feature spec markdown"
+          :aria-label="t('misc.new_feature_dialog.spec_aria')"
           :rows="8"
-          placeholder="Intent, non-goals, and the acceptance items — as test names"
+          :placeholder="t('misc.new_feature_dialog.spec_placeholder')"
           @submit="declare"
           @attach-error="failed = $event"
         />
       </template>
 
-      <span class="nf-label" data-pl-part="field-label">Project
+      <span class="nf-label" data-pl-part="field-label">{{ t('misc.new_feature_dialog.project') }}
         <AddProjectLink v-if="!projects.length" testid="declare-add-project" @added="a => { if (a.project) projectId = String(a.project.id) }" />
       </span>
       <Select
         v-model="projectId"
         block
         :options="projectOptions(projects)"
-        aria-label="Project"
+        :aria-label="t('misc.new_feature_dialog.project')"
         data-pl-part="input"
         data-testid="declare-project"
       />
 
-      <span class="nf-label" data-pl-part="field-label">Images <span class="nf-optional">(optional)</span></span>
+      <span class="nf-label" data-pl-part="field-label">{{ t('misc.new_feature_dialog.images') }} <span class="nf-optional">{{ t('misc.new_feature_dialog.optional') }}</span></span>
       <TaskImageStrip
         data-pl-part="drop"
         :items="images"
@@ -271,8 +273,8 @@ async function declare() {
         data-pl-part="key"
         data-testid="declare-discard"
         @click="discard(); open = false"
-      >Discard draft</Button>
-      <Button variant="ghost" data-pl-part="key" @click="open = false">Cancel</Button>
+      >{{ t('misc.new_feature_dialog.discard') }}</Button>
+      <Button variant="ghost" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"
@@ -280,7 +282,7 @@ async function declare() {
         data-testid="declare-submit"
         :disabled="saving"
         @click="declare"
-      >{{ adopting ? 'Adopt' : 'Declare' }}</Button>
+      >{{ adopting ? t('misc.new_feature_dialog.adopt') : t('misc.new_feature_dialog.declare') }}</Button>
     </template>
   </Dialog>
 </template>

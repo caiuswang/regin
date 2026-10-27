@@ -3,6 +3,7 @@
 // and the worktree on the right, whichever rev the viewer itself is showing.
 // The `#L` anchor and "Copy link" count lines on the worktree side.
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useTheme } from '../../composables/useTheme'
 import { rawUrl } from './source'
@@ -17,6 +18,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed', 'select'])
 
+const { t } = useI18n()
 const host = ref(null)
 const ready = ref(false)
 const error = ref('')
@@ -44,7 +46,7 @@ onMounted(async () => {
     head = a
     work = b
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
     return
   }
@@ -91,7 +93,7 @@ onBeforeUnmount(() => {
   <div class="fdv" data-testid="file-diff-view" :data-ready="ready ? 'true' : 'false'"
        :data-layout="layout === 'inline' ? 'inline' : 'side'">
     <p v-if="error" class="fdv-note fdv-error" role="alert">{{ error }}</p>
-    <p v-else-if="!ready" class="fdv-note" role="status">Loading diff…</p>
+    <p v-else-if="!ready" class="fdv-note" role="status">{{ t('misc.file_diff_view.loading') }}</p>
     <div ref="host" class="fdv-host" />
   </div>
 </template>

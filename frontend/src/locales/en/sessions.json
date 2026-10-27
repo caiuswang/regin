@@ -1658,7 +1658,8 @@
     "close_span_details": "Close span details",
     "end_of_timeline": "End of timeline",
     "back_to_top": "Back to the top of this session",
-    "top": "Top"
+    "top": "Top",
+    "turn_label": "turn #{n}"
   },
   "row_titles": {
     "failed": "Failed",
@@ -1770,5 +1771,10 @@
     "done": "{n} done",
     "active": "{n} active",
     "open": "{n} open"
+  },
+  "use_image_paste": {
+    "upload_failed": "upload failed",
+    "image_n": "image {idx}",
+    "attach_failed": "could not attach the image"
   }
 }

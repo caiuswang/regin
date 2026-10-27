@@ -3,14 +3,18 @@
 // nothing (Non-goals): there is no approve, deny or reply here, only the
 // sentence saying where those happen.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtAgo } from '../../utils/time.js'
 
 const props = defineProps({
   waiting: { type: Object, required: true },
 })
+const { t } = useI18n()
 
 const kicker = computed(() => {
-  const label = props.waiting.kind === 'question' ? 'Asking you' : 'Wants approval'
+  const label = t(props.waiting.kind === 'question'
+    ? 'misc.search_waiting_card.asking'
+    : 'misc.search_waiting_card.approval')
   const since = fmtAgo(props.waiting.since, { style: 'compact' })
   return since ? `${label} · ${since}` : label
 })
@@ -21,11 +25,11 @@ const kicker = computed(() => {
     class="waiting-card"
     :class="{ 'is-destructive': waiting.destructive }"
     data-testid="waiting-card"
-    aria-label="Waiting on you"
+    :aria-label="t('misc.search_waiting_card.aria')"
   >
     <p class="waiting-kicker">{{ kicker }}</p>
     <p class="waiting-text">{{ waiting.text }}</p>
-    <p class="waiting-note">Read-only here. ↵ attaches; reply in the trace.</p>
+    <p class="waiting-note">{{ t('misc.search_waiting_card.note') }}</p>
   </section>
 </template>
 

@@ -17,6 +17,7 @@
 // No create form either: `+ task` asks the page for the shell's composer, so a
 // step captured here carries every field a capture anywhere else does.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -45,6 +46,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['counted', 'new-task'])
 const router = useRouter()
+const { t } = useI18n()
 
 const items = ref([])
 const loading = ref(true)
@@ -71,7 +73,7 @@ const stageVerbs = computed(() => liveStages.value
 // slice tasks are `build` too, and are not the Build step.
 function startStep(stage) {
   const key = `feature:${props.featureId}:${stage.key}`
-  const existing = items.value.find(t => t.external_id === key)
+  const existing = items.value.find(task => task.external_id === key)
   if (existing) return router.push(`/tasks/${existing.id}`)
   stepStage.value = stage
   stepOpen.value = true
@@ -85,7 +87,7 @@ async function load() {
     const body = await api.get(`/tasks?feature_id=${want}&${LIST_QUERY}`)
     if (want !== props.featureId) return
     items.value = body.items || []
-    const done = items.value.filter(t => t.status === 'done').length
+    const done = items.value.filter(task => task.status === 'done').length
     emit('counted', { done, total: items.value.length })
   } catch (e) {
     if (want === props.featureId) loadError.value = e?.message || String(e)
@@ -102,8 +104,8 @@ defineExpose({ load })
   <Card :id="TASKS_ANCHOR" data-testid="feature-tasks">
     <div class="ft-head">
       <div>
-        <h2 class="card-header ft-title">Tasks</h2>
-        <p class="ft-sub">the steps of this feature — arm and run them on their own pages</p>
+        <h2 class="card-header ft-title">{{ t('misc.feature_tasks.title') }}</h2>
+        <p class="ft-sub">{{ t('misc.feature_tasks.sub') }}</p>
       </div>
       <div class="ft-actions">
         <div class="ft-links">
@@ -111,12 +113,12 @@ defineExpose({ load })
             :to="tasksListLink(featureId)"
             class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
             data-testid="feature-tasks-open-list"
-          >Open in Tasks</router-link>
+          >{{ t('misc.feature_tasks.open_list') }}</router-link>
           <router-link
             :to="tasksGraphLink(featureId)"
             class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
             data-testid="feature-tasks-open-graph"
-          >Graph</router-link>
+          >{{ t('misc.feature_tasks.graph') }}</router-link>
         </div>
         <div v-if="canWrite" class="ft-verbs">
           <Button
@@ -129,7 +131,7 @@ defineExpose({ load })
             @click="emit('new-task')"
           >
             <Icon name="plus" :size="11" />
-            task
+            {{ t('misc.feature_tasks.new_task') }}
           </Button>
         </div>
       </div>
@@ -140,15 +142,14 @@ defineExpose({ load })
       :feature-id="featureId" :project="props.projectId" :stage="stepStage"
     />
     <p v-if="canWrite && stagesError" class="ft-fail" role="alert" data-testid="feature-stages-error">
-      The project's stages could not be read — {{ stagesError }}
+      {{ t('misc.feature_tasks.stages_error', { error: stagesError }) }}
     </p>
 
     <!-- Only before the first read: a push re-read keeps the rows mounted. -->
-    <p v-if="loading && !items.length" class="ft-note">Loading…</p>
+    <p v-if="loading && !items.length" class="ft-note">{{ t('common.status.loading') }}</p>
     <p v-else-if="loadError" class="ft-fail" role="alert">{{ loadError }}</p>
     <p v-else-if="!items.length" class="ft-note" data-testid="feature-tasks-empty">
-      No task is placed under this feature. It can still be shipped and blamed —
-      it simply has nothing for an agent to run.
+      {{ t('misc.feature_tasks.empty') }}
     </p>
     <ul v-else class="ledger-list ledger-grid" data-testid="feature-tasks-list">
       <li
@@ -172,17 +173,17 @@ defineExpose({ load })
             :to="`/tasks/${task.waits_on.id}`"
             class="ft-waits focus-visible:outline-2 focus-visible:outline-blue-500"
             :data-testid="`feature-task-waits-${task.id}`"
-          >waits on #{{ task.waits_on.id }}<template v-if="(task.blocked_by?.length || 0) > 1">+{{ task.blocked_by.length - 1 }}</template></router-link>
+          >{{ t('misc.feature_tasks.waits_on', { id: task.waits_on.id }) }}<template v-if="(task.blocked_by?.length || 0) > 1">+{{ task.blocked_by.length - 1 }}</template></router-link>
           <router-link
             v-for="d in task.fixes_defects || []" :key="d"
             class="ledger-tag" :class="{ 'ledger-tag-amber': task.fixes_open_defects?.includes(d) }"
             :to="`/defects/${d}`" data-pl-part="tag"
             :data-tone="task.fixes_open_defects?.includes(d) ? 'warn' : undefined"
             :data-testid="`feature-task-fixes-${task.id}-${d}`"
-          >fixes #{{ d }}</router-link>
+          >{{ t('misc.feature_tasks.fixes', { id: d }) }}</router-link>
         </span>
         <span class="ledger-cell ft-runs" data-cell="runs">
-          <template v-if="task.run_count">{{ task.run_count }} runs</template>
+          <template v-if="task.run_count">{{ t('misc.feature_tasks.runs', { n: task.run_count }) }}</template>
         </span>
         <FeatureTaskSessions
           :task-id="task.id" :rows="byTask.get(task.id) || []"

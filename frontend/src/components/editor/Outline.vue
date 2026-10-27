@@ -10,6 +10,7 @@
 // poll. A picked heading holds the mark until the reader moves the page
 // themselves, since one near the foot can never climb to the line.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Popover from '../ui/Popover.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
   edgeKey: { type: Number, default: 0 },
 })
 const emit = defineEmits(['pick'])
+const { t } = useI18n()
 
 const SCROLLER = '.content-scroll'
 // The band sits this far under the reading line, so a heading just landed on
@@ -127,35 +129,35 @@ function onClosed(event) {
 </script>
 
 <template>
-  <nav v-if="variant === 'rail'" ref="el" class="ol-rail" aria-label="Outline" data-testid="outline-rail">
-    <p class="ol-caption">Outline</p>
-    <p v-if="!items.length" class="ol-empty">No headings</p>
+  <nav v-if="variant === 'rail'" ref="el" class="ol-rail" :aria-label="t('misc.outline.title')" data-testid="outline-rail">
+    <p class="ol-caption">{{ t('misc.outline.title') }}</p>
+    <p v-if="!items.length" class="ol-empty">{{ t('misc.outline.empty') }}</p>
     <ul v-else class="ol-list">
       <li v-for="e in items" :key="e.id">
         <Button
           variant="ghost" size="sm" :class="['ol-item', `ol-l${e.level}`]" :title="e.text"
           :aria-current="e.active ? 'true' : undefined" data-testid="outline-item"
           @click="jump(e)"
-        ><span class="ol-text">{{ e.text || 'Untitled' }}</span></Button>
+        ><span class="ol-text">{{ e.text || t('misc.outline.untitled') }}</span></Button>
       </li>
     </ul>
   </nav>
   <span v-else ref="el" class="ol-drop">
     <Popover v-model:open="open" side="bottom" align="start" @close-auto-focus="onClosed">
       <template #trigger>
-        <Button variant="ghost" size="sm" data-testid="outline-toggle" title="Outline" @mousedown.prevent>
+        <Button variant="ghost" size="sm" data-testid="outline-toggle" :title="t('misc.outline.title')" @mousedown.prevent>
           <Icon name="list" :size="13" />
-          <span>Outline</span>
+          <span>{{ t('misc.outline.title') }}</span>
         </Button>
       </template>
-      <nav ref="panel" class="ol-panel" aria-label="Outline" data-testid="outline-list">
+      <nav ref="panel" class="ol-panel" :aria-label="t('misc.outline.title')" data-testid="outline-list">
         <ul class="ol-list">
           <li v-for="e in items" :key="e.id">
             <Button
               variant="ghost" size="sm" :class="['ol-item', `ol-l${e.level}`]" :title="e.text"
               :aria-current="e.active ? 'true' : undefined" data-testid="outline-item"
               @click="jump(e)"
-            ><span class="ol-text">{{ e.text || 'Untitled' }}</span></Button>
+            ><span class="ol-text">{{ e.text || t('misc.outline.untitled') }}</span></Button>
           </li>
         </ul>
       </nav>

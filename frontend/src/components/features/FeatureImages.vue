@@ -15,6 +15,7 @@
 // Its class and testid names still say `task-image-*`; they are load-bearing
 // in the task E2E specs, so the component was left where it was rather than
 // renamed under them.
+import { useI18n } from 'vue-i18n'
 import Card from '../Card.vue'
 import TaskImageStrip from '../tasks/TaskImageStrip.vue'
 import { imageFilesFrom } from '../../utils/imageFiles'
@@ -27,6 +28,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['pick', 'remove'])
+const { t } = useI18n()
 
 function onPaste(e) {
   if (!props.canWrite || !imageFilesFrom(e.clipboardData).length) return
@@ -53,18 +55,16 @@ function onDrop(e) {
     @dragover.prevent
     @drop="onDrop"
   >
-    <h2 class="card-header fi-title">Images</h2>
+    <h2 class="card-header fi-title">{{ t('misc.feature_images.title') }}</h2>
     <p class="fi-sub">
-      delivered with every run cut from this feature, ahead of whatever the
-      slice carries itself
+      {{ t('misc.feature_images.sub') }}
     </p>
 
     <!-- The empty line is not the strip's `v-else`: an editor with no images
          needs both the sentence and the attach control, and chaining them
          hid the sentence from everyone who could act on it. -->
     <p v-if="!items.length" class="fi-empty" data-testid="feature-images-empty">
-      None. A spec that says “match the mockup” with no mockup attached
-      leaves the agent nothing to match.
+      {{ t('misc.feature_images.empty') }}
     </p>
     <div v-else-if="!canWrite" class="fi-readonly">
       <img

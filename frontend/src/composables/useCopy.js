@@ -1,5 +1,6 @@
 import { onScopeDispose, ref } from 'vue'
 import { useFlash } from './useFlash.js'
+import { formatter } from '../i18n/active.js'
 
 const COPIED_MS = 1400
 
@@ -18,7 +19,7 @@ export function useCopy() {
   async function copyText(text, key = text) {
     if (!text) return false
     if (!await writeClipboard(text)) {
-      flash('Copy failed', 'error')
+      flash(formatter().t('misc.use_copy.copy_failed'), 'error')
       return false
     }
     copiedKey.value = key

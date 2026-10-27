@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 const FINISHED = new Set(['done', 'failed'])
 
@@ -21,7 +22,7 @@ export function slotsFull(refusal) {
 export async function closeRun(traceId) {
   const result = await api.post(`/agent-runs/${traceId}/stop`)
   if (result.ok === false || result.delivered === false) {
-    return result.msg || result.detail || 'The session did not take the close'
+    return result.msg || result.detail || formatter().t('pipeline.use_run_slots.close_not_taken')
   }
   return ''
 }

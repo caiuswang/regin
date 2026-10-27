@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from './Card.vue'
 import Button from './ui/Button.vue'
@@ -10,6 +11,7 @@ import { useFlash } from '../composables/useFlash'
 
 const emit = defineEmits(['config-loaded'])
 const { flash } = useFlash()
+const { t } = useI18n()
 
 const open = ref(false)
 const loading = ref(true)
@@ -32,7 +34,7 @@ async function load() {
     externalAgent.value = cfg.external_agent || ''
     emit('config-loaded', { providers: providers.value, externalAgent: externalAgent.value, aspects: aspects.value })
   } catch {
-    flash('failed to load grader settings', 'error')
+    flash(t('misc.grade_aspects_config.load_failed'), 'error')
   } finally {
     loading.value = false
   }
@@ -43,7 +45,7 @@ function addAspect() {
   if (!label) return
   const key = slugify(label)
   if (!key || aspects.value.some(a => a.key === key)) {
-    flash('aspect name is taken or invalid', 'error')
+    flash(t('misc.grade_aspects_config.name_taken'), 'error')
     return
   }
   aspects.value.push({
@@ -65,18 +67,23 @@ async function save() {
       external_agent: externalAgent.value || null,
     })
     if (res && res.ok === false) {
-      flash(res.error || 'save failed', 'error')
+      flash(res.error || t('misc.grade_aspects_config.save_failed'), 'error')
       return
     }
     aspects.value = res.aspects || aspects.value
-    flash('grader settings saved')
+    flash(t('misc.grade_aspects_config.saved'))
     emit('config-loaded', { providers: providers.value, externalAgent: externalAgent.value, aspects: aspects.value })
   } catch {
-    flash('save failed', 'error')
+    flash(t('misc.grade_aspects_config.save_failed'), 'error')
   } finally {
     saving.value = false
   }
 }
+
+const providerOptions = computed(() => [
+  { value: '', label: t('misc.grade_aspects_config.first_configured') },
+  ...providers.value.map(p => ({ value: p, label: p })),
+])
 
 onMounted(load)
 </script>
@@ -89,54 +96,52 @@ onMounted(load)
       :aria-expanded="open"
       @click="open = !open"
     >
-      <span class="config-title">Grader settings</span>
-      <span class="config-sub">aspects the judge weighs · default judge provider</span>
+      <span class="config-title">{{ t('misc.grade_aspects_config.title') }}</span>
+      <span class="config-sub">{{ t('misc.grade_aspects_config.sub') }}</span>
       <span class="config-chevron">{{ open ? '▾' : '▸' }}</span>
     </button>
 
     <div v-if="open" class="config-body">
-      <div v-if="loading" class="empty-state">Loading…</div>
+      <div v-if="loading" class="empty-state">{{ t('common.status.loading') }}</div>
       <template v-else>
         <div class="field">
-          <label class="form-label" for="judge-provider">Default judge provider</label>
+          <label class="form-label" for="judge-provider">{{ t('misc.grade_aspects_config.default_provider') }}</label>
           <Select
             id="judge-provider"
             block
             v-model="externalAgent"
-            :options="[{ value: '', label: 'first configured agent' }, ...providers.map(p => ({ value: p, label: p }))]"
+            :options="providerOptions"
           />
-          <p v-if="!providers.length" class="field-hint">
-            No judge agents configured — add one under
-            <code>topic_proposal_external_agents</code> in settings.
-          </p>
+          <i18n-t v-if="!providers.length" keypath="misc.grade_aspects_config.no_agents" tag="p" class="field-hint" scope="global">
+            <template #key><code>topic_proposal_external_agents</code></template>
+          </i18n-t>
         </div>
 
         <div class="field">
-          <span class="form-label">Evaluation aspects</span>
+          <span class="form-label">{{ t('misc.grade_aspects_config.eval_aspects') }}</span>
           <p class="field-hint">
-            Enabled aspects are woven into the deep judge's prompt. Built-in
-            aspects mirror the grounded axes and can be toggled but not removed.
+            {{ t('misc.grade_aspects_config.eval_hint') }}
           </p>
           <div v-for="a in aspects" :key="a.key" class="aspect-row">
             <Checkbox v-model="a.enabled" class="aspect-toggle">
               <span class="aspect-label-wrap">
                 <span class="aspect-label">{{ a.label }}</span>
-                <span v-if="a.builtin" class="badge badge-purple">built-in</span>
+                <span v-if="a.builtin" class="badge badge-purple">{{ t('misc.grade_aspects_config.built_in') }}</span>
               </span>
             </Checkbox>
             <Input
               v-model="a.description"
               class="aspect-desc focus-visible:outline-2 focus-visible:outline-blue-500"
-              placeholder="what the judge should check"
+              :placeholder="t('misc.grade_aspects_config.desc_placeholder')"
             />
             <Button
               variant="secondary"
               size="sm"
               :disabled="a.builtin"
-              :title="a.builtin ? 'Built-in aspects cannot be removed' : 'Remove aspect'"
+              :title="a.builtin ? t('misc.grade_aspects_config.builtin_cant_remove') : t('misc.grade_aspects_config.remove_aspect')"
               @click="removeAspect(a.key)"
             >
-              Remove
+              {{ t('common.actions.remove') }}
             </Button>
           </div>
         </div>
@@ -145,13 +150,13 @@ onMounted(load)
           <Input
             v-model="draft.label"
             class="focus-visible:outline-2 focus-visible:outline-blue-500"
-            placeholder="new aspect name (e.g. Test coverage)"
+            :placeholder="t('misc.grade_aspects_config.new_name_placeholder')"
             @keyup.enter="addAspect"
           />
           <Input
             v-model="draft.description"
             class="aspect-desc focus-visible:outline-2 focus-visible:outline-blue-500"
-            placeholder="what it checks"
+            :placeholder="t('misc.grade_aspects_config.what_it_checks')"
             @keyup.enter="addAspect"
           />
           <Button
@@ -159,7 +164,7 @@ onMounted(load)
             size="sm"
             @click="addAspect"
           >
-            Add
+            {{ t('common.actions.add') }}
           </Button>
         </div>
 
@@ -169,7 +174,7 @@ onMounted(load)
             :disabled="saving"
             @click="save"
           >
-            {{ saving ? 'Saving…' : 'Save grader settings' }}
+            {{ saving ? t('common.status.saving') : t('misc.grade_aspects_config.save_settings') }}
           </Button>
         </div>
       </template>

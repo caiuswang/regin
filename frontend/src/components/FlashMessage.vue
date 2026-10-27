@@ -1,7 +1,9 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { useFlash } from '../composables/useFlash'
 import Button from './ui/Button.vue'
 
+const { t } = useI18n()
 const { state, clear } = useFlash()
 
 function run(action) {
@@ -39,7 +41,7 @@ function run(action) {
         >{{ state.link.label }}</router-link>
       </template>
     </span>
-    <Button variant="ghost" size="icon" class="ml-4" aria-label="Dismiss" @click="clear">&times;</Button>
+    <Button variant="ghost" size="icon" class="ml-4" :aria-label="t('common.actions.dismiss')" @click="clear">&times;</Button>
   </div>
 </template>
 

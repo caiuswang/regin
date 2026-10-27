@@ -9,6 +9,7 @@
 // three fixed bands over the whole viewport rather than a centred card, but the
 // primitive still supplies focus trap, scroll lock, Escape and aria-modal.
 import { computed, ref, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
 import PresentContent from './PresentContent.vue'
 import { presentFor } from '../../utils/presentModel.js'
@@ -49,6 +50,8 @@ const props = defineProps({
   replyTurn: { type: Number, default: 0 },
 })
 const emit = defineEmits(['close', 'move', 'open-child', 'toggle-only-body', 'sent'])
+
+const { t } = useI18n()
 
 const open = computed({
   get: () => !!props.span,
@@ -109,7 +112,7 @@ const canReply = computed(() => !!props.followUp.canFollowUp)
 const replyOpen = ref(false)
 // A subject line, not a title: the composer is addressed from this span, and
 // the reader is the only place the follow-up has one.
-const replyContext = computed(() => (vm.value ? `about ${vm.value.name}` : ''))
+const replyContext = computed(() => (vm.value ? t('misc.span_present_reader.reply_context', { name: vm.value.name }) : ''))
 function toggleReply() { replyOpen.value = !replyOpen.value }
 
 // The composer swallows its own Escape, but only while the caret is in it.
@@ -217,8 +220,8 @@ function onKeydown(e) {
               variant="ghost"
               size="sm"
               class="present-ctl ml-auto"
-              :aria-label="wide ? 'Use comfortable width' : 'Use wide width'"
-              :title="wide ? 'Comfortable width' : 'Wide width'"
+              :aria-label="wide ? t('misc.span_present_reader.comfortable_aria') : t('misc.span_present_reader.wide_aria')"
+              :title="wide ? t('misc.span_present_reader.comfortable_title') : t('misc.span_present_reader.wide_title')"
               @click="toggleWide"
             >{{ wide ? '⇥' : '⇤' }}</Button>
             <Button
@@ -228,35 +231,35 @@ function onKeydown(e) {
               class="present-ctl present-reply-btn"
               :class="replyOpen ? 'is-on' : ''"
               :aria-pressed="replyOpen"
-              aria-label="Reply about this span"
-              title="Reply about this span (c)"
+              :aria-label="t('misc.span_present_reader.reply_aria')"
+              :title="t('misc.span_present_reader.reply_title')"
               data-testid="present-reply"
               @click="toggleReply"
-            ><Icon name="message-square" :size="14" />Reply</Button>
+            ><Icon name="message-square" :size="14" />{{ t('misc.span_present_reader.reply') }}</Button>
             <Button
               v-if="readSource"
               variant="ghost"
               size="sm"
               class="present-ctl"
-              aria-label="View the content this Read captured"
-              title="View in the file viewer"
+              :aria-label="t('misc.span_present_reader.view_aria')"
+              :title="t('misc.span_present_reader.view_title')"
               data-testid="present-read-view"
               @click="openFilePreview(readSource)"
-            ><Icon name="file" :size="14" />View</Button>
+            ><Icon name="file" :size="14" />{{ t('misc.span_present_reader.view') }}</Button>
             <Button
               variant="ghost"
               size="sm"
               class="present-ctl"
-              aria-label="Copy span content"
-              title="Copy span content"
+              :aria-label="t('misc.span_present_reader.copy_aria')"
+              :title="t('misc.span_present_reader.copy_aria')"
               @click="copyText(vm.copyText)"
-            >{{ isCopied(vm.copyText) ? 'Copied' : '⧉ Copy' }}</Button>
+            >{{ isCopied(vm.copyText) ? t('common.status.copied') : `⧉ ${t('common.actions.copy')}` }}</Button>
             <Button
               variant="ghost"
               size="sm"
               class="present-ctl"
-              aria-label="Close reader"
-              title="Close (Esc)"
+              :aria-label="t('misc.span_present_reader.close_aria')"
+              :title="t('misc.span_present_reader.close_title')"
               @click="emit('close')"
             >✕</Button>
           </div>
@@ -291,7 +294,7 @@ function onKeydown(e) {
             />
           </div>
           <aside v-if="vm.hasAttrs" class="present-meta">
-            <div class="present-block-label">Attributes</div>
+            <div class="present-block-label">{{ t('misc.span_present_reader.attributes') }}</div>
             <dl class="present-attrs">
               <template v-for="attr in vm.attrs" :key="attr.k">
                 <dt>{{ attr.k }}</dt>
@@ -319,7 +322,7 @@ function onKeydown(e) {
             :context="followUp"
             :bubble="false"
             :context-label="replyContext"
-            placeholder="Ask about this span, or send the next instruction…"
+            :placeholder="t('misc.span_present_reader.placeholder')"
             @sent="emit('sent')"
           />
         </div>
@@ -332,15 +335,15 @@ function onKeydown(e) {
             size="sm"
             class="present-step justify-start"
             :disabled="!prev"
-            :aria-label="prev ? `Previous span: ${stepLabel(prev)}` : 'Start of trace'"
+            :aria-label="prev ? t('misc.span_present_reader.prev_aria', { label: stepLabel(prev) }) : t('misc.span_present_reader.start_aria')"
             @click="emit('move', -1)"
-          ><span class="min-w-0 flex-1 truncate text-left">↑ {{ prev ? stepLabel(prev) : 'start of trace' }}</span></Button>
+          ><span class="min-w-0 flex-1 truncate text-left">↑ {{ prev ? stepLabel(prev) : t('misc.span_present_reader.start') }}</span></Button>
           <span class="present-pos">
             <!-- Off the readable list — opened directly, which the filter
                  never blocks — the counter says so instead of claiming a
                  position the span does not have. -->
             <span v-if="position >= 1" class="present-count">{{ position }} / {{ total }}</span>
-            <span v-else-if="offList" class="present-count">off-list · {{ total }} readable</span>
+            <span v-else-if="offList" class="present-count">{{ t('misc.span_present_reader.off_list', { n: total }) }}</span>
             <Button
               variant="ghost"
               size="sm"
@@ -348,26 +351,26 @@ function onKeydown(e) {
               :class="onlyBody ? 'is-on' : ''"
               :aria-pressed="onlyBody"
               :title="onlyBody
-                ? 'Only spans with a body; ↑↓ skips the rest'
-                : '↑↓ walks every span in the trace'"
+                ? t('misc.span_present_reader.filter_on_title')
+                : t('misc.span_present_reader.filter_off_title')"
               @click="emit('toggle-only-body')"
-            >{{ onlyBody ? '◉' : '○' }} content only<span
+            >{{ onlyBody ? '◉' : '○' }} {{ t('misc.span_present_reader.content_only') }}<span
               v-if="onlyBody && skipped"
               class="present-filter-skipped"
-            >· {{ skipped }} skipped</span></Button>
-            <span class="present-legend">↑↓ span · <span
+            >{{ t('misc.span_present_reader.skipped', { n: skipped }) }}</span></Button>
+            <span class="present-legend">{{ t('misc.span_present_reader.legend_span') }} · <span
               v-if="canReply"
               class="present-legend-key"
-            >C reply</span><span v-if="canReply"> · </span>esc close</span>
+            >{{ t('misc.span_present_reader.legend_reply') }}</span><span v-if="canReply"> · </span>{{ t('misc.span_present_reader.legend_close') }}</span>
           </span>
           <Button
             variant="ghost"
             size="sm"
             class="present-step ml-auto justify-end"
             :disabled="!next"
-            :aria-label="next ? `Next span: ${stepLabel(next)}` : 'End of trace'"
+            :aria-label="next ? t('misc.span_present_reader.next_aria', { label: stepLabel(next) }) : t('misc.span_present_reader.end_aria')"
             @click="emit('move', 1)"
-          ><span class="min-w-0 flex-1 truncate text-right">{{ next ? stepLabel(next) : 'end of trace' }} ↓</span></Button>
+          ><span class="min-w-0 flex-1 truncate text-right">{{ next ? stepLabel(next) : t('misc.span_present_reader.end') }} ↓</span></Button>
         </footer>
       </DialogContent>
     </DialogPortal>
