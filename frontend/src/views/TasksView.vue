@@ -5,6 +5,7 @@
 // where the reader was. Below 768 px the tab is always the grouped list:
 // a board or a graph at phone width is a horizontal scroll, not a view.
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
@@ -32,6 +33,7 @@ import { taskChips } from '../utils/taskChips.js'
 import { GROUPS, SORT_KEYS } from '../utils/taskMeta.js'
 import api from '../api'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const query = useTaskQuery()
@@ -103,20 +105,23 @@ const toolbar = ref(null)
 const root = ref(null)
 const { openCreate } = usePipelineCreate()
 
-const groupOptions = GROUPS.map(g => ({
-  value: g.value, label: g.value === 'none' ? g.label : `Group: ${g.label}`, short: g.label }))
+const groupOptions = computed(() => GROUPS.map(g => ({
+  value: g.value,
+  label: g.value === 'none' ? g.label : t('pipeline.tasks_view.group_option', { label: g.label }),
+  short: g.label })))
+const current = label => t('pipeline.tasks_view.current', { label })
 // Phones get the same two axes as the desktop toolbar, as menus: what the list
 // is grouped by, and — where the rows are ordered by it — what it is sorted by.
 const groupItems = computed(() => GROUPS.map(g => ({
-  label: g.value === query.state.value.group ? `${g.label} (current)` : g.label,
+  label: g.value === query.state.value.group ? current(g.label) : g.label,
   testid: `task-group-${g.value}`,
   onSelect: () => query.patch({ group: g.value }) })))
 const sortItems = computed(() => [
   ...SORT_KEYS.map(k => ({
-    label: k.value === sortKey.value ? `${k.label} (current)` : k.label,
+    label: k.value === sortKey.value ? current(k.label) : k.label,
     testid: `task-sort-${k.value}`,
     onSelect: () => query.patch({ sort: `${k.value}:${sortDir.value}` }) })),
-  { label: sortDir.value === 'asc' ? 'Descending' : 'Ascending',
+  { label: sortDir.value === 'asc' ? t('pipeline.tasks_view.descending') : t('pipeline.tasks_view.ascending'),
     testid: 'task-sort-dir',
     onSelect: () => query.patch({ sort: `${sortKey.value}:${sortDir.value === 'asc' ? 'desc' : 'asc'}` }) },
 ])
@@ -187,11 +192,11 @@ onBeforeUnmount(() => window.removeEventListener(TASK_CAPTURED_EVENT, captured))
     <TaskToolbar
       ref="toolbar"
       data-pl-part="panel-head"
-      data-pl-title="Quest log"
+      :data-pl-title="t('pipeline.tasks_view.quest_log')"
       :view="view"
       :mobile="mobile"
       :q="view === 'graph' ? find : query.state.value.q"
-      :placeholder="view === 'graph' ? 'Find a task in the graph' : 'Search tasks'"
+      :placeholder="view === 'graph' ? t('pipeline.tasks_view.find_in_graph') : t('pipeline.task_toolbar.search_tasks')"
       :chips="chips"
       @patch="query.patch"
       @view="setView"
@@ -208,20 +213,20 @@ onBeforeUnmount(() => window.removeEventListener(TASK_CAPTURED_EVENT, captured))
         />
         <DropdownMenu v-if="mobile" :items="groupItems" align="start">
           <template #trigger>
-            <Button variant="ghost" class="tv-sort" data-pl-part="key" data-testid="task-group-menu">Group</Button>
+            <Button variant="ghost" class="tv-sort" data-pl-part="key" data-testid="task-group-menu">{{ t('pipeline.tasks_view.group') }}</Button>
           </template>
         </DropdownMenu>
         <DropdownMenu v-if="mobile && mode === 'flat'" :items="sortItems" align="start">
           <template #trigger>
-            <Button variant="ghost" class="tv-sort" data-pl-part="key" data-testid="task-sort">Sort</Button>
+            <Button variant="ghost" class="tv-sort" data-pl-part="key" data-testid="task-sort">{{ t('pipeline.tasks_view.sort') }}</Button>
           </template>
         </DropdownMenu>
       </template>
       <template #meta>
         <span v-if="mobile" class="tv-count" data-pl-part="panel-meta" data-testid="list-count">{{ count }}</span>
         <template v-else-if="view === 'graph'">
-          <span class="tv-legend" data-pl-part="meta-label"><span class="tv-swatch is-blocking" />blocking</span>
-          <span class="tv-legend" data-pl-part="meta-label"><span class="tv-swatch" />depends on</span>
+          <span class="tv-legend" data-pl-part="meta-label"><span class="tv-swatch is-blocking" />{{ t('pipeline.tasks_view.legend_blocking') }}</span>
+          <span class="tv-legend" data-pl-part="meta-label"><span class="tv-swatch" />{{ t('pipeline.tasks_view.legend_depends_on') }}</span>
         </template>
         <template v-else>
           <span v-if="count" class="tv-count" data-pl-part="panel-meta" data-testid="list-count">{{ count }}</span>
@@ -231,15 +236,15 @@ onBeforeUnmount(() => window.removeEventListener(TASK_CAPTURED_EVENT, captured))
               :model-value="sortKey"
               :options="SORT_KEYS"
               field="SORT"
-              head="Sort tasks by"
-              aria-label="Sort by"
+              :head="t('pipeline.tasks_view.sort_head')"
+              :aria-label="t('pipeline.tasks_view.sort_aria')"
               testid="list-sort"
               @update:model-value="v => query.patch({ sort: `${v}:${sortDir}` })"
             />
             <Button
               variant="secondary"
               size="sm"
-              :aria-label="sortDir === 'asc' ? 'Sorted ascending — switch to descending' : 'Sorted descending — switch to ascending'"
+              :aria-label="sortDir === 'asc' ? t('pipeline.tasks_view.sorted_asc') : t('pipeline.tasks_view.sorted_desc')"
               data-testid="list-sort-dir"
               @click="query.patch({ sort: `${sortKey}:${sortDir === 'asc' ? 'desc' : 'asc'}` })"
             >
@@ -252,14 +257,14 @@ onBeforeUnmount(() => window.removeEventListener(TASK_CAPTURED_EVENT, captured))
             :model-value="query.state.value.group"
             :options="groupOptions"
             field="GROUP"
-            head="Group tasks by"
-            aria-label="Group by"
+            :head="t('pipeline.tasks_view.group_head')"
+            :aria-label="t('pipeline.tasks_view.group_aria')"
             testid="task-group"
             class="tv-group"
             @update:model-value="v => query.patch({ group: v })"
           />
-          <span v-else class="tv-count" data-pl-part="panel-meta" title="Columns sort by priority; Running by latest start; Done newest first">
-            Priority <Icon name="arrow-down" :size="12" />
+          <span v-else class="tv-count" data-pl-part="panel-meta" :title="t('pipeline.tasks_view.board_sort_title')">
+            {{ t('pipeline.tasks_view.board_sort') }} <Icon name="arrow-down" :size="12" />
           </span>
         </template>
       </template>

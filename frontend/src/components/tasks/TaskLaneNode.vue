@@ -10,6 +10,7 @@
 // `readonly` drops the action and the handles: the box is only a link to the
 // task.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TaskPrimaryAction from './TaskPrimaryAction.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['verb', 'hover', 'handle-down', 'handle-click'])
+const { t } = useI18n()
 
 // The open defects lead: they are what the task still owes. A task whose
 // defects are all closed keeps a neutral mark of what it fixed.
@@ -34,8 +36,10 @@ const fixes = computed(() => {
   if (!ids.length) return null
   return {
     open: open.length > 0,
-    label: ids.length === 1 ? `fixes #${ids[0]}` : `fixes ${ids.length}`,
-    title: `Fixes ${ids.map(id => `#${id}`).join(', ')}`,
+    label: ids.length === 1
+      ? t('pipeline.task_lane_node.fixes_one', { id: ids[0] })
+      : t('pipeline.task_lane_node.fixes_many', { n: ids.length }),
+    title: t('pipeline.task_lane_node.fixes_title', { ids: ids.map(id => `#${id}`).join(', ') }),
   }
 })
 const showAction = computed(() => !props.readonly && (props.node.action || props.node.waits_on != null))
@@ -86,8 +90,8 @@ const showAction = computed(() => !props.readonly && (props.node.action || props
         variant="secondary"
         size="icon"
         :class="`tln-handle tln-handle-${side}`"
-        :aria-label="side === 'left' ? `#${node.id} waits for…` : `Waits for #${node.id}…`"
-        :title="side === 'left' ? 'Drag to a task this one waits for' : 'Drag to a task that waits for this one'"
+        :aria-label="t(`pipeline.task_lane_node.handle_aria.${side}`, { id: node.id })"
+        :title="t(`pipeline.task_lane_node.handle_title.${side}`)"
         :data-testid="`graph-connect-${side}-${node.id}`"
         @pointerdown="ev => emit('handle-down', node, side, ev)"
         @click="ev => emit('handle-click', node, side, ev)"

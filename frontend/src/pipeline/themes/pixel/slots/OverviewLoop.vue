@@ -3,6 +3,7 @@
 // stands for real rows, then the three stages as cards with a cell meter and
 // fact keys. Same props as the classic loop; every number is a loop part.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PixelSprite from '../PixelSprite.vue'
 import { meterCells } from '../meter.js'
 import { loopCount, loopFacts, loopNote, loopParts } from '../../../../utils/pipelineFormat'
@@ -17,31 +18,33 @@ const props = defineProps({
 // A crowd past four reads as noise, so a group draws at most four actors and
 // its label carries the real count.
 const MAX_ACTORS = 4
+const { t } = useI18n()
 
 const ZONES = [
-  { key: 'workshop', name: 'Workshop', station: 'anvil', groups: [
-    { key: 'escaped', stage: 'Features', words: 'escaped', sprite: 'flag.escaped', tone: 'warn' },
+  { key: 'workshop', station: 'anvil', groups: [
+    { key: 'escaped', stage: 'Features', sprite: 'flag.escaped', tone: 'warn' },
   ] },
-  { key: 'board', name: 'Task board', station: 'board', groups: [
-    { key: 'running', stage: 'Tasks', words: 'running', sprite: 'bot.running', tone: 'run' },
-    { key: 'failed', stage: 'Tasks', words: 'failed', sprite: 'bot.failed', tone: 'fail' },
+  { key: 'board', station: 'board', groups: [
+    { key: 'running', stage: 'Tasks', sprite: 'bot.running', tone: 'run' },
+    { key: 'failed', stage: 'Tasks', sprite: 'bot.failed', tone: 'fail' },
   ] },
-  { key: 'den', name: 'Bug den', station: 'den', groups: [
-    { key: 'triage', stage: 'Defects', words: 'to triage', sprite: 'bug', tone: 'warn' },
-    { key: 'open', stage: 'Defects', words: 'open', sprite: 'bug.cold', tone: 'muted' },
+  { key: 'den', station: 'den', groups: [
+    { key: 'triage', stage: 'Defects', sprite: 'bug', tone: 'warn' },
+    { key: 'open', stage: 'Defects', sprite: 'bug.cold', tone: 'muted' },
   ] },
 ]
 
 const zones = computed(() => ZONES.map(zone => ({
   ...zone,
+  name: t(`pipeline.pixel_overview_loop.zone.${zone.key}`),
   groups: zone.groups.map((g) => {
     const n = loopCount(props.loop, g.stage, g.key)
-    return { ...g, n, actors: Math.min(n, MAX_ACTORS) }
+    return { ...g, n, actors: Math.min(n, MAX_ACTORS), text: t(`pipeline.pixel_overview_loop.group.${g.key}`, { n }) }
   }),
 })))
 
 const sceneLabel = computed(() => zones.value
-  .map(z => `${z.name}: ${z.groups.map(g => `${g.n} ${g.words}`).join(', ')}.`)
+  .map(z => t('pipeline.pixel_overview_loop.scene_zone', { zone: z.name, groups: z.groups.map(g => g.text).join(', ') }))
   .join(' '))
 
 const stages = computed(() => (props.loop.stages || []).map((stage) => {
@@ -63,11 +66,11 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
     :class="{ 'px-loop--compact': compact }"
     data-pl-part="panel"
     data-testid="overview-loop"
-    aria-label="The loop"
+    :aria-label="t('pipeline.pixel_overview_loop.title')"
   >
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 class="pl-panel__title" data-pl-part="panel-title">The loop</h2>
-      <span class="pl-panel__sub px-loop__path" data-pl-part="panel-meta">Features → Tasks → Defects</span>
+      <h2 class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.pixel_overview_loop.title') }}</h2>
+      <span class="pl-panel__sub px-loop__path" data-pl-part="panel-meta">{{ t('pipeline.pixel_overview_loop.path') }}</span>
     </header>
 
     <div class="px-scene-box" data-testid="loop-scene-box">
@@ -77,7 +80,7 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
             <PixelSprite :name="zone.station" :scale="2" data-station />
             <template v-for="g in zone.groups" :key="g.key">
               <div v-if="g.n" class="px-group" :data-testid="`loop-group-${g.key}`">
-                <span class="px-group__label" :class="`is-${g.tone}`" data-testid="loop-group-label">{{ g.n }} {{ g.words }}</span>
+                <span class="px-group__label" :class="`is-${g.tone}`" data-testid="loop-group-label">{{ g.text }}</span>
                 <span class="px-group__actors">
                   <PixelSprite v-for="i in g.actors" :key="i" :name="g.sprite" :scale="2" data-actor />
                 </span>
@@ -124,7 +127,7 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
     </div>
 
     <p v-if="note" class="px-loop__note" data-pl-part="panel-foot" data-testid="loop-note">
-      <span class="px-loop__back">↺ Loop back</span> {{ note }}
+      <span class="px-loop__back">↺ {{ t('pipeline.pixel_overview_loop.loop_back') }}</span> {{ note }}
     </p>
   </section>
 </template>

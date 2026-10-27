@@ -8,6 +8,7 @@
 // "Run again" instead of Stop: that is what a runner killed with its server
 // leaves, and Stop there has nothing to deliver to.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import { waitsLabel } from '../../utils/taskMeta.js'
@@ -21,13 +22,14 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['verb'])
+const { t } = useI18n()
 
 const waitsOn = computed(() => {
   const w = props.task.waits_on
   return w && typeof w === 'object' ? w.id : w ?? null
 })
 const waitsText = computed(() => (typeof props.task.waits_on === 'object'
-  ? waitsLabel(props.task) : `waits on #${waitsOn.value}`))
+  ? waitsLabel(props.task) : t('pipeline.task_meta.waits_on', { id: waitsOn.value })))
 const stale = computed(() => props.task.action === 'watch'
   && props.liveness != null && !props.liveness.live)
 // A run the server has opened but whose session has not announced itself yet:
@@ -36,7 +38,8 @@ const stale = computed(() => props.task.action === 'watch'
 const starting = computed(() => props.task.action === 'watch' && !props.task.live?.trace_id)
 const watchTo = computed(() => `/trace/sessions/${props.task.live?.trace_id}`)
 const ref_ = computed(() => `#${props.task.id}`)
-const RUN_LABEL = { run: 'Run', retry: 'Retry' }
+const RUN_LABEL = { run: 'pipeline.task_primary_action.run', retry: 'pipeline.task_primary_action.retry' }
+const RUN_ARIA = { run: 'pipeline.task_primary_action.run_aria', retry: 'pipeline.task_primary_action.retry_aria' }
 </script>
 
 <template>
@@ -48,38 +51,38 @@ const RUN_LABEL = { run: 'Run', retry: 'Retry' }
         data-pl-part="key"
         role="status"
         data-testid="task-action-starting"
-      >Starting…</span>
+      >{{ t('pipeline.task_primary_action.starting') }}</span>
       <router-link
         v-else
         :to="watchTo"
         class="tpa-watch"
         data-pl-part="key"
-        :aria-label="`Watch ${ref_}`"
+        :aria-label="t('pipeline.task_primary_action.watch_aria', { ref: ref_ })"
         data-testid="task-action-watch"
         @click.stop
-      >Watch</router-link>
+      >{{ t('pipeline.task_primary_action.watch') }}</router-link>
       <Button
         v-if="canWrite && stale && !starting"
         variant="secondary"
         size="sm"
         :disabled="busy"
         data-pl-part="key"
-        :aria-label="`Run ${ref_} again`"
+        :aria-label="t('pipeline.task_primary_action.run_again_aria', { ref: ref_ })"
         data-testid="task-action-run"
         @click.stop.prevent="emit('verb', 'run')"
-      >Run again</Button>
+      >{{ t('pipeline.task_primary_action.run_again') }}</Button>
       <Button
         v-else-if="canWrite"
         variant="danger"
         size="sm"
         :disabled="busy || starting"
         data-pl-part="key"
-        :aria-label="`Stop ${ref_}`"
+        :aria-label="t('pipeline.task_primary_action.stop_aria', { ref: ref_ })"
         data-testid="task-action-stop"
         @click.stop.prevent="emit('verb', 'stop')"
       >
         <Icon name="square" :size="11" />
-        <span class="tpa-label">Stop</span>
+        <span class="tpa-label">{{ t('pipeline.task_primary_action.stop') }}</span>
       </Button>
     </template>
     <Button
@@ -89,12 +92,12 @@ const RUN_LABEL = { run: 'Run', retry: 'Retry' }
       class="tpa-run"
       data-pl-part="key"
       :disabled="busy"
-      :aria-label="`${RUN_LABEL[task.action]} ${ref_}`"
+      :aria-label="t(RUN_ARIA[task.action], { ref: ref_ })"
       :data-testid="`task-action-${task.action}`"
       @click.stop.prevent="emit('verb', task.action)"
     >
       <Icon :name="task.action === 'run' ? 'play' : 'refresh-cw'" :size="12" class="tpa-icon" />
-      <span class="tpa-label">{{ RUN_LABEL[task.action] }}</span>
+      <span class="tpa-label">{{ t(RUN_LABEL[task.action]) }}</span>
     </Button>
     <Button
       v-else-if="canWrite && task.action === 'arm'"
@@ -102,10 +105,10 @@ const RUN_LABEL = { run: 'Run', retry: 'Retry' }
       size="sm"
       :disabled="busy"
       data-pl-part="key"
-      :aria-label="`Arm ${ref_}`"
+      :aria-label="t('pipeline.task_primary_action.arm_aria', { ref: ref_ })"
       data-testid="task-action-arm"
       @click.stop.prevent="emit('verb', 'arm')"
-    >Arm</Button>
+    >{{ t('pipeline.task_primary_action.arm') }}</Button>
     <router-link
       v-else-if="waitsOn != null"
       :to="`/tasks/${waitsOn}`"

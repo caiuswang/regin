@@ -3,6 +3,7 @@
 // it fixes, the dependency it waits on, its schedule, and its live run. Shared by the
 // grouped list and the board so the two readings of one task say the same.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import TaskScheduleChip from './TaskScheduleChip.vue'
 import { liveFor, waitsLabel } from '../../utils/taskMeta.js'
@@ -13,11 +14,12 @@ const props = defineProps({
   // Off where the row's primary action already is the waits-on link.
   showWaits: { type: Boolean, default: true },
 })
+const { t } = useI18n()
 
 const fixes = computed(() => props.task.fixes_defects || [])
 const waits = computed(() => (props.showWaits ? waitsLabel(props.task) : ''))
 const live = computed(() => (props.showLive && props.task.live
-  ? `live · ${liveFor(props.task.live.started_at)}` : ''))
+  ? t('pipeline.task_facts.live', { for: liveFor(props.task.live.started_at) }) : ''))
 </script>
 
 <template>
@@ -28,7 +30,7 @@ const live = computed(() => (props.showLive && props.task.live
     data-pl-part="tag"
     data-tone="fail"
     data-testid="task-fixes"
-  >fixes D-{{ id }}</span>
+  >{{ t('pipeline.task_facts.fixes', { id }) }}</span>
   <span v-if="waits" class="tf-chip tf-wait" data-pl-part="tag" data-tone="warn" data-testid="task-waits">
     <Icon name="dependency-tree" :size="11" />{{ waits }}
   </span>

@@ -7,6 +7,7 @@
 // the counts say, what the list pages through, and what a link someone pastes
 // into chat will show are the same set.
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../../api'
 import BulkRejected from './BulkRejected.vue'
@@ -50,6 +51,7 @@ const { isOpen, setOpen } = useGroupCollapse()
 const selection = useTaskSelection()
 
 const emit = defineEmits(['count'])
+const { t } = useI18n()
 
 // The flat list pages by offset, like every other Pipeline list; the grouped
 // list is built out of the counts, and each group appends pages of its own.
@@ -77,10 +79,9 @@ const countText = computed(() => {
   const total = shownTotal.value
   const pop = population.value
   if (total == null || pop == null) return ''
-  const noun = n => (n === 1 ? 'task' : 'tasks')
   const narrowed = query.active.value > 0 || total !== pop
-  if (narrowed && total <= pop) return `${total} of ${pop} ${noun(pop)}`
-  return `${total} ${noun(total)}`
+  if (narrowed && total <= pop) return t('pipeline.task_list_panel.count_of', { total, n: pop }, pop)
+  return t('pipeline.task_list_panel.count', { n: total }, total)
 })
 watch(countText, text => emit('count', text), { immediate: true })
 const groupsLoaded = ref(false)
@@ -164,9 +165,8 @@ watch(paramsKey, (key) => { if (key != null && key !== lastKey) reload() })
 async function deleteSelected() {
   const ids = [...selection.ids.value]
   const ok = await confirm(
-    'Delete tasks',
-    `Delete ${ids.length} ${ids.length === 1 ? 'task' : 'tasks'} and their run `
-    + 'history, images and links? This cannot be undone.', true)
+    t('pipeline.task_list_panel.delete_title'),
+    t('pipeline.task_list_panel.delete_body', { n: ids.length }, ids.length), true)
   if (!ok) return
   const result = await bulkRemove(ids)
   if (!result) return
@@ -267,14 +267,14 @@ defineExpose({ reload: afterWrite })
       <Checkbox
         :model-value="selection.allVisibleSelected.value"
         :indeterminate="selection.someVisibleSelected.value"
-        :label="`Select all ${selection.visible.value.length} loaded`"
+        :label="t('pipeline.task_list_panel.select_all', { n: selection.visible.value.length })"
         data-testid="task-select-all"
         @update:model-value="selection.toggleAllVisible()"
       />
     </div>
 
     <p v-if="countsError" class="tl-counts-error" role="status" data-testid="task-counts-error">
-      Task counts unavailable — {{ countsError }}
+      {{ t('pipeline.task_list_panel.counts_unavailable', { error: countsError }) }}
     </p>
 
     <ListStatus
@@ -284,7 +284,7 @@ defineExpose({ reload: afterWrite })
       :page="flat.page.value"
       :dirty-count="query.active.value"
       :error="flat.error.value || ''"
-      empty-text="No tasks yet. Press c to capture one, or send one in with regin task add."
+      :empty-text="t('pipeline.task_list_panel.empty')"
       @retry="reload"
       @clear="query.reset()"
       @first-page="query.patch({ page: '0' })"
@@ -319,7 +319,8 @@ defineExpose({ reload: afterWrite })
     <template v-else-if="status === 'rows'">
       <div class="tl-list" data-pl-part="list" :class="{ 'is-busy': flat.loading.value }" :aria-busy="flat.loading.value" data-testid="task-list">
         <div class="tl-head" data-pl-part="list-head" :class="{ 'can-write': canWrite }" aria-hidden="true">
-          <span class="tl-head-day" data-pl-part="meta-label" data-testid="task-day-head">{{ dateField === 'updated_at' ? 'Updated' : 'Created' }}</span>
+          <span class="tl-head-day" data-pl-part="meta-label" data-testid="task-day-head">{{
+            dateField === 'updated_at' ? t('pipeline.task_list_panel.updated') : t('pipeline.task_list_panel.created') }}</span>
         </div>
         <TaskRows
           :tasks="flat.items.value"

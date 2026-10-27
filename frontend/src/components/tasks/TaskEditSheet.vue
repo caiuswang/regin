@@ -7,7 +7,8 @@
 // it off and a "saved" thumbnail that vanishes on Cancel is a worse lie than
 // one that appears immediately — the strip shows what the task carries right
 // now, which is also what its next run will deliver.
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
@@ -29,6 +30,7 @@ const props = defineProps({
   task: { type: Object, required: true },
 })
 const emit = defineEmits(['close', 'saved'])
+const { t } = useI18n()
 
 const { draft, saving, editError, save } = useTaskEdit(props.task)
 const { items: projects, ensure: ensureProjects } = useProjects()
@@ -37,8 +39,8 @@ const { items: users, ensure: ensureUsers } = useUsers()
 // A fix step is owned by its defect and only `fix_items.create_for` makes one,
 // so the sheet neither turns a task into a fix nor a fix into anything else.
 const isFix = props.task.kind === 'fix'
-const KIND_OPTIONS = (isFix ? ['fix'] : ['task', 'spec', 'build'])
-  .map(k => ({ value: k, label: k }))
+const KIND_OPTIONS = computed(() => (isFix ? ['fix'] : ['task', 'spec', 'build'])
+  .map(k => ({ value: k, label: t(`pipeline.task_edit_sheet.kind_option.${k}`) })))
 const currentFeature = props.task.feature_id == null ? null
   : { id: props.task.feature_id, title: props.task.feature_title || '' }
 const {
@@ -87,8 +89,8 @@ async function submit() {
 <template>
   <Dialog
     :open="true"
-    title="Edit idea"
-    description="The wording travels to the agent as the prompt; the images ride beside it."
+    :title="t('pipeline.task_edit_sheet.title')"
+    :description="t('pipeline.task_edit_sheet.description')"
     @update:open="v => !v && emit('close')"
   >
     <form
@@ -100,17 +102,17 @@ async function submit() {
       @drop="onDrop"
     >
       <div>
-        <label class="field-label" for="task-edit-title">Title</label>
+        <label class="field-label" for="task-edit-title">{{ t('pipeline.task_composer_dialog.title_label') }}</label>
         <Input
           id="task-edit-title"
           v-model="draft.title"
           type="text"
           :error="!!editError"
-          aria-label="Task title"
+          :aria-label="t('pipeline.task_edit_sheet.title_aria')"
         />
       </div>
       <div>
-        <label class="field-label" for="task-edit-body">Details</label>
+        <label class="field-label" for="task-edit-body">{{ t('pipeline.task_composer_dialog.details') }}</label>
         <RefTextarea
           id="task-edit-body"
           ref="bodyArea"
@@ -118,82 +120,82 @@ async function submit() {
           :project="draft.project_id"
           :feature="draft.feature_id"
           :rows="4"
-          aria-label="Task details"
+          :aria-label="t('pipeline.task_edit_sheet.body_aria')"
         />
       </div>
       <div>
         <label class="field-label" for="task-edit-tags">
-          Tags <span class="font-normal text-slate-400">(comma separated)</span>
+          {{ t('pipeline.task_composer_dialog.tags') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.comma_separated') }}</span>
         </label>
         <Input
           id="task-edit-tags"
           v-model="draft.tags"
           type="text"
-          aria-label="Task tags"
+          :aria-label="t('pipeline.task_edit_sheet.tags_aria')"
         />
       </div>
       <div class="task-edit-row">
         <div class="task-edit-col">
-          <span class="field-label">Priority</span>
+          <span class="field-label">{{ t('pipeline.task_composer_dialog.priority') }}</span>
           <Select
             v-model="draft.priority"
             block
-            :options="PRIORITIES.map(p => ({ value: p.value, label: p.label }))"
-            aria-label="Task priority"
+            :options="PRIORITIES.map(p => ({ value: p.value, label: t(`pipeline.task_composer_dialog.priority_option.${p.value}`) }))"
+            :aria-label="t('pipeline.task_edit_sheet.priority_aria')"
             data-testid="task-edit-priority"
           />
         </div>
         <div class="task-edit-col">
-          <span class="field-label">Project
+          <span class="field-label">{{ t('pipeline.task_composer_dialog.project') }}
             <AddProjectLink v-if="!projects.length" testid="task-edit-add-project" @added="a => { if (a.project) draft.project_id = String(a.project.id) }" />
           </span>
           <Select
             v-model="draft.project_id"
             block
-            :options="[{ value: '', label: 'No project' },
+            :options="[{ value: '', label: t('pipeline.task_edit_sheet.no_project') },
                        ...projects.map(p => ({ value: String(p.id),
                                                label: p.name }))]"
-            aria-label="Task project"
+            :aria-label="t('pipeline.task_edit_sheet.project_aria')"
             data-testid="task-edit-project"
           />
         </div>
       </div>
       <div class="task-edit-row">
         <div class="task-edit-col">
-          <span class="field-label">Kind</span>
+          <span class="field-label">{{ t('pipeline.task_edit_sheet.kind') }}</span>
           <Select
             v-model="draft.kind"
             block
             :options="KIND_OPTIONS"
             :disabled="isFix"
-            aria-label="Task kind"
+            :aria-label="t('pipeline.task_edit_sheet.kind_aria')"
             data-testid="task-edit-kind"
           />
         </div>
         <div class="task-edit-col">
-          <span class="field-label">Assignee</span>
+          <span class="field-label">{{ t('pipeline.task_edit_sheet.assignee') }}</span>
           <Select
             v-model="draft.assignee"
             block
-            :options="[{ value: '', label: 'Unassigned' },
+            :options="[{ value: '', label: t('pipeline.task_edit_sheet.unassigned') },
                        ...users.map(u => ({ value: String(u.id), label: u.name }))]"
-            aria-label="Task assignee"
+            :aria-label="t('pipeline.task_edit_sheet.assignee_aria')"
             data-testid="task-edit-assignee"
           />
         </div>
       </div>
       <div>
-        <span class="field-label">Feature</span>
+        <span class="field-label">{{ t('pipeline.task_composer_dialog.feature') }}</span>
         <FeaturePicker
           v-model="draft.feature_id"
           :current="currentFeature"
-          label="The feature this task is a step of"
-          placeholder="No feature — search to file it under one"
+          :label="t('pipeline.task_composer_dialog.feature_label')"
+          :placeholder="t('pipeline.task_edit_sheet.feature_placeholder')"
           testid="task-edit-feature"
         />
       </div>
       <div>
-        <span class="field-label">Images</span>
+        <span class="field-label">{{ t('pipeline.task_composer_dialog.images') }}</span>
         <TaskImageStrip
           :items="imageItems"
           :busy="imageBusy"
@@ -209,14 +211,14 @@ async function submit() {
     </p>
 
     <template #footer>
-      <Button variant="ghost" @click="emit('close')">Cancel</Button>
+      <Button variant="ghost" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         :disabled="saving || !draft.title.trim()"
         data-testid="task-edit-save"
         @click="submit"
       >
-        {{ saving ? 'Saving…' : 'Save changes' }}
+        {{ saving ? t('common.status.saving') : t('pipeline.task_edit_sheet.save_changes') }}
       </Button>
     </template>
   </Dialog>

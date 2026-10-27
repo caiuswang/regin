@@ -11,6 +11,7 @@
 // is for; the issue field is the opposite of curation, since pasting a
 // reference is what lets an idea be captured without typing anything at all.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import Input from '../ui/Input.vue'
@@ -41,6 +42,7 @@ defineProps({
   crowded: { type: Boolean, default: false },
 })
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { open, draft, error, create, captured } = useQuickCapture()
 const {
@@ -58,7 +60,7 @@ const scopedTo = computed(() => {
   if (!shellScope.value) return ''
   const id = shellProjectId()
   if (id == null) return ''
-  return projects.value.find(p => p.id === id)?.name || `project #${id}`
+  return projects.value.find(p => p.id === id)?.name || t('pipeline.quick_capture_bubble.project_fallback', { id })
 })
 
 // Spans the POST *and* the image flush, and is the single condition behind
@@ -111,8 +113,8 @@ async function submit() {
     await flushImages(task.id)
     resetImages()
     captured(task)
-    flash(`Idea #${task.id} captured`, 'success',
-      { link: { to: `/tasks/${task.id}`, label: 'Open' } })
+    flash(t('pipeline.quick_capture_bubble.captured_flash', { id: task.id }), 'success',
+      { link: { to: `/tasks/${task.id}`, label: t('common.actions.open') } })
   } finally {
     submitting.value = false
   }
@@ -125,8 +127,8 @@ async function submit() {
     size="icon"
     class="quick-capture-fab h-12 w-12 rounded-full"
     :class="{ 'is-inset': inset, 'is-crowded': crowded }"
-    aria-label="Capture an idea"
-    title="Capture an idea (⌘K, then ⌃I)"
+    :aria-label="t('pipeline.quick_capture_bubble.capture')"
+    :title="t('pipeline.quick_capture_bubble.fab_title')"
     data-testid="quick-capture-fab"
     @click="open = true"
   >
@@ -135,8 +137,8 @@ async function submit() {
 
   <Dialog
     v-model:open="open"
-    title="Capture an idea"
-    description="Lands in Tasks under Ideas. Nothing runs until someone arms it."
+    :title="t('pipeline.quick_capture_bubble.capture')"
+    :description="t('pipeline.quick_capture_bubble.description')"
     @open-auto-focus="focusTitle"
   >
     <form
@@ -148,21 +150,21 @@ async function submit() {
       @drop="onDrop"
     >
       <div>
-        <label class="field-label" for="quick-capture-title">Title</label>
+        <label class="field-label" for="quick-capture-title">{{ t('pipeline.task_composer_dialog.title_label') }}</label>
         <Input
           id="quick-capture-title"
           ref="titleInput"
           v-model="draft.title"
           type="text"
           :error="!!error"
-          :placeholder="`What should happen? (${TITLE_MAX} characters max)`"
-          aria-label="Idea title"
+          :placeholder="t('pipeline.task_composer_dialog.title_placeholder', { max: TITLE_MAX })"
+          :aria-label="t('pipeline.quick_capture_bubble.title_aria')"
           @keyup.enter="submit"
         />
       </div>
       <div>
         <label class="field-label" for="quick-capture-body">
-          Details <span class="font-normal text-slate-400">(optional)</span>
+          {{ t('pipeline.task_composer_dialog.details') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.optional') }}</span>
         </label>
         <RefTextarea
           id="quick-capture-body"
@@ -170,13 +172,13 @@ async function submit() {
           v-model="draft.body"
           :project="shellProjectId()"
           :rows="3"
-          aria-label="Idea details"
+          :aria-label="t('pipeline.quick_capture_bubble.body_aria')"
           @keydown.enter.meta.prevent="submit"
           @keydown.enter.ctrl.prevent="submit"
         />
       </div>
       <div>
-        <span class="field-label">Images <span class="font-normal text-slate-400">(paste or drop)</span></span>
+        <span class="field-label">{{ t('pipeline.task_composer_dialog.images') }} <span class="font-normal text-slate-400">{{ t('pipeline.quick_capture_bubble.paste_or_drop') }}</span></span>
         <TaskImageStrip
           :items="images"
           :busy="imagesBusy"
@@ -186,7 +188,7 @@ async function submit() {
         />
       </div>
       <p v-if="scopedTo" class="quick-capture-scope" data-testid="quick-capture-scope">
-        Filed under {{ scopedTo }} — the project the Pipeline is showing.
+        {{ t('pipeline.quick_capture_bubble.scope', { name: scopedTo }) }}
       </p>
     </form>
 
@@ -195,15 +197,15 @@ async function submit() {
     </p>
 
     <template #footer>
-      <span class="quick-capture-hint">Esc keeps the draft · ⌘↵ saves</span>
-      <Button variant="ghost" @click="open = false">Cancel</Button>
+      <span class="quick-capture-hint">{{ t('pipeline.quick_capture_bubble.hint') }}</span>
+      <Button variant="ghost" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         :disabled="submitting || !draft.title.trim()"
         data-testid="quick-capture-save"
         @click="submit"
       >
-        {{ submitting ? 'Capturing…' : 'Capture idea' }}
+        {{ submitting ? t('pipeline.quick_capture_bubble.capturing') : t('pipeline.task_composer_dialog.capture') }}
       </Button>
     </template>
   </Dialog>

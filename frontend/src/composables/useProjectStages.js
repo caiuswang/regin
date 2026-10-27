@@ -3,10 +3,11 @@ import api from '../api'
 
 // The variables a stage prompt is rendered with (lib/features/stages.py
 // `_PROMPT_VARIABLES`). The stage view carries the body, not the palette.
+// `example` is sample data the preview fills in, not chrome: it stays as is.
 export const STAGE_PROMPT_VARIABLES = [
-  { name: 'feature_named', description: 'The feature as the prompt names it.', example: '#80 (Agent SDK runs)' },
-  { name: 'spec_cmd', description: 'The literal `regin feature spec` write command for this feature.', example: '' },
-  { name: 'stage_label', description: 'The stage this step belongs to.', example: 'Spec' },
+  { name: 'feature_named', descriptionKey: 'pipeline.project_stages.variables.feature_named', example: '#80 (Agent SDK runs)' },
+  { name: 'spec_cmd', descriptionKey: 'pipeline.project_stages.variables.spec_cmd', example: '' },
+  { name: 'stage_label', descriptionKey: 'pipeline.project_stages.variables.stage_label', example: 'Spec' },
 ]
 
 export const STAGE_ROLES = [

@@ -5,7 +5,8 @@
 // normal outcome — a selection of forty ideas and two running tasks archives
 // the forty. The caller reports what the server changed, never what was
 // selected.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import Icon from '../ui/Icon.vue'
@@ -13,7 +14,7 @@ import Select from '../ui/Select.vue'
 import { PRIORITIES } from '../../utils/taskMeta.js'
 import { NIGHT_WINDOW, browserTz } from '../../utils/taskSchedule.js'
 
-defineProps({
+const props = defineProps({
   count: { type: Number, default: 0 },
   projects: { type: Array, default: () => [] },
   // The open-backlog list holds no archived row, so it has nothing to restore.
@@ -21,13 +22,14 @@ defineProps({
 })
 const emit = defineEmits(['clear', 'archive', 'restore', 'priority', 'project',
                           'feature', 'delete', 'schedule'])
+const { t } = useI18n()
 
 // "Put these on the night shift": a schedule body, or null to clear.
-const scheduleOptions = [
-  { value: '', label: 'Schedule…' },
-  { value: 'night', label: 'Only start overnight (22:00–06:00)' },
-  { value: 'clear', label: 'Remove schedule' },
-]
+const scheduleOptions = computed(() => [
+  { value: '', label: t('pipeline.task_bulk_bar.schedule_placeholder') },
+  { value: 'night', label: t('pipeline.task_bulk_bar.schedule_night') },
+  { value: 'clear', label: t('pipeline.task_bulk_bar.schedule_clear') },
+])
 function applySchedule(value) {
   if (value === 'night') emit('schedule', { ...NIGHT_WINDOW, tz: browserTz() || undefined })
   else if (value === 'clear') emit('schedule', null)
@@ -41,10 +43,16 @@ function pickFeature(row) {
   emit('feature', row.id)
 }
 
-const priorityOptions = [
-  { value: '', label: 'Set priority…' },
+const priorityOptions = computed(() => [
+  { value: '', label: t('pipeline.task_bulk_bar.priority_placeholder') },
   ...PRIORITIES.map(p => ({ value: p.value, label: p.label })),
-]
+])
+
+const projectOptions = computed(() => [
+  { value: '', label: t('pipeline.task_bulk_bar.project_placeholder') },
+  { value: 'none', label: t('pipeline.task_meta.no_project') },
+  ...props.projects.map(p => ({ value: String(p.id), label: p.name })),
+])
 
 function apply(event, value) {
   if (!value) return
@@ -53,38 +61,35 @@ function apply(event, value) {
 </script>
 
 <template>
-  <div class="tb" role="region" aria-label="Bulk actions" data-testid="task-bulk">
-    <span class="tb-count">{{ count }} selected</span>
+  <div class="tb" role="region" :aria-label="t('pipeline.task_bulk_bar.aria')" data-testid="task-bulk">
+    <span class="tb-count">{{ t('pipeline.task_bulk_bar.selected', { n: count }) }}</span>
 
     <Select
       model-value=""
       :options="priorityOptions"
-      aria-label="Set priority on the selection"
+      :aria-label="t('pipeline.task_bulk_bar.priority_aria')"
       data-testid="task-bulk-priority"
       @update:model-value="v => apply('priority', v)"
     />
     <Select
       model-value=""
-      :options="[{ value: '', label: 'Move to project…' },
-                 { value: 'none', label: 'No project' },
-                 ...projects.map(p => ({ value: String(p.id),
-                                         label: p.name }))]"
-      aria-label="Move the selection to a project"
+      :options="projectOptions"
+      :aria-label="t('pipeline.task_bulk_bar.project_aria')"
       data-testid="task-bulk-project"
       @update:model-value="v => apply('project', v)"
     />
     <Select
       model-value=""
       :options="scheduleOptions"
-      aria-label="Schedule the selection"
+      :aria-label="t('pipeline.task_bulk_bar.schedule_aria')"
       data-testid="task-bulk-schedule"
       @update:model-value="applySchedule"
     />
     <FeaturePicker
       v-model="feature"
       class="tb-feature"
-      label="File the selection under a feature"
-      placeholder="Set feature…"
+      :label="t('pipeline.task_bulk_bar.feature_label')"
+      :placeholder="t('pipeline.task_bulk_bar.feature_placeholder')"
       testid="task-bulk-feature"
       @picked="pickFeature"
     />
@@ -96,7 +101,7 @@ function apply(event, value) {
       @click="emit('archive')"
     >
       <Icon name="archive" :size="13" />
-      <span>Archive</span>
+      <span>{{ t('pipeline.task_bulk_bar.archive') }}</span>
     </Button>
     <Button
       v-if="restorable"
@@ -106,7 +111,7 @@ function apply(event, value) {
       @click="emit('restore')"
     >
       <Icon name="refresh-cw" :size="13" />
-      <span>Restore</span>
+      <span>{{ t('pipeline.task_bulk_bar.restore') }}</span>
     </Button>
 
     <Button
@@ -117,18 +122,18 @@ function apply(event, value) {
       @click="emit('delete')"
     >
       <Icon name="trash" :size="13" />
-      <span>Delete</span>
+      <span>{{ t('common.actions.delete') }}</span>
     </Button>
 
     <Button
       variant="ghost"
       size="sm"
-      aria-label="Clear the selection"
+      :aria-label="t('pipeline.task_bulk_bar.clear_aria')"
       data-testid="task-bulk-clear"
       @click="emit('clear')"
     >
       <Icon name="x" :size="13" />
-      <span>Clear</span>
+      <span>{{ t('common.actions.clear') }}</span>
     </Button>
   </div>
 </template>

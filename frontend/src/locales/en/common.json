@@ -4,7 +4,17 @@
     "refresh": "Refresh",
     "add": "Add",
     "remove": "Remove",
-    "copy": "Copy"
+    "copy": "Copy",
+    "back": "Back",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "open": "Open",
+    "apply": "Apply",
+    "reset": "Reset",
+    "close": "Close",
+    "retry": "Retry",
+    "clear": "Clear"
   },
   "status": {
     "loading": "Loading…",

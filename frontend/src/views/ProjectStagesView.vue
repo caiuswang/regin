@@ -3,6 +3,7 @@
 // stages a feature filed under it can open, and each stage's prompt. `/projects/default` is the global list:
 // features with no project read it, and a project copies it on its first write.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import api from '../api'
 import Card from '../components/Card.vue'
@@ -15,6 +16,7 @@ import { usePipelineHeaderPublisher } from '../composables/usePipelineHeader'
 import { useProjectStages, stagesPath } from '../composables/useProjectStages'
 import { useProjects } from '../composables/useProjects'
 
+const { t } = useI18n()
 const route = useRoute()
 const publish = usePipelineHeaderPublisher()
 const { confirm } = useConfirm()
@@ -28,10 +30,10 @@ const { items: projects, ensure: ensureProjects, error: projectsError } = usePro
 ensureProjects()
 const project = computed(() => projects.value.find(p => String(p.id) === projectId.value) || null)
 const title = computed(() => {
-  if (isDefault.value) return 'Default stages'
-  return project.value?.name || `project #${projectId.value}`
+  if (isDefault.value) return t('pipeline.project_stages.default_title')
+  return project.value?.name || t('pipeline.project_format.project_fallback', { id: projectId.value })
 })
-watch(title, (t) => publish({ subline: `${t} — the steps a feature can open, and their prompts.` }),
+watch(title, (name) => publish({ subline: t('pipeline.project_stages.subline', { title: name }) }),
   { immediate: true })
 
 const { stages, live, inherited, loading, error, load } = useProjectStages(projectId)
@@ -50,7 +52,7 @@ async function write(request, { onDone } = {}) {
   try {
     const res = await request()
     if (res?.ok === false) {
-      flash(res.msg || 'the change was refused', 'error')
+      flash(res.msg || t('pipeline.project_stages.change_refused'), 'error')
       return null
     }
     if (sentFor === projectId.value) onDone?.(res)
@@ -71,7 +73,7 @@ async function add(payload) {
   busy.value = true
   try {
     const res = await api.post(base(), payload)
-    if (res?.ok === false) { addError.value = res.msg || 'the stage was refused'; return }
+    if (res?.ok === false) { addError.value = res.msg || t('pipeline.project_stages.stage_refused'); return }
     form.value?.reset()
     await load()
   } finally {
@@ -85,13 +87,13 @@ async function patch(key, body) {
 }
 
 async function remove(stage) {
-  const ok = await confirm(`Remove ${stage.label}?`,
-    'A stage no task was opened from is deleted. One with tasks is archived: its button goes, its tasks stay.',
+  const ok = await confirm(t('pipeline.project_stages.remove_title', { label: stage.label }),
+    t('pipeline.project_stages.remove_body'),
     true)
   if (!ok) return
   await write(() => api.del(one(stage.key)), {
     onDone: (res) => {
-      flash(res.archived ? `${stage.label} archived` : `${stage.label} deleted`, 'success')
+      flash(t(res.archived ? 'pipeline.project_stages.archived_flash' : 'pipeline.project_stages.deleted_flash', { label: stage.label }), 'success')
       load()
     },
   })
@@ -132,20 +134,19 @@ function onDrop(target) {
   <div class="pj" data-testid="project-page" data-pl-part="settings">
     <section class="pl-panel pj-panel" data-pl-part="panel" data-testid="project-info" aria-labelledby="pj-title">
       <header class="pl-panel__head pj-head" data-pl-part="panel-head">
-        <router-link to="/overview" class="pl-panel__link pj-back" data-pl-part="panel-link" data-pl-back>Overview</router-link>
+        <router-link to="/overview" class="pl-panel__link pj-back" data-pl-part="panel-link" data-pl-back>{{ t('pipeline.project_stages.back') }}</router-link>
         <h2 id="pj-title" class="pl-panel__title pj-name" data-pl-part="panel-title">{{ title }}</h2>
-        <span class="pl-panel__sub" data-pl-part="panel-meta">{{ isDefault ? 'default stages' : 'project settings' }}</span>
+        <span class="pl-panel__sub" data-pl-part="panel-meta">{{ isDefault ? t('pipeline.project_stages.meta_default') : t('pipeline.project_stages.meta_project') }}</span>
         <router-link
           v-if="project" :to="`/repos/${encodeURIComponent(project.name)}`"
           class="pl-panel__link pj-repo" data-pl-part="panel-link" data-testid="project-info-repo"
-        >Open repo →</router-link>
+        >{{ t('pipeline.project_stages.open_repo') }}</router-link>
       </header>
       <p v-if="isDefault" class="pj-line pj-note" data-pl-part="note">
-        The global list. A feature with no project reads these stages, and a project
-        starts from them the first time its own list changes.
+        {{ t('pipeline.project_stages.global_note') }}
       </p>
       <dl v-else-if="project" class="pj-line pj-info">
-        <dt data-pl-part="meta-label">Path</dt>
+        <dt data-pl-part="meta-label">{{ t('pipeline.project_stages.path') }}</dt>
         <dd><code class="pj-path" data-testid="project-info-path">{{ project.path }}</code></dd>
       </dl>
       <p v-else-if="projectsError" class="pj-line pj-fail" role="alert">{{ projectsError }}</p>
@@ -156,17 +157,17 @@ function onDrop(target) {
 
     <section class="pl-panel pj-panel" data-pl-part="panel" data-testid="project-stages" aria-labelledby="pj-stages-title">
       <header class="pl-panel__head" data-pl-part="panel-head">
-        <h2 id="pj-stages-title" class="pl-panel__title" data-pl-part="panel-title">Stages</h2>
+        <h2 id="pj-stages-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.project_stages.stages') }}</h2>
         <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="project-stages-count">
-          {{ live.length }} {{ live.length === 1 ? 'step' : 'steps' }} a feature can open
+          {{ t('pipeline.project_stages.count', { n: live.length }, live.length) }}
         </span>
         <span
           v-if="inherited && !isDefault" class="pj-inherited" data-pl-part="tag" data-pl-dashed
           data-testid="project-stages-inherited"
-          title="The first change gives this project its own copy"
-        >inherits the defaults</span>
+          :title="t('pipeline.project_stages.inherited_title')"
+        >{{ t('pipeline.project_stages.inherited') }}</span>
       </header>
-      <p v-if="loading && !stages.length" class="pl-panel__empty" data-pl-part="panel-empty">Loading…</p>
+      <p v-if="loading && !stages.length" class="pl-panel__empty" data-pl-part="panel-empty">{{ t('common.status.loading') }}</p>
       <p v-else-if="error" class="pj-line pj-fail" role="alert" data-testid="project-stages-error">{{ error }}</p>
       <template v-else>
         <ol class="pj-list" data-testid="project-stages-live">
@@ -188,7 +189,7 @@ function onDrop(target) {
           />
         </ol>
         <template v-if="archived.length">
-          <h3 class="pj-sub" data-pl-part="group-label">Archived · tasks kept, button gone</h3>
+          <h3 class="pj-sub" data-pl-part="group-label">{{ t('pipeline.project_stages.archived_heading') }}</h3>
           <ul class="pj-list" data-testid="project-stages-archived">
             <StageRow v-for="stage in archived" :key="stage.key" :stage="stage" :can-write="canWrite" />
           </ul>

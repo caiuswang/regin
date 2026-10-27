@@ -3,6 +3,7 @@
 // the verbs as big buttons. Accept authors the fix task, exactly as A does on
 // the rail (D6); Accept only is the secondary.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
@@ -20,6 +21,7 @@ const props = defineProps({
 })
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['changed'])
+const { t } = useI18n()
 
 const {
   items, total, loading, busy, error, refusal, notice, cursor, pending, blamed, focused,
@@ -78,7 +80,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
 <template>
   <Teleport to="body">
     <div v-if="open" class="ts-backdrop">
-      <Button variant="ghost" class="ts-scrim" aria-label="Close triage"
+      <Button variant="ghost" class="ts-scrim" :aria-label="t('pipeline.triage_sheet.close_aria')"
               data-testid="triage-sheet-backdrop" @click="close"
       />
       <div
@@ -92,24 +94,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
       >
         <span class="ts-grip" aria-hidden="true" />
         <header class="ts-head">
-          <h2 id="ts-title" class="ts-title">Triage</h2>
+          <h2 id="ts-title" class="ts-title">{{ t('pipeline.defect_triage.title') }}</h2>
           <span v-if="items.length" class="ts-pos" data-testid="triage-sheet-position">
-            {{ cursor + 1 }} of {{ total }}<template v-if="allProjects"> · all projects</template>
+            {{ allProjects ? t('pipeline.triage_sheet.position_all', { n: cursor + 1, total })
+              : t('pipeline.triage_sheet.position', { n: cursor + 1, total }) }}
           </span>
           <span class="ts-spacer" />
-          <Button variant="secondary" size="icon" class="ts-page" aria-label="Previous report"
+          <Button variant="secondary" size="icon" class="ts-page" :aria-label="t('pipeline.triage_sheet.prev_aria')"
                   :disabled="cursor === 0" @click="move(-1)"
           ><Icon name="chevron-left" :size="16" /></Button>
-          <Button variant="secondary" size="icon" class="ts-page" aria-label="Next report"
+          <Button variant="secondary" size="icon" class="ts-page" :aria-label="t('pipeline.triage_sheet.next_aria')"
                   :disabled="cursor >= items.length - 1" @click="move(1)"
           ><Icon name="chevron-right" :size="16" /></Button>
         </header>
 
         <DefectRefusal v-if="notice" :refusal="notice" :busy="busy"
                        testid="triage-sheet-notice" @remedy="onNoticeRemedy" />
-        <p v-if="loading" class="ts-muted">Loading…</p>
+        <p v-if="loading" class="ts-muted">{{ t('common.status.loading') }}</p>
         <p v-else-if="error" class="ts-refusal" role="alert">{{ error }}</p>
-        <p v-else-if="!focused" class="ts-muted">Nothing waiting on a routing decision.</p>
+        <p v-else-if="!focused" class="ts-muted">{{ t('pipeline.defect_triage.empty') }}</p>
         <div v-else class="ts-body">
           <div class="ts-meta">
             <router-link class="ts-id focus-visible:outline-2 focus-visible:outline-blue-500"
@@ -125,20 +128,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
           <pre v-if="focused.suspect_paths?.length" class="ts-paths">{{ focused.suspect_paths.join('\n') }}</pre>
           <DefectImages v-if="focused.images?.length" :key="`img-${focused.id}`" :defect="focused" />
           <div class="ts-field">
-            <span class="ts-label">Blame a feature</span>
-            <FeaturePicker :key="focused.id" v-model="blamed" placeholder="Search features…" :disabled="busy"
+            <span class="ts-label">{{ t('pipeline.triage_sheet.blame_label') }}</span>
+            <FeaturePicker :key="focused.id" v-model="blamed" :placeholder="t('pipeline.triage_sheet.search_placeholder')" :disabled="busy"
                            testid="triage-sheet-blame" />
           </div>
           <DefectMergePicker v-if="pending && VERBS[pending].picker" :key="`mp-${focused.id}`"
                              :defect="focused" :busy="busy" @confirm="keep" @cancel="cancel" />
           <form v-else-if="pending" class="ts-prompt" @submit.prevent="confirm">
-            <label class="sr-only" for="ts-field">{{ VERBS[pending].prompt }}</label>
-            <Input id="ts-field" ref="field" v-model="value" :placeholder="VERBS[pending].prompt"
+            <label class="sr-only" for="ts-field">{{ t(VERBS[pending].promptKey) }}</label>
+            <Input id="ts-field" ref="field" v-model="value" :placeholder="t(VERBS[pending].promptKey)"
                    :disabled="busy" class="ts-input"
             />
             <Button type="submit" :variant="pending === 'X' ? 'danger' : 'primary'" class="ts-big"
                     :disabled="busy || !!problem" :data-testid="`triage-sheet-confirm-${VERBS[pending].key}`"
-            >Confirm decline</Button>
+            >{{ t('pipeline.defect_triage.confirm_decline') }}</Button>
           </form>
           <DefectRefusal v-if="refusal" :refusal="refusal" :busy="busy"
                          testid="triage-sheet-refusal" @remedy="onRemedy" />
@@ -147,19 +150,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
         <footer v-if="focused" class="ts-actions">
           <Button variant="primary" class="ts-big ts-accept" :disabled="busy"
                   data-testid="triage-sheet-accept" @click="verb('A')"
-          >Accept &amp; create fix task</Button>
+          >{{ t('pipeline.triage_sheet.accept_fix') }}</Button>
           <Button variant="secondary" class="ts-big ts-accept-only" :disabled="busy"
                   data-testid="triage-sheet-accept-only" @click="verb('Shift+A')"
-          >Accept only</Button>
+          >{{ t('pipeline.defect_triage.verbs.accept_only') }}</Button>
           <Button variant="secondary" class="ts-big" :disabled="busy"
                   data-testid="triage-sheet-duplicate" @click="verb('D')"
-          >Duplicate</Button>
+          >{{ t('pipeline.triage_sheet.duplicate') }}</Button>
           <Button variant="secondary" class="ts-big" :disabled="busy"
                   data-testid="triage-sheet-snooze" @click="verb('S')"
-          >Snooze</Button>
+          >{{ t('pipeline.defect_triage.verbs.snooze') }}</Button>
           <Button variant="danger" class="ts-big" :disabled="busy"
                   data-testid="triage-sheet-decline" @click="verb('X')"
-          >Decline</Button>
+          >{{ t('pipeline.defect_triage.verbs.decline') }}</Button>
         </footer>
       </div>
     </div>

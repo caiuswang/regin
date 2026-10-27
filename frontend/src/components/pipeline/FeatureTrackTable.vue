@@ -2,6 +2,7 @@
 // The Features table (1c): a stage bar per feature, task progress, round
 // pips and defects; a row expands to its active tasks, blamed defects and fix tasks.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import StageSegments from './StageSegments.vue'
@@ -20,6 +21,7 @@ defineProps({
 })
 
 const justCreated = useJustCreated()
+const { t } = useI18n()
 
 const expanded = ref(new Set())
 function toggle(id) {
@@ -34,20 +36,20 @@ function pips(row) {
 }
 
 function cost(row) {
-  return row.cost_usd == null ? 'none declared' : `≤ ${money(row.cost_usd)}`
+  return row.cost_usd == null ? t('pipeline.feature_track_table.cost_none') : `≤ ${money(row.cost_usd)}`
 }
 </script>
 
 <template>
-  <div class="ftt" data-testid="feature-table" data-pl-part="table" role="table" aria-label="Features">
+  <div class="ftt" data-testid="feature-table" data-pl-part="table" role="table" :aria-label="t('pipeline.feature_track_table.aria')">
     <div class="ftt-head" data-pl-part="table-head" role="row">
-      <span role="columnheader">Feature</span>
+      <span role="columnheader">{{ t('pipeline.feature_track_table.col.feature') }}</span>
       <PlSlot name="FeatureTableHead">
-        <span role="columnheader">Stage</span>
-        <span role="columnheader">Tasks</span>
-        <span role="columnheader">Rounds</span>
-        <span role="columnheader" class="num">Defects</span>
-        <span role="columnheader" class="num">Active</span>
+        <span role="columnheader">{{ t('pipeline.feature_track_table.col.stage') }}</span>
+        <span role="columnheader">{{ t('pipeline.feature_track_table.col.tasks') }}</span>
+        <span role="columnheader">{{ t('pipeline.feature_track_table.col.rounds') }}</span>
+        <span role="columnheader" class="num">{{ t('pipeline.feature_track_table.col.defects') }}</span>
+        <span role="columnheader" class="num">{{ t('pipeline.feature_track_table.col.active') }}</span>
       </PlSlot>
     </div>
     <div class="ftt-body" data-pl-part="rows">
@@ -68,7 +70,7 @@ function cost(row) {
               class="ftt-toggle"
               data-pl-part="row-toggle"
               :aria-expanded="expanded.has(row.id)"
-              :aria-label="`${expanded.has(row.id) ? 'Collapse' : 'Expand'} feature #${row.id}`"
+              :aria-label="expanded.has(row.id) ? t('pipeline.feature_track_table.collapse_aria', { id: row.id }) : t('pipeline.feature_track_table.expand_aria', { id: row.id })"
               :data-testid="`feature-toggle-${row.id}`"
               @click="toggle(row.id)"
             >
@@ -77,7 +79,7 @@ function cost(row) {
             <span class="ftt-id" data-testid="feature-id" data-pl-part="row-id">#{{ row.id }}</span>
             <span class="ftt-name">
               <router-link :to="`/features/${row.id}`" class="ftt-title focus-visible:outline-2 focus-visible:outline-blue-500">{{ row.title }}</router-link>
-              <span class="ftt-meta">{{ row.external_ref || 'no ref' }} · {{ cost(row) }}</span>
+              <span class="ftt-meta">{{ row.external_ref || t('pipeline.feature_track_table.no_ref') }} · {{ cost(row) }}</span>
               <FeatureFollowsChips :ids="row.follows || []" />
               <FeatureNextStep :step="row.next_step" />
             </span>
@@ -98,7 +100,7 @@ function cost(row) {
               <span v-else>0 / 0</span>
               <span class="ftt-track" data-pl-part="meter"><span class="ftt-fill tone-success" data-pl-part="meter-fill" :style="{ width: `${row.tasks ? (100 * row.tasks_done) / row.tasks : 0}%` }" /></span>
             </span>
-            <span role="cell" class="ftt-pips" data-testid="feature-rounds" data-pl-part="pips" :aria-label="`${row.rounds} rounds`">
+            <span role="cell" class="ftt-pips" data-testid="feature-rounds" data-pl-part="pips" :aria-label="t('pipeline.feature_track_table.rounds_aria', { n: row.rounds })">
               <span v-for="i in pips(row)" :key="i" class="ftt-pip" data-pl-part="pip" />
             </span>
             <span role="cell" class="num" :class="{ 'is-warn': row.defects.open }" data-pl-part="stat" :data-warn="row.defects.open ? '' : undefined">

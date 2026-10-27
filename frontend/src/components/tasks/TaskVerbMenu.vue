@@ -3,6 +3,7 @@
 // `task.menu` for the row's state, in the order they are drawn; an empty menu
 // draws no trigger at all.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import DropdownMenu from '../ui/DropdownMenu.vue'
 import Icon from '../ui/Icon.vue'
@@ -16,9 +17,10 @@ const props = defineProps({
   omit: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['verb'])
+const { t } = useI18n()
 
 const items = computed(() => (props.task.menu || []).filter(v => !props.omit.includes(v)).map(verb => ({
-  label: VERB_LABELS[verb] || verb,
+  label: VERB_LABELS[verb] ? t(VERB_LABELS[verb]) : verb,
   danger: verb === 'delete',
   disabled: props.busy,
   testid: `task-verb-${verb}`,
@@ -34,7 +36,7 @@ const items = computed(() => (props.task.menu || []).filter(v => !props.omit.inc
         size="sm"
         class="tvm-trigger"
         data-pl-part="key"
-        :aria-label="`More actions for #${task.id}`"
+        :aria-label="t('pipeline.task_verb_menu.more_actions', { id: task.id })"
         data-testid="task-menu"
         @click.stop
       >

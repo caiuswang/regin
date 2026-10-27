@@ -1,6 +1,7 @@
 <script setup>
 // One project picked (1d): the breadcrumb head replaces the Projects panel.
 // The project's features are the Overview's Features panel, not listed here.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import SegmentBar from './SegmentBar.vue'
@@ -14,13 +15,14 @@ defineProps({
   manageTo: { type: String, default: '' },
 })
 const emit = defineEmits(['all'])
+const { t } = useI18n()
 </script>
 
 <template>
   <section class="pl-panel ps" data-pl-part="panel" data-testid="project-scope" aria-labelledby="ps-title">
     <header class="ps-head" data-testid="project-head">
       <div class="ps-crumb">
-        <nav class="ps-trail" aria-label="Breadcrumb">
+        <nav class="ps-trail" :aria-label="t('pipeline.project_scope_panel.breadcrumb_aria')">
           <Button variant="link" size="sm" class="ps-trail__all" data-testid="project-head-all" @click="emit('all')">
             {{ head.breadcrumb[0] }}
           </Button>
@@ -32,23 +34,23 @@ const emit = defineEmits(['all'])
             v-if="manageTo" :to="manageTo"
             class="ps-manage focus-visible:outline-2 focus-visible:outline-blue-500"
             data-testid="project-head-manage"
-          ><Icon name="settings" :size="13" />Project settings</router-link>
+          ><Icon name="settings" :size="13" />{{ t('pipeline.project_scope_panel.settings') }}</router-link>
         </div>
       </div>
       <div class="ps-progress">
         <SegmentBar :parts="loopBar(head.stage_bar)" :height="6" />
-        <span class="ps-pct">{{ head.shipped_pct == null ? 'nothing live' : `${head.shipped_pct}% shipped` }}</span>
+        <span class="ps-pct">{{ head.shipped_pct == null ? t('pipeline.project_scope_panel.nothing_live') : t('pipeline.project_scope_panel.shipped_pct', { pct: head.shipped_pct }) }}</span>
       </div>
       <dl class="ps-figs">
         <div>
-          <dt>open tasks</dt>
+          <dt>{{ t('pipeline.project_scope_panel.open_tasks') }}</dt>
           <dd><router-link class="ps-link" :to="{ path: '/tasks', query: featuresTo.query }" data-testid="project-head-tasks">{{ head.open_tasks }}</router-link></dd>
         </div>
         <div :class="{ 'is-warn': head.open_defects }">
-          <dt>open defects</dt>
+          <dt>{{ t('pipeline.project_scope_panel.open_defects') }}</dt>
           <dd><router-link class="ps-link" :to="{ path: '/defects', query: { ...featuresTo.query, status: 'open' } }" data-testid="project-head-defects">{{ head.open_defects }}</router-link></dd>
         </div>
-        <div><dt>spent</dt><dd>{{ head.spent_usd == null ? '—' : money(head.spent_usd) }}</dd></div>
+        <div><dt>{{ t('pipeline.project_scope_panel.spent') }}</dt><dd>{{ head.spent_usd == null ? '—' : money(head.spent_usd) }}</dd></div>
       </dl>
     </header>
 

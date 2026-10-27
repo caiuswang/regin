@@ -4,6 +4,7 @@
 // optional marks — `live` hangs an AGENT tag over the bot, `openDefects` a bug
 // beside it — so a call site that passes neither gets a plain track.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PixelSprite from '../PixelSprite.vue'
 
 const props = defineProps({
@@ -14,10 +15,12 @@ const props = defineProps({
   openDefects: { type: Number, default: 0 },
 })
 
+const { t } = useI18n()
+
 const STATIONS = [
-  { key: 'spec', name: 'Spec' },
-  { key: 'build', name: 'Build' },
-  { key: 'ship', name: 'Ship' },
+  { key: 'spec', nameKey: 'pipeline.pixel_stage_track.station.spec' },
+  { key: 'build', nameKey: 'pipeline.pixel_stage_track.station.build' },
+  { key: 'ship', nameKey: 'pipeline.pixel_stage_track.station.ship' },
 ]
 const AT = { spec: 0, building: 1, shipped: 2, escaped: 2 }
 const FLAG = { shipped: 'flag', escaped: 'flag.escaped' }
@@ -25,10 +28,12 @@ const FLAG = { shipped: 'flag', escaped: 'flag.escaped' }
 const at = computed(() => AT[props.stage] ?? -1)
 const flag = computed(() => FLAG[props.stage] || 'flag.cold')
 const scale = computed(() => (props.compact ? 1 : 2))
+// A stage outside AT has no word of its own, so it reads as the raw value.
+const word = computed(() => (Object.hasOwn(AT, props.stage) ? t(`pipeline.pixel_stage_track.word.${props.stage}`) : props.stage))
 const label = computed(() => [
-  `Stage: ${props.stage}`,
-  props.live && 'agent running',
-  props.openDefects > 0 && `${props.openDefects} open defect${props.openDefects === 1 ? '' : 's'}`,
+  t('pipeline.pixel_stage_track.aria_stage', { stage: word.value }),
+  props.live && t('pipeline.pixel_stage_track.aria_live'),
+  props.openDefects > 0 && t('pipeline.pixel_stage_track.aria_defects', { n: props.openDefects }, props.openDefects),
 ].filter(Boolean).join(' · '))
 </script>
 
@@ -50,16 +55,16 @@ const label = computed(() => [
       >
         <span data-pl-part="level-actors">
           <span v-if="i === at" data-pl-part="level-bot">
-            <span v-if="live" data-pl-part="level-agent" data-testid="level-agent">Agent</span>
+            <span v-if="live" data-pl-part="level-agent" data-testid="level-agent">{{ t('pipeline.pixel_stage_track.agent') }}</span>
             <PixelSprite name="bot" :scale="scale" data-pl-glyph="feature.building" />
           </span>
           <PixelSprite v-if="i === 2" :name="flag" :scale="scale" :data-pl-glyph="`feature.${stage === 'escaped' ? 'escaped' : 'shipped'}`" />
           <PixelSprite v-if="i === at && openDefects > 0" name="bug" :scale="scale" data-pl-glyph="defect.wild" data-testid="level-bug" />
         </span>
         <i data-pl-part="level-tick" />
-        <span v-if="!compact" data-pl-part="level-name">{{ s.name }}</span>
+        <span v-if="!compact" data-pl-part="level-name">{{ t(s.nameKey) }}</span>
       </span>
     </div>
-    <span v-if="compact && showLabel" data-pl-part="level-word">{{ stage }}</span>
+    <span v-if="compact && showLabel" data-pl-part="level-word" :data-value="stage">{{ word }}</span>
   </div>
 </template>

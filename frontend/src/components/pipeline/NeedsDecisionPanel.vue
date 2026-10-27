@@ -4,6 +4,7 @@
 // the rail owns Decline and the other verbs. On a phone (2a) the panel is one
 // summary card opening the triage sheet.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import RefInlineText from '../refs/RefInlineText.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
   featuresTo: { type: Function, required: true },
 })
 const emit = defineEmits(['triage'])
+const { t } = useI18n()
 
 const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
 const newest = computed(() => props.decision.rows[0] || null)
@@ -23,28 +25,30 @@ const newest = computed(() => props.decision.rows[0] || null)
 <template>
   <section v-if="compact" class="nd-card" data-pl-part="panel" data-testid="needs-decision">
     <div class="nd-card__text">
-      <strong>{{ decision.waiting }} defect{{ decision.waiting === 1 ? '' : 's' }} need{{ decision.waiting === 1 ? 's' : '' }} a decision<template v-if="decision.all_projects"> · all projects</template></strong>
-      <span v-if="newest">Newest: {{ defectRef(newest.id) }} · {{ monthDay(newest.opened_at) }}</span>
+      <strong>{{ decision.all_projects
+        ? t('pipeline.needs_decision_panel.headline_all', { n: decision.waiting }, decision.waiting)
+        : t('pipeline.needs_decision_panel.headline', { n: decision.waiting }, decision.waiting) }}</strong>
+      <span v-if="newest">{{ t('pipeline.needs_decision_panel.newest', { ref: defectRef(newest.id), when: monthDay(newest.opened_at) }) }}</span>
     </div>
     <Button v-if="decision.waiting" variant="secondary" class="nd-card__go" data-pl-part="key" data-testid="needs-decision-triage"
             @click="emit('triage')"
-    >Triage</Button>
+    >{{ t('pipeline.defect_triage.title') }}</Button>
   </section>
 
   <section v-else class="pl-panel nd" data-pl-part="panel" data-testid="needs-decision" aria-labelledby="nd-title">
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="nd-title" class="pl-panel__title" data-pl-part="panel-title">Needs a decision</h2>
+      <h2 id="nd-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.needs_decision_panel.title') }}</h2>
       <span
         class="pl-panel__sub" data-pl-part="panel-meta" data-pl-label="waiting"
         :data-tone="decision.waiting ? 'warn' : undefined" data-testid="needs-decision-count"
       >{{ decision.waiting }}</span>
-      <span v-if="decision.all_projects" class="pl-panel__sub" data-pl-part="panel-meta" data-testid="needs-decision-all-projects">· all projects</span>
+      <span v-if="decision.all_projects" class="pl-panel__sub" data-pl-part="panel-meta" data-testid="needs-decision-all-projects">{{ t('pipeline.needs_decision_panel.all_projects') }}</span>
       <router-link :to="featuresTo()" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link"
                    data-testid="needs-decision-triage"
-      >Triage all →</router-link>
+      >{{ t('pipeline.needs_decision_panel.triage_all') }}</router-link>
     </header>
     <p v-if="!decision.rows.length" class="pl-panel__empty" data-pl-part="panel-empty" data-testid="needs-decision-empty">
-      Nothing waiting.
+      {{ t('pipeline.needs_decision_panel.empty') }}
     </p>
     <ul v-else>
       <li v-for="row in decision.rows" :key="row.id" class="nd-row" data-pl-part="row" :data-testid="`needs-decision-row-${row.id}`">
@@ -56,7 +60,7 @@ const newest = computed(() => props.decision.rows[0] || null)
         <Button v-if="canWrite" size="sm" variant="secondary" class="nd-act" data-pl-part="key"
                 :data-testid="`needs-decision-attribute-${row.id}`"
                 @click="$router.push(featuresTo(row.id))"
-        >Attribute</Button>
+        >{{ t('pipeline.needs_decision_panel.attribute') }}</Button>
       </li>
     </ul>
   </section>

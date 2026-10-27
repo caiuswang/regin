@@ -6,6 +6,7 @@
 // The whole set is PUT at once because that is the route's contract: an id
 // unticked here is an edge dropped from the graph.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -22,6 +23,7 @@ const props = defineProps({
   task: { type: Object, required: true },
 })
 const emit = defineEmits(['close', 'saved'])
+const { t } = useI18n()
 
 const { nodes, edges, loading, error, load, depEdgesOf, titleOf } = useTaskGraph()
 const { saving, depError, save } = useTaskDeps()
@@ -40,7 +42,9 @@ const featureId = computed(() => props.task.feature_id
 
 const featureLabel = computed(() => {
   const title = props.task.feature_title || props.task.feature?.title
-  return `This feature (#${featureId.value}${title ? ` ${title}` : ''})`
+  return title
+    ? t('pipeline.task_deps.this_feature_titled', { id: featureId.value, title })
+    : t('pipeline.task_deps.this_feature', { id: featureId.value })
 })
 
 const candidates = computed(() => candidatesFor(nodes.value, props.task.id, pickedIds.value))
@@ -61,6 +65,12 @@ const subset = computed(() => previewSubset({
 }))
 
 const pickedCount = computed(() => picked.value.length)
+
+function groupLabel(group) {
+  if (group.key === 'own') return group.label
+  if (group.key === 'loose') return t('pipeline.task_deps.group.loose')
+  return featureId.value == null ? t('pipeline.task_deps.group.features') : t('pipeline.task_deps.group.other')
+}
 
 function kindOf(id) {
   return picked.value.find(e => e.id === id)?.kind || 'requires'
@@ -85,17 +95,17 @@ async function submit() {
 <template>
   <Dialog
     :open="true"
-    title="Dependencies"
+    :title="t('pipeline.task_deps_editor.title')"
     class="task-deps-dialog"
-    :description="`${taskTitle(task)} waits for the tasks selected below.`"
+    :description="t('pipeline.task_deps_editor.description', { title: taskTitle(task) })"
     @update:open="v => !v && emit('close')"
   >
-    <div v-if="loading" class="task-deps-note">reading the task graph…</div>
+    <div v-if="loading" class="task-deps-note">{{ t('pipeline.task_deps.loading_graph') }}</div>
     <div v-else-if="error" class="live-launch-warn" data-testid="task-deps-error">
       {{ error }}
     </div>
     <div v-else-if="candidates.length === 0" class="task-deps-note" data-testid="task-deps-empty">
-      There is no other task to wait for yet.
+      {{ t('pipeline.task_deps_editor.empty') }}
     </div>
     <div v-else class="task-deps-split">
       <div class="task-deps-picker">
@@ -103,17 +113,17 @@ async function submit() {
           <Input
             v-model="filter"
             type="search"
-            placeholder="Filter by id or title"
-            aria-label="Filter tasks"
+            :placeholder="t('pipeline.task_deps.filter_placeholder')"
+            :aria-label="t('pipeline.task_deps.filter_aria')"
             data-pl-part="input"
             data-testid="task-deps-filter"
           />
           <span class="task-deps-picker-count" data-pl-part="meta-label">
-            {{ pickedCount }} selected
+            {{ t('pipeline.task_deps.selected', { n: pickedCount }) }}
           </span>
         </div>
         <div v-if="groups.length === 0" class="task-deps-note" data-testid="task-deps-no-match">
-          No task matches “{{ filter.trim() }}”.
+          {{ t('pipeline.task_deps.no_match', { q: filter.trim() }) }}
         </div>
         <div v-else class="task-deps-list" data-testid="task-deps-list">
           <section
@@ -123,7 +133,7 @@ async function submit() {
             :data-testid="`task-deps-group-${group.key}`"
           >
             <h3 class="task-deps-group-head">
-              <span>{{ group.label }}</span>
+              <span>{{ groupLabel(group) }}</span>
               <span class="task-deps-group-count">{{ group.rows.length }}</span>
             </h3>
             <!-- The kind control sits OUTSIDE the label: a click anywhere
@@ -141,7 +151,7 @@ async function submit() {
                   :model-value="pickedIds.has(node.id)"
                   data-pl-part="check"
                   :data-testid="`task-dep-${node.id}`"
-                  :aria-label="`Depend on task ${node.id}`"
+                  :aria-label="t('pipeline.task_deps_editor.depend_on', { id: node.id })"
                   @update:model-value="on => toggle(node.id, on)"
                 />
                 <TaskStatusIcon :status="node.status" :size="12" />
@@ -151,7 +161,7 @@ async function submit() {
               <DepKindToggle
                 v-if="pickedIds.has(node.id)"
                 :model-value="kindOf(node.id)"
-                :label="`What task ${node.id} means to this one`"
+                :label="t('pipeline.task_deps_editor.kind_label', { id: node.id })"
                 :data-testid="`task-dep-kind-${node.id}`"
                 @update:model-value="kind => setKind(node.id, kind)"
               />
@@ -159,12 +169,13 @@ async function submit() {
             </div>
           </section>
         </div>
-        <p class="task-deps-hint">
-          <strong>needs it</strong> waits for success; <strong>just after</strong> only waits for it to stop.
-        </p>
+        <i18n-t keypath="pipeline.task_deps_editor.hint" tag="p" class="task-deps-hint" scope="global">
+          <template #requires><strong>{{ t('pipeline.task_deps.kind_label.requires') }}</strong></template>
+          <template #after><strong>{{ t('pipeline.task_deps.kind_label.after') }}</strong></template>
+        </i18n-t>
       </div>
       <div class="task-deps-preview-wrap">
-        <p class="task-deps-preview-title">Preview</p>
+        <p class="task-deps-preview-title">{{ t('pipeline.task_deps_editor.preview') }}</p>
         <TaskDepsPreview
           :subset="subset"
           @add="id => toggle(id, true)"
@@ -176,14 +187,14 @@ async function submit() {
     <p v-if="depError" class="live-launch-warn" role="alert" data-testid="task-deps-refusal">
       {{ depError.message }}
       <span v-if="depError.pair.length === 2">
-        — the offending pair is
+        {{ t('pipeline.task_deps_editor.offending_pair') }}
         <strong>{{ depError.pair[0] }} → {{ depError.pair[1] }}</strong>
         ({{ titleOf(depError.pair[0]) }} → {{ titleOf(depError.pair[1]) }})
       </span>
     </p>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" @click="emit('close')">Cancel</Button>
+      <Button variant="ghost" data-pl-part="key" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"
@@ -191,7 +202,7 @@ async function submit() {
         data-testid="task-deps-save"
         @click="submit"
       >
-        {{ saving ? 'Saving…' : 'Save dependencies' }}
+        {{ saving ? t('common.status.saving') : t('pipeline.task_deps_editor.save') }}
       </Button>
     </template>
   </Dialog>

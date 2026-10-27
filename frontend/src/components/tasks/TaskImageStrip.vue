@@ -9,6 +9,7 @@
 // lives here rather than in each parent: every surface that shows the strip
 // needs it, and a preview that exists on only some of them is the defect.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import Icon from '../ui/Icon.vue'
@@ -19,6 +20,7 @@ defineProps({
   error: { type: String, default: '' },
 })
 const emit = defineEmits(['pick', 'remove'])
+const { t } = useI18n()
 
 const fileEl = ref(null)
 const zoomed = ref(null)
@@ -36,7 +38,7 @@ function onPick(e) {
         <Button
           variant="ghost"
           class="task-image-zoom"
-          :aria-label="`Open ${img.name} full size`"
+          :aria-label="t('pipeline.task_image_strip.open_full', { name: img.name })"
           data-testid="task-image-thumb"
           @click="zoomed = img"
         >
@@ -50,12 +52,12 @@ function onPick(e) {
         <span
           v-if="img.idx !== null && img.idx !== undefined"
           class="task-image-idx"
-        >image:{{ img.idx }}</span>
+        >{{ t('pipeline.task_image_strip.idx', { n: img.idx }) }}</span>
         <Button
           variant="ghost"
           size="icon"
           class="task-image-x"
-          :aria-label="`Remove ${img.name}`"
+          :aria-label="t('pipeline.task_image_strip.remove', { name: img.name })"
           @click="emit('remove', img)"
         >&times;</Button>
       </span>
@@ -76,14 +78,14 @@ function onPick(e) {
         variant="secondary"
         size="sm"
         :disabled="busy"
-        aria-label="Attach an image to this task"
+        :aria-label="t('pipeline.task_image_strip.attach_aria')"
         data-testid="task-image-attach"
         @click="fileEl?.click()"
       >
         <Icon name="image" :size="13" />
-        {{ busy ? 'Attaching…' : 'Attach image' }}
+        {{ busy ? t('pipeline.task_image_strip.attaching') : t('pipeline.task_image_strip.attach') }}
       </Button>
-      <span class="task-image-hint">or paste / drop one into this form</span>
+      <span class="task-image-hint">{{ t('pipeline.task_image_strip.hint') }}</span>
     </div>
     <p v-if="error" class="task-image-error" role="alert" data-testid="task-image-error">
       {{ error }}
@@ -94,7 +96,8 @@ function onPick(e) {
       :open="true"
       :title="zoomed.name"
       :description="zoomed.idx !== null && zoomed.idx !== undefined
-        ? `Embed it with ![](image:${zoomed.idx})` : 'Not attached yet.'"
+        ? t('pipeline.task_image_strip.embed', { ref: `![](image:${zoomed.idx})` })
+        : t('pipeline.task_image_strip.not_attached')"
       data-testid="task-image-lightbox"
       @update:open="v => !v && (zoomed = null)"
     >

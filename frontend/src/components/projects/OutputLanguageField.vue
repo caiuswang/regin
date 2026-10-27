@@ -3,6 +3,7 @@
 // own value lives on its repo row; `/projects/default` edits the global
 // fallback, which is a setting rather than a row.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
@@ -14,6 +15,7 @@ const props = defineProps({
 })
 
 const MAX = 64
+const { t } = useI18n()
 const { flash } = useFlash()
 const value = ref('')
 const saved = ref('')
@@ -28,8 +30,8 @@ const dirty = computed(() => value.value.trim() !== saved.value)
 const fallbackNote = computed(() => {
   if (isDefault.value || saved.value) return ''
   return source.value === 'default'
-    ? `unset — runs use the default, ${effective.value}`
-    : 'unset — and no default either, so runs are told nothing'
+    ? t('pipeline.output_language_field.fallback_default', { lang: effective.value })
+    : t('pipeline.output_language_field.fallback_none')
 })
 
 async function load() {
@@ -65,10 +67,12 @@ async function save() {
       ? await api.put('/settings/tasks', payload)
       : await api.patch(`/projects/${props.projectId}/output-language`, payload)
     if (res?.ok === false) {
-      flash(res.msg || (res.errors || []).join('; ') || 'the language was refused', 'error')
+      flash(res.msg || (res.errors || []).join('; ') || t('pipeline.output_language_field.refused'), 'error')
       return
     }
-    flash(payload.output_language ? `Output language: ${payload.output_language}` : 'Output language cleared', 'success')
+    flash(payload.output_language
+      ? t('pipeline.output_language_field.saved_flash', { lang: payload.output_language })
+      : t('pipeline.output_language_field.cleared_flash'), 'success')
     await load()
   } catch (e) {
     flash(e?.message || String(e), 'error')
@@ -80,7 +84,7 @@ async function save() {
 
 <template>
   <div class="olf" data-testid="project-output-language">
-    <label class="olf-label" for="olf-input" data-pl-part="meta-label">Output language</label>
+    <label class="olf-label" for="olf-input" data-pl-part="meta-label">{{ t('pipeline.output_language_field.label') }}</label>
     <p v-if="error" class="olf-fail" role="alert" data-testid="project-output-language-error">{{ error }}</p>
     <form v-else class="olf-row" @submit.prevent="save">
       <Input
@@ -88,18 +92,17 @@ async function save() {
         v-model="value"
         class="olf-input"
         :disabled="!canWrite || busy"
-        :placeholder="isDefault ? 'e.g. English — empty says nothing' : 'e.g. English — empty uses the default'"
+        :placeholder="isDefault ? t('pipeline.output_language_field.placeholder_default') : t('pipeline.output_language_field.placeholder_project')"
         data-testid="project-output-language-input"
       />
       <Button v-if="canWrite" type="submit" size="sm" :disabled="busy || tooLong || !dirty" data-testid="project-output-language-save">
-        Save
+        {{ t('common.actions.save') }}
       </Button>
     </form>
-    <p v-if="tooLong" class="olf-fail" role="alert">At most {{ MAX }} characters.</p>
+    <p v-if="tooLong" class="olf-fail" role="alert">{{ t('pipeline.output_language_field.too_long', { max: MAX }) }}</p>
     <p v-else-if="fallbackNote" class="olf-note" data-testid="project-output-language-fallback">{{ fallbackNote }}</p>
     <p v-else class="olf-note">
-      Every task run {{ isDefault ? 'without a project language' : 'in this project' }} writes its replies,
-      messages, specs and finish report in this language. Code and commands stay as they are.
+      {{ isDefault ? t('pipeline.output_language_field.note_default') : t('pipeline.output_language_field.note_project') }}
     </p>
   </div>
 </template>

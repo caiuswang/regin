@@ -14,6 +14,7 @@
 // feature's own page: a task's status is its execution lifecycle, and the two
 // sharing a control is what let a settling run ship a feature nobody claimed.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -28,6 +29,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['changed'])
+const { t } = useI18n()
 
 const picking = ref(false)
 const wanted = ref('')
@@ -47,7 +49,7 @@ async function place(featureId) {
                                { feature_id: featureId })
   busy.value = false
   if (body?.ok === false) {
-    failed.value = body.msg || 'that feature was refused'
+    failed.value = body.msg || t('pipeline.task_feature.refused')
     return
   }
   picking.value = false
@@ -59,7 +61,7 @@ async function place(featureId) {
 <template>
   <Card>
     <header class="tf-head">
-      <h2 class="card-header">Feature</h2>
+      <h2 class="card-header">{{ t('pipeline.task_feature.title') }}</h2>
       <Button
         v-if="canWrite && !picking"
         variant="ghost" size="sm"
@@ -67,7 +69,7 @@ async function place(featureId) {
         @click="picking = true"
       >
         <Icon name="pencil" :size="12" />
-        {{ feature ? 'Move' : 'Place' }}
+        {{ feature ? t('pipeline.task_feature.move') : t('pipeline.task_feature.place') }}
       </Button>
     </header>
 
@@ -82,24 +84,23 @@ async function place(featureId) {
     <!-- A real state, not a gap: a task nobody has placed under a feature is
          work somebody captured and has not yet decided the shape of. -->
     <p v-else class="tf-none" data-testid="task-no-feature">
-      Under no feature. Its runs are attributed to nothing, and a defect
-      reported here would have nothing to blame.
+      {{ t('pipeline.task_feature.none') }}
     </p>
 
     <form v-if="picking" class="tf-pick" @submit.prevent="place(Number(wanted))">
       <Input
         v-model="wanted"
         class="tf-input"
-        placeholder="feature id"
-        aria-label="The id of the feature this task is a step of"
+        :placeholder="t('pipeline.task_feature.id_placeholder')"
+        :aria-label="t('pipeline.task_feature.id_aria')"
       />
-      <Button type="submit" size="sm" :disabled="busy || !wanted">Place</Button>
+      <Button type="submit" size="sm" :disabled="busy || !wanted">{{ t('pipeline.task_feature.place') }}</Button>
       <Button
         v-if="feature"
         variant="ghost" size="sm" :disabled="busy"
         @click="place(null)"
-      >Detach</Button>
-      <Button variant="ghost" size="sm" @click="picking = false">Cancel</Button>
+      >{{ t('pipeline.task_feature.detach') }}</Button>
+      <Button variant="ghost" size="sm" @click="picking = false">{{ t('common.actions.cancel') }}</Button>
     </form>
 
     <p v-if="failed" class="tf-fail" role="alert">{{ failed }}</p>

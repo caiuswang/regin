@@ -3,6 +3,7 @@
 // (`feature:<id>:<key>`) and never changes, so it is derived from the label
 // until the operator types one of their own.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 const emit = defineEmits(['add'])
+const { t } = useI18n()
 
 const KEY_RE = /^[a-z][a-z0-9-]{0,31}$/
 const label = ref('')
@@ -43,26 +45,26 @@ defineExpose({ reset })
 
 <template>
   <form class="nsf" data-testid="stage-new" @submit.prevent="submit">
-    <span class="nsf-title" data-pl-part="group-label">Add a stage</span>
+    <span class="nsf-title" data-pl-part="group-label">{{ t('pipeline.new_stage_form.title') }}</span>
     <label class="nsf-field nsf-field--label">
-      <span class="nsf-label" data-pl-part="field-label">Label</span>
-      <Input v-model="label" placeholder="Design review" :disabled="busy" data-pl-part="input" data-testid="stage-new-label" />
+      <span class="nsf-label" data-pl-part="field-label">{{ t('pipeline.new_stage_form.label') }}</span>
+      <Input v-model="label" :placeholder="t('pipeline.new_stage_form.label_placeholder')" :disabled="busy" data-pl-part="input" data-testid="stage-new-label" />
     </label>
     <label class="nsf-field">
-      <span class="nsf-label" data-pl-part="field-label">Key</span>
+      <span class="nsf-label" data-pl-part="field-label">{{ t('pipeline.new_stage_form.key') }}</span>
       <Input
-        v-model="key" placeholder="design-review" :disabled="busy" :error="!!key && !keyOk"
+        v-model="key" :placeholder="t('pipeline.new_stage_form.key_placeholder')" :disabled="busy" :error="!!key && !keyOk"
         data-pl-part="input" data-testid="stage-new-key" @input="keyTouched = true"
       />
     </label>
     <label class="nsf-field nsf-field--role">
-      <span class="nsf-label" data-pl-part="field-label">Role</span>
-      <Select v-model="role" :options="STAGE_ROLES" :disabled="busy" aria-label="Role of the new stage" data-pl-part="input" data-testid="stage-new-role" />
+      <span class="nsf-label" data-pl-part="field-label">{{ t('pipeline.new_stage_form.role') }}</span>
+      <Select v-model="role" :options="STAGE_ROLES" :disabled="busy" :aria-label="t('pipeline.new_stage_form.role_aria')" data-pl-part="input" data-testid="stage-new-role" />
     </label>
     <Button type="submit" variant="primary" size="sm" class="nsf-submit" :disabled="!ready" data-pl-part="key--primary" data-testid="stage-new-submit">
-      Add stage
+      {{ t('pipeline.new_stage_form.submit') }}
     </Button>
-    <p v-if="key && !keyOk" class="nsf-hint">A key is lowercase letters, digits and dashes, starting with a letter.</p>
+    <p v-if="key && !keyOk" class="nsf-hint">{{ t('pipeline.new_stage_form.key_hint') }}</p>
     <p v-if="error" class="nsf-error" role="alert" data-testid="stage-new-error">{{ error }}</p>
   </form>
 </template>

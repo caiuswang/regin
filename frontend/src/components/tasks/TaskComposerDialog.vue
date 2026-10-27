@@ -9,7 +9,8 @@
 // Wider than QuickCaptureBubble on purpose: this is the curation surface, so
 // it carries the fields — tags, priority, project — the bubble deliberately
 // omits to stay a one-thought capture.
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import Input from '../ui/Input.vue'
@@ -39,16 +40,22 @@ const props = defineProps({
   feature: { type: Object, default: null },
 })
 const emit = defineEmits(['created'])
+const { t } = useI18n()
 
 // A theme may draw these as keys, so each carries its bar glyph too.
-const PRIORITY_CHOICES = PRIORITIES.map(p => ({ value: p.value, label: p.label, glyph: `bars.${p.bars}` }))
+const PRIORITY_CHOICES = computed(() => PRIORITIES.map(p => ({
+  value: p.value,
+  label: t(`pipeline.task_composer_dialog.priority_option.${p.value}`),
+  glyph: `bars.${p.bars}`,
+})))
 // A free-form step may declare any stage but fix: a fix step belongs to a
 // defect and is made from the defect, never typed here.
 const STAGE_CHOICES = [
-  { value: 'task', label: 'Task' },
-  { value: 'spec', label: 'Spec' },
-  { value: 'build', label: 'Build' },
+  { value: 'task', labelKey: 'pipeline.task_composer_dialog.stage_option.task' },
+  { value: 'spec', labelKey: 'pipeline.stage.spec' },
+  { value: 'build', labelKey: 'pipeline.task_composer_dialog.stage_option.build' },
 ]
+const stageChoices = computed(() => STAGE_CHOICES.map(s => ({ value: s.value, label: t(s.labelKey) })))
 
 const { saving, formError, create } = useTaskMutations()
 const { items: projectList, ensure: ensureProjects } = useProjects()
@@ -151,10 +158,10 @@ function reset() {
 <template>
   <Dialog
     v-model:open="open"
-    title="New task"
-    description="Capture an idea. Nothing runs until someone arms it."
-    kicker="New quest · lands in ideas"
-    hint="Enter capture · Esc close"
+    :title="t('pipeline.task_composer_dialog.title')"
+    :description="t('pipeline.task_composer_dialog.description')"
+    :kicker="t('pipeline.task_composer_dialog.kicker')"
+    :hint="t('pipeline.task_composer_dialog.hint')"
     wide
     data-pl-part="dialog"
     data-testid="task-composer"
@@ -164,14 +171,14 @@ function reset() {
           @dragover.prevent @drop="onDrop">
       <div>
         <label class="field-label" for="task-title" data-pl-part="field-label"
-               :data-pl-count="`${draft.title.length}/${TITLE_MAX}`">Title</label>
+               :data-pl-count="`${draft.title.length}/${TITLE_MAX}`">{{ t('pipeline.task_composer_dialog.title_label') }}</label>
         <Input
           id="task-title"
           ref="titleInput"
           v-model="draft.title"
           type="text"
           :error="!!formError"
-          :placeholder="`What should happen? (${TITLE_MAX} characters max)`"
+          :placeholder="t('pipeline.task_composer_dialog.title_placeholder', { max: TITLE_MAX })"
           data-testid="task-title"
           data-pl-part="input"
           @keyup.enter="submit"
@@ -179,7 +186,7 @@ function reset() {
       </div>
       <div>
         <label class="field-label" for="task-body" data-pl-part="field-label">
-          Details <span class="font-normal text-slate-400">(optional)</span>
+          {{ t('pipeline.task_composer_dialog.details') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.optional') }}</span>
         </label>
         <MarkdownEditor
           id="task-body" ref="bodyArea" v-model="draft.body" data-pl-part="input"
@@ -188,7 +195,7 @@ function reset() {
           :expandable="false" :outline="false" mode-scope="compose"
           preview-testid="task-body-compose-rich"
           class="tc-body"
-          aria-label="Task details markdown"
+          :aria-label="t('pipeline.task_composer_dialog.body_aria')"
           :rows="4"
           @submit="submit"
         />
@@ -196,22 +203,22 @@ function reset() {
       <div class="tc-row" data-pl-part="field-row">
         <div class="tc-col" data-pl-part="field" data-pl-field="tags">
           <label class="field-label" for="task-tags" data-pl-part="field-label">
-            Tags <span class="font-normal text-slate-400">(comma separated)</span>
+            {{ t('pipeline.task_composer_dialog.tags') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.comma_separated') }}</span>
           </label>
           <Input id="task-tags" v-model="draft.tags" type="text" data-pl-part="input" />
         </div>
         <div class="tc-col" data-pl-part="field" data-pl-field="priority">
-          <span class="field-label" data-pl-part="field-label">Priority</span>
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.priority') }}</span>
           <PlSlot
             v-model="draft.priority"
             name="ChoiceField"
             :options="PRIORITY_CHOICES"
-            aria-label="Priority"
+            :aria-label="t('pipeline.task_composer_dialog.priority')"
             data-testid="task-composer-priority"
           />
         </div>
         <div class="tc-col" data-pl-part="field" data-pl-field="project">
-          <span class="field-label" data-pl-part="field-label">Project
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.project') }}
             <AddProjectLink v-if="!projects.length" testid="task-composer-add-project" @added="a => { if (a.project) draft.project_id = String(a.project.id) }" />
           </span>
           <Select
@@ -219,33 +226,33 @@ function reset() {
             v-model="draft.project_id"
             block
             :options="projectOptions(projects)"
-            aria-label="Project"
+            :aria-label="t('pipeline.task_composer_dialog.project')"
             data-testid="task-composer-project"
           />
         </div>
       </div>
       <div>
         <span class="field-label" data-pl-part="field-label">
-          Feature <span class="font-normal text-slate-400">(optional)</span>
+          {{ t('pipeline.task_composer_dialog.feature') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.optional') }}</span>
         </span>
         <FeaturePicker
           v-model="draft.feature_id" :current="feature"
-          label="The feature this task is a step of" testid="task-composer-feature"
+          :label="t('pipeline.task_composer_dialog.feature_label')" testid="task-composer-feature"
         />
       </div>
       <div v-if="draft.feature_id" data-pl-part="field" data-pl-field="stage">
-        <span class="field-label" data-pl-part="field-label">Stage</span>
+        <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.stage') }}</span>
         <PlSlot
           v-model="draft.kind"
           name="ChoiceField"
-          :options="STAGE_CHOICES"
-          aria-label="Stage"
+          :options="stageChoices"
+          :aria-label="t('pipeline.task_composer_dialog.stage')"
           data-testid="task-composer-stage"
         />
       </div>
       <div>
         <span class="field-label" data-pl-part="field-label">
-          Images <span class="font-normal text-slate-400">(optional)</span>
+          {{ t('pipeline.task_composer_dialog.images') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.optional') }}</span>
         </span>
         <TaskImageStrip
           data-pl-part="drop"
@@ -262,7 +269,7 @@ function reset() {
     </form>
 
     <template #footer>
-      <Button variant="secondary" data-pl-part="key" @click="open = false">Cancel</Button>
+      <Button variant="secondary" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"
@@ -271,7 +278,7 @@ function reset() {
         data-testid="task-submit"
         @click="submit"
       >
-        Capture idea
+        {{ t('pipeline.task_composer_dialog.capture') }}
       </Button>
     </template>
   </Dialog>

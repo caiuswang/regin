@@ -7,7 +7,8 @@
 // box back to what the URL says, and neither makes a request on its own. On
 // a phone the box folds behind a "Search" button and the view switch is not
 // offered — below 768 px the tab is always the grouped list.
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -18,17 +19,23 @@ const props = defineProps({
   view: { type: String, required: true },
   mobile: { type: Boolean, default: false },
   q: { type: String, default: '' },
-  placeholder: { type: String, default: 'Search tasks' },
+  placeholder: { type: String, default: '' },
   //: [{ key, field, value, patch }] — `patch` is what removing it writes.
   chips: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['patch', 'view', 'search'])
 
-const VIEWS = [
-  { value: 'board', label: 'Board', icon: 'board-columns' },
-  { value: 'list', label: 'List', icon: 'list' },
-  { value: 'graph', label: 'Graph', icon: 'dependency-tree' },
-]
+const { t } = useI18n()
+const searchLabel = computed(() => props.placeholder || t('pipeline.task_toolbar.search_tasks'))
+const VIEWS = computed(() => [
+  { value: 'board', label: t('pipeline.task_toolbar.view_board'), icon: 'board-columns' },
+  { value: 'list', label: t('pipeline.task_toolbar.view_list'), icon: 'list' },
+  { value: 'graph', label: t('pipeline.task_toolbar.view_graph'), icon: 'dependency-tree' },
+])
+function removeLabel(chip) {
+  return t('pipeline.task_toolbar.remove_filter', { field: chip.field || '', value: chip.value })
+    .replace(/\s+/g, ' ')
+}
 
 const draft = ref(props.q)
 const route = useRoute()
@@ -66,7 +73,7 @@ defineExpose({ focusSearch })
         @click="focusSearch"
       >
         <Icon name="search" :size="14" />
-        <span>Search</span>
+        <span>{{ t('pipeline.task_toolbar.search') }}</span>
       </Button>
       <div v-else class="ttb-search" role="search">
         <Icon name="search" :size="14" class="ttb-search-icon" aria-hidden="true" />
@@ -78,8 +85,8 @@ defineExpose({ focusSearch })
           type="text"
           class="ttb-input"
           data-pl-part="input"
-          :placeholder="placeholder"
-          :aria-label="placeholder"
+          :placeholder="searchLabel"
+          :aria-label="searchLabel"
           data-testid="list-search"
           @keydown.enter.prevent="commit"
           @keydown.esc.prevent="revert"
@@ -100,7 +107,7 @@ defineExpose({ focusSearch })
           variant="ghost"
           size="icon"
           class="ttb-chip-x"
-          :aria-label="`Remove filter ${chip.field || ''} ${chip.value}`.replace(/\s+/g, ' ')"
+          :aria-label="removeLabel(chip)"
           :data-testid="`task-chip-remove-${chip.key}`"
           @click="emit('patch', chip.patch)"
         >
@@ -117,7 +124,7 @@ defineExpose({ focusSearch })
         v-if="!mobile"
         :model-value="view"
         :tabs="VIEWS"
-        aria-label="View"
+        :aria-label="t('pipeline.task_toolbar.view_aria')"
         data-pl-part="view-switch"
         data-testid="list-views"
         @update:model-value="v => v !== view && emit('view', v)"

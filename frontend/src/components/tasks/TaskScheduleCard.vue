@@ -4,6 +4,7 @@
 // only thing that fires on time. A schedule starts the task's armed attempt,
 // so an unarmed task is sent to the arm sheet as part of saving.
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
@@ -21,6 +22,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: true },
 })
 const emit = defineEmits(['changed', 'arm'])
+const { t } = useI18n()
 
 const saved = ref(null)
 const draft = ref(draftFrom(null))
@@ -38,12 +40,12 @@ const needsArm = computed(() => !props.armed && props.task.status !== 'running')
 const isGate = computed(() => saved.value && saved.value.kind !== 'cron')
 const gateState = computed(() => {
   if (!isGate.value || !saved.value.enabled) return ''
-  if (saved.value.kind === 'at') return saved.value.gate_open ? 'start time reached' : ''
-  return saved.value.gate_open ? 'window open now' : 'window closed'
+  if (saved.value.kind === 'at') return saved.value.gate_open ? t('pipeline.task_schedule_card.gate_reached') : ''
+  return saved.value.gate_open ? t('pipeline.task_schedule_card.gate_open') : t('pipeline.task_schedule_card.gate_closed')
 })
 const incomplete = computed(() => (draft.value.mode === 'once' && !(draft.value.date && draft.value.time))
   || (draft.value.mode === 'repeat' && draft.value.freq === 'weekly' && !draft.value.days.length))
-const upcomingLabel = computed(() => ({ once: 'Starts', window: 'Next openings', repeat: 'Next runs' })[draft.value.mode])
+const upcomingLabel = computed(() => t(`pipeline.task_schedule_card.upcoming.${draft.value.mode}`))
 const shown = computed(() => (draft.value.mode === 'once' ? upcoming.value.slice(0, 1) : upcoming.value))
 
 async function load() {
@@ -112,38 +114,38 @@ onMounted(async () => { await load(); preview() })
 
 <template>
   <Card data-testid="task-schedule">
-    <h2 class="card-header">Schedule</h2>
+    <h2 class="card-header">{{ t('pipeline.task_schedule_card.header') }}</h2>
 
     <div v-if="saved" class="tsk-state" data-testid="task-schedule-state">
       <span :class="{ 'tsk-off': !saved.enabled }">{{ describe(saved, localStamp) }}</span>
-      <span v-if="!saved.enabled" class="tsk-pill">Paused</span>
+      <span v-if="!saved.enabled" class="tsk-pill">{{ t('pipeline.task_schedule_card.paused') }}</span>
       <span v-else-if="saved.next_fire_at" class="tsk-next">
-        Next <span :title="utcTitle(saved.next_fire_at)">{{ localStamp(saved.next_fire_at) }}</span>
+        {{ t('pipeline.task_schedule_card.next') }} <span :title="utcTitle(saved.next_fire_at)">{{ localStamp(saved.next_fire_at) }}</span>
         · {{ untilLabel(saved.next_fire_at) }}
       </span>
       <span v-if="gateState" class="tsk-next">· {{ gateState }}</span>
     </div>
     <p v-if="saved && saved.enabled && isGate && needsArm" class="tsk-hint" data-testid="task-schedule-arm-hint">
-      Not armed yet — it will start on schedule once it has launch settings.
-      <Button variant="ghost" size="sm" @click="emit('arm')">Choose launch settings</Button>
+      {{ t('pipeline.task_schedule_card.arm_hint') }}
+      <Button variant="ghost" size="sm" @click="emit('arm')">{{ t('pipeline.task_schedule_card.choose_launch') }}</Button>
     </p>
-    <p v-if="awaitingArm" class="tsk-hint">Choose launch settings to finish scheduling this repeat.</p>
+    <p v-if="awaitingArm" class="tsk-hint">{{ t('pipeline.task_schedule_card.awaiting_arm') }}</p>
 
     <fieldset class="tsk-form" :disabled="!canWrite || busy">
-      <div class="segmented tsk-modes" role="group" aria-label="Schedule type">
+      <div class="segmented tsk-modes" role="group" :aria-label="t('pipeline.task_schedule_card.type_aria')">
         <Button
           v-for="m in MODES" :key="m.value" variant="ghost" size="sm"
           class="segmented-item" :class="{ 'is-active': draft.mode === m.value }"
           :aria-pressed="draft.mode === m.value" :data-testid="`task-schedule-mode-${m.value}`"
           @click="draft.mode = m.value"
-        >{{ m.label }}</Button>
+        >{{ t(`pipeline.task_schedule.mode.${m.value}`) }}</Button>
       </div>
 
       <template v-if="draft.mode === 'once'">
         <div class="tsk-row">
-          <span class="tsk-field">Start at</span>
-          <Input v-model="draft.date" type="date" class="tsk-date" aria-label="Date" data-testid="task-schedule-date" />
-          <Input v-model="draft.time" type="time" class="tsk-time" aria-label="Time" data-testid="task-schedule-time" />
+          <span class="tsk-field">{{ t('pipeline.task_schedule_card.start_at') }}</span>
+          <Input v-model="draft.date" type="date" class="tsk-date" :aria-label="t('pipeline.task_schedule_card.date_aria')" data-testid="task-schedule-date" />
+          <Input v-model="draft.time" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.time_aria')" data-testid="task-schedule-time" />
         </div>
         <div class="tsk-row">
           <span class="tsk-field" />
@@ -157,22 +159,22 @@ onMounted(async () => { await load(); preview() })
 
       <template v-else>
         <div class="tsk-row">
-          <span class="tsk-field">Between</span>
-          <Input v-model="draft.window_start" type="time" class="tsk-time" aria-label="Window start" data-testid="task-schedule-start" />
-          <span>and</span>
-          <Input v-model="draft.window_end" type="time" class="tsk-time" aria-label="Window end" data-testid="task-schedule-end" />
+          <span class="tsk-field">{{ t('pipeline.task_schedule_card.between') }}</span>
+          <Input v-model="draft.window_start" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.window_start_aria')" data-testid="task-schedule-start" />
+          <span>{{ t('pipeline.task_schedule_card.and') }}</span>
+          <Input v-model="draft.window_end" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.window_end_aria')" data-testid="task-schedule-end" />
           <Button variant="ghost" size="sm" @click="patch({ window_start: NIGHT_WINDOW.window_start, window_end: NIGHT_WINDOW.window_end })">
-            Overnight
+            {{ t('pipeline.task_schedule_card.overnight') }}
           </Button>
         </div>
         <p class="tsk-note tsk-explain">
-          Each time it is armed, the task waits for this window before starting. Work already running is never interrupted.
+          {{ t('pipeline.task_schedule_card.window_explain') }}
         </p>
       </template>
 
       <label v-if="draft.mode !== 'once'" class="tsk-row">
-        <span class="tsk-field">Time zone</span>
-        <Select v-model="draft.tz" :options="zones" aria-label="Time zone" data-testid="task-schedule-tz" />
+        <span class="tsk-field">{{ t('pipeline.task_schedule.time_zone') }}</span>
+        <Select v-model="draft.tz" :options="zones" :aria-label="t('pipeline.task_schedule.time_zone')" data-testid="task-schedule-tz" />
       </label>
     </fieldset>
 
@@ -187,11 +189,11 @@ onMounted(async () => { await load(); preview() })
       <Button
         variant="primary" size="sm" :disabled="busy || incomplete || !!previewError"
         data-testid="task-schedule-save" @click="save"
-      >{{ saved ? 'Update schedule' : 'Save schedule' }}</Button>
+      >{{ saved ? t('pipeline.task_schedule_card.update') : t('pipeline.task_schedule_card.save') }}</Button>
       <Button v-if="saved" variant="ghost" size="sm" :disabled="busy" @click="toggle(!saved.enabled)">
-        {{ saved.enabled ? 'Pause' : 'Resume' }}
+        {{ saved.enabled ? t('pipeline.task_schedule_card.pause') : t('pipeline.task_schedule_card.resume') }}
       </Button>
-      <Button v-if="saved" variant="ghost" size="sm" :disabled="busy" data-testid="task-schedule-clear" @click="clear">Remove</Button>
+      <Button v-if="saved" variant="ghost" size="sm" :disabled="busy" data-testid="task-schedule-clear" @click="clear">{{ t('common.actions.remove') }}</Button>
     </div>
   </Card>
 </template>

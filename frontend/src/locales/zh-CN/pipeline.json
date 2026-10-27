@@ -23,5 +23,1349 @@
   },
   "feature_next_step": {
     "prefix": "下一步：{label}"
+  },
+  "pixel": {
+    "theme": {
+      "classic": "经典",
+      "pixel": "像素"
+    }
+  },
+  "pixel_projects_panel": {
+    "title": "项目",
+    "counts": "{active} 个活跃 · {quiet} 个沉寂",
+    "all_link": "全部 {n} 个项目 →",
+    "all_quiet": "全部 {n} 个项目均无动静",
+    "no_activity": "暂无活动",
+    "shipped": "已交付 {shipped}/{total}",
+    "tasks": "{n} 个任务",
+    "escaped": "{n} 个已逃逸",
+    "open_defects": "{n} 个未关闭缺陷",
+    "all_clear": "一切正常",
+    "filed_nowhere": "未归属",
+    "no_project": "无项目"
+  },
+  "pixel_project_scope_panel": {
+    "breadcrumb_aria": "面包屑导航",
+    "features": "{n} 个功能",
+    "settings": "项目设置",
+    "shipped_pct": "已交付 {pct}",
+    "nothing_live": "暂无进行中的功能",
+    "open_tasks": "未完成任务",
+    "open_defects": "未关闭缺陷",
+    "spent": "花费",
+    "legend": {
+      "spec": "规格 {n}",
+      "building": "构建中 {n}",
+      "shipped": "已交付 {n}",
+      "escaped": "已逃逸 {n}"
+    }
+  },
+  "pixel_secret_stage": {
+    "title": "隐藏关卡",
+    "kicker": "★-★ 已暂停",
+    "hint": "↑↓ 移动 · Enter 选择 · Esc 关闭",
+    "all_projects": "全部项目",
+    "score_scope": "最高分 · {scope}",
+    "reading": "正在读取计分板…",
+    "credits_title": "流水线关卡 —— 一款 regin 主题。",
+    "credits_body": "这些画面上的每个机器人、虫子和旗帜都对应一条真实记录。",
+    "score": {
+      "shipped": "已交付功能",
+      "done": "已完成任务",
+      "closed": "已关闭缺陷"
+    },
+    "menu": {
+      "continue": "继续",
+      "score": "最高分",
+      "credits": "制作人员"
+    }
+  },
+  "pixel_overview_loop": {
+    "title": "循环",
+    "path": "功能 → 任务 → 缺陷",
+    "loop_back": "回到循环",
+    "scene_zone": "{zone}：{groups}。",
+    "zone": {
+      "workshop": "工坊",
+      "board": "任务看板",
+      "den": "虫穴"
+    },
+    "group": {
+      "escaped": "{n} 个已逃逸",
+      "running": "{n} 个运行中",
+      "failed": "{n} 个失败",
+      "triage": "{n} 个待分诊",
+      "open": "{n} 个未关闭"
+    }
+  },
+  "pixel_defects_head": {
+    "back": "功能",
+    "title": "全部缺陷",
+    "sub": "无论开启或关闭、是否已分诊",
+    "count": "{n} 个缺陷"
+  },
+  "pixel_feature_stats": {
+    "tasks": "{done}/{total} 个任务",
+    "rounds": "{n} 轮",
+    "rounds_aria": "{n} 轮"
+  },
+  "pixel_feature_table_head": {
+    "level": "关卡 · 规格 → 构建 → 交付",
+    "stats": "统计"
+  },
+  "pixel_stage_track": {
+    "station": {
+      "spec": "规格",
+      "build": "构建",
+      "ship": "交付"
+    },
+    "word": {
+      "spec": "规格",
+      "building": "构建中",
+      "shipped": "已交付",
+      "escaped": "已逃逸"
+    },
+    "aria_stage": "阶段：{stage}",
+    "aria_live": "智能体运行中",
+    "aria_defects": "{n} 个未关闭缺陷",
+    "agent": "智能体"
+  },
+  "project_format": {
+    "status": {
+      "empty": "待办",
+      "planned": "已计划",
+      "in_progress": "进行中",
+      "completed": "已完成"
+    },
+    "no_project": "无项目",
+    "project_fallback": "项目 #{id}",
+    "open_tasks_hint": "所有未完成且未归档的顶层任务——失败的任务也算未完成；功能的步骤计入该功能本身"
+  },
+  "project_stages": {
+    "variables": {
+      "feature_named": "提示词中对该功能的称呼。",
+      "spec_cmd": "该功能对应的 `regin feature spec` 写入命令原文。",
+      "stage_label": "此步骤所属的阶段。"
+    },
+    "default_title": "默认阶段",
+    "subline": "{title} —— 功能可开启的步骤及其提示词。",
+    "change_refused": "修改被拒绝",
+    "stage_refused": "阶段被拒绝",
+    "remove_title": "移除 {label}？",
+    "remove_body": "尚未开启过任务的阶段会被删除。已有任务的阶段会被归档：按钮消失，任务保留。",
+    "archived_flash": "{label} 已归档",
+    "deleted_flash": "{label} 已删除",
+    "back": "概览",
+    "meta_default": "默认阶段",
+    "meta_project": "项目设置",
+    "open_repo": "打开仓库 →",
+    "global_note": "全局列表。未归属项目的功能读取这些阶段；项目在首次修改自己的列表时，以此为起点。",
+    "path": "路径",
+    "stages": "阶段",
+    "count": "功能可开启 {n} 个步骤",
+    "inherited_title": "首次修改会为此项目创建独立副本",
+    "inherited": "沿用默认设置",
+    "archived_heading": "已归档 · 任务保留，按钮移除"
+  },
+  "plans": {
+    "eyebrow": "工程",
+    "title": "计划",
+    "subtitle": "保存在 {path} 中的 Claude Code 计划。共 {n} 个计划。",
+    "subtitle_repo": "保存在 {path} 中的 Claude Code 计划。{repo} 中共 {n} 个计划。",
+    "repo": "仓库",
+    "filter_aria": "按仓库筛选计划",
+    "all_repos": "全部仓库",
+    "loading": "正在加载计划…",
+    "col_title": "标题",
+    "col_filename": "文件名",
+    "col_updated": "更新时间",
+    "col_size": "大小",
+    "no_repo_title": "没有在已注册仓库中关联的计划会话",
+    "size": "{size} B",
+    "empty": "{path} 中没有找到计划文件。",
+    "load_failed": "加载计划失败",
+    "loading_plan": "正在加载计划…",
+    "plan_eyebrow": "计划",
+    "meta": "· 最后更新于 {date} · {size} B",
+    "skills_heading": "编写会话使用的技能",
+    "read_at": "读取于 {date}",
+    "not_read": "尚未读取",
+    "sessions_heading": "关联会话",
+    "unknown_session": "未知",
+    "active": "活跃",
+    "ended": "已结束",
+    "started_at": "开始于 {date}",
+    "range": "{start} – {end}"
+  },
+  "add_project_dialog": {
+    "mode": {
+      "repo": "仓库",
+      "workspace": "工作区"
+    },
+    "already_workspace": "已是工作区 {name}",
+    "adding": "添加中…",
+    "checking": "检查中…",
+    "check_path": "检查路径",
+    "create_workspace": "创建工作区",
+    "add_repository": "添加仓库",
+    "add_failed": "添加失败",
+    "title": "添加项目",
+    "description": "输入 git 工作树的绝对路径，或包含多个工作树的文件夹路径。",
+    "kicker": "新项目 · 仓库或工作区",
+    "path": "路径",
+    "path_placeholder": "/Users/you/code/my-service",
+    "path_aria": "项目路径",
+    "workspace_name": "工作区名称",
+    "optional": "（可选）",
+    "repos_held": "将包含的仓库：",
+    "already_registered": "已注册"
+  },
+  "add_project_link": {
+    "add": "添加项目"
+  },
+  "projects_first_run": {
+    "empty_can_add": "还没有项目——添加一个仓库或工作区",
+    "add": "添加项目",
+    "empty_viewer": "还没有项目——编辑者可以在“仓库”中添加"
+  },
+  "new_stage_form": {
+    "title": "添加阶段",
+    "label": "名称",
+    "label_placeholder": "设计评审",
+    "key": "键",
+    "key_placeholder": "design-review",
+    "role": "角色",
+    "role_aria": "新阶段的角色",
+    "submit": "添加阶段",
+    "key_hint": "键只能包含小写字母、数字和连字符，且须以字母开头。"
+  },
+  "output_language_field": {
+    "fallback_default": "未设置——运行时使用默认值 {lang}",
+    "fallback_none": "未设置——也没有默认值，运行时不会收到语言指示",
+    "refused": "该语言被拒绝",
+    "saved_flash": "输出语言：{lang}",
+    "cleared_flash": "已清除输出语言",
+    "label": "输出语言",
+    "placeholder_default": "例如 English——留空则不作指示",
+    "placeholder_project": "例如 English——留空则使用默认值",
+    "too_long": "最多 {max} 个字符。",
+    "note_default": "所有未设项目语言的任务运行，都会用此语言撰写回复、消息、规格和完成报告。代码和命令保持原样。",
+    "note_project": "此项目中的所有任务运行，都会用此语言撰写回复、消息、规格和完成报告。代码和命令保持原样。"
+  },
+  "stage_prompt_editor": {
+    "variables": "变量",
+    "prompt": "提示词",
+    "placeholder": "留空——从此阶段开启的步骤运行时不带阶段提示词",
+    "preview": "预览（示例值）",
+    "empty": "无阶段提示词。",
+    "unknown": "非阶段变量，不会被填充：{vars}",
+    "revert": "还原",
+    "save": "保存提示词"
+  },
+  "stage_row": {
+    "label_aria": "阶段 {key} 的名称",
+    "key_title": "步骤的键——阶段创建后不可更改",
+    "role_aria": "阶段 {key} 的角色",
+    "builtin": "内置",
+    "archived": "已归档",
+    "move_up": "上移 {label}",
+    "move_down": "下移 {label}",
+    "prompt": "提示词",
+    "no_prompt": "无提示词"
+  },
+  "task_meta": {
+    "priority": {
+      "urgent": "紧急",
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "无优先级"
+    },
+    "status_filter": {
+      "all": "全部",
+      "idea": "想法",
+      "armed": "已就绪",
+      "running": "运行中",
+      "done": "已完成",
+      "failed": "失败",
+      "archived": "已归档"
+    },
+    "sort": {
+      "created": "创建时间",
+      "updated": "更新时间",
+      "priority": "优先级"
+    },
+    "group": {
+      "next_step": "下一步",
+      "none": "不分组",
+      "status": "状态",
+      "priority": "优先级",
+      "project": "项目"
+    },
+    "no_project": "无项目",
+    "priority_and_above": "{label}及以上",
+    "list_separator": "、",
+    "no_feature": "无功能",
+    "sub_attempt": "{feature} · 第 {n} 次尝试",
+    "sub_step": "{feature} · 第 {n} 步，共 {of} 步",
+    "waits_on": "等待 #{id}",
+    "waits_on_running": "等待 #{id}（运行中）"
+  },
+  "task_chips": {
+    "field": {
+      "tag": "标签",
+      "source": "来源",
+      "show": "显示",
+      "priority": "优先级",
+      "status": "状态",
+      "feature": "功能",
+      "assignee": "负责人"
+    },
+    "open_chains_only": "仅未完成的链",
+    "no_feature_only": "仅无功能",
+    "archived": "已归档"
+  },
+  "scope_head": {
+    "write_spec": "编写规格",
+    "run": "运行下一个任务",
+    "watch": "查看运行中的任务",
+    "ship": "交付"
+  },
+  "task_verbs": {
+    "label": {
+      "arm": "重新设为就绪",
+      "disarm": "取消就绪",
+      "edit": "编辑",
+      "deps": "依赖",
+      "mark_done": "标记为已完成",
+      "reopen": "重新打开",
+      "archive": "归档",
+      "restore": "恢复",
+      "delete": "删除",
+      "interrupt": "中断"
+    },
+    "task_name": "#{id}“{title}”",
+    "refused": "服务器拒绝了此操作。",
+    "stop_title": "停止运行",
+    "stop_body": "停止 {name} 的运行？代理将被中断，其会话也会关闭。",
+    "mark_done_title": "标记为已完成",
+    "mark_done_body": "将 {name} 标记为已完成？排在它后面的已就绪任务将开始运行。",
+    "mark_done_fixes_note": "它是缺陷 {list} 的修复任务，这些缺陷仍未关闭。将其标记为已完成并不会关闭缺陷——关闭需要本应发现它的那项检查。",
+    "defect_link": "缺陷 #{id}",
+    "marked_done": "#{id} 已完成",
+    "delete_title": "删除任务",
+    "delete_body": "删除 {name} 及其运行历史、图片和链接？此操作无法撤销——如需保留，请改为归档。",
+    "deleted": "任务已删除",
+    "disarmed": "#{id} 已取消就绪"
+  },
+  "task_arm_sheet": {
+    "base_note": "该功能在 {name} 上集成；工作树将从 {base} 分叉。",
+    "default_base": "默认基线分支",
+    "cwd_mismatch": "归档在 {name} 下，但将在 {cwd} 中运行。",
+    "server_cwd": "服务器工作目录",
+    "armed_flash": "#{id} 已就绪",
+    "title": "将此任务设为就绪",
+    "short_title": "设为就绪",
+    "kicker": "想法 → 队列 · #{id}",
+    "hint": "Esc 关闭",
+    "reading": "正在读取启动选项…",
+    "recalled": "已按你上次设为就绪时的选择填入——设为就绪前请先检查一遍。",
+    "cwd_label": "工作目录",
+    "cwd_aria": "工作目录",
+    "provider_label": "智能体",
+    "provider_aria": "智能体提供方",
+    "missing_binary": "服务器的 PATH 中没有 {binary}，安装之前此次运行会被拒绝。",
+    "mode_label": "权限模式",
+    "mode_aria": "权限模式",
+    "model_label": "模型",
+    "model_aria": "模型",
+    "model_custom_placeholder": "例如 claude-opus-4-8",
+    "model_custom_aria": "自定义模型 ID",
+    "effort_label": "推理强度",
+    "effort_aria": "推理强度",
+    "launch_label": "启动方式",
+    "launch_aria": "启动方式",
+    "tmux_refused": "tmux 运行在这里会被拒绝：{detail}。",
+    "one_shot": "自动关闭——智能体报告完成后即结束会话",
+    "rejected_field": "— 被拒绝的字段：",
+    "sdk_off": "智能体 SDK 层已关闭，在设置 {flag} 之前，已就绪的任务将拒绝运行。",
+    "arming": "正在设为就绪…"
+  },
+  "task_arm_skills": {
+    "by_name": "按名称添加其他技能…",
+    "label": "技能",
+    "label_note": "— 第一个以 {command} 开启运行，其余的随后加载",
+    "add_another": "再添加一个技能…",
+    "pick": "选择技能…",
+    "none_found": "在 {where} 中未找到技能——任务正文将作为普通提示词发送",
+    "name_placeholder": "技能名称，例如 my-plugin:skill",
+    "name_aria": "技能名称",
+    "picked_aria": "已选技能",
+    "opens": "开启",
+    "not_in_repo": "不在此仓库中",
+    "remove_aria": "移除 {name}",
+    "args_placeholder": "第一个技能的参数，放在任务正文之前",
+    "args_aria": "技能参数",
+    "missing": "在 {where} 中未找到 {names}；在那里运行无法以其开启。"
+  },
+  "task_edit_sheet": {
+    "title": "编辑想法",
+    "description": "文字内容会作为提示词交给智能体，图片随附在旁。",
+    "title_aria": "任务标题",
+    "body_aria": "任务详情",
+    "tags_aria": "任务标签",
+    "priority_aria": "任务优先级",
+    "no_project": "无项目",
+    "project_aria": "任务项目",
+    "kind": "类型",
+    "kind_aria": "任务类型",
+    "kind_option": {
+      "task": "任务",
+      "spec": "规格",
+      "build": "构建",
+      "fix": "修复"
+    },
+    "assignee": "负责人",
+    "unassigned": "未指派",
+    "assignee_aria": "任务负责人",
+    "feature_placeholder": "无功能——搜索以将其归入某个功能",
+    "save_changes": "保存更改"
+  },
+  "task_composer_dialog": {
+    "title": "新建任务",
+    "description": "记下一个想法。在有人将其设为就绪之前，什么都不会运行。",
+    "kicker": "新任务 · 进入想法",
+    "hint": "Enter 记录 · Esc 关闭",
+    "title_label": "标题",
+    "title_placeholder": "要做什么？（最多 {max} 个字符）",
+    "details": "详情",
+    "optional": "（可选）",
+    "body_aria": "任务详情 Markdown",
+    "tags": "标签",
+    "comma_separated": "（以逗号分隔）",
+    "priority": "优先级",
+    "priority_option": {
+      "urgent": "紧急",
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "无优先级"
+    },
+    "project": "项目",
+    "feature": "功能",
+    "feature_label": "此任务所属的功能",
+    "stage": "阶段",
+    "stage_option": {
+      "task": "任务",
+      "build": "构建"
+    },
+    "images": "图片",
+    "capture": "记录想法"
+  },
+  "task_schedule": {
+    "mode": {
+      "once": "一次",
+      "repeat": "重复",
+      "window": "时间窗口"
+    },
+    "freq": {
+      "hourly": "每小时",
+      "daily": "每天",
+      "weekdays": "每个工作日（周一至周五）",
+      "weekly": "每周",
+      "custom": "自定义（cron）"
+    },
+    "weekday": {
+      "0": "周日",
+      "1": "周一",
+      "2": "周二",
+      "3": "周三",
+      "4": "周四",
+      "5": "周五",
+      "6": "周六"
+    },
+    "time_zone": "时区"
+  },
+  "task_schedule_card": {
+    "gate_reached": "已到开始时间",
+    "gate_open": "窗口已开启",
+    "gate_closed": "窗口已关闭",
+    "upcoming": {
+      "once": "开始于",
+      "window": "下次开启",
+      "repeat": "下次运行"
+    },
+    "header": "定时",
+    "paused": "已暂停",
+    "next": "下次",
+    "arm_hint": "尚未就绪——有了启动设置后，它将按定时开始。",
+    "choose_launch": "选择启动设置",
+    "awaiting_arm": "选择启动设置以完成此重复定时。",
+    "type_aria": "定时类型",
+    "start_at": "开始于",
+    "date_aria": "日期",
+    "time_aria": "时间",
+    "between": "时间段",
+    "window_start_aria": "窗口开始",
+    "and": "至",
+    "window_end_aria": "窗口结束",
+    "overnight": "夜间",
+    "window_explain": "每次设为就绪后，任务都会等到此窗口才开始。已在运行的工作不会被打断。",
+    "update": "更新定时",
+    "save": "保存定时",
+    "pause": "暂停",
+    "resume": "恢复"
+  },
+  "task_schedule_repeat": {
+    "repeats": "重复",
+    "freq_aria": "频率",
+    "on": "在",
+    "days_aria": "星期几",
+    "at_minute": "在第几分钟",
+    "past_hour": "（每小时）",
+    "cron": "Cron",
+    "cron_fields": "分 时 日 月 星期",
+    "at": "时间"
+  },
+  "task_filter_menu": {
+    "status_option": {
+      "any": "任意状态",
+      "idea": "想法",
+      "armed": "已就绪",
+      "running": "运行中",
+      "done": "已完成",
+      "failed": "失败",
+      "archived": "已归档"
+    },
+    "anyone": "任何人",
+    "filter": "筛选",
+    "on_count": "未启用 | 已启用 {n} 项 | 已启用 {n} 项",
+    "status": "状态",
+    "status_aria": "按状态筛选",
+    "show": "显示",
+    "open_chains": "仅未完成的链",
+    "feature_steps": "功能步骤",
+    "archived_tasks": "已归档任务",
+    "tag": "标签",
+    "tag_placeholder": "release",
+    "source": "来源",
+    "source_placeholder": "cli、linear…",
+    "feature_aria": "按功能筛选",
+    "feature_placeholder": "搜索功能…",
+    "toggles_hint": "开关立即生效"
+  },
+  "quick_capture_bubble": {
+    "project_fallback": "项目 #{id}",
+    "captured_flash": "想法 #{id} 已记录",
+    "capture": "记录一个想法",
+    "fab_title": "记录一个想法（⌘K，然后 ⌃I）",
+    "description": "进入任务的想法列表。在有人将其设为就绪之前，什么都不会运行。",
+    "title_aria": "想法标题",
+    "body_aria": "想法详情",
+    "paste_or_drop": "（粘贴或拖放）",
+    "scope": "归入 {name}——流水线当前显示的项目。",
+    "hint": "Esc 保留草稿 · ⌘↵ 保存",
+    "capturing": "正在记录…"
+  },
+  "task_body_editor": {
+    "save_failed": "无法保存",
+    "hint": "Markdown。{hint} 可在此粘贴或拖放图片。",
+    "empty": "暂无详情。"
+  },
+  "dep_kind_toggle": {
+    "requires": "依赖它",
+    "after": "紧随其后"
+  },
+  "pipeline_view": {
+    "title": "流水线",
+    "tabs_aria": "流水线分区",
+    "tab": {
+      "overview": "概览",
+      "features": "功能",
+      "tasks": "任务"
+    },
+    "scope": {
+      "all": "全部项目",
+      "none": "无项目",
+      "workspace": "工作区 #{id}",
+      "project": "项目 #{id}"
+    },
+    "updated": {
+      "just_now": "刚刚更新",
+      "minutes": "{n} 分钟前更新",
+      "hours": "{n} 小时前更新"
+    },
+    "flash": {
+      "task_created": "已创建任务 #{id}",
+      "feature_declared": "已声明功能 #{id}",
+      "defect_reported_on_feature": "已在功能 #{feature} 上报告缺陷 #{id}",
+      "defect_reported_in_triage": "已报告缺陷 #{id}，进入分诊",
+      "defect_matched_on_feature": "缺陷 #{id} 与功能 #{feature} 上一条未关闭的报告匹配",
+      "defect_matched_in_triage": "缺陷 #{id} 与分诊中一条未关闭的报告匹配"
+    },
+    "counts_unavailable": "无法获取标签页计数 — {error}"
+  },
+  "defect_remedy": {
+    "merge": "将 #{id} 合并到 #{into}",
+    "reopen": "重新打开 #{id}",
+    "attribute": "归因 #{id}…",
+    "fix_create": "为 #{id} 创建修复任务",
+    "refused_unsaid": "账本拒绝了请求，但没有说明原因",
+    "reopen_title": "重新打开",
+    "reopen_confirm": "重新打开缺陷 #{id}？这会记录修复没有生效，并增加一轮。",
+    "merged": "#{id} 已并入 #{into}。",
+    "reopened": "#{id} 已重新打开，进入第 {round} 轮。",
+    "fix_linked": "#{id} 将由任务 #{task} 修复。",
+    "open": "打开 #{id}"
+  },
+  "defect_triage": {
+    "verbs": {
+      "accept": "接受",
+      "accept_only": "仅接受",
+      "duplicate": "重复",
+      "decline": "拒绝",
+      "snooze": "暂缓"
+    },
+    "decline_prompt": "原因（可选）",
+    "needs_feature": "请先归咎到一个功能 — 系统不会预选。",
+    "pick_keeper": "请选择要保留的缺陷。",
+    "accepted_fixed": "#{id} 已归因；已创建修复任务。",
+    "accepted": "#{id} 已归因。",
+    "declined": "#{id} 已拒绝。",
+    "snoozed": "#{id} 已暂缓，直到有改动触及它。",
+    "fix_refused": "#{id} 已归因，但修复任务被拒绝 — {why}",
+    "feature_fallback": "功能 #{id}",
+    "auto_fix_refused": "AI 已将 #{id} 归因到 {feature}，但修复任务被拒绝 — {why}",
+    "auto_done": "AI 已将 #{id} 归因到 {feature}；已创建修复任务。",
+    "auto_done_reason": "AI 已将 #{id} 归因到 {feature}；已创建修复任务 — {reason}",
+    "title": "分诊",
+    "empty": "没有等待分派决定的报告。",
+    "all_projects": "所有项目",
+    "confirm_decline": "确认拒绝"
+  },
+  "triage_sheet": {
+    "close_aria": "关闭分诊",
+    "position": "第 {n} 个，共 {total} 个",
+    "position_all": "第 {n} 个，共 {total} 个 · 所有项目",
+    "prev_aria": "上一份报告",
+    "next_aria": "下一份报告",
+    "blame_label": "归咎到功能",
+    "search_placeholder": "搜索功能…",
+    "accept_fix": "接受并创建修复任务",
+    "duplicate": "重复"
+  },
+  "triage_card": {
+    "paths_title": "问题出现的位置，而不是引发者",
+    "verbs_aria": "分诊操作",
+    "auto": "找不到？让 AI 归因并创建任务"
+  },
+  "triage_rail": {
+    "unavailable": "不可用",
+    "waiting": "{n} 个待处理",
+    "show": "显示分诊",
+    "show_with": "显示分诊，{caption}",
+    "show_title": "显示分诊 ( ] )",
+    "caption": "{count} 个待处理 · {scope}",
+    "no_preselect": "不预选任何功能",
+    "fold_aria": "将分诊折叠到侧边",
+    "fold_title": "折叠到侧边栏 ( ] )",
+    "snoozed": "{n} 个已暂缓",
+    "all_defects": "全部缺陷 →"
+  },
+  "needs_decision_panel": {
+    "headline": "{n} 个缺陷待决定",
+    "headline_all": "{n} 个缺陷待决定 · 所有项目",
+    "newest": "最新：{ref} · {when}",
+    "title": "待决定",
+    "all_projects": "· 所有项目",
+    "triage_all": "全部分诊 →",
+    "empty": "暂无待处理项。",
+    "attribute": "归因"
+  },
+  "run_next_panel": {
+    "title": "接下来运行",
+    "blocked": "· {n} 个受阻",
+    "all": "在任务中查看全部 →",
+    "empty": "没有已就绪的任务 — {link}后即会显示在这里。",
+    "arm_idea": "将一个想法设为就绪",
+    "no_feature": "无功能",
+    "step": "第 {n}/{total} 步",
+    "waits_on": "等待 #{id}",
+    "waits_on_running": "等待 #{id}（运行中）",
+    "run": "运行",
+    "run_aria": "运行 #{id}",
+    "done_title": "最近完成",
+    "done_week": "· 本周 {n} 个",
+    "done_all": "全部已完成 →"
+  },
+  "running_now": {
+    "title": "正在运行",
+    "slots": "运行槽位 {used}/{limit}",
+    "open_live": "打开实时视图 →",
+    "no_holder": "没有运行占用槽位。",
+    "live": "实时 · {ago}",
+    "watch": "查看",
+    "watch_aria": "查看 #{id}",
+    "stop": "停止",
+    "stop_aria": "停止 #{id}",
+    "finished": "已完成，会话仍未关闭",
+    "close_session": "关闭会话"
+  },
+  "defects_view": {
+    "sort": {
+      "opened": "打开时间",
+      "updated": "更新时间",
+      "round": "轮次",
+      "status": "状态",
+      "feature": "功能"
+    },
+    "facet": {
+      "status": "状态",
+      "any_status": "任意状态",
+      "open": "未关闭",
+      "closed": "已关闭",
+      "triage": "分诊",
+      "any_triage": "任意分诊状态",
+      "queue": "在队列中",
+      "snoozed": "已暂缓",
+      "declined": "已拒绝"
+    },
+    "subline": "所有缺陷，无论是否关闭、是否已分诊。",
+    "search_label": "按症状搜索缺陷",
+    "search_placeholder": "搜索症状",
+    "feature_chip": "功能 #{id}",
+    "feature_clear_aria": "显示所有功能的缺陷，而不仅是 #{id}",
+    "queue_chip": "已离开分诊队列",
+    "queue_clear_aria": "包含仍在分诊队列中的缺陷",
+    "empty": "暂无缺陷。可从任务、功能或 `regin defects open` 声明缺陷。"
+  },
+  "defect_detail_view": {
+    "back_feature": "功能 #{id}",
+    "back_triage": "分诊",
+    "subline": "缺陷 #{id}，拥有独立地址。"
+  },
+  "features_view": {
+    "subline": "{pct} 的会话已归属 · {declared} / {all}",
+    "title": "功能",
+    "search_placeholder": "搜索功能",
+    "search_aria": "按标题、规格或跟踪引用搜索功能",
+    "sort_head": "功能排序方式",
+    "sort_aria": "功能排序",
+    "empty": "还没有功能。声明一个功能是唯一的入口。",
+    "new_feature": "新建功能",
+    "triage_card": "尚未分派的报告",
+    "triage": "分诊"
+  },
+  "feature_ledger_view": {
+    "back": "功能",
+    "section": {
+      "graph": "图谱",
+      "spec": "规格",
+      "spec_empty": "空",
+      "related": "相关",
+      "slices": "切片",
+      "images": "图片",
+      "tasks": "任务",
+      "defects": "缺陷",
+      "sessions": "会话"
+    },
+    "error": {
+      "tracker_silent": "跟踪系统没有响应",
+      "refused": {
+        "ship": "交付被拒绝",
+        "reopen": "重新打开被拒绝",
+        "abandon": "放弃被拒绝"
+      },
+      "unsent": {
+        "ship": "交付请求无法发送 — {error}",
+        "reopen": "重新打开请求无法发送 — {error}",
+        "abandon": "放弃请求无法发送 — {error}"
+      },
+      "undeclare_refused": "取消声明被拒绝",
+      "undeclare_unsent": "取消声明请求无法发送 — {error}",
+      "reread": "无法重新读取数据 — {error}"
+    },
+    "confirm": {
+      "ship": "交付",
+      "reopen": "重新打开",
+      "abandon": "放弃",
+      "abandon_body": "要放弃“{title}”吗？\n\n它将进入“abandoned”阶段——这不是撤回完成，也不是删除。它的事件、轮次和缺陷都会原样保留。",
+      "unattribute": "取消归属",
+      "unattribute_body": "要将 {trace} 从此功能中撤出吗？\n\n它的成本将不再计入此处，主声明也会被清除。"
+    },
+    "nav": {
+      "report_defect": "报告缺陷",
+      "report_defect_aria": "针对 {title} 报告缺陷",
+      "new_task": "新建任务",
+      "new_task_aria": "在 {title} 下新建任务",
+      "new_follow_up": "新建后续",
+      "new_follow_up_aria": "在 {title} 之后新建后续功能"
+    },
+    "sessions": {
+      "title": "会话",
+      "sub": "上方数据所汇总的证据",
+      "declare": "声明会话"
+    }
+  },
+  "projects_panel": {
+    "title": "项目",
+    "counts": "{active} 个活跃 · {quiet} 个静默",
+    "all": "全部 {n} 个项目 →",
+    "all_quiet": "全部 {n} 个项目都很安静",
+    "features": "{n} 个功能",
+    "open_tasks": "{n} 个未完成任务",
+    "escaped": "{n} 个已逃逸",
+    "open_defects": "{n} 个未关闭缺陷",
+    "none_activity": "未归入任何项目的任务和缺陷"
+  },
+  "task_deps": {
+    "loading_graph": "正在读取任务图…",
+    "filter_placeholder": "按 id 或标题筛选",
+    "filter_aria": "筛选任务",
+    "selected": "已选 {n} 个",
+    "no_match": "没有任务匹配“{q}”。",
+    "this_feature": "本功能（#{id}）",
+    "this_feature_titled": "本功能（#{id} {title}）",
+    "group": {
+      "features": "功能",
+      "other": "其他功能",
+      "loose": "未归属任务"
+    },
+    "kind": {
+      "requires": "需要",
+      "after": "之后"
+    },
+    "kind_label": {
+      "requires": "需要它",
+      "after": "紧随其后"
+    },
+    "refused": "服务器拒绝了这些依赖。"
+  },
+  "task_deps_editor": {
+    "title": "依赖",
+    "description": "{title} 会等待下方选中的任务。",
+    "empty": "目前还没有其他可等待的任务。",
+    "depend_on": "依赖任务 {id}",
+    "kind_label": "任务 {id} 对本任务意味着什么",
+    "hint": "{requires} 等待其成功；{after} 只等待其结束。",
+    "preview": "预览",
+    "offending_pair": "— 冲突的一对是",
+    "save": "保存依赖"
+  },
+  "task_deps_preview": {
+    "aria": "依赖预览",
+    "dependent_hint": "任务不能依赖于依赖它的任务。",
+    "hidden": "另有 {n} 个依赖它的任务未显示"
+  },
+  "task_edge_picker": {
+    "title_depends_on": "#{id} 等待",
+    "title_blocks": "等待 #{id}",
+    "description_depends_on": "先执行的任务。",
+    "description_blocks": "随后执行的任务。",
+    "refused_for": "服务器拒绝了对任务 {id} 的修改。",
+    "empty": "目前还没有其他可连接的任务。",
+    "connect": "连接任务 {id}",
+    "kind_label": "任务 {id} 意味着什么",
+    "hint": "{requires} 等待其成功 · {after} 等待其结束",
+    "offending_pair": "— 冲突的一对"
+  },
+  "task_lane_graph": {
+    "no_feature": "无功能",
+    "chains": "{n} 条链",
+    "lanes_hidden": "{chains} · 已隐藏 {n} 条功能泳道（无未完成任务）",
+    "refused": "服务器拒绝了此修改。",
+    "load_error": "无法读取任务图 — {error}",
+    "loading": "正在加载任务图…",
+    "truncated_preview": "{n} 个任务太多，无法预览 — 请打开完整任务图进行缩小。",
+    "truncated": "{n} 个任务太多，无法绘制。请保持开启“仅未完成链”、选择一个项目，或缩小筛选范围。",
+    "empty_open_filtered": "没有未完成的链匹配这些筛选条件 — 关闭“仅未完成链”即可查看已完成的任务。",
+    "empty_filtered": "没有任务匹配这些筛选条件。",
+    "empty_open": "没有可绘制的未完成链。",
+    "empty": "暂无可绘制的任务。",
+    "hint": "将手柄拖到任务上以建立连接 · 点击连线以移除",
+    "zoom": "缩放",
+    "zoom_in": "放大",
+    "zoom_out": "缩小",
+    "fit_aria": "适应宽度",
+    "fit": "适应"
+  },
+  "task_lane_node": {
+    "fixes_one": "修复 #{id}",
+    "fixes_many": "修复 {n} 个",
+    "fixes_title": "修复 {ids}",
+    "handle_aria": {
+      "left": "#{id} 等待…",
+      "right": "等待 #{id}…"
+    },
+    "handle_title": {
+      "left": "拖到本任务要等待的任务上",
+      "right": "拖到等待本任务的任务上"
+    }
+  },
+  "task_run_history": {
+    "via": {
+      "schedule": "由定时调度触发",
+      "dependency": "在其依赖完成时",
+      "arm": "在设为就绪时"
+    },
+    "outcome": {
+      "skipped_live": "已跳过 · 上一次运行仍在进行",
+      "skipped_blocked": "已跳过 · 依赖尚未完成",
+      "refused": "启动被拒绝"
+    },
+    "live": "活跃",
+    "not_live": "未活跃",
+    "title": "运行历史",
+    "loading": "正在读取尝试记录…",
+    "empty": "此任务从未运行过。",
+    "attempt": "第 {n} 次尝试",
+    "scheduled_via": "定时 · {when} · {via}",
+    "scheduled": "定时 · {when}",
+    "open_trace": "打开会话追踪",
+    "no_trace": "此次尝试未生成会话"
+  },
+  "task_feature": {
+    "refused": "该功能被拒绝",
+    "title": "功能",
+    "move": "移动",
+    "place": "归入",
+    "none": "未归入任何功能。它的运行不归属于任何对象，在此报告的缺陷也无从追责。",
+    "id_placeholder": "功能 id",
+    "id_aria": "此任务所属功能的 id",
+    "detach": "解除归属"
+  },
+  "task_comments": {
+    "load_failed": "无法读取评论",
+    "refused": "评论被拒绝",
+    "not_sent": "评论未发送",
+    "resolve_failed": "无法更改该讨论串",
+    "title": "评论",
+    "empty": "还没有人评论此任务。",
+    "reopen": "重新打开",
+    "resolve": "标记已解决",
+    "reply": "在此回复",
+    "draft_placeholder": "添加评论",
+    "discard": "丢弃",
+    "posting": "发布中…",
+    "submit": "评论"
+  },
+  "task_comment_body": {
+    "image_alt": "图片 {n}"
+  },
+  "launch_prompt_preview": {
+    "source": {
+      "project": "项目",
+      "default": "默认",
+      "none": "未设置"
+    },
+    "no_language": "无输出语言",
+    "title": "启动提示词",
+    "error": "无法生成预览：{error}",
+    "building": "生成中…",
+    "placeholder": "尚未设为就绪 — 完成命令中的运行 id 会在设为就绪时填入。"
+  },
+  "run_all_report": {
+    "head": "已启动 {started} 个 · 被拒绝 {refused} 个",
+    "dismiss": "忽略"
+  },
+  "run_slot_list": {
+    "phase": {
+      "waiting_input": "等待回答",
+      "waiting_permission": "等待授权"
+    },
+    "live_session": "实时会话",
+    "live_session_in": "实时会话 · {cwd}",
+    "live_session_target": "实时会话",
+    "close_aria": "{label} {target}"
+  },
+  "task_refusal": {
+    "slots_full": "运行槽位已满（{used}/{limit}）",
+    "blocker": "任务 {id}"
+  },
+  "task_facts": {
+    "fixes": "修复 D-{id}",
+    "live": "运行中 · {for}"
+  },
+  "task_image_gallery": {
+    "open_full": "查看 {name} 原图",
+    "remove": "移除 {name}",
+    "attach_aria": "为此任务附加图片",
+    "attaching": "附加中…",
+    "attach": "附加图片",
+    "idx": "image:{n}",
+    "hint": "或将图片粘贴 / 拖放到此卡片",
+    "title": "图片",
+    "empty": "暂无。将截图粘贴或拖放到此处，然后在正文中用 {ref} 引用它。",
+    "lightbox": "已附加到此任务。用 {ref} 嵌入它"
+  },
+  "task_image_strip": {
+    "open_full": "查看 {name} 原图",
+    "remove": "移除 {name}",
+    "attach_aria": "为此任务附加图片",
+    "attaching": "附加中…",
+    "attach": "附加图片",
+    "idx": "image:{n}",
+    "hint": "或将图片粘贴 / 拖放到此表单",
+    "embed": "用 {ref} 嵌入它",
+    "not_attached": "尚未附加。"
+  },
+  "project_picker": {
+    "group": {
+      "attention": "需要关注",
+      "recent": "最近"
+    },
+    "clear_aria": "清除项目范围",
+    "hint": "↑↓ 移动 · Enter 选择 · Esc 关闭",
+    "find": "查找项目",
+    "find_among": "在 {n} 个项目中查找",
+    "portfolio": "全局视图",
+    "workspaces": "工作区",
+    "repos": "{n} 个仓库",
+    "open": "{n} 个未关闭",
+    "more": "还有 {n} 个",
+    "no_match": "没有匹配“{q}”的项目。",
+    "settings": "项目设置…",
+    "add": "+ 添加项目…"
+  },
+  "project_scope_panel": {
+    "breadcrumb_aria": "面包屑导航",
+    "settings": "项目设置",
+    "nothing_live": "暂无上线内容",
+    "shipped_pct": "已交付 {pct}%",
+    "open_tasks": "未完成任务",
+    "open_defects": "未关闭缺陷",
+    "spent": "花费"
+  },
+  "feature_track_table": {
+    "cost_none": "未声明",
+    "aria": "功能",
+    "col": {
+      "feature": "功能",
+      "stage": "阶段",
+      "tasks": "任务",
+      "rounds": "轮次",
+      "defects": "缺陷",
+      "active": "活跃"
+    },
+    "collapse_aria": "收起功能 #{id}",
+    "expand_aria": "展开功能 #{id}",
+    "no_ref": "无引用",
+    "rounds_aria": "{n} 轮"
+  },
+  "feature_active_tasks": {
+    "heading": {
+      "running": "{n} 个运行中",
+      "armed": "{n} 个已就绪"
+    },
+    "running_since": "运行中 · {ago}",
+    "running": "运行中",
+    "waits": "{status} · 等待 #{id}",
+    "title": "活跃任务",
+    "not_armed": "{n} 个未就绪 ·",
+    "arm": "设为就绪 →",
+    "empty": "没有运行中或已就绪的任务。",
+    "more": "任务中还有 {n} 个 →"
+  },
+  "feature_expansion": {
+    "state": {
+      "fix_running": "未关闭 · 修复运行中",
+      "fix_other": "未关闭 · 修复 {state}",
+      "open": "未关闭"
+    },
+    "new_task_aria": "在 {title} 下新建任务",
+    "task": "任务",
+    "blamed": "归咎的缺陷 · {n} 个未关闭",
+    "report_aria": "针对 {title} 报告缺陷",
+    "report": "报告",
+    "empty": "没有缺陷归咎于此功能。"
+  },
+  "features_in_flight_panel": {
+    "title": "功能",
+    "in_flight": "进行中",
+    "view_all": "查看全部 →",
+    "empty": "没有正在编写规格或构建中的功能。"
+  },
+  "loose_tasks_panel": {
+    "title": "无功能",
+    "open_label": "未完成",
+    "count": "{n} 个未完成",
+    "view_all": "查看全部 {n} 个 →"
+  },
+  "feature_card": {
+    "tasks": "任务 {done} / {total}",
+    "defects": "缺陷 {open} / {total}"
+  },
+  "overview_loop": {
+    "aria": "循环",
+    "stage": {
+      "features": "功能",
+      "tasks": "任务",
+      "defects": "缺陷"
+    }
+  },
+  "pipeline_create_button": {
+    "new": {
+      "task": "新建任务",
+      "feature": "新建功能",
+      "defect": "新建缺陷"
+    },
+    "kind": {
+      "task": "任务",
+      "feature": "功能",
+      "defect": "缺陷"
+    },
+    "more_aria": "新建…（任务、功能或缺陷）"
+  },
+  "pipeline_theme_switch": {
+    "aria": "流水线主题"
+  },
+  "feature_picker": {
+    "placeholder": "搜索功能…",
+    "label": "归咎于某个功能",
+    "change_aria": "更换功能（当前为 #{id}）",
+    "searching": "搜索中…",
+    "no_match": "没有匹配的有效功能。",
+    "more": "还有 {n} 个 — 继续输入以缩小范围"
+  },
+  "task_status": {
+    "idea": "想法",
+    "armed": "已就绪",
+    "queued": "排队中",
+    "running": "运行中",
+    "done": "已完成",
+    "failed": "失败",
+    "archived": "已归档"
+  },
+  "task_kind_chip": {
+    "spec": "规格",
+    "build": "构建",
+    "fix": "修复"
+  },
+  "task_verb_menu": {
+    "more_actions": "#{id} 的更多操作"
+  },
+  "bulk_rejected": {
+    "not_changed": "{n} 项未更改",
+    "dismiss": "关闭",
+    "reason": "— {reason}"
+  },
+  "task_bulk_bar": {
+    "aria": "批量操作",
+    "selected": "已选 {n} 项",
+    "priority_aria": "为所选任务设置优先级",
+    "priority_placeholder": "设置优先级…",
+    "project_aria": "将所选任务移至项目",
+    "project_placeholder": "移至项目…",
+    "schedule_aria": "为所选任务设置定时",
+    "schedule_placeholder": "定时…",
+    "schedule_night": "仅在夜间启动（22:00–06:00）",
+    "schedule_clear": "移除定时",
+    "feature_label": "将所选任务归入某个功能",
+    "feature_placeholder": "设置功能…",
+    "archive": "归档",
+    "restore": "恢复",
+    "clear_aria": "清除选择"
+  },
+  "tasks_scope_banner": {
+    "stage": {
+      "spec": "规格",
+      "building": "构建中",
+      "shipped": "已交付",
+      "escaped": "已逃逸"
+    },
+    "every_task": "全部任务",
+    "new_task_in": "在 #{id} 中新建任务",
+    "no_tasks_yet": "#{id} 下还没有任务。",
+    "its_next_step": "下一步：",
+    "add_one_with": "按 {key} 添加一个——它会归入 #{id}。"
+  },
+  "task_primary_action": {
+    "starting": "启动中…",
+    "watch": "查看",
+    "watch_aria": "查看 {ref}",
+    "run_again": "再次运行",
+    "run_again_aria": "再次运行 {ref}",
+    "stop": "停止",
+    "stop_aria": "停止 {ref}",
+    "run": "运行",
+    "run_aria": "运行 {ref}",
+    "retry": "重试",
+    "retry_aria": "重试 {ref}",
+    "arm": "设为就绪",
+    "arm_aria": "将 {ref} 设为就绪"
+  },
+  "task_toolbar": {
+    "search": "搜索",
+    "search_tasks": "搜索任务",
+    "view_board": "看板",
+    "view_list": "列表",
+    "view_graph": "图",
+    "view_aria": "视图",
+    "remove_filter": "移除筛选 {field} {value}"
+  },
+  "task_group": {
+    "collapse": "折叠 {label}",
+    "expand": "展开 {label}",
+    "nothing_here": "这里什么都没有。",
+    "load_more": "加载更多（剩余 {n} 项）"
+  },
+  "task_board": {
+    "col": {
+      "idea": "想法",
+      "armed": "已就绪",
+      "running": "运行中",
+      "done": "已完成"
+    },
+    "hint": {
+      "idea": "设为就绪后运行",
+      "blocked": "{n} 个受阻",
+      "done": "最新的在前"
+    },
+    "count": "{n} 个任务",
+    "count_of": "{n} / {total} 个任务",
+    "read_failed": "无法读取看板——{error}",
+    "loading": "正在加载看板…",
+    "queue_clear": "队列已清空。",
+    "done_this_week": "没有已就绪或运行中的任务——本周已完成 {n} 个任务。",
+    "new_task": "新建任务",
+    "switch_to_list": "切换到列表",
+    "rail_aria": "{label}：无任务",
+    "failed": "失败",
+    "more_failed": "还有 {n} 个失败",
+    "show_failed": "显示 {n} 个失败",
+    "more": {
+      "idea": "还有 {n} 个想法",
+      "armed": "还有 {n} 个已就绪",
+      "running": "还有 {n} 个运行中",
+      "done": "还有 {n} 个已完成"
+    }
+  },
+  "task_board_card": {
+    "live": "运行中 · {span}",
+    "attempts": "{n} 次尝试"
+  },
+  "next_step_list": {
+    "group": {
+      "ready": {
+        "label": "可运行",
+        "hint": "已就绪，依赖已满足"
+      },
+      "running": {
+        "label": "运行中",
+        "hint": ""
+      },
+      "blocked": {
+        "label": "受阻",
+        "hint": "已就绪，正在等待其他任务"
+      },
+      "failed": {
+        "label": "失败",
+        "hint": "上次尝试失败——可重试、重新设为就绪或标记为已完成"
+      },
+      "ideas": {
+        "label": "想法",
+        "hint": "未设为就绪——设为就绪之前不会运行"
+      },
+      "done": {
+        "label": "已完成",
+        "hint": "最近完成的在前"
+      }
+    },
+    "count": "{open} 个未完成 · {done} 个已完成",
+    "more_ideas": "还有 {n} 个想法 · 按优先级排序",
+    "more_done": "还有 {n} 个已完成",
+    "more": "还有 {n} 个",
+    "run_all_title": "运行所有可运行任务",
+    "run_all_body": "启动 {n} 次运行——即“可运行”中的每个任务？",
+    "waiting_schedule": "等待定时 · {at}",
+    "run_refused": "运行被拒绝",
+    "started_refused": "已启动 {started} 个 · 被拒绝 {refused} 个",
+    "runs_started": "已启动 {n} 次运行",
+    "delete_title": "删除任务",
+    "delete_body": "删除 {names} 及其运行历史、图片和链接？此操作无法撤销。",
+    "read_failed": "无法读取任务列表——{error}",
+    "loading": "正在加载任务…",
+    "empty": "没有匹配的未完成任务。按 {key} 记录一个。",
+    "select_all_aria": "选择 {label} 中显示的所有行",
+    "run_all": "全部运行（{n}）"
+  },
+  "next_step_row": {
+    "select_aria": "选择 #{id}"
+  },
+  "task_row": {
+    "created_at": "创建于 {stamp}",
+    "updated_at": "更新于 {stamp}",
+    "select_aria": "选择 {ref}",
+    "run_history_aria": "{ref} 的运行历史",
+    "attempts": "{n} 次尝试",
+    "live": "运行中",
+    "not_live": "未运行",
+    "images": "{n} 张图片",
+    "stale": "{ref}——这次运行背后已没有任何进程；运行器已不在，可以重新启动。"
+  },
+  "task_list_panel": {
+    "count": "{n} 个任务",
+    "count_of": "{total} / {n} 个任务",
+    "delete_title": "删除任务",
+    "delete_body": "删除 {n} 个任务及其运行历史、图片和链接？此操作无法撤销。",
+    "select_all": "全选已加载的 {n} 项",
+    "counts_unavailable": "任务计数不可用——{error}",
+    "empty": "还没有任务。按 c 记录一个，或用 regin task add 发送一个。",
+    "updated": "更新时间",
+    "created": "创建时间"
+  },
+  "tasks_view": {
+    "group_option": "分组：{label}",
+    "current": "{label}（当前）",
+    "ascending": "升序",
+    "descending": "降序",
+    "quest_log": "任务日志",
+    "find_in_graph": "在图中查找任务",
+    "group": "分组",
+    "sort": "排序",
+    "legend_blocking": "阻塞",
+    "legend_depends_on": "依赖于",
+    "sort_head": "任务排序方式",
+    "sort_aria": "排序方式",
+    "sorted_asc": "升序排列——切换为降序",
+    "sorted_desc": "降序排列——切换为升序",
+    "group_head": "任务分组方式",
+    "group_aria": "分组方式",
+    "board_sort_title": "各列按优先级排序；运行中按最近启动排序；已完成按最新在前排序",
+    "board_sort": "优先级"
+  },
+  "task_detail_view": {
+    "back_tasks": "任务",
+    "defect": {
+      "reported_on_feature": "缺陷 #{id} 已在功能 #{feature} 上报告",
+      "reported_in_triage": "缺陷 #{id} 已报告至分诊",
+      "matched_on_feature": "缺陷 #{id} 匹配到功能 #{feature} 上一个未关闭的报告",
+      "matched_in_triage": "缺陷 #{id} 匹配到分诊中一个未关闭的报告"
+    },
+    "deliverable": {
+      "spec": "交付物：功能的规格，用 regin feature spec {fid} --file - 写入功能。不修改代码；运行以结束收尾，以便操作者批准。",
+      "build": "交付物：让功能规格中的验收项通过的代码。",
+      "fix": "交付物：关闭所关联的缺陷。"
+    },
+    "session_closed": "已关闭 #{id} 的会话",
+    "not_found": "没有任务 {ref}。",
+    "delete_body": "删除“{title}”及其运行历史、图片和链接？此操作无法撤销——如需保留，请改为归档。",
+    "report_defect": "报告缺陷",
+    "runs": "运行记录",
+    "session_open": "会话仍处于打开状态（{phase}），占用 1 个运行槽位",
+    "close_session": "关闭会话",
+    "copy_id": "任务 ID",
+    "fact": {
+      "id": "ID",
+      "status": "状态",
+      "priority": "优先级",
+      "project": "项目",
+      "fixes": "修复",
+      "source": "来源",
+      "created": "创建时间",
+      "updated": "更新时间",
+      "tags": "标签"
+    },
+    "next_attempt": "下一次尝试"
   }
 }

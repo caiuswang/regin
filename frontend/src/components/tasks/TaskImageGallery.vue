@@ -13,6 +13,7 @@
 // instances would let the reference and the thumbnail disagree about what is
 // attached.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['pick', 'remove'])
+const { t } = useI18n()
 
 const zoomed = ref(null)
 const fileEl = ref(null)
@@ -59,13 +61,13 @@ function onDrop(e) {
     @dragover.prevent
     @drop="onDrop"
   >
-    <h2 class="card-header">Images</h2>
+    <h2 class="card-header">{{ t('pipeline.task_image_gallery.title') }}</h2>
     <div v-if="items.length" class="tig-grid" data-testid="task-image-gallery">
       <span v-for="img in items" :key="img.key" class="tig-chip">
         <Button
           variant="ghost"
           class="tig-cell"
-          :aria-label="`Open ${img.name} full size`"
+          :aria-label="t('pipeline.task_image_gallery.open_full', { name: img.name })"
           data-testid="task-gallery-thumb"
           @click="zoomed = img"
         >
@@ -73,23 +75,22 @@ function onDrop(e) {
           <!-- The index is the name an `![](image:N)` reference in the body
                uses, so it has to be readable here or the syntax is
                unguessable. -->
-          <span v-if="img.idx !== null" class="tig-idx">image:{{ img.idx }}</span>
+          <span v-if="img.idx !== null" class="tig-idx">{{ t('pipeline.task_image_gallery.idx', { n: img.idx }) }}</span>
         </Button>
         <Button
           v-if="canWrite"
           variant="ghost"
           size="icon"
           class="tig-x"
-          :aria-label="`Remove ${img.name}`"
+          :aria-label="t('pipeline.task_image_gallery.remove', { name: img.name })"
           data-testid="task-gallery-remove"
           @click="emit('remove', img)"
         >&times;</Button>
       </span>
     </div>
-    <p v-else class="tig-empty" data-testid="task-images-empty">
-      None. Paste or drop a screenshot here, then name it from the body with
-      an <code>![](image:N)</code> reference.
-    </p>
+    <i18n-t v-else keypath="pipeline.task_image_gallery.empty" tag="p" class="tig-empty" scope="global" data-testid="task-images-empty">
+      <template #ref><code>![](image:N)</code></template>
+    </i18n-t>
 
     <div v-if="canWrite" class="tig-actions">
       <input
@@ -107,14 +108,14 @@ function onDrop(e) {
         variant="secondary"
         size="sm"
         :disabled="busy"
-        aria-label="Attach an image to this task"
+        :aria-label="t('pipeline.task_image_gallery.attach_aria')"
         data-testid="task-gallery-attach"
         @click="fileEl?.click()"
       >
         <Icon name="image" :size="13" />
-        {{ busy ? 'Attaching…' : 'Attach image' }}
+        {{ busy ? t('pipeline.task_image_gallery.attaching') : t('pipeline.task_image_gallery.attach') }}
       </Button>
-      <span class="tig-hint">or paste / drop one onto this card</span>
+      <span class="tig-hint">{{ t('pipeline.task_image_gallery.hint') }}</span>
     </div>
     <p v-if="error" class="tig-error" role="alert" data-testid="task-gallery-error">
       {{ error }}
@@ -125,7 +126,7 @@ function onDrop(e) {
     v-if="zoomed"
     :open="true"
     :title="zoomed.name"
-    :description="`Attached to this task. Embed it with ![](image:${zoomed.idx})`"
+    :description="t('pipeline.task_image_gallery.lightbox', { ref: `![](image:${zoomed.idx})` })"
     data-testid="task-image-lightbox"
     @update:open="v => !v && (zoomed = null)"
   >

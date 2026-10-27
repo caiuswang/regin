@@ -3,6 +3,7 @@
 // Fix tasks get no section of their own: a live one is already an active task,
 // and each defect row carries its fix's state. Read on expand, never on the page load.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 
+const { t } = useI18n()
 const defects = ref([])
 const loaded = ref(false)
 const error = ref('')
@@ -56,11 +58,11 @@ const shown = computed(() => (props.compact ? open.value : defects.value))
 
 function stateOf(d) {
   if (d.status !== 'open') return { text: d.status, tone: 'muted' }
-  if (d.fix_state === 'running') return { text: 'open · fix running', tone: 'agent' }
+  if (d.fix_state === 'running') return { text: t('pipeline.feature_expansion.state.fix_running'), tone: 'agent' }
   if (d.fix_state && !['done', 'failed', 'archived'].includes(d.fix_state)) {
-    return { text: `open · fix ${d.fix_state}`, tone: 'warning' }
+    return { text: t('pipeline.feature_expansion.state.fix_other', { state: d.fix_state }), tone: 'warning' }
   }
-  return { text: 'open', tone: 'danger' }
+  return { text: t('pipeline.feature_expansion.state.open'), tone: 'danger' }
 }
 </script>
 
@@ -70,26 +72,26 @@ function stateOf(d) {
       <template #actions>
         <Button
           v-if="canWrite" variant="ghost" size="sm" data-pl-part="key"
-          :aria-label="`New task under ${feature.title}`"
+          :aria-label="t('pipeline.feature_expansion.new_task_aria', { title: feature.title })"
           :data-testid="`feature-expansion-new-task-${feature.id}`"
           @click="newTask"
-        ><Icon name="plus" :size="12" /> Task</Button>
+        ><Icon name="plus" :size="12" /> {{ t('pipeline.feature_expansion.task') }}</Button>
       </template>
     </FeatureActiveTasks>
-    <p v-if="!loaded" class="fx-muted" data-pl-part="note">Loading…</p>
+    <p v-if="!loaded" class="fx-muted" data-pl-part="note">{{ t('common.status.loading') }}</p>
     <p v-else-if="error" class="fx-muted" role="alert" data-pl-part="note">{{ error }}</p>
     <template v-else>
       <div class="fx-col">
         <div v-if="!compact" class="fx-head">
-          <h3 class="fx-label" data-pl-part="section-label"><PlGlyph kind="defect.wild" />Blamed defects · {{ open.length }} open</h3>
+          <h3 class="fx-label" data-pl-part="section-label"><PlGlyph kind="defect.wild" />{{ t('pipeline.feature_expansion.blamed', { n: open.length }) }}</h3>
           <Button
             v-if="canWrite" variant="ghost" size="sm" data-pl-part="key"
-            :aria-label="`Report a defect against ${feature.title}`"
+            :aria-label="t('pipeline.feature_expansion.report_aria', { title: feature.title })"
             :data-testid="`feature-expansion-report-${feature.id}`"
             @click="report"
-          ><Icon name="plus" :size="12" /> Report</Button>
+          ><Icon name="plus" :size="12" /> {{ t('pipeline.feature_expansion.report') }}</Button>
         </div>
-        <p v-if="!shown.length" class="fx-muted" data-pl-part="note">No defect is blamed on this feature.</p>
+        <p v-if="!shown.length" class="fx-muted" data-pl-part="note">{{ t('pipeline.feature_expansion.empty') }}</p>
         <ul class="fx-list">
           <li v-for="d in shown" :key="d.id" class="fx-item" :data-testid="`feature-defect-${d.id}`" data-pl-part="sub-row">
             <PlGlyph kind="defect.wild" />

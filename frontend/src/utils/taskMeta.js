@@ -7,19 +7,29 @@
 // call site through here is what would make a project-prefixed key (ENG-42) a
 // one-function change rather than a rewrite.
 
+import { formatter } from '../i18n/active.js'
 import { localDay, parseUtc } from './time.js'
+
+// `label` is a getter so every consumer of these tables renders through the
+// active locale without each one learning `labelKey`.
+function labelled(entry) {
+  return Object.defineProperty(entry, 'label', {
+    get() { return formatter().t(this.labelKey) },
+    enumerable: true,
+  })
+}
 
 export function taskRef(task) {
   return task?.id == null ? '' : `#${task.id}`
 }
 
 export const PRIORITIES = [
-  { value: 'urgent', label: 'Urgent', bars: 4, tone: 'danger' },
-  { value: 'high', label: 'High', bars: 3, tone: 'warning' },
-  { value: 'medium', label: 'Medium', bars: 2, tone: 'info' },
-  { value: 'low', label: 'Low', bars: 1, tone: 'muted' },
-  { value: 'none', label: 'No priority', bars: 0, tone: 'faint' },
-]
+  { value: 'urgent', labelKey: 'pipeline.task_meta.priority.urgent', bars: 4, tone: 'danger' },
+  { value: 'high', labelKey: 'pipeline.task_meta.priority.high', bars: 3, tone: 'warning' },
+  { value: 'medium', labelKey: 'pipeline.task_meta.priority.medium', bars: 2, tone: 'info' },
+  { value: 'low', labelKey: 'pipeline.task_meta.priority.low', bars: 1, tone: 'muted' },
+  { value: 'none', labelKey: 'pipeline.task_meta.priority.none', bars: 0, tone: 'faint' },
+].map(labelled)
 
 const PRIORITY_BY_VALUE = Object.fromEntries(
   PRIORITIES.map(p => [p.value, p]),
@@ -30,31 +40,31 @@ export function priorityMeta(value) {
 }
 
 export const STATUS_FILTERS = [
-  { key: '', label: 'All' },
-  { key: 'idea', label: 'Ideas' },
-  { key: 'armed', label: 'Armed' },
-  { key: 'running', label: 'Running' },
-  { key: 'done', label: 'Done' },
-  { key: 'failed', label: 'Failed' },
-  { key: 'archived', label: 'Archived' },
-]
+  { key: '', labelKey: 'pipeline.task_meta.status_filter.all' },
+  { key: 'idea', labelKey: 'pipeline.task_meta.status_filter.idea' },
+  { key: 'armed', labelKey: 'pipeline.task_meta.status_filter.armed' },
+  { key: 'running', labelKey: 'pipeline.task_meta.status_filter.running' },
+  { key: 'done', labelKey: 'pipeline.task_meta.status_filter.done' },
+  { key: 'failed', labelKey: 'pipeline.task_meta.status_filter.failed' },
+  { key: 'archived', labelKey: 'pipeline.task_meta.status_filter.archived' },
+].map(labelled)
 
 // `lib/tasks/query.py::SORT_KEYS`. The URL carries `key:dir`.
 export const SORT_KEYS = [
-  { value: 'created', label: 'Created' },
-  { value: 'updated', label: 'Updated' },
-  { value: 'priority', label: 'Priority' },
-]
+  { value: 'created', labelKey: 'pipeline.task_meta.sort.created' },
+  { value: 'updated', labelKey: 'pipeline.task_meta.sort.updated' },
+  { value: 'priority', labelKey: 'pipeline.task_meta.sort.priority' },
+].map(labelled)
 
 export const GROUPS = [
-  { value: 'next_step', label: 'Next step' },
-  { value: 'none', label: 'No grouping' },
-  { value: 'status', label: 'Status' },
-  { value: 'priority', label: 'Priority' },
-  { value: 'project', label: 'Project' },
-]
+  { value: 'next_step', labelKey: 'pipeline.task_meta.group.next_step' },
+  { value: 'none', labelKey: 'pipeline.task_meta.group.none' },
+  { value: 'status', labelKey: 'pipeline.task_meta.group.status' },
+  { value: 'priority', labelKey: 'pipeline.task_meta.group.priority' },
+  { value: 'project', labelKey: 'pipeline.task_meta.group.project' },
+].map(labelled)
 
-const BACKLOG = { key: 'none', label: 'No project' }
+const BACKLOG = labelled({ key: 'none', labelKey: 'pipeline.task_meta.no_project' })
 
 // The archived count is honest — it is the true size of the archive — so the
 // group has to be suppressed here rather than by reading 0. Archived is a
@@ -64,12 +74,12 @@ function statusGroups(counts, filters) {
   const wanted = filters.include_archived || filters.status === 'archived'
   return STATUS_FILTERS
     .filter(s => s.key && (wanted || s.key !== 'archived'))
-    .map(s => ({ key: s.key, label: s.label, param: 'status',
+    .map(s => ({ key: s.key, label: s.label, labelKey: s.labelKey, param: 'status',
                  count: counts?.by_status?.[s.key] || 0 }))
 }
 
 function priorityGroups(counts) {
-  return PRIORITIES.map(p => ({ key: p.value, label: p.label,
+  return PRIORITIES.map(p => ({ key: p.value, label: p.label, labelKey: p.labelKey,
                                 param: 'priority',
                                 count: counts?.by_priority?.[p.value] || 0 }))
 }
@@ -79,7 +89,8 @@ function projectGroups(counts, projects) {
     key: String(p.id), label: p.name, param: 'project_id',
     count: counts?.by_project?.[String(p.id)] || 0,
   }))
-  return [...named, { ...BACKLOG, param: 'project_id',
+  return [...named, { key: BACKLOG.key, label: BACKLOG.label, labelKey: BACKLOG.labelKey,
+                      param: 'project_id',
                       count: counts?.by_project?.none || 0 }]
 }
 
@@ -125,9 +136,9 @@ export function priorityChipLabel(value, { compact = false } = {}) {
   const picked = PRIORITIES.filter(p => wanted.includes(p.value))
   const top = PRIORITIES.slice(0, picked.length)
   if (compact && picked.length > 1 && top.every((p, i) => p === picked[i])) {
-    return `${picked[picked.length - 1].label}+`
+    return formatter().t('pipeline.task_meta.priority_and_above', { label: picked[picked.length - 1].label })
   }
-  return picked.map(p => p.label).reverse().join(', ')
+  return picked.map(p => p.label).reverse().join(formatter().t('pipeline.task_meta.list_separator'))
 }
 
 /** "Sep 25" — the day column of a task row. */
@@ -140,17 +151,22 @@ export function liveFor(iso) {
   const d = parseUtc(iso)
   if (!d) return ''
   const mins = Math.max(0, Math.floor((Date.now() - d.valueOf()) / 60000))
-  if (mins < 60) return `${mins}m`
+  const { t } = formatter()
+  if (mins < 60) return t('common.time.unit.minute', { n: mins })
   const hours = Math.floor(mins / 60)
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`
+  return hours < 24 ? t('common.time.unit.hour', { n: hours })
+    : t('common.time.unit.day', { n: Math.floor(hours / 24) })
 }
 
 /** "#38 Span search facets · step 4 of 7" | "… · attempt 2" | "No feature". */
 export function taskSub(task) {
-  const feature = task.feature_id == null ? 'No feature'
+  const { t } = formatter()
+  const feature = task.feature_id == null ? t('pipeline.task_meta.no_feature')
     : `#${task.feature_id} ${task.feature_title || ''}`.trim()
-  if (task.live?.attempt) return `${feature} · attempt ${task.live.attempt}`
-  if (task.step && task.step.of > 1) return `${feature} · step ${task.step.n} of ${task.step.of}`
+  if (task.live?.attempt) return t('pipeline.task_meta.sub_attempt', { feature, n: task.live.attempt })
+  if (task.step && task.step.of > 1) {
+    return t('pipeline.task_meta.sub_step', { feature, n: task.step.n, of: task.step.of })
+  }
   return feature
 }
 
@@ -158,7 +174,9 @@ export function taskSub(task) {
 export function waitsLabel(task) {
   const w = task.waits_on
   if (!w) return ''
-  return `waits on #${w.id}${w.status === 'running' ? ' (running)' : ''}`
+  const { t } = formatter()
+  return w.status === 'running' ? t('pipeline.task_meta.waits_on_running', { id: w.id })
+    : t('pipeline.task_meta.waits_on', { id: w.id })
 }
 
 // The pipeline theme glyph (`<PlGlyph kind>`) that heads a group or column.

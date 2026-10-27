@@ -3,6 +3,7 @@
 // The preview is the body as the agent receives it — sample values filled,
 // every other character literal — so it is drawn by PromptBody, not markdown.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import PromptBody from '../PromptBody.vue'
 import Textarea from '../ui/Textarea.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 const emit = defineEmits(['save'])
+const { t } = useI18n()
 
 const saved = computed(() => props.stage.prompt_body || '')
 const draft = ref(saved.value)
@@ -44,40 +46,40 @@ function insertVar(name) {
 <template>
   <div class="spe" :data-testid="`stage-prompt-${stage.key}`">
     <div v-if="canWrite" class="spe-vars">
-      <span class="spe-label" data-pl-part="field-label">Variables</span>
+      <span class="spe-label" data-pl-part="field-label">{{ t('pipeline.stage_prompt_editor.variables') }}</span>
       <Button
         v-for="v in STAGE_PROMPT_VARIABLES" :key="v.name"
-        variant="ghost" size="sm" class="spe-var" data-pl-part="key" :title="v.description"
+        variant="ghost" size="sm" class="spe-var" data-pl-part="key" :title="t(v.descriptionKey)"
         @click="insertVar(v.name)"
       >{{ varToken(v.name) }}</Button>
     </div>
     <div class="spe-grid">
       <label v-if="canWrite" class="spe-col">
-        <span class="spe-label" data-pl-part="field-label">Prompt</span>
+        <span class="spe-label" data-pl-part="field-label">{{ t('pipeline.stage_prompt_editor.prompt') }}</span>
         <Textarea
           ref="area" v-model="draft" :rows="10" :disabled="busy"
           class="spe-input" data-pl-part="input"
-          placeholder="empty — a step from this stage runs with no stage prompt"
+          :placeholder="t('pipeline.stage_prompt_editor.placeholder')"
           :data-testid="`stage-prompt-input-${stage.key}`"
         />
       </label>
       <div class="spe-col">
-        <span class="spe-label" data-pl-part="field-label">{{ canWrite ? 'Preview (sample values)' : 'Prompt' }}</span>
+        <span class="spe-label" data-pl-part="field-label">{{ canWrite ? t('pipeline.stage_prompt_editor.preview') : t('pipeline.stage_prompt_editor.prompt') }}</span>
         <div class="spe-preview" data-pl-part="preview" :data-testid="`stage-prompt-preview-${stage.key}`">
           <PromptBody v-if="preview.trim()" :text="preview" />
-          <p v-else class="spe-empty">No stage prompt.</p>
+          <p v-else class="spe-empty">{{ t('pipeline.stage_prompt_editor.empty') }}</p>
         </div>
       </div>
     </div>
     <p v-if="canWrite && unknown.length" class="spe-warn" role="status">
-      Not a stage variable, left unfilled: {{ unknownLabel }}
+      {{ t('pipeline.stage_prompt_editor.unknown', { vars: unknownLabel }) }}
     </p>
     <div v-if="canWrite" class="spe-actions">
-      <Button variant="ghost" size="sm" data-pl-part="key" :disabled="!dirty || busy" @click="draft = saved">Revert</Button>
+      <Button variant="ghost" size="sm" data-pl-part="key" :disabled="!dirty || busy" @click="draft = saved">{{ t('pipeline.stage_prompt_editor.revert') }}</Button>
       <Button
         variant="primary" size="sm" data-pl-part="key--primary" :disabled="!dirty || busy"
         :data-testid="`stage-prompt-save-${stage.key}`" @click="emit('save', draft)"
-      >{{ busy ? 'Saving…' : 'Save prompt' }}</Button>
+      >{{ busy ? t('common.status.saving') : t('pipeline.stage_prompt_editor.save') }}</Button>
     </div>
   </div>
 </template>

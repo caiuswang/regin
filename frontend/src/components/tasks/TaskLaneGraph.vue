@@ -13,6 +13,7 @@
 // write. `compact` sizes it for a card: a lone lane loses its head (the page
 // already names the feature), the viewport is short, and it fits once on load.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TaskEdgePicker from './TaskEdgePicker.vue'
@@ -34,6 +35,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['loaded'])
+const { t } = useI18n()
 
 const ZOOM_STEP = 0.2
 const ZOOM_MIN = 0.4
@@ -91,7 +93,7 @@ function progress(lane) {
 }
 
 function lanePrefix(lane) {
-  return lane.feature_id == null ? 'no feature' : `#${lane.feature_id}`
+  return lane.feature_id == null ? t('pipeline.task_lane_graph.no_feature') : `#${lane.feature_id}`
 }
 
 function setZoom(value) {
@@ -119,10 +121,10 @@ watch(scope, () => graph.load(), { immediate: true })
 const footer = computed(() => {
   const b = graph.body.value
   if (!b) return ''
-  const chains = `${b.chains} ${b.chains === 1 ? 'chain' : 'chains'}`
+  const chains = t('pipeline.task_lane_graph.chains', { n: b.chains }, b.chains)
   if (!b.open_only) return chains
   const n = b.lanes_hidden
-  return `${chains} · ${n} feature ${n === 1 ? 'lane' : 'lanes'} hidden (no open tasks)`
+  return t('pipeline.task_lane_graph.lanes_hidden', { chains, n }, n)
 })
 
 const canWrite = !props.readonly && api.getStoredUser()?.role !== 'viewer'
@@ -183,7 +185,7 @@ async function writeDeps(taskId, change) {
     if (!deps) return
     const result = await api.put(`/tasks/${taskId}/deps`, { depends_on: deps })
     if (result.ok === false) {
-      refusal.value = { message: result.msg || 'The server refused this change.', pair: result.body?.pair || [] }
+      refusal.value = { message: result.msg || t('pipeline.task_lane_graph.refused'), pair: result.body?.pair || [] }
       return
     }
     await afterWrite()
@@ -242,21 +244,20 @@ defineExpose({ reload: graph.load })
 <template>
   <div class="tlg" :class="{ 'is-dragging': drag?.active }" data-pl-part="canvas" data-testid="task-lane-graph">
     <p v-if="graph.error.value" class="tlg-note" role="alert">
-      Could not read the graph — {{ graph.error.value }}
-      <Button variant="link" size="sm" @click="graph.load">Retry</Button>
+      {{ t('pipeline.task_lane_graph.load_error', { error: graph.error.value }) }}
+      <Button variant="link" size="sm" @click="graph.load">{{ t('common.actions.retry') }}</Button>
     </p>
-    <p v-else-if="!graph.body.value" class="tlg-note">Loading the graph…</p>
+    <p v-else-if="!graph.body.value" class="tlg-note">{{ t('pipeline.task_lane_graph.loading') }}</p>
     <p v-else-if="graph.body.value.truncated" class="tlg-note" role="status" data-testid="task-graph-truncated">
-      <template v-if="readonly">{{ graph.body.value.total_nodes }} tasks is too many to preview — open the full graph to narrow it.</template>
+      <template v-if="readonly">{{ t('pipeline.task_lane_graph.truncated_preview', { n: graph.body.value.total_nodes }) }}</template>
       <template v-else>
-        {{ graph.body.value.total_nodes }} tasks is too many to draw. Keep “Open chains only”
-        on, pick a project, or narrow the filters.
+        {{ t('pipeline.task_lane_graph.truncated', { n: graph.body.value.total_nodes }) }}
       </template>
     </p>
     <p v-else-if="!layout.nodes.length" class="tlg-note" data-testid="task-graph-empty">
-      <template v-if="narrowed && open">No open chains match these filters — turn off “Open chains only” to see finished tasks.</template>
-      <template v-else-if="narrowed">No tasks match these filters.</template>
-      <template v-else>{{ open ? 'No open chains to draw.' : 'No tasks to draw yet.' }}</template>
+      <template v-if="narrowed && open">{{ t('pipeline.task_lane_graph.empty_open_filtered') }}</template>
+      <template v-else-if="narrowed">{{ t('pipeline.task_lane_graph.empty_filtered') }}</template>
+      <template v-else>{{ open ? t('pipeline.task_lane_graph.empty_open') : t('pipeline.task_lane_graph.empty') }}</template>
     </p>
     <template v-else>
       <ul v-if="refused.length" class="tlg-refusals">
@@ -266,13 +267,13 @@ defineExpose({ reload: graph.load })
         </li>
       </ul>
       <div v-if="canWrite" class="tlg-chrome" :class="{ 'is-saving': saving }">
-        <span v-if="saving" class="tlg-status" data-testid="graph-saving">Saving…</span>
+        <span v-if="saving" class="tlg-status" data-testid="graph-saving">{{ t('common.status.saving') }}</span>
         <span v-else-if="refusal" class="tlg-refusal" role="alert" data-testid="graph-refusal">
           {{ refusal.message }}
           <span v-if="refusal.pair.length === 2">({{ refusal.pair[0] }} → {{ refusal.pair[1] }})</span>
         </span>
         <span v-else class="tlg-hint" data-testid="graph-hint">
-          Drag a handle onto a task to link · click a line to remove
+          {{ t('pipeline.task_lane_graph.hint') }}
         </span>
       </div>
       <div ref="viewport" class="tlg-viewport" :class="{ 'is-compact': compact }">
@@ -379,14 +380,14 @@ defineExpose({ reload: graph.load })
         </div>
       </div>
       <p class="tlg-footer" data-pl-part="meta-label" data-testid="graph-footer">{{ footer }}</p>
-      <div class="tlg-zoom" role="group" aria-label="Zoom">
-        <Button variant="secondary" size="icon" data-pl-part="key" aria-label="Zoom in" @click="setZoom(zoom + ZOOM_STEP)">
+      <div class="tlg-zoom" role="group" :aria-label="t('pipeline.task_lane_graph.zoom')">
+        <Button variant="secondary" size="icon" data-pl-part="key" :aria-label="t('pipeline.task_lane_graph.zoom_in')" @click="setZoom(zoom + ZOOM_STEP)">
           <Icon name="plus" :size="14" />
         </Button>
-        <Button variant="secondary" size="icon" data-pl-part="key" aria-label="Zoom out" @click="setZoom(zoom - ZOOM_STEP)">
+        <Button variant="secondary" size="icon" data-pl-part="key" :aria-label="t('pipeline.task_lane_graph.zoom_out')" @click="setZoom(zoom - ZOOM_STEP)">
           <Icon name="minus" :size="14" />
         </Button>
-        <Button variant="secondary" size="icon" class="tlg-fit" data-pl-part="key" aria-label="Fit to width" @click="fit">FIT</Button>
+        <Button variant="secondary" size="icon" class="tlg-fit" data-pl-part="key" :aria-label="t('pipeline.task_lane_graph.fit_aria')" @click="fit">{{ t('pipeline.task_lane_graph.fit') }}</Button>
       </div>
     </template>
     <TaskEdgePicker

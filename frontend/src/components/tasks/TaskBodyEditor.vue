@@ -6,6 +6,7 @@
 //
 // Shaped after `PatternContentEditor`, the same read-then-Edit toggle.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   emptyText: { type: String, default: '' },
 })
 const emit = defineEmits(['saved'])
+const { t } = useI18n()
 
 const editing = ref(false)
 const draft = ref('')
@@ -56,7 +58,7 @@ async function save() {
   const res = await api.patch(`/tasks/${props.task.id}`, { body: draft.value })
   saving.value = false
   if (res.ok === false) {
-    error.value = res.msg || 'could not save'
+    error.value = res.msg || t('pipeline.task_body_editor.save_failed')
     return
   }
   editing.value = false
@@ -88,11 +90,11 @@ async function onDrop(e) {
 <template>
   <Card>
     <div class="tbe-head">
-      <h2 class="card-header tbe-title">Details</h2>
+      <h2 class="card-header tbe-title">{{ t('pipeline.task_composer_dialog.details') }}</h2>
       <div v-if="!editing && canWrite">
         <Button variant="ghost" size="sm" data-testid="task-body-edit" @click="start">
           <Icon name="pencil" :size="13" />
-          <span>Edit</span>
+          <span>{{ t('common.actions.edit') }}</span>
         </Button>
       </div>
     </div>
@@ -106,7 +108,7 @@ async function onDrop(e) {
         :outline="false"
         class="tbe-editor"
         :rows="18" spellcheck="false"
-        aria-label="Task details markdown" data-testid="task-body-area"
+        :aria-label="t('pipeline.task_composer_dialog.body_aria')" data-testid="task-body-area"
         @paste="onPaste"
         @dragover.prevent
         @drop="onDrop"
@@ -116,13 +118,13 @@ async function onDrop(e) {
           <Button
             variant="primary" size="sm" :disabled="saving"
             data-testid="task-body-save" @click="save"
-          >{{ saving ? 'Saving…' : 'Save' }}</Button>
+          >{{ saving ? t('common.status.saving') : t('common.actions.save') }}</Button>
           <Button variant="secondary" size="sm" data-testid="task-body-cancel" @click="cancel">
-            Cancel
+            {{ t('common.actions.cancel') }}
           </Button>
         </template>
       </MarkdownEditor>
-      <p class="tbe-hint">Markdown. {{ IMAGE_REF_HINT }} Paste or drop an image here.</p>
+      <p class="tbe-hint">{{ t('pipeline.task_body_editor.hint', { hint: IMAGE_REF_HINT }) }}</p>
       <p v-if="error" class="tbe-error" role="alert" data-testid="task-body-error">{{ error }}</p>
     </template>
 
@@ -131,7 +133,7 @@ async function onDrop(e) {
       :project="task.project_id" data-testid="task-body-view"
     />
     <p v-else class="tbe-empty" data-testid="task-body-empty">
-      {{ emptyText || 'No details yet.' }}
+      {{ emptyText || t('pipeline.task_body_editor.empty') }}
     </p>
   </Card>
 </template>

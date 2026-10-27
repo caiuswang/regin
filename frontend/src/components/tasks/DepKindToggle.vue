@@ -1,12 +1,13 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 
 // The two things a dependency edge can mean. `requires` is the strict wait;
 // `after` is an ordering, so the task runs once the one above it has stopped
 // — succeeded or not.
 const KINDS = [
-  { value: 'requires', label: 'needs it' },
-  { value: 'after', label: 'just after' },
+  { value: 'requires', labelKey: 'pipeline.dep_kind_toggle.requires' },
+  { value: 'after', labelKey: 'pipeline.dep_kind_toggle.after' },
 ]
 
 defineProps({
@@ -14,6 +15,7 @@ defineProps({
   label: { type: String, required: true },
 })
 const emit = defineEmits(['update:modelValue'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -31,7 +33,7 @@ const emit = defineEmits(['update:modelValue'])
       :data-kind="k.value"
       @click="emit('update:modelValue', k.value)"
     >
-      {{ k.label }}
+      {{ t(k.labelKey) }}
     </Button>
   </div>
 </template>

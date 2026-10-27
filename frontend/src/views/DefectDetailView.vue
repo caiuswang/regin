@@ -7,6 +7,7 @@
 // with, and it resolves through the id the ledger already has rather than
 // through a re-run of the query the reader happened to be in.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../api'
 import { usePipelineHeaderPublisher } from '../composables/usePipelineHeader'
@@ -24,6 +25,7 @@ const route = useRoute()
 const router = useRouter()
 const publish = usePipelineHeaderPublisher()
 const { flash } = useFlash()
+const { t } = useI18n()
 
 const defect = ref(null)
 const loading = ref(true)
@@ -36,8 +38,10 @@ const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
 // With no Pipeline route to return to: the feature this defect is blamed on,
 // or the triage rail it is routed from when it is blamed on none.
 const back = useDetailBack(() => (defect.value?.feature_id
-  ? { to: { path: `/features/${defect.value.feature_id}` }, label: `feature #${defect.value.feature_id}` }
-  : { to: { path: '/features', query: rememberedQuery('/features') }, label: 'triage' }))
+  ? { to: { path: `/features/${defect.value.feature_id}` },
+      label: t('pipeline.defect_detail_view.back_feature', { id: defect.value.feature_id }) }
+  : { to: { path: '/features', query: rememberedQuery('/features') },
+      label: t('pipeline.defect_detail_view.back_triage') }))
 
 // An event re-read can still be in flight when the route moves to another
 // defect, so every answer is checked against the id it was asked for.
@@ -49,7 +53,7 @@ async function load() {
     const body = await api.get(`/defects/${want}`)
     if (want !== route.params.id) return
     defect.value = body.defect
-    publish({ subline: `Defect #${body.defect.id}, on its own address.` })
+    publish({ subline: t('pipeline.defect_detail_view.subline', { id: body.defect.id }) })
   } catch (e) {
     if (want === route.params.id) loadError.value = e?.message || String(e)
   } finally {
@@ -75,7 +79,7 @@ useTaskShortcuts({ c: () => { if (canWrite.value) openCreate('defect', createPre
 function onChanged(message, info) {
   if (message) {
     flash(message, 'success', info?.keeper
-      ? { link: { to: `/defects/${info.keeper}`, label: `Open #${info.keeper}` } } : {})
+      ? { link: { to: `/defects/${info.keeper}`, label: t('pipeline.defect_remedy.open', { id: info.keeper }) } } : {})
   }
   if (info?.keeper && String(info.keeper) !== String(route.params.id)) {
     router.replace(`/defects/${info.keeper}`)
@@ -99,7 +103,7 @@ function onChanged(message, info) {
 
     <!-- Only before the first row lands: a re-read after a write keeps the row
          mounted, so what the row just told the operator is not wiped. -->
-    <p v-if="loading && !defect" class="text-sm text-slate-500">Loading…</p>
+    <p v-if="loading && !defect" class="text-sm text-slate-500">{{ t('common.status.loading') }}</p>
     <p
       v-else-if="loadError"
       class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"

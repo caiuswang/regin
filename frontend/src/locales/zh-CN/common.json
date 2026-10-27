@@ -4,7 +4,17 @@
     "refresh": "刷新",
     "add": "添加",
     "remove": "移除",
-    "copy": "复制"
+    "copy": "复制",
+    "back": "返回",
+    "cancel": "取消",
+    "save": "保存",
+    "edit": "编辑",
+    "open": "打开",
+    "apply": "应用",
+    "reset": "重置",
+    "close": "关闭",
+    "retry": "重试",
+    "clear": "清除"
   },
   "status": {
     "loading": "加载中…",

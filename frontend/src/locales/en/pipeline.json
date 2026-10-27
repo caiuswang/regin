@@ -23,5 +23,1349 @@
   },
   "feature_next_step": {
     "prefix": "Next: {label}"
+  },
+  "pixel": {
+    "theme": {
+      "classic": "Classic",
+      "pixel": "Pixel"
+    }
+  },
+  "pixel_projects_panel": {
+    "title": "Projects",
+    "counts": "{active} active · {quiet} quiet",
+    "all_link": "All {n} projects →",
+    "all_quiet": "All {n} projects quiet",
+    "no_activity": "no activity",
+    "shipped": "{shipped}/{total} shipped",
+    "tasks": "{n} tasks",
+    "escaped": "{n} escaped",
+    "open_defects": "{n} open defect | {n} open defects",
+    "all_clear": "All clear",
+    "filed_nowhere": "filed nowhere",
+    "no_project": "No project"
+  },
+  "pixel_project_scope_panel": {
+    "breadcrumb_aria": "Breadcrumb",
+    "features": "{n} features",
+    "settings": "Project settings",
+    "shipped_pct": "{pct} shipped",
+    "nothing_live": "nothing live",
+    "open_tasks": "open tasks",
+    "open_defects": "open defects",
+    "spent": "spent",
+    "legend": {
+      "spec": "{n} spec",
+      "building": "{n} building",
+      "shipped": "{n} shipped",
+      "escaped": "{n} escaped"
+    }
+  },
+  "pixel_secret_stage": {
+    "title": "Secret stage",
+    "kicker": "★-★ Paused",
+    "hint": "↑↓ move · Enter select · Esc close",
+    "all_projects": "All projects",
+    "score_scope": "High score · {scope}",
+    "reading": "Reading the scoreboard…",
+    "credits_title": "Pipeline Level — a regin theme.",
+    "credits_body": "Every bot, bug and flag on these screens is a real row.",
+    "score": {
+      "shipped": "Features shipped",
+      "done": "Tasks done",
+      "closed": "Defects closed"
+    },
+    "menu": {
+      "continue": "Continue",
+      "score": "High score",
+      "credits": "Credits"
+    }
+  },
+  "pixel_overview_loop": {
+    "title": "The loop",
+    "path": "Features → Tasks → Defects",
+    "loop_back": "Loop back",
+    "scene_zone": "{zone}: {groups}.",
+    "zone": {
+      "workshop": "Workshop",
+      "board": "Task board",
+      "den": "Bug den"
+    },
+    "group": {
+      "escaped": "{n} escaped",
+      "running": "{n} running",
+      "failed": "{n} failed",
+      "triage": "{n} to triage",
+      "open": "{n} open"
+    }
+  },
+  "pixel_defects_head": {
+    "back": "Features",
+    "title": "All defects",
+    "sub": "Open or closed, triaged or not",
+    "count": "{n} defect | {n} defects"
+  },
+  "pixel_feature_stats": {
+    "tasks": "{done}/{total} tasks",
+    "rounds": "{n} round | {n} rounds",
+    "rounds_aria": "{n} rounds"
+  },
+  "pixel_feature_table_head": {
+    "level": "Level · Spec → Build → Ship",
+    "stats": "Stats"
+  },
+  "pixel_stage_track": {
+    "station": {
+      "spec": "Spec",
+      "build": "Build",
+      "ship": "Ship"
+    },
+    "word": {
+      "spec": "spec",
+      "building": "building",
+      "shipped": "shipped",
+      "escaped": "escaped"
+    },
+    "aria_stage": "Stage: {stage}",
+    "aria_live": "agent running",
+    "aria_defects": "{n} open defect | {n} open defects",
+    "agent": "Agent"
+  },
+  "project_format": {
+    "status": {
+      "empty": "Backlog",
+      "planned": "Planned",
+      "in_progress": "In progress",
+      "completed": "Completed"
+    },
+    "no_project": "No project",
+    "project_fallback": "project #{id}",
+    "open_tasks_hint": "every top-level task not done or archived — a failed task counts as open; a feature's steps are counted on the feature"
+  },
+  "project_stages": {
+    "variables": {
+      "feature_named": "The feature as the prompt names it.",
+      "spec_cmd": "The literal `regin feature spec` write command for this feature.",
+      "stage_label": "The stage this step belongs to."
+    },
+    "default_title": "Default stages",
+    "subline": "{title} — the steps a feature can open, and their prompts.",
+    "change_refused": "the change was refused",
+    "stage_refused": "the stage was refused",
+    "remove_title": "Remove {label}?",
+    "remove_body": "A stage no task was opened from is deleted. One with tasks is archived: its button goes, its tasks stay.",
+    "archived_flash": "{label} archived",
+    "deleted_flash": "{label} deleted",
+    "back": "Overview",
+    "meta_default": "default stages",
+    "meta_project": "project settings",
+    "open_repo": "Open repo →",
+    "global_note": "The global list. A feature with no project reads these stages, and a project starts from them the first time its own list changes.",
+    "path": "Path",
+    "stages": "Stages",
+    "count": "{n} step a feature can open | {n} steps a feature can open",
+    "inherited_title": "The first change gives this project its own copy",
+    "inherited": "inherits the defaults",
+    "archived_heading": "Archived · tasks kept, button gone"
+  },
+  "plans": {
+    "eyebrow": "Engineering",
+    "title": "Plans",
+    "subtitle": "Saved Claude Code plans from {path}. {n} plan. | Saved Claude Code plans from {path}. {n} plans.",
+    "subtitle_repo": "Saved Claude Code plans from {path}. {n} plan in {repo}. | Saved Claude Code plans from {path}. {n} plans in {repo}.",
+    "repo": "Repo",
+    "filter_aria": "Filter plans by repo",
+    "all_repos": "All repos",
+    "loading": "Loading plans…",
+    "col_title": "Title",
+    "col_filename": "Filename",
+    "col_updated": "Updated",
+    "col_size": "Size",
+    "no_repo_title": "No linked plan-session in a registered repo",
+    "size": "{size} B",
+    "empty": "No plan files found in {path}.",
+    "load_failed": "Failed to load plan",
+    "loading_plan": "Loading plan…",
+    "plan_eyebrow": "Plan",
+    "meta": "· last updated {date} · {size} B",
+    "skills_heading": "Skills used by authoring session",
+    "read_at": "read {date}",
+    "not_read": "not read yet",
+    "sessions_heading": "Linked sessions",
+    "unknown_session": "unknown",
+    "active": "active",
+    "ended": "ended",
+    "started_at": "started {date}",
+    "range": "{start} – {end}"
+  },
+  "add_project_dialog": {
+    "mode": {
+      "repo": "Repository",
+      "workspace": "Workspace"
+    },
+    "already_workspace": "Already workspace {name}",
+    "adding": "Adding…",
+    "checking": "Checking…",
+    "check_path": "Check path",
+    "create_workspace": "Create workspace",
+    "add_repository": "Add repository",
+    "add_failed": "Add failed",
+    "title": "Add project",
+    "description": "Enter the absolute path of a git working tree, or of a folder holding several.",
+    "kicker": "New project · repo or workspace",
+    "path": "Path",
+    "path_placeholder": "/Users/you/code/my-service",
+    "path_aria": "Project path",
+    "workspace_name": "Workspace name",
+    "optional": "(optional)",
+    "repos_held": "Repositories it will hold:",
+    "already_registered": "already registered"
+  },
+  "add_project_link": {
+    "add": "Add project"
+  },
+  "projects_first_run": {
+    "empty_can_add": "No projects yet — add a repo or a workspace",
+    "add": "Add project",
+    "empty_viewer": "No projects yet — an editor can add one under Repos"
+  },
+  "new_stage_form": {
+    "title": "Add a stage",
+    "label": "Label",
+    "label_placeholder": "Design review",
+    "key": "Key",
+    "key_placeholder": "design-review",
+    "role": "Role",
+    "role_aria": "Role of the new stage",
+    "submit": "Add stage",
+    "key_hint": "A key is lowercase letters, digits and dashes, starting with a letter."
+  },
+  "output_language_field": {
+    "fallback_default": "unset — runs use the default, {lang}",
+    "fallback_none": "unset — and no default either, so runs are told nothing",
+    "refused": "the language was refused",
+    "saved_flash": "Output language: {lang}",
+    "cleared_flash": "Output language cleared",
+    "label": "Output language",
+    "placeholder_default": "e.g. English — empty says nothing",
+    "placeholder_project": "e.g. English — empty uses the default",
+    "too_long": "At most {max} characters.",
+    "note_default": "Every task run without a project language writes its replies, messages, specs and finish report in this language. Code and commands stay as they are.",
+    "note_project": "Every task run in this project writes its replies, messages, specs and finish report in this language. Code and commands stay as they are."
+  },
+  "stage_prompt_editor": {
+    "variables": "Variables",
+    "prompt": "Prompt",
+    "placeholder": "empty — a step from this stage runs with no stage prompt",
+    "preview": "Preview (sample values)",
+    "empty": "No stage prompt.",
+    "unknown": "Not a stage variable, left unfilled: {vars}",
+    "revert": "Revert",
+    "save": "Save prompt"
+  },
+  "stage_row": {
+    "label_aria": "Label of stage {key}",
+    "key_title": "The step's key — fixed once the stage exists",
+    "role_aria": "Role of stage {key}",
+    "builtin": "built-in",
+    "archived": "archived",
+    "move_up": "Move {label} up",
+    "move_down": "Move {label} down",
+    "prompt": "Prompt",
+    "no_prompt": "No prompt"
+  },
+  "task_meta": {
+    "priority": {
+      "urgent": "Urgent",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "No priority"
+    },
+    "status_filter": {
+      "all": "All",
+      "idea": "Ideas",
+      "armed": "Armed",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "archived": "Archived"
+    },
+    "sort": {
+      "created": "Created",
+      "updated": "Updated",
+      "priority": "Priority"
+    },
+    "group": {
+      "next_step": "Next step",
+      "none": "No grouping",
+      "status": "Status",
+      "priority": "Priority",
+      "project": "Project"
+    },
+    "no_project": "No project",
+    "priority_and_above": "{label}+",
+    "list_separator": ", ",
+    "no_feature": "No feature",
+    "sub_attempt": "{feature} · attempt {n}",
+    "sub_step": "{feature} · step {n} of {of}",
+    "waits_on": "waits on #{id}",
+    "waits_on_running": "waits on #{id} (running)"
+  },
+  "task_chips": {
+    "field": {
+      "tag": "Tag",
+      "source": "Source",
+      "show": "Show",
+      "priority": "Priority",
+      "status": "Status",
+      "feature": "Feature",
+      "assignee": "Assignee"
+    },
+    "open_chains_only": "Open chains only",
+    "no_feature_only": "No feature only",
+    "archived": "Archived"
+  },
+  "scope_head": {
+    "write_spec": "Write the spec",
+    "run": "Run the next task",
+    "watch": "Watch the running task",
+    "ship": "Ship"
+  },
+  "task_verbs": {
+    "label": {
+      "arm": "Re-arm",
+      "disarm": "Disarm",
+      "edit": "Edit",
+      "deps": "Dependencies",
+      "mark_done": "Mark done",
+      "reopen": "Reopen",
+      "archive": "Archive",
+      "restore": "Restore",
+      "delete": "Delete",
+      "interrupt": "Interrupt"
+    },
+    "task_name": "#{id} “{title}”",
+    "refused": "The server refused this.",
+    "stop_title": "Stop run",
+    "stop_body": "Stop the run of {name}? The agent is interrupted and its session closed.",
+    "mark_done_title": "Mark done",
+    "mark_done_body": "Mark {name} done? Anything armed behind it starts.",
+    "mark_done_fixes_note": "It is the fix task of defect {list}, still open. Marking it done does not close it — closing needs the check that would have caught it. | It is the fix task of defects {list}, still open. Marking it done does not close them — closing needs the check that would have caught it.",
+    "defect_link": "defect #{id}",
+    "marked_done": "#{id} done",
+    "delete_title": "Delete task",
+    "delete_body": "Delete {name} and its run history, images and links? This cannot be undone — archive it instead to keep it.",
+    "deleted": "Task deleted",
+    "disarmed": "#{id} disarmed"
+  },
+  "task_arm_sheet": {
+    "base_note": "This feature integrates on {name}; the worktree forks from {base}.",
+    "default_base": "the default base",
+    "cwd_mismatch": "Filed under {name} but will run in {cwd}.",
+    "server_cwd": "the server working directory",
+    "armed_flash": "#{id} armed",
+    "title": "Arm this task",
+    "short_title": "Arm task",
+    "kicker": "Idea → queue · #{id}",
+    "hint": "Esc close",
+    "reading": "reading launch options…",
+    "recalled": "Filled in from your last arm — check it before you arm this one.",
+    "cwd_label": "working directory",
+    "cwd_aria": "Working directory",
+    "provider_label": "agent",
+    "provider_aria": "Agent provider",
+    "missing_binary": "{binary} is not on the server's PATH, so this run will be refused until it is installed.",
+    "mode_label": "permission mode",
+    "mode_aria": "Permission mode",
+    "model_label": "model",
+    "model_aria": "Model",
+    "model_custom_placeholder": "e.g. claude-opus-4-8",
+    "model_custom_aria": "Custom model id",
+    "effort_label": "effort",
+    "effort_aria": "Reasoning effort",
+    "launch_label": "launch",
+    "launch_aria": "Launch mode",
+    "tmux_refused": "a tmux run will be refused here: {detail}.",
+    "one_shot": "Auto close — end the session once the agent reports done",
+    "rejected_field": "— rejected field:",
+    "sdk_off": "the agent SDK tier is off, so an armed task will refuse to run until {flag} is set.",
+    "arming": "Arming…"
+  },
+  "task_arm_skills": {
+    "by_name": "another skill by name…",
+    "label": "skills",
+    "label_note": "— the first opens the run as {command}, the rest are loaded after it",
+    "add_another": "add another skill…",
+    "pick": "pick a skill…",
+    "none_found": "no skills found for {where} — the task body is sent as a plain prompt",
+    "name_placeholder": "skill name, e.g. my-plugin:skill",
+    "name_aria": "Skill name",
+    "picked_aria": "Picked skills",
+    "opens": "opens",
+    "not_in_repo": "not in this repo",
+    "remove_aria": "Remove {name}",
+    "args_placeholder": "arguments for the first skill, before the task body",
+    "args_aria": "Skill arguments",
+    "missing": "{names} is not found in {where}; a run there cannot open with it. | {names} are not found in {where}; a run there cannot open with them."
+  },
+  "task_edit_sheet": {
+    "title": "Edit idea",
+    "description": "The wording travels to the agent as the prompt; the images ride beside it.",
+    "title_aria": "Task title",
+    "body_aria": "Task details",
+    "tags_aria": "Task tags",
+    "priority_aria": "Task priority",
+    "no_project": "No project",
+    "project_aria": "Task project",
+    "kind": "Kind",
+    "kind_aria": "Task kind",
+    "kind_option": {
+      "task": "task",
+      "spec": "spec",
+      "build": "build",
+      "fix": "fix"
+    },
+    "assignee": "Assignee",
+    "unassigned": "Unassigned",
+    "assignee_aria": "Task assignee",
+    "feature_placeholder": "No feature — search to file it under one",
+    "save_changes": "Save changes"
+  },
+  "task_composer_dialog": {
+    "title": "New task",
+    "description": "Capture an idea. Nothing runs until someone arms it.",
+    "kicker": "New quest · lands in ideas",
+    "hint": "Enter capture · Esc close",
+    "title_label": "Title",
+    "title_placeholder": "What should happen? ({max} characters max)",
+    "details": "Details",
+    "optional": "(optional)",
+    "body_aria": "Task details markdown",
+    "tags": "Tags",
+    "comma_separated": "(comma separated)",
+    "priority": "Priority",
+    "priority_option": {
+      "urgent": "Urgent",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "No priority"
+    },
+    "project": "Project",
+    "feature": "Feature",
+    "feature_label": "The feature this task is a step of",
+    "stage": "Stage",
+    "stage_option": {
+      "task": "Task",
+      "build": "Build"
+    },
+    "images": "Images",
+    "capture": "Capture idea"
+  },
+  "task_schedule": {
+    "mode": {
+      "once": "Once",
+      "repeat": "Repeat",
+      "window": "Time window"
+    },
+    "freq": {
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekdays": "Every weekday (Mon–Fri)",
+      "weekly": "Every week",
+      "custom": "Custom (cron)"
+    },
+    "weekday": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "time_zone": "Time zone"
+  },
+  "task_schedule_card": {
+    "gate_reached": "start time reached",
+    "gate_open": "window open now",
+    "gate_closed": "window closed",
+    "upcoming": {
+      "once": "Starts",
+      "window": "Next openings",
+      "repeat": "Next runs"
+    },
+    "header": "Schedule",
+    "paused": "Paused",
+    "next": "Next",
+    "arm_hint": "Not armed yet — it will start on schedule once it has launch settings.",
+    "choose_launch": "Choose launch settings",
+    "awaiting_arm": "Choose launch settings to finish scheduling this repeat.",
+    "type_aria": "Schedule type",
+    "start_at": "Start at",
+    "date_aria": "Date",
+    "time_aria": "Time",
+    "between": "Between",
+    "window_start_aria": "Window start",
+    "and": "and",
+    "window_end_aria": "Window end",
+    "overnight": "Overnight",
+    "window_explain": "Each time it is armed, the task waits for this window before starting. Work already running is never interrupted.",
+    "update": "Update schedule",
+    "save": "Save schedule",
+    "pause": "Pause",
+    "resume": "Resume"
+  },
+  "task_schedule_repeat": {
+    "repeats": "Repeats",
+    "freq_aria": "How often",
+    "on": "On",
+    "days_aria": "Days of the week",
+    "at_minute": "At minute",
+    "past_hour": "past every hour",
+    "cron": "Cron",
+    "cron_fields": "minute hour day month weekday",
+    "at": "At"
+  },
+  "task_filter_menu": {
+    "status_option": {
+      "any": "Any status",
+      "idea": "Ideas",
+      "armed": "Armed",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "archived": "Archived"
+    },
+    "anyone": "Anyone",
+    "filter": "Filter",
+    "on_count": "None on | {n} on | {n} on",
+    "status": "Status",
+    "status_aria": "Filter by status",
+    "show": "Show",
+    "open_chains": "Open chains only",
+    "feature_steps": "Feature steps",
+    "archived_tasks": "Archived tasks",
+    "tag": "Tag",
+    "tag_placeholder": "release",
+    "source": "Source",
+    "source_placeholder": "cli, linear…",
+    "feature_aria": "Filter by feature",
+    "feature_placeholder": "Search features…",
+    "toggles_hint": "Toggles apply now"
+  },
+  "quick_capture_bubble": {
+    "project_fallback": "project #{id}",
+    "captured_flash": "Idea #{id} captured",
+    "capture": "Capture an idea",
+    "fab_title": "Capture an idea (⌘K, then ⌃I)",
+    "description": "Lands in Tasks under Ideas. Nothing runs until someone arms it.",
+    "title_aria": "Idea title",
+    "body_aria": "Idea details",
+    "paste_or_drop": "(paste or drop)",
+    "scope": "Filed under {name} — the project the Pipeline is showing.",
+    "hint": "Esc keeps the draft · ⌘↵ saves",
+    "capturing": "Capturing…"
+  },
+  "task_body_editor": {
+    "save_failed": "could not save",
+    "hint": "Markdown. {hint} Paste or drop an image here.",
+    "empty": "No details yet."
+  },
+  "dep_kind_toggle": {
+    "requires": "needs it",
+    "after": "just after"
+  },
+  "pipeline_view": {
+    "title": "Pipeline",
+    "tabs_aria": "Pipeline sections",
+    "tab": {
+      "overview": "Overview",
+      "features": "Features",
+      "tasks": "Tasks"
+    },
+    "scope": {
+      "all": "All projects",
+      "none": "No project",
+      "workspace": "workspace #{id}",
+      "project": "project #{id}"
+    },
+    "updated": {
+      "just_now": "Updated just now",
+      "minutes": "Updated {n}m ago",
+      "hours": "Updated {n}h ago"
+    },
+    "flash": {
+      "task_created": "Task #{id} created",
+      "feature_declared": "Feature #{id} declared",
+      "defect_reported_on_feature": "Defect #{id} reported on feature #{feature}",
+      "defect_reported_in_triage": "Defect #{id} reported in triage",
+      "defect_matched_on_feature": "Defect #{id} matched an open report on feature #{feature}",
+      "defect_matched_in_triage": "Defect #{id} matched an open report in triage"
+    },
+    "counts_unavailable": "Tab counts unavailable — {error}"
+  },
+  "defect_remedy": {
+    "merge": "Merge #{id} into #{into}",
+    "reopen": "Reopen #{id}",
+    "attribute": "Attribute #{id}…",
+    "fix_create": "Create a fix task for #{id}",
+    "refused_unsaid": "the ledger refused, without saying why",
+    "reopen_title": "Reopen",
+    "reopen_confirm": "Reopen defect #{id}? This records that the fix did not hold and adds a round.",
+    "merged": "#{id} folded into #{into}.",
+    "reopened": "#{id} reopened at round {round}.",
+    "fix_linked": "#{id} will be fixed by task #{task}.",
+    "open": "Open #{id}"
+  },
+  "defect_triage": {
+    "verbs": {
+      "accept": "Accept",
+      "accept_only": "Accept only",
+      "duplicate": "Dup",
+      "decline": "Decline",
+      "snooze": "Snooze"
+    },
+    "decline_prompt": "why — optional",
+    "needs_feature": "Blame a feature first — none is preselected.",
+    "pick_keeper": "Pick the defect to keep.",
+    "accepted_fixed": "#{id} attributed; fix task created.",
+    "accepted": "#{id} attributed.",
+    "declined": "#{id} declined.",
+    "snoozed": "#{id} snoozed until something touches it.",
+    "fix_refused": "#{id} attributed, but the fix task was refused — {why}",
+    "feature_fallback": "feature #{id}",
+    "auto_fix_refused": "AI attributed #{id} to {feature}, but the fix task was refused — {why}",
+    "auto_done": "AI attributed #{id} to {feature}; fix task created.",
+    "auto_done_reason": "AI attributed #{id} to {feature}; fix task created — {reason}",
+    "title": "Triage",
+    "empty": "Nothing waiting on a routing decision.",
+    "all_projects": "all projects",
+    "confirm_decline": "Confirm decline"
+  },
+  "triage_sheet": {
+    "close_aria": "Close triage",
+    "position": "{n} of {total}",
+    "position_all": "{n} of {total} · all projects",
+    "prev_aria": "Previous report",
+    "next_aria": "Next report",
+    "blame_label": "Blame a feature",
+    "search_placeholder": "Search features…",
+    "accept_fix": "Accept & create fix task",
+    "duplicate": "Duplicate"
+  },
+  "triage_card": {
+    "paths_title": "Where it was seen, not who caused it",
+    "verbs_aria": "Triage verbs",
+    "auto": "Can't find it? Let AI attribute & create task"
+  },
+  "triage_rail": {
+    "unavailable": "unavailable",
+    "waiting": "{n} waiting",
+    "show": "Show triage",
+    "show_with": "Show triage, {caption}",
+    "show_title": "Show triage ( ] )",
+    "caption": "{count} waiting · {scope}",
+    "no_preselect": "no feature is preselected",
+    "fold_aria": "Fold triage to the side",
+    "fold_title": "Fold to sidebar ( ] )",
+    "snoozed": "{n} snoozed",
+    "all_defects": "All defects →"
+  },
+  "needs_decision_panel": {
+    "headline": "{n} defect needs a decision | {n} defects need a decision",
+    "headline_all": "{n} defect needs a decision · all projects | {n} defects need a decision · all projects",
+    "newest": "Newest: {ref} · {when}",
+    "title": "Needs a decision",
+    "all_projects": "· all projects",
+    "triage_all": "Triage all →",
+    "empty": "Nothing waiting.",
+    "attribute": "Attribute"
+  },
+  "run_next_panel": {
+    "title": "Run next",
+    "blocked": "· {n} blocked",
+    "all": "All in Tasks →",
+    "empty": "Nothing armed — {link} to see it here.",
+    "arm_idea": "arm an idea",
+    "no_feature": "No feature",
+    "step": "step {n} of {total}",
+    "waits_on": "waits on #{id}",
+    "waits_on_running": "waits on #{id} (running)",
+    "run": "Run",
+    "run_aria": "Run #{id}",
+    "done_title": "Done recently",
+    "done_week": "· {n} this week",
+    "done_all": "All done →"
+  },
+  "running_now": {
+    "title": "Running now",
+    "slots": "Run slots {used}/{limit}",
+    "open_live": "Open Live →",
+    "no_holder": "No run holds a slot.",
+    "live": "live · {ago}",
+    "watch": "Watch",
+    "watch_aria": "Watch #{id}",
+    "stop": "Stop",
+    "stop_aria": "Stop #{id}",
+    "finished": "Finished, session still open",
+    "close_session": "Close session"
+  },
+  "defects_view": {
+    "sort": {
+      "opened": "Opened",
+      "updated": "Updated",
+      "round": "Round",
+      "status": "Status",
+      "feature": "Feature"
+    },
+    "facet": {
+      "status": "Status",
+      "any_status": "Any status",
+      "open": "Open",
+      "closed": "Closed",
+      "triage": "Triage",
+      "any_triage": "Any triage",
+      "queue": "In the queue",
+      "snoozed": "Snoozed",
+      "declined": "Declined"
+    },
+    "subline": "Every defect, open or closed, triaged or not.",
+    "search_label": "Search defects by symptom",
+    "search_placeholder": "Search symptoms",
+    "feature_chip": "feature #{id}",
+    "feature_clear_aria": "Show defects of every feature, not only #{id}",
+    "queue_chip": "out of the triage queue",
+    "queue_clear_aria": "Include defects still in the triage queue",
+    "empty": "No defects yet. One is declared from a task, a feature, or `regin defects open`."
+  },
+  "defect_detail_view": {
+    "back_feature": "feature #{id}",
+    "back_triage": "triage",
+    "subline": "Defect #{id}, on its own address."
+  },
+  "features_view": {
+    "subline": "{pct} of sessions attributed · {declared} of {all}",
+    "title": "Features",
+    "search_placeholder": "Search features",
+    "search_aria": "Search features by title, spec or tracker reference",
+    "sort_head": "Sort features by",
+    "sort_aria": "Sort features",
+    "empty": "No features yet. Declaring one is the only way in.",
+    "new_feature": "New feature",
+    "triage_card": "Reports nobody has routed",
+    "triage": "Triage"
+  },
+  "feature_ledger_view": {
+    "back": "Features",
+    "section": {
+      "graph": "Graph",
+      "spec": "Spec",
+      "spec_empty": "empty",
+      "related": "Related",
+      "slices": "Slices",
+      "images": "Images",
+      "tasks": "Tasks",
+      "defects": "Defects",
+      "sessions": "Sessions"
+    },
+    "error": {
+      "tracker_silent": "the tracker could not answer",
+      "refused": {
+        "ship": "the ship was refused",
+        "reopen": "the reopen was refused",
+        "abandon": "the abandon was refused"
+      },
+      "unsent": {
+        "ship": "the ship could not be sent — {error}",
+        "reopen": "the reopen could not be sent — {error}",
+        "abandon": "the abandon could not be sent — {error}"
+      },
+      "undeclare_refused": "the un-declare was refused",
+      "undeclare_unsent": "the un-declare could not be sent — {error}",
+      "reread": "the figures could not be re-read — {error}"
+    },
+    "confirm": {
+      "ship": "Ship",
+      "reopen": "Reopen",
+      "abandon": "Abandon",
+      "abandon_body": "Take \"{title}\" down?\n\nIt becomes stage \"abandoned\" — not a walked-back completion, and not a delete. Its events, rounds and defects all stay exactly as they are.",
+      "unattribute": "Unattribute",
+      "unattribute_body": "Withdraw {trace} from this feature?\n\nIts cost stops counting here, and a primary declaration is cleared."
+    },
+    "nav": {
+      "report_defect": "Report defect",
+      "report_defect_aria": "Report a defect against {title}",
+      "new_task": "New task",
+      "new_task_aria": "New task under {title}",
+      "new_follow_up": "New follow-up",
+      "new_follow_up_aria": "New follow-up feature after {title}"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "sub": "the evidence the figures above are summing",
+      "declare": "Declare a session"
+    }
+  },
+  "projects_panel": {
+    "title": "Projects",
+    "counts": "{active} active · {quiet} quiet",
+    "all": "All {n} projects →",
+    "all_quiet": "All {n} projects quiet",
+    "features": "{n} features",
+    "open_tasks": "{n} open tasks",
+    "escaped": "{n} escaped",
+    "open_defects": "{n} open defect | {n} open defects",
+    "none_activity": "tasks and defects filed nowhere"
+  },
+  "task_deps": {
+    "loading_graph": "reading the task graph…",
+    "filter_placeholder": "Filter by id or title",
+    "filter_aria": "Filter tasks",
+    "selected": "{n} selected",
+    "no_match": "No task matches “{q}”.",
+    "this_feature": "This feature (#{id})",
+    "this_feature_titled": "This feature (#{id} {title})",
+    "group": {
+      "features": "Features",
+      "other": "Other features",
+      "loose": "Loose tasks"
+    },
+    "kind": {
+      "requires": "requires",
+      "after": "after"
+    },
+    "kind_label": {
+      "requires": "needs it",
+      "after": "just after"
+    },
+    "refused": "The server refused these dependencies."
+  },
+  "task_deps_editor": {
+    "title": "Dependencies",
+    "description": "{title} waits for the tasks selected below.",
+    "empty": "There is no other task to wait for yet.",
+    "depend_on": "Depend on task {id}",
+    "kind_label": "What task {id} means to this one",
+    "hint": "{requires} waits for success; {after} only waits for it to stop.",
+    "preview": "Preview",
+    "offending_pair": "— the offending pair is",
+    "save": "Save dependencies"
+  },
+  "task_deps_preview": {
+    "aria": "Dependency preview",
+    "dependent_hint": "A task cannot depend on its dependent.",
+    "hidden": "+{n} more dependents not shown"
+  },
+  "task_edge_picker": {
+    "title_depends_on": "#{id} waits for",
+    "title_blocks": "Waits for #{id}",
+    "description_depends_on": "Tasks that go first.",
+    "description_blocks": "Tasks that go next.",
+    "refused_for": "The server refused the change for task {id}.",
+    "empty": "There is no other task to connect to yet.",
+    "connect": "Connect task {id}",
+    "kind_label": "What task {id} means",
+    "hint": "{requires} waits for success · {after} waits for it to stop",
+    "offending_pair": "— offending pair"
+  },
+  "task_lane_graph": {
+    "no_feature": "no feature",
+    "chains": "{n} chain | {n} chains",
+    "lanes_hidden": "{chains} · {n} feature lane hidden (no open tasks) | {chains} · {n} feature lanes hidden (no open tasks)",
+    "refused": "The server refused this change.",
+    "load_error": "Could not read the graph — {error}",
+    "loading": "Loading the graph…",
+    "truncated_preview": "{n} tasks is too many to preview — open the full graph to narrow it.",
+    "truncated": "{n} tasks is too many to draw. Keep “Open chains only” on, pick a project, or narrow the filters.",
+    "empty_open_filtered": "No open chains match these filters — turn off “Open chains only” to see finished tasks.",
+    "empty_filtered": "No tasks match these filters.",
+    "empty_open": "No open chains to draw.",
+    "empty": "No tasks to draw yet.",
+    "hint": "Drag a handle onto a task to link · click a line to remove",
+    "zoom": "Zoom",
+    "zoom_in": "Zoom in",
+    "zoom_out": "Zoom out",
+    "fit_aria": "Fit to width",
+    "fit": "FIT"
+  },
+  "task_lane_node": {
+    "fixes_one": "fixes #{id}",
+    "fixes_many": "fixes {n}",
+    "fixes_title": "Fixes {ids}",
+    "handle_aria": {
+      "left": "#{id} waits for…",
+      "right": "Waits for #{id}…"
+    },
+    "handle_title": {
+      "left": "Drag to a task this one waits for",
+      "right": "Drag to a task that waits for this one"
+    }
+  },
+  "task_run_history": {
+    "via": {
+      "schedule": "by the scheduler",
+      "dependency": "when its dependencies finished",
+      "arm": "when armed"
+    },
+    "outcome": {
+      "skipped_live": "Skipped · previous run still going",
+      "skipped_blocked": "Skipped · dependencies not done",
+      "refused": "Launch refused"
+    },
+    "live": "live",
+    "not_live": "not live",
+    "title": "Run history",
+    "loading": "reading attempts…",
+    "empty": "This task has never been run.",
+    "attempt": "attempt {n}",
+    "scheduled_via": "Scheduled · {when} · {via}",
+    "scheduled": "Scheduled · {when}",
+    "open_trace": "open the session trace",
+    "no_trace": "no session was minted for this attempt"
+  },
+  "task_feature": {
+    "refused": "that feature was refused",
+    "title": "Feature",
+    "move": "Move",
+    "place": "Place",
+    "none": "Under no feature. Its runs are attributed to nothing, and a defect reported here would have nothing to blame.",
+    "id_placeholder": "feature id",
+    "id_aria": "The id of the feature this task is a step of",
+    "detach": "Detach"
+  },
+  "task_comments": {
+    "load_failed": "could not read comments",
+    "refused": "the comment was refused",
+    "not_sent": "the comment was not sent",
+    "resolve_failed": "could not change the thread",
+    "title": "Comments",
+    "empty": "No one has commented on this task.",
+    "reopen": "Reopen",
+    "resolve": "Resolve",
+    "reply": "Reply here",
+    "draft_placeholder": "Add a comment",
+    "discard": "Discard",
+    "posting": "Posting…",
+    "submit": "Comment"
+  },
+  "task_comment_body": {
+    "image_alt": "image {n}"
+  },
+  "launch_prompt_preview": {
+    "source": {
+      "project": "project",
+      "default": "default",
+      "none": "not set"
+    },
+    "no_language": "no output language",
+    "title": "Launch prompt",
+    "error": "Could not build the preview: {error}",
+    "building": "Building…",
+    "placeholder": "Not armed yet — the finish command's run id is filled in when it is."
+  },
+  "run_all_report": {
+    "head": "{started} started · {refused} refused",
+    "dismiss": "Dismiss"
+  },
+  "run_slot_list": {
+    "phase": {
+      "waiting_input": "waiting for an answer",
+      "waiting_permission": "waiting for permission"
+    },
+    "live_session": "Live session",
+    "live_session_in": "Live session · {cwd}",
+    "live_session_target": "live session",
+    "close_aria": "{label} {target}"
+  },
+  "task_refusal": {
+    "slots_full": "Run slots full ({used}/{limit})",
+    "blocker": "task {id}"
+  },
+  "task_facts": {
+    "fixes": "fixes D-{id}",
+    "live": "live · {for}"
+  },
+  "task_image_gallery": {
+    "open_full": "Open {name} full size",
+    "remove": "Remove {name}",
+    "attach_aria": "Attach an image to this task",
+    "attaching": "Attaching…",
+    "attach": "Attach image",
+    "idx": "image:{n}",
+    "hint": "or paste / drop one onto this card",
+    "title": "Images",
+    "empty": "None. Paste or drop a screenshot here, then name it from the body with an {ref} reference.",
+    "lightbox": "Attached to this task. Embed it with {ref}"
+  },
+  "task_image_strip": {
+    "open_full": "Open {name} full size",
+    "remove": "Remove {name}",
+    "attach_aria": "Attach an image to this task",
+    "attaching": "Attaching…",
+    "attach": "Attach image",
+    "idx": "image:{n}",
+    "hint": "or paste / drop one into this form",
+    "embed": "Embed it with {ref}",
+    "not_attached": "Not attached yet."
+  },
+  "project_picker": {
+    "group": {
+      "attention": "Needs attention",
+      "recent": "Recent"
+    },
+    "clear_aria": "Clear project scope",
+    "hint": "↑↓ move · Enter pick · Esc close",
+    "find": "Find a project",
+    "find_among": "Find among {n} projects",
+    "portfolio": "portfolio view",
+    "workspaces": "Workspaces",
+    "repos": "{n} repos",
+    "open": "{n} open",
+    "more": "{n} more",
+    "no_match": "No project matches “{q}”.",
+    "settings": "Project settings…",
+    "add": "+ Add project…"
+  },
+  "project_scope_panel": {
+    "breadcrumb_aria": "Breadcrumb",
+    "settings": "Project settings",
+    "nothing_live": "nothing live",
+    "shipped_pct": "{pct}% shipped",
+    "open_tasks": "open tasks",
+    "open_defects": "open defects",
+    "spent": "spent"
+  },
+  "feature_track_table": {
+    "cost_none": "none declared",
+    "aria": "Features",
+    "col": {
+      "feature": "Feature",
+      "stage": "Stage",
+      "tasks": "Tasks",
+      "rounds": "Rounds",
+      "defects": "Defects",
+      "active": "Active"
+    },
+    "collapse_aria": "Collapse feature #{id}",
+    "expand_aria": "Expand feature #{id}",
+    "no_ref": "no ref",
+    "rounds_aria": "{n} rounds"
+  },
+  "feature_active_tasks": {
+    "heading": {
+      "running": "{n} running",
+      "armed": "{n} armed"
+    },
+    "running_since": "running · {ago}",
+    "running": "running",
+    "waits": "{status} · waits #{id}",
+    "title": "Active tasks",
+    "not_armed": "{n} not armed ·",
+    "arm": "Arm →",
+    "empty": "Nothing is running or armed.",
+    "more": "{n} more in Tasks →"
+  },
+  "feature_expansion": {
+    "state": {
+      "fix_running": "open · fix running",
+      "fix_other": "open · fix {state}",
+      "open": "open"
+    },
+    "new_task_aria": "New task under {title}",
+    "task": "Task",
+    "blamed": "Blamed defects · {n} open",
+    "report_aria": "Report a defect against {title}",
+    "report": "Report",
+    "empty": "No defect is blamed on this feature."
+  },
+  "features_in_flight_panel": {
+    "title": "Features",
+    "in_flight": "in flight",
+    "view_all": "View all →",
+    "empty": "No feature is being specced or built."
+  },
+  "loose_tasks_panel": {
+    "title": "No feature",
+    "open_label": "open",
+    "count": "{n} open",
+    "view_all": "View all {n} →"
+  },
+  "feature_card": {
+    "tasks": "tasks {done} / {total}",
+    "defects": "defects {open} / {total}"
+  },
+  "overview_loop": {
+    "aria": "The loop",
+    "stage": {
+      "features": "Features",
+      "tasks": "Tasks",
+      "defects": "Defects"
+    }
+  },
+  "pipeline_create_button": {
+    "new": {
+      "task": "New task",
+      "feature": "New feature",
+      "defect": "New defect"
+    },
+    "kind": {
+      "task": "Task",
+      "feature": "Feature",
+      "defect": "Defect"
+    },
+    "more_aria": "New… (task, feature or defect)"
+  },
+  "pipeline_theme_switch": {
+    "aria": "Pipeline theme"
+  },
+  "feature_picker": {
+    "placeholder": "Search features…",
+    "label": "Blame a feature",
+    "change_aria": "Change feature (now #{id})",
+    "searching": "Searching…",
+    "no_match": "No live feature matches.",
+    "more": "{n} more — keep typing to narrow"
+  },
+  "task_status": {
+    "idea": "idea",
+    "armed": "armed",
+    "queued": "queued",
+    "running": "running",
+    "done": "done",
+    "failed": "failed",
+    "archived": "archived"
+  },
+  "task_kind_chip": {
+    "spec": "spec",
+    "build": "build",
+    "fix": "fix"
+  },
+  "task_verb_menu": {
+    "more_actions": "More actions for #{id}"
+  },
+  "bulk_rejected": {
+    "not_changed": "{n} not changed",
+    "dismiss": "Dismiss",
+    "reason": "— {reason}"
+  },
+  "task_bulk_bar": {
+    "aria": "Bulk actions",
+    "selected": "{n} selected",
+    "priority_aria": "Set priority on the selection",
+    "priority_placeholder": "Set priority…",
+    "project_aria": "Move the selection to a project",
+    "project_placeholder": "Move to project…",
+    "schedule_aria": "Schedule the selection",
+    "schedule_placeholder": "Schedule…",
+    "schedule_night": "Only start overnight (22:00–06:00)",
+    "schedule_clear": "Remove schedule",
+    "feature_label": "File the selection under a feature",
+    "feature_placeholder": "Set feature…",
+    "archive": "Archive",
+    "restore": "Restore",
+    "clear_aria": "Clear the selection"
+  },
+  "tasks_scope_banner": {
+    "stage": {
+      "spec": "spec",
+      "building": "building",
+      "shipped": "shipped",
+      "escaped": "escaped"
+    },
+    "every_task": "every task",
+    "new_task_in": "New task in #{id}",
+    "no_tasks_yet": "No tasks under #{id} yet.",
+    "its_next_step": "Its next step:",
+    "add_one_with": "Add one with {key} — it is filed under #{id}."
+  },
+  "task_primary_action": {
+    "starting": "Starting…",
+    "watch": "Watch",
+    "watch_aria": "Watch {ref}",
+    "run_again": "Run again",
+    "run_again_aria": "Run {ref} again",
+    "stop": "Stop",
+    "stop_aria": "Stop {ref}",
+    "run": "Run",
+    "run_aria": "Run {ref}",
+    "retry": "Retry",
+    "retry_aria": "Retry {ref}",
+    "arm": "Arm",
+    "arm_aria": "Arm {ref}"
+  },
+  "task_toolbar": {
+    "search": "Search",
+    "search_tasks": "Search tasks",
+    "view_board": "Board",
+    "view_list": "List",
+    "view_graph": "Graph",
+    "view_aria": "View",
+    "remove_filter": "Remove filter {field} {value}"
+  },
+  "task_group": {
+    "collapse": "Collapse {label}",
+    "expand": "Expand {label}",
+    "nothing_here": "Nothing here.",
+    "load_more": "Load more ({n} left)"
+  },
+  "task_board": {
+    "col": {
+      "idea": "Ideas",
+      "armed": "Armed",
+      "running": "Running",
+      "done": "Done"
+    },
+    "hint": {
+      "idea": "arm to run",
+      "blocked": "{n} blocked",
+      "done": "newest first"
+    },
+    "count": "{n} task | {n} tasks",
+    "count_of": "{n} of {total} tasks",
+    "read_failed": "Could not read the board — {error}",
+    "loading": "Loading the board…",
+    "queue_clear": "Queue is clear.",
+    "done_this_week": "Nothing armed or running — {n} task done this week. | Nothing armed or running — {n} tasks done this week.",
+    "new_task": "New task",
+    "switch_to_list": "Switch to List",
+    "rail_aria": "{label}: no tasks",
+    "failed": "Failed",
+    "more_failed": "{n} more failed",
+    "show_failed": "Show {n} failed",
+    "more": {
+      "idea": "{n} more ideas",
+      "armed": "{n} more armed",
+      "running": "{n} more running",
+      "done": "{n} more done"
+    }
+  },
+  "task_board_card": {
+    "live": "live · {span}",
+    "attempts": "{n} attempt | {n} attempts"
+  },
+  "next_step_list": {
+    "group": {
+      "ready": {
+        "label": "Ready to run",
+        "hint": "armed, dependencies clear"
+      },
+      "running": {
+        "label": "Running",
+        "hint": ""
+      },
+      "blocked": {
+        "label": "Blocked",
+        "hint": "armed, waiting on another task"
+      },
+      "failed": {
+        "label": "Failed",
+        "hint": "the last attempt failed — retry, re-arm or mark done"
+      },
+      "ideas": {
+        "label": "Ideas",
+        "hint": "not armed — nothing runs until you arm it"
+      },
+      "done": {
+        "label": "Done",
+        "hint": "newest finished first"
+      }
+    },
+    "count": "{open} open · {done} done",
+    "more_ideas": "{n} more ideas · sorted by priority",
+    "more_done": "{n} more done",
+    "more": "{n} more",
+    "run_all_title": "Run all ready tasks",
+    "run_all_body": "Start {n} run — every task in Ready to run? | Start {n} runs — every task in Ready to run?",
+    "waiting_schedule": "Waiting for its schedule · {at}",
+    "run_refused": "the run was refused",
+    "started_refused": "{started} started · {refused} refused",
+    "runs_started": "{n} run started | {n} runs started",
+    "delete_title": "Delete tasks",
+    "delete_body": "Delete {names} and their run history, images and links? This cannot be undone.",
+    "read_failed": "Could not read the task list — {error}",
+    "loading": "Loading tasks…",
+    "empty": "No open tasks match. Press {key} to capture one.",
+    "select_all_aria": "Select every shown row in {label}",
+    "run_all": "Run all {n}"
+  },
+  "next_step_row": {
+    "select_aria": "Select #{id}"
+  },
+  "task_row": {
+    "created_at": "Created {stamp}",
+    "updated_at": "Updated {stamp}",
+    "select_aria": "Select {ref}",
+    "run_history_aria": "Run history of {ref}",
+    "attempts": "{n} attempt | {n} attempts",
+    "live": "live",
+    "not_live": "not live",
+    "images": "{n} image | {n} images",
+    "stale": "{ref} — nothing is behind this run; the runner is gone, so it can be started again."
+  },
+  "task_list_panel": {
+    "count": "{n} task | {n} tasks",
+    "count_of": "{total} of {n} task | {total} of {n} tasks",
+    "delete_title": "Delete tasks",
+    "delete_body": "Delete {n} task and their run history, images and links? This cannot be undone. | Delete {n} tasks and their run history, images and links? This cannot be undone.",
+    "select_all": "Select all {n} loaded",
+    "counts_unavailable": "Task counts unavailable — {error}",
+    "empty": "No tasks yet. Press c to capture one, or send one in with regin task add.",
+    "updated": "Updated",
+    "created": "Created"
+  },
+  "tasks_view": {
+    "group_option": "Group: {label}",
+    "current": "{label} (current)",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "quest_log": "Quest log",
+    "find_in_graph": "Find a task in the graph",
+    "group": "Group",
+    "sort": "Sort",
+    "legend_blocking": "blocking",
+    "legend_depends_on": "depends on",
+    "sort_head": "Sort tasks by",
+    "sort_aria": "Sort by",
+    "sorted_asc": "Sorted ascending — switch to descending",
+    "sorted_desc": "Sorted descending — switch to ascending",
+    "group_head": "Group tasks by",
+    "group_aria": "Group by",
+    "board_sort_title": "Columns sort by priority; Running by latest start; Done newest first",
+    "board_sort": "Priority"
+  },
+  "task_detail_view": {
+    "back_tasks": "Tasks",
+    "defect": {
+      "reported_on_feature": "Defect #{id} reported on feature #{feature}",
+      "reported_in_triage": "Defect #{id} reported in triage",
+      "matched_on_feature": "Defect #{id} matched an open report on feature #{feature}",
+      "matched_in_triage": "Defect #{id} matched an open report in triage"
+    },
+    "deliverable": {
+      "spec": "Deliverable: the feature's spec, written onto the feature with regin feature spec {fid} --file -. No code changes; the run ends by finishing so the operator can approve.",
+      "build": "Deliverable: code that makes the feature spec's acceptance items green.",
+      "fix": "Deliverable: the linked defect closed."
+    },
+    "session_closed": "Closed the session of #{id}",
+    "not_found": "No task {ref}.",
+    "delete_body": "Delete “{title}” and its run history, images and links? This cannot be undone — archive it instead to keep it.",
+    "report_defect": "Report defect",
+    "runs": "Runs",
+    "session_open": "Session still open ({phase}), holding 1 run slot",
+    "close_session": "Close session",
+    "copy_id": "task id",
+    "fact": {
+      "id": "ID",
+      "status": "Status",
+      "priority": "Priority",
+      "project": "Project",
+      "fixes": "Fixes",
+      "source": "Source",
+      "created": "Created",
+      "updated": "Updated",
+      "tags": "Tags"
+    },
+    "next_attempt": "Next attempt"
   }
 }

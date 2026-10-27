@@ -2,6 +2,7 @@
 // One stage of a project's list. A built-in stage can be renamed and its
 // prompt edited, never removed or re-roled: the ledger needs a build entry.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
   last: { type: Boolean, default: false },
 })
 const emit = defineEmits(['rename', 'role', 'prompt', 'remove', 'move'])
+const { t } = useI18n()
 
 const expanded = ref(false)
 const label = ref(props.stage.label)
@@ -50,47 +52,47 @@ function commitLabel() {
       <span class="sr-pos" data-pl-part="row-id">{{ position || '' }}</span>
       <Input
         v-if="editable" v-model="label" class="sr-label-input" data-pl-part="input"
-        :aria-label="`Label of stage ${stage.key}`" :disabled="busy"
+        :aria-label="t('pipeline.stage_row.label_aria', { key: stage.key })" :disabled="busy"
         :data-testid="`stage-label-${stage.key}`"
         @keydown.enter="commitLabel" @keydown.esc="label = stage.label" @blur="commitLabel"
       />
       <span v-else class="sr-label" :data-testid="`stage-label-${stage.key}`">{{ stage.label }}</span>
       <span class="sr-tags">
-        <code v-if="showKey" class="sr-key" title="The step's key — fixed once the stage exists">{{ stage.key }}</code>
+        <code v-if="showKey" class="sr-key" :title="t('pipeline.stage_row.key_title')">{{ stage.key }}</code>
         <Select
           v-if="editable && !stage.builtin" :model-value="stage.role" :options="STAGE_ROLES"
           class="sr-role" data-pl-part="input"
-          :aria-label="`Role of stage ${stage.key}`" :disabled="busy"
+          :aria-label="t('pipeline.stage_row.role_aria', { key: stage.key })" :disabled="busy"
           :data-testid="`stage-role-${stage.key}`"
           @update:model-value="emit('role', $event)"
         />
         <span v-else class="sr-chip" data-pl-part="tag" :data-testid="`stage-role-${stage.key}`">{{ stage.role }}</span>
-        <span v-if="stage.builtin" class="sr-chip sr-chip--quiet" data-pl-part="tag" data-pl-dashed>built-in</span>
-        <span v-if="archived" class="sr-chip sr-chip--quiet" data-pl-part="tag" data-pl-dashed :data-testid="`stage-archived-${stage.key}`">archived</span>
+        <span v-if="stage.builtin" class="sr-chip sr-chip--quiet" data-pl-part="tag" data-pl-dashed>{{ t('pipeline.stage_row.builtin') }}</span>
+        <span v-if="archived" class="sr-chip sr-chip--quiet" data-pl-part="tag" data-pl-dashed :data-testid="`stage-archived-${stage.key}`">{{ t('pipeline.stage_row.archived') }}</span>
       </span>
       <span class="sr-actions">
         <template v-if="editable">
           <Button
             variant="ghost" size="sm" class="sr-icon" data-pl-part="key" :disabled="first || busy"
-            :aria-label="`Move ${stage.label} up`" :title="`Move ${stage.label} up`"
+            :aria-label="t('pipeline.stage_row.move_up', { label: stage.label })" :title="t('pipeline.stage_row.move_up', { label: stage.label })"
             :data-testid="`stage-up-${stage.key}`" @click="emit('move', -1)"
           ><Icon name="arrow-up" :size="12" /></Button>
           <Button
             variant="ghost" size="sm" class="sr-icon" data-pl-part="key" :disabled="last || busy"
-            :aria-label="`Move ${stage.label} down`" :title="`Move ${stage.label} down`"
+            :aria-label="t('pipeline.stage_row.move_down', { label: stage.label })" :title="t('pipeline.stage_row.move_down', { label: stage.label })"
             :data-testid="`stage-down-${stage.key}`" @click="emit('move', 1)"
           ><Icon name="arrow-down" :size="12" /></Button>
           <Button
             v-if="!stage.builtin" variant="ghost" size="sm" class="sr-remove" data-pl-part="key" data-pl-tone="danger" :disabled="busy"
             :data-testid="`stage-remove-${stage.key}`" @click="emit('remove')"
-          >Remove</Button>
+          >{{ t('common.actions.remove') }}</Button>
         </template>
         <Button
           variant="secondary" size="sm" class="sr-prompt" data-pl-part="key" :aria-expanded="expanded"
           :data-pl-on="expanded || undefined"
           :data-testid="`stage-expand-${stage.key}`" @click="expanded = !expanded"
         >
-          {{ hasPrompt ? 'Prompt' : 'No prompt' }}
+          {{ hasPrompt ? t('pipeline.stage_row.prompt') : t('pipeline.stage_row.no_prompt') }}
           <Icon :name="expanded ? 'chevron-up' : 'chevron-down'" :size="12" />
         </Button>
       </span>

@@ -7,8 +7,8 @@ export const DEFAULT_THEME = 'pixel'
 export const FALLBACK_THEME = 'classic'
 
 export const THEMES = {
-  classic: { id: 'classic', label: 'Classic', load: () => Promise.resolve(classic) },
-  pixel: { id: 'pixel', label: 'Pixel', load: () => import('./pixel/index.js').then(m => m.default) },
+  classic: { id: 'classic', label: 'Classic', labelKey: 'pipeline.pixel.theme.classic', load: () => Promise.resolve(classic) },
+  pixel: { id: 'pixel', label: 'Pixel', labelKey: 'pipeline.pixel.theme.pixel', load: () => import('./pixel/index.js').then(m => m.default) },
 }
 
 export const THEME_LIST = Object.values(THEMES)
