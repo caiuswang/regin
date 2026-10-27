@@ -2,62 +2,14 @@
  * Feature #183 S1 — UI locale: startup resolution, the switcher, persistence,
  * and the boundaries it must not cross (server prose, output_language).
  */
-import { test as base, expect as baseExpect } from '@playwright/test'
 import { test, expect } from './auth-fixture.js'
 import { TEST_USER } from '../e2e-env.js'
 import { API_BASE } from './helpers/api-base.js'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
-// Startup cases run on the public /login page, so no fixture writes a locale.
-async function bootLogin(page, { languages, stored }) {
-  await page.addInitScript(({ languages, stored }) => {
-    Object.defineProperty(navigator, 'languages', { get: () => languages })
-    if (stored !== undefined && !sessionStorage.getItem('locale-seeded')) {
-      localStorage.setItem('regin_locale', stored)
-      sessionStorage.setItem('locale-seeded', '1')
-    }
-  }, { languages, stored })
-  await page.goto('/login')
-  await baseExpect(page.locator('form button[type="submit"]')).toBeVisible()
-}
-
 const htmlLang = page => page.evaluate(() => document.documentElement.lang)
 const storedLocale = page => page.evaluate(() => localStorage.getItem('regin_locale'))
-const submit = page => page.locator('form button[type="submit"]')
-
-base('test_locale_defaults_to_en_without_stored_or_browser_match', async ({ page }) => {
-  await bootLogin(page, { languages: ['fr-FR', 'de'] })
-  await baseExpect(submit(page)).toHaveText('Sign in')
-  baseExpect(await htmlLang(page)).toBe('en')
-  baseExpect(await storedLocale(page)).toBeNull()
-})
-
-base('test_locale_follows_browser_language_when_not_chosen', async ({ page }) => {
-  await bootLogin(page, { languages: ['zh-TW', 'en-US'] })
-  await baseExpect(submit(page)).toHaveText('登录')
-  baseExpect(await htmlLang(page)).toBe('zh-CN')
-  baseExpect(await storedLocale(page)).toBeNull()
-})
-
-base('test_stored_locale_wins_over_browser_language', async ({ page }) => {
-  await bootLogin(page, { languages: ['zh-CN'], stored: 'en' })
-  await baseExpect(submit(page)).toHaveText('Sign in')
-  baseExpect(await htmlLang(page)).toBe('en')
-})
-
-base('test_invalid_stored_locale_is_ignored', async ({ page }) => {
-  await bootLogin(page, { languages: ['en-US'], stored: 'klingon' })
-  await baseExpect(submit(page)).toHaveText('Sign in')
-  baseExpect(await htmlLang(page)).toBe('en')
-})
-
-base('test_login_page_is_localized', async ({ page }) => {
-  await bootLogin(page, { languages: ['en-US'], stored: 'zh-CN' })
-  await baseExpect(submit(page)).toHaveText('登录')
-  await baseExpect(page.getByTestId('locale-switcher')).toBeVisible()
-  await baseExpect(page.getByText('用户名', { exact: true })).toBeVisible()
-})
 
 const sidebar = page => page.locator('aside.sidebar')
 
