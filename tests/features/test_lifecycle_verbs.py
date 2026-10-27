@@ -134,11 +134,12 @@ def _spec_stage_steps() -> int:
     step = _step(prose.id)
     assert step["kind"] == "slice"
     assert "Acceptance" in step["label"]
+    assert step["params"]["variant"] == "refused"
 
     sliceable = store.create("sliceable", body=SLICEABLE)
     assert _step(sliceable.id) == {
         "kind": "slice", "label": "Transcribe 2 slices",
-        "target": f"/features/{sliceable.id}#slices"}
+        "target": f"/features/{sliceable.id}#slices", "params": {"count": 2}}
     for n in ("S0", "S1"):
         _task(sliceable.id, "idea", source="spec",
               external_id=f"{sliceable.id}:{n}")
@@ -154,11 +155,11 @@ def _building_stage_steps(defect_row) -> int:
     assert _step(building.id)["kind"] == "resolve_defects"
     armed = _task(building.id, "armed")
     assert _step(building.id) == {"kind": "run", "label": "Run the next task",
-                                  "target": f"/tasks/{armed}"}
+                                  "target": f"/tasks/{armed}", "params": {}}
     running = _task(building.id, "running")
     assert _step(building.id) == {
         "kind": "watch", "label": "A task is running — watch it",
-        "target": f"/tasks/{running}"}
+        "target": f"/tasks/{running}", "params": {}}
     return building.id
 
 
@@ -168,9 +169,10 @@ def _claimed_stage_steps(escaped_id: int) -> None:
     assert _step(shipped.id)["kind"] == "none"
     assert _step(escaped_id) == {
         "kind": "reopen", "label": "1 blamed defect — reopen to fix",
-        "target": f"/features/{escaped_id}"}
+        "target": f"/features/{escaped_id}", "params": {"count": 1}}
     store.abandon(shipped.id)
     assert _step(shipped.id)["kind"] == "reopen"
+    assert _step(shipped.id)["params"] == {"variant": "abandoned"}
 
 
 def test_feature_next_step_per_stage(tmp_db, escaped, defect_row,

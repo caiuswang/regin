@@ -4,6 +4,7 @@
 // every number on it is one the Overview shows too — labelled with that scope,
 // because the payload counts everything ever settled there, not a week.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../../../../components/ui/Button.vue'
 import Dialog from '../../../../components/ui/Dialog.vue'
 import PixelSprite from '../PixelSprite.vue'
@@ -12,9 +13,11 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   // GET /api/pipeline/overview's `loop`; null while it is being read.
   loop: { type: Object, default: null },
-  scopeLabel: { type: String, default: 'All projects' },
+  scopeLabel: { type: String, default: '' },
   error: { type: String, default: '' },
 })
+const { t } = useI18n()
+const scope = computed(() => props.scopeLabel || t('pipeline.pixel_secret_stage.all_projects'))
 
 const view = ref('menu')
 // Read off the DOM, not a v-for ref array: the entries are swapped wholesale
@@ -25,17 +28,17 @@ const menuItems = () => [...(menu.value?.querySelectorAll('[role="menuitem"]') |
 const part = (stage, key) => props.loop?.stages
   ?.find(s => s.label === stage)?.parts?.find(p => p.key === key)?.n ?? 0
 const score = computed(() => [
-  { key: 'shipped', label: 'Features shipped', n: part('Features', 'shipped') },
-  { key: 'done', label: 'Tasks done', n: part('Tasks', 'done') },
-  { key: 'closed', label: 'Defects closed', n: part('Defects', 'closed') },
+  { key: 'shipped', labelKey: 'pipeline.pixel_secret_stage.score.shipped', n: part('Features', 'shipped') },
+  { key: 'done', labelKey: 'pipeline.pixel_secret_stage.score.done', n: part('Tasks', 'done') },
+  { key: 'closed', labelKey: 'pipeline.pixel_secret_stage.score.closed', n: part('Defects', 'closed') },
 ])
 
 const MENU = [
-  { key: 'continue', label: 'Continue' },
-  { key: 'score', label: 'High score' },
-  { key: 'credits', label: 'Credits' },
+  { key: 'continue', labelKey: 'pipeline.pixel_secret_stage.menu.continue' },
+  { key: 'score', labelKey: 'pipeline.pixel_secret_stage.menu.score' },
+  { key: 'credits', labelKey: 'pipeline.pixel_secret_stage.menu.credits' },
 ]
-const entries = computed(() => (view.value === 'menu' ? MENU : [{ key: 'back', label: 'Back' }]))
+const entries = computed(() => (view.value === 'menu' ? MENU : [{ key: 'back', labelKey: 'common.actions.back' }]))
 
 async function focusFirst() {
   await nextTick()
@@ -64,9 +67,9 @@ function onKeydown(e) {
 <template>
   <Dialog
     v-model:open="open"
-    title="Secret stage"
-    kicker="★-★ Paused"
-    hint="↑↓ move · Enter select · Esc close"
+    :title="t('pipeline.pixel_secret_stage.title')"
+    :kicker="t('pipeline.pixel_secret_stage.kicker')"
+    :hint="t('pipeline.pixel_secret_stage.hint')"
     data-pl-part="dialog"
     data-pl-secret=""
     data-testid="secret-stage"
@@ -81,22 +84,22 @@ function onKeydown(e) {
     </template>
 
     <div v-if="view === 'score'" data-pl-part="score" data-testid="secret-board">
-      <p data-pl-part="score-scope">High score · {{ scopeLabel }}</p>
+      <p data-pl-part="score-scope">{{ t('pipeline.pixel_secret_stage.score_scope', { scope }) }}</p>
       <p v-if="error" role="alert">{{ error }}</p>
-      <p v-else-if="!loop" role="status">Reading the scoreboard…</p>
+      <p v-else-if="!loop" role="status">{{ t('pipeline.pixel_secret_stage.reading') }}</p>
       <dl v-else>
         <div v-for="s in score" :key="s.key" data-pl-part="score-row">
-          <dt>{{ s.label }}</dt>
+          <dt>{{ t(s.labelKey) }}</dt>
           <dd :data-testid="`secret-score-${s.key}`">{{ s.n }}</dd>
         </div>
       </dl>
     </div>
     <div v-else-if="view === 'credits'" data-pl-part="score" data-testid="secret-roll">
-      <p>Pipeline Level — a regin theme.</p>
-      <p>Every bot, bug and flag on these screens is a real row.</p>
+      <p>{{ t('pipeline.pixel_secret_stage.credits_title') }}</p>
+      <p>{{ t('pipeline.pixel_secret_stage.credits_body') }}</p>
     </div>
 
-    <div ref="menu" role="menu" aria-label="Secret stage" data-pl-part="menu">
+    <div ref="menu" role="menu" :aria-label="t('pipeline.pixel_secret_stage.title')" data-pl-part="menu">
       <Button
         v-for="(m, i) in entries"
         :key="m.key"
@@ -107,7 +110,7 @@ function onKeydown(e) {
         :data-testid="`secret-${m.key}`"
         @click="choose(m.key)"
         @keydown="onKeydown"
-      >{{ m.label }}</Button>
+      >{{ t(m.labelKey) }}</Button>
     </div>
     <!-- Empty on purpose: the footer is where the dialog draws its key hints. -->
     <template #footer />

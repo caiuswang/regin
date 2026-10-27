@@ -12,6 +12,7 @@
 // of reading as an agent still working. It says nothing at all until the
 // answer arrives — silence, not an accusation.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { slotsFull } from '../../composables/useRunSlots.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -47,6 +48,7 @@ const props = defineProps({
   dateField: { type: String, default: 'created_at' },
 })
 const emit = defineEmits(['verb', 'open', 'focus', 'select'])
+const { t } = useI18n()
 
 const archived = computed(() => props.task.status === 'archived')
 const imageCount = computed(() => (props.task.images || []).length)
@@ -59,7 +61,8 @@ const ref_ = computed(() => taskRef(props.task))
 const day = computed(() => shortDate(props.task[props.dateField]))
 const dayTitle = computed(() => {
   const stamp = utcTitle(props.task[props.dateField])
-  return stamp && `${props.dateField === 'updated_at' ? 'Updated' : 'Created'} ${stamp}`
+  return stamp && t(props.dateField === 'updated_at' ? 'pipeline.task_row.updated_at'
+    : 'pipeline.task_row.created_at', { stamp })
 })
 // How many attempts the row has, from the count the page carries. Never
 // inferred from the title or the status.
@@ -88,7 +91,7 @@ const runCount = computed(() => props.task.run_count || 0)
       v-if="selectable && canWrite"
       class="task-select"
       :model-value="selected"
-      :aria-label="`Select ${ref_}`"
+      :aria-label="t('pipeline.task_row.select_aria', { ref: ref_ })"
       data-testid="task-select"
       @update:model-value="$emit('select', task)"
     />
@@ -126,17 +129,17 @@ const runCount = computed(() => props.task.run_count || 0)
         size="sm"
         class="task-attempts"
         data-pl-part="tag"
-        :aria-label="`Run history of ${ref_}`"
+        :aria-label="t('pipeline.task_row.run_history_aria', { ref: ref_ })"
         data-testid="task-run-count"
         @click="$emit('open', 'runs', task)"
       >
-        {{ runCount === 1 ? '1 attempt' : `${runCount} attempts` }}
+        {{ t('pipeline.task_row.attempts', { n: runCount }, runCount) }}
       </Button>
       <TaskScheduleChip :task="task" />
       <Badge
         v-if="answered"
         :color="live ? 'green' : 'red'"
-        :label="live ? 'live' : 'not live'"
+        :label="live ? t('pipeline.task_row.live') : t('pipeline.task_row.not_live')"
         data-pl-part="tag"
         :data-tone="live ? 'run' : 'fail'"
         :data-testid="live ? 'task-live' : 'task-not-live'"
@@ -155,7 +158,7 @@ const runCount = computed(() => props.task.run_count || 0)
         v-if="imageCount"
         color="blue"
         data-pl-part="tag"
-        :label="imageCount === 1 ? '1 image' : `${imageCount} images`"
+        :label="t('pipeline.task_row.images', { n: imageCount }, imageCount)"
         data-testid="task-image-count"
       />
     </div>
@@ -179,8 +182,7 @@ const runCount = computed(() => props.task.run_count || 0)
   </div>
 
   <p v-if="answered && !live" class="task-stale" data-pl-part="row-note" data-testid="task-stale">
-    {{ ref_ }} — nothing is behind this run; the runner is gone, so it can be
-    started again.
+    {{ t('pipeline.task_row.stale', { ref: ref_ }) }}
   </p>
   <TaskRefusal
     v-if="refusal"

@@ -5,6 +5,7 @@
 // rows; projects from the chip's picker and the Overview's Projects panel.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import ProjectPicker from '../components/pipeline/ProjectPicker.vue'
 import { usePipelineHeader } from '../composables/usePipelineHeader'
 import { usePipelineCounts, usePipelineUpdatedAt } from '../composables/usePipelineCounts'
@@ -30,12 +31,13 @@ import NewDefectDialog from '../components/defects/NewDefectDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const TABS = [
-  { path: '/overview', key: 'overview', label: 'Overview', counted: false },
+  { path: '/overview', key: 'overview', labelKey: 'pipeline.pipeline_view.tab.overview', counted: false },
   // Defects are reached from the triage rail, so their pages light Features.
-  { path: '/features', key: 'features', label: 'Features', counted: true, also: ['/defects'] },
-  { path: '/tasks', key: 'tasks', label: 'Tasks', counted: true },
+  { path: '/features', key: 'features', labelKey: 'pipeline.pipeline_view.tab.features', counted: true, also: ['/defects'] },
+  { path: '/tasks', key: 'tasks', labelKey: 'pipeline.pipeline_view.tab.tasks', counted: true },
 ]
 
 function isActive(tab) {
@@ -44,7 +46,7 @@ function isActive(tab) {
     || (tab.also || []).some(prefix => p.startsWith(prefix))
 }
 
-const onTab = computed(() => TABS.some(t => t.path === route.path))
+const onTab = computed(() => TABS.some(tab => tab.path === route.path))
 const onList = computed(() => onTab.value || route.path === '/defects')
 // The All-defects list is themed with the tabs (it lights Features), and so is
 // a project's settings page; a row's detail page, `/defects/:id` included, is not.
@@ -60,7 +62,7 @@ const { scope, setScope, restoreStored } = usePipelineScope()
 const { counts, error: countsError, load: loadCounts, revision: countsRevision }
   = usePipelineCounts()
 const updatedAt = usePipelineUpdatedAt()
-const { queryFor } = usePipelineTabState(p => TABS.some(t => t.path === p))
+const { queryFor } = usePipelineTabState(p => TABS.some(tab => tab.path === p))
 const { items: projects, ensure: ensureProjects } = useProjects()
 const { items: workspaces, ensure: ensureWorkspaces } = useWorkspaces()
 const { isMdUp } = useBreakpoint()
@@ -83,18 +85,18 @@ const carried = computed(() => {
 
 const scopeLabel = computed(() => {
   const s = carried.value
-  if (s === SCOPE_ALL) return 'All projects'
-  if (s === SCOPE_NONE) return 'No project'
+  if (s === SCOPE_ALL) return t('pipeline.pipeline_view.scope.all')
+  if (s === SCOPE_NONE) return t('pipeline.pipeline_view.scope.none')
   const wsId = workspaceIdOf(s)
-  if (wsId != null) return workspaces.value.find(w => w.id === wsId)?.name || `workspace #${wsId}`
-  return projects.value.find(p => String(p.id) === s)?.name || `project #${s}`
+  if (wsId != null) return workspaces.value.find(w => w.id === wsId)?.name || t('pipeline.pipeline_view.scope.workspace', { id: wsId })
+  return projects.value.find(p => String(p.id) === s)?.name || t('pipeline.pipeline_view.scope.project', { id: s })
 })
 
 // A detail page is one row, and a row does not change project with the
 // scope — so a new scope on a detail leaves for the list it belongs to.
 function parentList(path) {
   if (path.startsWith('/defects')) return '/defects'
-  const tab = TABS.find(t => path.startsWith(`${t.path}/`))
+  const tab = TABS.find(each => path.startsWith(`${each.path}/`))
   return tab ? tab.path : '/overview'
 }
 
@@ -125,9 +127,9 @@ onBeforeUnmount(() => clearInterval(clock))
 const updatedLabel = computed(() => {
   if (!updatedAt.value) return ''
   const min = Math.floor((now.value - updatedAt.value) / 60000)
-  if (min < 1) return 'Updated just now'
-  if (min < 60) return `Updated ${min}m ago`
-  return `Updated ${Math.floor(min / 60)}h ago`
+  if (min < 1) return t('pipeline.pipeline_view.updated.just_now')
+  if (min < 60) return t('pipeline.pipeline_view.updated.minutes', { n: min })
+  return t('pipeline.pipeline_view.updated.hours', { n: Math.floor(min / 60) })
 })
 
 const picker = ref(null)
@@ -154,15 +156,15 @@ function taskCreated(task) {
   announceCreated('task', task.id)
   // The Tasks feed already listens for a capture; a created task is one.
   window.dispatchEvent(new CustomEvent(TASK_CAPTURED_EVENT, { detail: { id: task.id } }))
-  flash(`Task #${task.id} created`, 'success',
-    { link: { to: `/tasks/${task.id}`, label: 'Open' } })
+  flash(t('pipeline.pipeline_view.flash.task_created', { id: task.id }), 'success',
+    { link: { to: `/tasks/${task.id}`, label: t('common.actions.open') } })
 }
 
 function featureDeclared(ledger) {
   invalidatePipelineCounts()
   if (!ledger?.id) return
-  flash(`Feature #${ledger.id} declared`, 'success',
-    { link: { to: `/features/${ledger.id}`, label: 'Open' } })
+  flash(t('pipeline.pipeline_view.flash.feature_declared', { id: ledger.id }), 'success',
+    { link: { to: `/features/${ledger.id}`, label: t('common.actions.open') } })
   // Declared from the list, it lands in the list (R5.4); from anywhere else
   // the list is not on screen, so the new feature's page is the place to be.
   if (route.path === '/features') announceCreated('feature', ledger.id)
@@ -172,10 +174,10 @@ function featureDeclared(ledger) {
 function defectCreated({ defect, outcome }) {
   invalidatePipelineCounts()
   announceCreated('defect', defect.id)
-  const where = defect.feature_id ? `on feature #${defect.feature_id}` : 'in triage'
-  const verb = outcome === 'deduped' ? 'matched an open report' : 'reported'
-  flash(`Defect #${defect.id} ${verb} ${where}`, 'success',
-    { link: { to: `/defects/${defect.id}`, label: 'Open' } })
+  const verb = outcome === 'deduped' ? 'matched' : 'reported'
+  const where = defect.feature_id ? 'on_feature' : 'in_triage'
+  flash(t(`pipeline.pipeline_view.flash.defect_${verb}_${where}`, { id: defect.id, feature: defect.feature_id }),
+    'success', { link: { to: `/defects/${defect.id}`, label: t('common.actions.open') } })
 }
 
 onMounted(() => {
@@ -196,7 +198,7 @@ usePipelineLive(() => loadCounts(carried.value))
     <header class="pl-head" data-testid="pipeline-header" data-pl-part="head">
       <div class="pl-head__row">
         <div class="pl-head__title">
-          <h1 class="page-title" data-pl-part="title">Pipeline</h1>
+          <h1 class="page-title" data-pl-part="title">{{ t('pipeline.pipeline_view.title') }}</h1>
           <ProjectPicker
             ref="picker"
             :scope="carried"
@@ -216,7 +218,7 @@ usePipelineLive(() => loadCounts(carried.value))
       </div>
 
       <div class="pl-tabs-row">
-      <nav class="pl-tabs" aria-label="Pipeline sections" data-testid="pipeline-tabs" data-pl-part="tabs">
+      <nav class="pl-tabs" :aria-label="t('pipeline.pipeline_view.tabs_aria')" data-testid="pipeline-tabs" data-pl-part="tabs">
         <router-link
           v-for="tab in TABS"
           :key="tab.path"
@@ -227,7 +229,7 @@ usePipelineLive(() => loadCounts(carried.value))
           :data-testid="`pipeline-tab-${tab.key}`"
           data-pl-part="tab"
         >
-          {{ tab.label }}
+          {{ t(tab.labelKey) }}
           <span
             v-if="tabCount(tab) != null"
             class="pl-tab__count"
@@ -243,7 +245,7 @@ usePipelineLive(() => loadCounts(carried.value))
     <!-- A count nobody could fetch costs the header its numbers, never the
          page its rows. -->
     <p v-if="countsError" class="pl-counts-error" role="status" data-testid="pipeline-counts-error">
-      Tab counts unavailable — {{ countsError }}
+      {{ t('pipeline.pipeline_view.counts_unavailable', { error: countsError }) }}
     </p>
 
     <!-- Kept alive rather than keyed by path, so a tab keeps its filters,

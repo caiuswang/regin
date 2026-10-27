@@ -18,6 +18,7 @@
 // stage is derived here.
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import { useAttachedImages } from '../composables/useAttachedImages.js'
 import { useBusyAction } from '../composables/useBusyAction'
@@ -56,12 +57,13 @@ import FeatureTasks from '../components/features/FeatureTasks.vue'
 const editorFocus = ref(false)
 provide('editorFocus', editorFocus)
 const route = useRoute()
+const { t } = useI18n()
 const featureId = computed(() => Number(route.params.id))
 // The list you opened this row from, not the default one: the back link
 // carries the query the tab was last left under, so a filter, a search or a
 // scope survives the round trip. An arrival by deep link has none, and the
 // bare path is the right answer there.
-const back = useDetailBack(() => ({ to: { path: '/features', query: rememberedQuery('/features') }, label: 'Features' }))
+const back = useDetailBack(() => ({ to: { path: '/features', query: rememberedQuery('/features') }, label: t('pipeline.feature_ledger_view.back') }))
 
 const ledger = ref(null)
 const loading = ref(true)
@@ -183,20 +185,20 @@ watch(() => route.hash, (hash) => {
 const sections = computed(() => {
   const l = ledger.value
   if (!l) return []
-  const t = taskCount.value
+  const tc = taskCount.value
   return [
     ...(graphCount.value > 0
-      ? [{ key: 'graph', anchor: GRAPH_ANCHOR, label: 'Graph', count: String(graphCount.value) }]
+      ? [{ key: 'graph', anchor: GRAPH_ANCHOR, label: t('pipeline.feature_ledger_view.section.graph'), count: String(graphCount.value) }]
       : []),
-    { key: 'spec', anchor: SPEC_ANCHOR, label: 'Spec',
-      count: (l.body || '').trim() ? null : 'empty' },
-    { key: 'related', anchor: RELATED_ANCHOR, label: 'Related', count: relatedCount(l) },
-    { key: 'slices', anchor: SLICES_ANCHOR, label: 'Slices', count: String(l.slice_tasks ?? 0) },
-    { key: 'images', anchor: IMAGES_ANCHOR, label: 'Images', count: String(imageItems.value.length) },
-    { key: 'tasks', anchor: TASKS_ANCHOR, label: 'Tasks', count: t ? `${t.done}/${t.total}` : null },
-    { key: 'defects', anchor: DEFECTS_ANCHOR, label: 'Defects',
+    { key: 'spec', anchor: SPEC_ANCHOR, label: t('pipeline.feature_ledger_view.section.spec'),
+      count: (l.body || '').trim() ? null : t('pipeline.feature_ledger_view.section.spec_empty') },
+    { key: 'related', anchor: RELATED_ANCHOR, label: t('pipeline.feature_ledger_view.section.related'), count: relatedCount(l) },
+    { key: 'slices', anchor: SLICES_ANCHOR, label: t('pipeline.feature_ledger_view.section.slices'), count: String(l.slice_tasks ?? 0) },
+    { key: 'images', anchor: IMAGES_ANCHOR, label: t('pipeline.feature_ledger_view.section.images'), count: String(imageItems.value.length) },
+    { key: 'tasks', anchor: TASKS_ANCHOR, label: t('pipeline.feature_ledger_view.section.tasks'), count: tc ? `${tc.done}/${tc.total}` : null },
+    { key: 'defects', anchor: DEFECTS_ANCHOR, label: t('pipeline.feature_ledger_view.section.defects'),
       count: `${l.defects.open}/${l.defects.total}` },
-    { key: 'sessions', anchor: SESSIONS_ANCHOR, label: 'Sessions', count: String(l.sessions.rows.length) },
+    { key: 'sessions', anchor: SESSIONS_ANCHOR, label: t('pipeline.feature_ledger_view.section.sessions'), count: String(l.sessions.rows.length) },
   ]
 })
 
@@ -223,7 +225,7 @@ async function refreshStage() {
     // refresh that renders nothing is indistinguishable from one that worked.
     // Deliberately not "unreachable": a refusal and a missing issue are
     // different facts, and the server's own sentence distinguishes them.
-    refreshFailed.value = body.msg || 'the tracker could not answer'
+    refreshFailed.value = body.msg || t('pipeline.feature_ledger_view.error.tracker_silent')
     return
   }
   ledger.value = body
@@ -245,12 +247,12 @@ async function write(action, path) {
     // the refusal it was hiding.
     const body = await api.post(`/features/${featureId.value}${path}`)
     if (body?.ok === false) {
-      writeFailed.value = body.msg || `the ${action} was refused`
+      writeFailed.value = body.msg || t(`pipeline.feature_ledger_view.error.refused.${action}`)
       return
     }
     ledger.value = body
   } catch (e) {
-    writeFailed.value = `the ${action} could not be sent — ${e?.message || e}`
+    writeFailed.value = t(`pipeline.feature_ledger_view.error.unsent.${action}`, { error: e?.message || e })
   } finally {
     stopBusy()
   }
@@ -258,13 +260,13 @@ async function write(action, path) {
 
 async function ship() {
   const agreed = await confirm(
-    'Ship', shipMessage(ledger.value?.title, ledger.value?.ship_check))
+    t('pipeline.feature_ledger_view.confirm.ship'), shipMessage(ledger.value?.title, ledger.value?.ship_check))
   if (agreed) await write('ship', '/ship')
 }
 
 async function reopen() {
   const agreed = await confirm(
-    'Reopen', reopenMessage(ledger.value?.title, ledger.value?.stage?.stage))
+    t('pipeline.feature_ledger_view.confirm.reopen'), reopenMessage(ledger.value?.title, ledger.value?.stage?.stage))
   if (agreed) await write('reopen', '/reopen')
 }
 
@@ -273,10 +275,8 @@ async function reopen() {
 // reachable from the CLI alone since it was written.
 async function abandon() {
   const agreed = await confirm(
-    'Abandon',
-    `Take "${ledger.value?.title}" down?\n\nIt becomes stage `
-    + '"abandoned" — not a walked-back completion, and not a delete. Its '
-    + 'events, rounds and defects all stay exactly as they are.',
+    t('pipeline.feature_ledger_view.confirm.abandon'),
+    t('pipeline.feature_ledger_view.confirm.abandon_body', { title: ledger.value?.title }),
     true)
   if (!agreed) return
   await write('abandon', '/abandon')
@@ -288,9 +288,8 @@ async function abandon() {
 // `loadError` it replaced the whole page, ledger included.
 async function undeclare(row) {
   const agreed = await confirm(
-    'Unattribute',
-    `Withdraw ${row.short_trace || row.trace_id} from this feature?\n\n`
-    + 'Its cost stops counting here, and a primary declaration is cleared.',
+    t('pipeline.feature_ledger_view.confirm.unattribute'),
+    t('pipeline.feature_ledger_view.confirm.unattribute_body', { trace: row.short_trace || row.trace_id }),
     true)
   if (!agreed) return
   undeclareFailed.value = ''
@@ -299,11 +298,11 @@ async function undeclare(row) {
       `/features/${featureId.value}`
       + `/attribute/${encodeURIComponent(row.trace_id)}`)
     if (body?.ok === false) {
-      undeclareFailed.value = body.msg || 'the un-declare was refused'
+      undeclareFailed.value = body.msg || t('pipeline.feature_ledger_view.error.undeclare_refused')
       return
     }
   } catch (e) {
-    undeclareFailed.value = `the un-declare could not be sent — ${e?.message || e}`
+    undeclareFailed.value = t('pipeline.feature_ledger_view.error.undeclare_unsent', { error: e?.message || e })
     return
   }
   await load()
@@ -327,7 +326,7 @@ async function onDefectsChanged() {
   try {
     ledger.value = await api.get(`/features/${featureId.value}`)
   } catch (e) {
-    writeFailed.value = `the figures could not be re-read — ${e?.message || e}`
+    writeFailed.value = t('pipeline.feature_ledger_view.error.reread', { error: e?.message || e })
   }
 }
 
@@ -349,7 +348,7 @@ function onDeclared() {
       </a>
     </router-link>
 
-    <p v-if="loading" class="text-sm text-slate-500">Loading…</p>
+    <p v-if="loading" class="text-sm text-slate-500">{{ t('common.status.loading') }}</p>
     <p
       v-else-if="loadError"
       class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
@@ -395,27 +394,27 @@ function onDeclared() {
         <template v-if="canWrite">
           <Button
             variant="ghost" size="sm" data-testid="section-nav-report-defect"
-            :aria-label="`Report a defect against ${ledger.title}`"
+            :aria-label="t('pipeline.feature_ledger_view.nav.report_defect_aria', { title: ledger.title })"
             @click="create('defect')"
           >
             <Icon name="alert-triangle" :size="12" />
-            <span v-if="isMdUp">Report defect</span>
+            <span v-if="isMdUp">{{ t('pipeline.feature_ledger_view.nav.report_defect') }}</span>
           </Button>
           <Button
             variant="ghost" size="sm" data-testid="section-nav-new-task"
-            :aria-label="`New task under ${ledger.title}`"
+            :aria-label="t('pipeline.feature_ledger_view.nav.new_task_aria', { title: ledger.title })"
             @click="create('task')"
           >
             <Icon name="plus" :size="12" />
-            <span v-if="isMdUp">New task</span>
+            <span v-if="isMdUp">{{ t('pipeline.feature_ledger_view.nav.new_task') }}</span>
           </Button>
           <Button
             variant="ghost" size="sm" data-testid="section-nav-new-follow-up"
-            :aria-label="`New follow-up feature after ${ledger.title}`"
+            :aria-label="t('pipeline.feature_ledger_view.nav.new_follow_up_aria', { title: ledger.title })"
             @click="newFollowUp"
           >
             <Icon name="arrow-right" :size="12" />
-            <span v-if="isMdUp">New follow-up</span>
+            <span v-if="isMdUp">{{ t('pipeline.feature_ledger_view.nav.new_follow_up') }}</span>
           </Button>
         </template>
       </FeatureSectionNav>
@@ -492,16 +491,17 @@ function onDeclared() {
       <section class="card">
         <header class="mb-2 flex items-center justify-between gap-3">
           <div>
-            <h2 class="h2">Sessions</h2>
-            <p class="h2-sub">the evidence the figures above are summing</p>
+            <h2 class="h2">{{ t('pipeline.feature_ledger_view.sessions.title') }}</h2>
+            <p class="h2-sub">{{ t('pipeline.feature_ledger_view.sessions.sub') }}</p>
           </div>
           <Button
             v-if="canWrite"
             variant="secondary"
             size="sm"
+            :aria-label="t('pipeline.feature_ledger_view.sessions.declare')"
             @click="declaring = true"
           >
-            <Icon name="plus" :size="12" /> Declare a session
+            <Icon name="plus" :size="12" /> {{ t('pipeline.feature_ledger_view.sessions.declare') }}
           </Button>
         </header>
         <!-- The same gaps the sessions figure counts, deliberately. They are

@@ -1,5 +1,6 @@
 import { inject, nextTick, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { formatter } from '../i18n/active.js'
 import { useFlash } from './useFlash'
 
 // The row a list just created, shared by the view with whichever row
@@ -20,7 +21,7 @@ const KEY = Symbol('just-created')
  *
  * @param {object} opts
  * @param {import('vue').Ref<HTMLElement|null>} opts.root  the view's root element
- * @param {string} opts.noun  `Task` / `Feature`, for the flash
+ * @param {'task'|'feature'} opts.noun  which row kind, for the flash
  * @param {() => Promise<void>} opts.reveal  widen the list (navigate)
  * @param {() => Promise<void>} opts.reload  re-read the rows once widened
  */
@@ -47,8 +48,9 @@ export function provideJustCreated({ root, noun, reveal, reload: reloadAfterReve
     }
     id.value = null
     if (!offerShow) return
-    flash(`${noun} #${newId} is hidden by current filters or paging`, 'info', {
-      link: { label: 'Show', action: () => show(newId) },
+    const { t } = formatter()
+    flash(t(`pipeline.just_created.hidden.${noun}`, { id: newId }), 'info', {
+      link: { label: t('pipeline.just_created.show'), action: () => show(newId) },
     })
   }
 

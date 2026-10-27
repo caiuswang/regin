@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   skills: { type: Array, required: true },
@@ -17,6 +18,7 @@ const props = defineProps({
   cwd: { type: String, default: '' },
 })
 const emit = defineEmits(['update:skills', 'update:args'])
+const { t } = useI18n()
 
 const BY_NAME = '__by_name__'
 const byName = ref(false)
@@ -35,12 +37,12 @@ const menu = computed(() => {
   return [
     ...offered,
     ...(offered.length ? [{ separator: true }] : []),
-    { value: BY_NAME, label: 'another skill by name…' },
+    { value: BY_NAME, label: t('pipeline.task_arm_skills.by_name') },
   ]
 })
 
 const missingNames = computed(() => props.skills.filter(name => props.missing(name)))
-const where = computed(() => props.cwd || 'the server working directory')
+const where = computed(() => props.cwd || t('pipeline.task_arm_sheet.server_cwd'))
 
 function add(name) {
   if (name && !props.skills.includes(name)) emit('update:skills', [...props.skills, name])
@@ -71,7 +73,9 @@ function addTyped() {
 <template>
   <div class="arm-skills" data-testid="task-arm-skills">
     <label class="live-launch-lbl" for="task-arm-skill" data-pl-part="field-label">
-      skills <span class="arm-skills-note" data-pl-part="field-hint">— the first opens the run as <code>/&lt;skill&gt;</code>, the rest are loaded after it</span>
+      {{ t('pipeline.task_arm_skills.label') }} <i18n-t keypath="pipeline.task_arm_skills.label_note" tag="span" class="arm-skills-note" data-pl-part="field-hint" scope="global">
+        <template #command><code>/&lt;skill&gt;</code></template>
+      </i18n-t>
     </label>
     <Select
       id="task-arm-skill"
@@ -79,14 +83,14 @@ function addTyped() {
       :model-value="null"
       block
       :options="menu"
-      :placeholder="skills.length ? 'add another skill…' : 'pick a skill…'"
+      :placeholder="skills.length ? t('pipeline.task_arm_skills.add_another') : t('pipeline.task_arm_skills.pick')"
       data-pl-part="input"
       data-pl-field="skill-menu"
       data-testid="task-arm-skill"
       @update:model-value="pick"
     />
     <p v-if="!catalog.length" class="arm-skills-note" data-testid="task-arm-skills-none">
-      no skills found for {{ where }} — the task body is sent as a plain prompt
+      {{ t('pipeline.task_arm_skills.none_found', { where }) }}
     </p>
 
     <div v-if="byName" class="arm-skills-add">
@@ -94,25 +98,25 @@ function addTyped() {
         v-model="typed"
         data-pl-part="input"
         data-testid="task-arm-skill-add"
-        placeholder="skill name, e.g. my-plugin:skill"
-        aria-label="Skill name"
+        :placeholder="t('pipeline.task_arm_skills.name_placeholder')"
+        :aria-label="t('pipeline.task_arm_skills.name_aria')"
         @keydown.enter.prevent="addTyped"
       />
-      <Button variant="ghost" size="sm" data-pl-part="key" data-testid="task-arm-skill-add-btn" @click="addTyped">Add</Button>
+      <Button variant="ghost" size="sm" data-pl-part="key" data-testid="task-arm-skill-add-btn" @click="addTyped">{{ t('common.actions.add') }}</Button>
     </div>
 
-    <ol v-if="skills.length" class="arm-skills-picked" aria-label="Picked skills" data-pl-part="skill-list">
+    <ol v-if="skills.length" class="arm-skills-picked" :aria-label="t('pipeline.task_arm_skills.picked_aria')" data-pl-part="skill-list">
       <li v-for="(name, i) in skills" :key="name" data-pl-part="skill" :data-testid="`task-arm-skill-picked-${name}`">
-        <span class="arm-skills-order" data-pl-part="skill-order">{{ i === 0 ? 'opens' : `+${i}` }}</span>
+        <span class="arm-skills-order" data-pl-part="skill-order">{{ i === 0 ? t('pipeline.task_arm_skills.opens') : `+${i}` }}</span>
         <span class="arm-skills-name">{{ name }}</span>
         <span v-if="sourceOf.get(name)" class="arm-skills-src">{{ sourceOf.get(name) }}</span>
-        <span v-if="missing(name)" class="arm-skills-miss">not in this repo</span>
+        <span v-if="missing(name)" class="arm-skills-miss">{{ t('pipeline.task_arm_skills.not_in_repo') }}</span>
         <Button
           variant="ghost"
           size="sm"
           class="arm-skills-remove"
           :data-testid="`task-arm-skill-remove-${name}`"
-          :aria-label="`Remove ${name}`"
+          :aria-label="t('pipeline.task_arm_skills.remove_aria', { name })"
           @click="remove(name)"
         >×</Button>
       </li>
@@ -124,13 +128,12 @@ function addTyped() {
       data-pl-part="input"
       data-pl-field="skill-args"
       data-testid="task-arm-skill-args"
-      placeholder="arguments for the first skill, before the task body"
-      aria-label="Skill arguments"
+      :placeholder="t('pipeline.task_arm_skills.args_placeholder')"
+      :aria-label="t('pipeline.task_arm_skills.args_aria')"
       @update:model-value="v => emit('update:args', v)"
     />
     <p v-if="missingNames.length" class="live-launch-warn" role="status" data-testid="task-arm-skill-missing">
-      {{ missingNames.join(', ') }} {{ missingNames.length === 1 ? 'is' : 'are' }} not found in {{ where }};
-      a run there cannot open with {{ missingNames.length === 1 ? 'it' : 'them' }}.
+      {{ t('pipeline.task_arm_skills.missing', { names: missingNames.join(', '), where }, missingNames.length) }}
     </p>
   </div>
 </template>

@@ -3,6 +3,7 @@
 // A / ⇧A / D / X / S to route them. The chords are live only while focus is inside
 // the rail and not in a text field, so they never fire from the table beside it.
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -21,6 +22,7 @@ const props = defineProps({
   folded: { type: Boolean, default: false },
 })
 const emit = defineEmits(['changed', 'update:folded'])
+const { t } = useI18n()
 
 const triage = useDefectTriage()
 const allProjects = computed(() => isProjectScope(props.scope) || isWorkspaceScope(props.scope))
@@ -116,7 +118,7 @@ async function reload() {
 
 const stripCaption = computed(() => {
   if (loading.value) return ''
-  return error.value ? 'unavailable' : `${total.value} waiting`
+  return error.value ? t('pipeline.triage_rail.unavailable') : t('pipeline.triage_rail.waiting', { n: total.value })
 })
 const foldButton = ref(null)
 const unfoldButton = ref(null)
@@ -161,7 +163,7 @@ defineExpose({ load: reload })
     class="tr"
     :class="{ 'is-folded': folded }"
     data-testid="triage-rail"
-    aria-label="Triage"
+    :aria-label="t('pipeline.defect_triage.title')"
   >
     <Button
       v-if="folded"
@@ -171,24 +173,26 @@ defineExpose({ load: reload })
       data-pl-part="strip"
       data-testid="triage-unfold"
       aria-expanded="false"
-      :aria-label="stripCaption ? `Show triage, ${stripCaption}` : 'Show triage'"
-      title="Show triage ( ] )"
+      :aria-label="stripCaption ? t('pipeline.triage_rail.show_with', { caption: stripCaption }) : t('pipeline.triage_rail.show')"
+      :title="t('pipeline.triage_rail.show_title')"
       @click="emit('update:folded', false)"
     >
       <span class="tr-strip__icon" data-pl-part="strip-key"><Icon name="panel-right-open" :size="15" /></span>
       <span v-if="!loading && total" class="tr-strip__badge" data-testid="triage-fold-count" data-pl-part="badge">{{ total }}</span>
-      <span class="tr-strip__label" data-pl-part="strip-label">Triage</span>
+      <span class="tr-strip__label" data-pl-part="strip-label">{{ t('pipeline.defect_triage.title') }}</span>
       <span v-if="stripCaption" class="tr-strip__caption" data-pl-part="strip-caption">{{ stripCaption }}</span>
       <kbd class="tr-strip__kbd" data-pl-part="strip-kbd">]</kbd>
     </Button>
     <template v-else>
     <header class="tr-head" data-pl-part="panel-head">
-      <h2 class="tr-title" data-pl-part="panel-title">Triage</h2>
-      <span class="tr-caption" data-pl-part="panel-meta">
-        <span data-testid="triage-count">{{ total }}</span> waiting ·
-        <span v-if="allProjects" data-testid="triage-all-projects">all projects</span>
-        <template v-else>no feature is preselected</template>
-      </span>
+      <h2 class="tr-title" data-pl-part="panel-title">{{ t('pipeline.defect_triage.title') }}</h2>
+      <i18n-t keypath="pipeline.triage_rail.caption" tag="span" class="tr-caption" data-pl-part="panel-meta" scope="global">
+        <template #count><span data-testid="triage-count">{{ total }}</span></template>
+        <template #scope>
+          <span v-if="allProjects" data-testid="triage-all-projects">{{ t('pipeline.defect_triage.all_projects') }}</span>
+          <template v-else>{{ t('pipeline.triage_rail.no_preselect') }}</template>
+        </template>
+      </i18n-t>
       <Button
         ref="foldButton"
         variant="ghost"
@@ -198,8 +202,8 @@ defineExpose({ load: reload })
         data-pl-fold
         data-testid="triage-fold"
         aria-expanded="true"
-        aria-label="Fold triage to the side"
-        title="Fold to sidebar ( ] )"
+:aria-label="t('pipeline.triage_rail.fold_aria')"
+        :title="t('pipeline.triage_rail.fold_title')"
         @click="emit('update:folded', true)"
       >
         <Icon name="panel-right-close" :size="15" />
@@ -208,10 +212,10 @@ defineExpose({ load: reload })
 
     <DefectRefusal v-if="notice" :refusal="notice" :busy="busy"
                    testid="triage-notice" @remedy="onNoticeRemedy" />
-    <p v-if="loading" class="tr-muted" data-pl-part="note">Loading…</p>
+    <p v-if="loading" class="tr-muted" data-pl-part="note">{{ t('common.status.loading') }}</p>
     <p v-else-if="error" class="tr-refusal" role="alert" data-pl-part="alert">{{ error }}</p>
     <p v-else-if="!items.length" class="tr-empty" data-testid="triage-empty" data-pl-part="note">
-      Nothing waiting on a routing decision.
+      {{ t('pipeline.defect_triage.empty') }}
     </p>
     <ul v-else class="tr-list" :class="{ 'is-busy': busy }">
       <TriageCard
@@ -238,9 +242,9 @@ defineExpose({ load: reload })
       class="tr-snoozed focus-visible:outline-2 focus-visible:outline-blue-500"
       data-testid="triage-snoozed"
       data-pl-part="panel-meta"
-    ><Icon name="pause" :size="12" /> {{ snoozed }} snoozed</router-link>
+    ><Icon name="pause" :size="12" /> {{ t('pipeline.triage_rail.snoozed', { n: snoozed }) }}</router-link>
     <router-link to="/defects" class="tr-all focus-visible:outline-2 focus-visible:outline-blue-500"
-                 data-testid="triage-all-defects" data-pl-part="panel-link">All defects →</router-link>
+                 data-testid="triage-all-defects" data-pl-part="panel-link">{{ t('pipeline.triage_rail.all_defects') }}</router-link>
     </template>
   </section>
 </template>

@@ -7,6 +7,7 @@
 // counting the loaded rows would report the size of the page, and a collapsed
 // group would report zero.
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   dateField: { type: String, default: 'created_at' },
 })
 const emit = defineEmits(['verb', 'open', 'focus', 'select', 'loaded', 'hidden'])
+const { t } = useI18n()
 
 // Whether the group is open is the LIST's state, not this component's: it has
 // to outlive the group's unmount to survive a filter change or a tab switch,
@@ -84,7 +86,7 @@ defineExpose({
       data-pl-part="group-head"
       :data-pl-group="group.param === 'status' ? group.key : undefined"
       :aria-expanded="open"
-      :aria-label="`${open ? 'Collapse' : 'Expand'} ${group.label}`"
+      :aria-label="t(open ? 'pipeline.task_group.collapse' : 'pipeline.task_group.expand', { label: group.label })"
       :data-testid="`task-group-toggle-${group.key}`"
       @click="open = !open"
     >
@@ -97,12 +99,12 @@ defineExpose({
     </Button>
 
     <div v-if="open" class="tg-body" data-pl-part="group-rows">
-      <div v-if="feed.loading.value" class="tg-note">Loading…</div>
+      <div v-if="feed.loading.value" class="tg-note">{{ t('common.status.loading') }}</div>
       <div v-else-if="feed.error.value" class="tg-note" role="alert">
         {{ feed.error.value }}
       </div>
       <div v-else-if="!feed.items.value.length" class="tg-note">
-        Nothing here.
+        {{ t('pipeline.task_group.nothing_here') }}
       </div>
       <template v-else>
         <TaskRows
@@ -128,8 +130,8 @@ defineExpose({
             :data-testid="`task-group-more-${group.key}`"
             @click="more()"
           >
-            {{ feed.loadingMore.value ? 'Loading…'
-              : `Load more (${group.count - feed.items.value.length} left)` }}
+            {{ feed.loadingMore.value ? t('common.status.loading')
+              : t('pipeline.task_group.load_more', { n: group.count - feed.items.value.length }) }}
           </Button>
         </div>
       </template>

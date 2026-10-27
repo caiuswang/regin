@@ -1,10 +1,12 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Select from '../components/ui/Select.vue'
 import { fmtLocalDateTime } from '../utils/time.js'
 
+const { t } = useI18n()
 const plans = ref([])
 const loading = ref(true)
 
@@ -54,36 +56,44 @@ function fmtDate(iso) {
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Engineering</div>
-        <h1 class="page-title">Plans</h1>
-        <p class="page-subtitle">Saved Claude Code plans from <code>~/.claude/plans/</code>. {{ plans.length }} plan{{ plans.length === 1 ? '' : 's' }}<span v-if="repoFilter !== 'all'"> in <code>{{ repoFilter }}</code></span>.</p>
+        <div class="page-eyebrow">{{ t('pipeline.plans.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('pipeline.plans.title') }}</h1>
+        <i18n-t v-if="repoFilter !== 'all'" keypath="pipeline.plans.subtitle_repo" tag="p" class="page-subtitle" :plural="plans.length">
+          <template #path><code>~/.claude/plans/</code></template>
+          <template #n>{{ plans.length }}</template>
+          <template #repo><code>{{ repoFilter }}</code></template>
+        </i18n-t>
+        <i18n-t v-else keypath="pipeline.plans.subtitle" tag="p" class="page-subtitle" :plural="plans.length">
+          <template #path><code>~/.claude/plans/</code></template>
+          <template #n>{{ plans.length }}</template>
+        </i18n-t>
       </div>
     </header>
 
     <div class="mb-4 flex items-center gap-2">
-      <label for="plans-repo-filter" class="text-xs font-medium text-slate-500 uppercase tracking-wide">Repo</label>
+      <label for="plans-repo-filter" class="text-xs font-medium text-slate-500 uppercase tracking-wide">{{ t('pipeline.plans.repo') }}</label>
       <span class="inline-block w-44">
         <Select
           id="plans-repo-filter"
           v-model="repoFilter"
           block
-          aria-label="Filter plans by repo"
-          :options="[{ value: 'all', label: 'All repos' }, ...repoOptions.map(n => ({ value: n, label: n }))]"
+          :aria-label="t('pipeline.plans.filter_aria')"
+          :options="[{ value: 'all', label: t('pipeline.plans.all_repos') }, ...repoOptions.map(n => ({ value: n, label: n }))]"
         />
       </span>
     </div>
 
     <Card :no-padding="true">
-      <div v-if="loading" class="empty-state">Loading plans…</div>
+      <div v-if="loading" class="empty-state">{{ t('pipeline.plans.loading') }}</div>
       <div v-else class="overflow-x-auto">
       <table class="tbl">
         <thead>
           <tr>
-            <th>Title</th>
-            <th class="hidden md:table-cell">Filename</th>
-            <th>Repo</th>
-            <th>Updated</th>
-            <th class="hidden md:table-cell text-right">Size</th>
+            <th>{{ t('pipeline.plans.col_title') }}</th>
+            <th class="hidden md:table-cell">{{ t('pipeline.plans.col_filename') }}</th>
+            <th>{{ t('pipeline.plans.repo') }}</th>
+            <th>{{ t('pipeline.plans.col_updated') }}</th>
+            <th class="hidden md:table-cell text-right">{{ t('pipeline.plans.col_size') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -101,15 +111,15 @@ function fmtDate(iso) {
                 :key="name"
                 class="mr-1 inline-block rounded border border-slate-300 bg-slate-50 text-slate-700 text-[11px] px-1.5 py-0.5"
               >{{ name }}</span>
-              <span v-if="!p.repos || !p.repos.length" class="text-gray-300 text-xs" title="No linked plan-session in a registered repo">-</span>
+              <span v-if="!p.repos || !p.repos.length" class="text-gray-300 text-xs" :title="t('pipeline.plans.no_repo_title')">-</span>
             </td>
             <td class="text-slate-500">{{ fmtDate(p.updated_at) }}</td>
-            <td class="hidden md:table-cell text-right text-slate-500 font-mono text-xs">{{ p.size }} B</td>
+            <td class="hidden md:table-cell text-right text-slate-500 font-mono text-xs">{{ t('pipeline.plans.size', { size: p.size }) }}</td>
           </tr>
           <tr v-if="!plans.length">
-            <td colspan="5" class="empty-row">
-              No plan files found in <code>~/.claude/plans/</code>.
-            </td>
+            <i18n-t keypath="pipeline.plans.empty" tag="td" colspan="5" class="empty-row">
+              <template #path><code>~/.claude/plans/</code></template>
+            </i18n-t>
           </tr>
         </tbody>
       </table>

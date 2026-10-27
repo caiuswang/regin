@@ -3,6 +3,7 @@
 // it, what already waits for it below. Clicking is a second way to edit the
 // picked set — the list beside it stays the source of truth.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { NODE_H, NODE_W, layoutGraph } from '../../utils/taskGraphLayout.js'
 
 const props = defineProps({
@@ -10,9 +11,14 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['add', 'remove'])
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 
-const KIND_LABEL = { requires: 'requires', after: 'after' }
-const DEPENDENT_HINT = 'A task cannot depend on its dependent.'
+const KIND_LABEL = {
+  requires: 'pipeline.task_deps.kind.requires',
+  after: 'pipeline.task_deps.kind.after',
+}
+const DEPENDENT_HINT = 'pipeline.task_deps_preview.dependent_hint'
 
 const layout = computed(() => layoutGraph(props.subset.nodes, props.subset.edges))
 const hovered = ref(null)
@@ -51,7 +57,7 @@ function clickEdge(edge) {
 }
 
 function nodeTitle(node) {
-  return roleOf(node.id) === 'dependent' ? DEPENDENT_HINT : `#${node.id} ${node.title}`
+  return roleOf(node.id) === 'dependent' ? t(DEPENDENT_HINT) : `#${node.id} ${node.title}`
 }
 </script>
 
@@ -63,7 +69,7 @@ function nodeTitle(node) {
         :height="layout.height"
         :viewBox="`0 0 ${layout.width} ${layout.height}`"
         role="group"
-        aria-label="Dependency preview"
+        :aria-label="t('pipeline.task_deps_preview.aria')"
       >
         <defs>
           <marker id="tdp-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
@@ -81,7 +87,7 @@ function nodeTitle(node) {
         >
           <line :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2" class="tdp-edge-hit" />
           <line :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2" class="tdp-edge-line" marker-end="url(#tdp-arrow)" />
-          <text :x="(edge.x1 + edge.x2) / 2 + 4" :y="(edge.y1 + edge.y2) / 2" class="tdp-edge-label">{{ KIND_LABEL[edge.kind] }}</text>
+          <text :x="(edge.x1 + edge.x2) / 2 + 4" :y="(edge.y1 + edge.y2) / 2" class="tdp-edge-label">{{ KIND_LABEL[edge.kind] ? t(KIND_LABEL[edge.kind]) : '' }}</text>
         </g>
         <g
           v-for="node in layout.nodes"
@@ -97,15 +103,15 @@ function nodeTitle(node) {
         >
           <title>{{ nodeTitle(node) }}</title>
           <rect :width="NODE_W" :height="NODE_H" rx="8" />
-          <text x="10" y="18" class="tdp-node-id">#{{ node.id }} · {{ node.status }}</text>
+          <text x="10" y="18" class="tdp-node-id">#{{ node.id }} · {{ statusWord(node.status) }}</text>
           <text x="10" y="36" class="tdp-node-title">{{ node.label }}</text>
         </g>
       </svg>
     </div>
     <p v-if="subset.hidden" class="tdp-note" data-testid="deps-preview-hidden">
-      +{{ subset.hidden }} more dependents not shown
+      {{ t('pipeline.task_deps_preview.hidden', { n: subset.hidden }) }}
     </p>
-    <p v-if="hint" class="tdp-note tdp-hint" role="status" data-testid="deps-preview-hint">{{ hint }}</p>
+    <p v-if="hint" class="tdp-note tdp-hint" role="status" data-testid="deps-preview-hint">{{ t(hint) }}</p>
   </div>
 </template>
 

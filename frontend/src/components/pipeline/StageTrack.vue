@@ -2,6 +2,8 @@
 // Spec → building → shipped as three nodes on a line. Escaped is a shipped
 // track whose last node turned warning and wears a ring.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { stageWord } from '../../utils/featureStages.js'
 
 const props = defineProps({
   stage: { type: String, required: true },
@@ -9,6 +11,7 @@ const props = defineProps({
   showLabel: { type: Boolean, default: true },
 })
 
+const { t } = useI18n()
 const reached = computed(() => ({
   spec: 1, building: 2, shipped: 3, escaped: 3,
 }[props.stage] || 0))
@@ -37,7 +40,7 @@ const tone = computed(() => ({
     </div>
     <span v-if="showLabel" class="st-label" :class="`text-tone-${
       { spec: 'muted', building: 'info', shipped: 'success', escaped: 'warning' }[stage] || 'muted'}`"
-    >{{ stage }}</span>
+    >{{ stageWord(stage, t) }}</span>
   </div>
 </template>
 

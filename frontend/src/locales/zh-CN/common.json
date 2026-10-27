@@ -4,7 +4,17 @@
     "refresh": "刷新",
     "add": "添加",
     "remove": "移除",
-    "copy": "复制"
+    "copy": "复制",
+    "back": "返回",
+    "cancel": "取消",
+    "save": "保存",
+    "edit": "编辑",
+    "open": "打开",
+    "apply": "应用",
+    "reset": "重置",
+    "close": "关闭",
+    "retry": "重试",
+    "clear": "清除"
   },
   "status": {
     "loading": "加载中…",
@@ -40,6 +50,58 @@
       "day": "{n}天",
       "month": "{n}个月",
       "year": "{n}年"
+    }
+  },
+  "list_status": {
+    "loading_aria": "加载中",
+    "past_end": "第 {page} 页超出了末尾（共 {total} 条）。",
+    "first_page": "第一页",
+    "task": {
+      "error": "无法读取任务。",
+      "empty": "还没有任务。",
+      "no_match_filter": "没有任务符合此筛选条件。",
+      "no_match_filters": "没有任务符合这 {n} 个筛选条件。",
+      "no_match_view": "没有任务符合此视图。"
+    },
+    "feature": {
+      "error": "无法读取功能。",
+      "empty": "还没有功能。",
+      "no_match_filter": "没有功能符合此筛选条件。",
+      "no_match_filters": "没有功能符合这 {n} 个筛选条件。",
+      "no_match_view": "没有功能符合此视图。"
+    },
+    "defect": {
+      "error": "无法读取缺陷。",
+      "empty": "还没有缺陷。",
+      "no_match_filter": "没有缺陷符合此筛选条件。",
+      "no_match_filters": "没有缺陷符合这 {n} 个筛选条件。",
+      "no_match_view": "没有缺陷符合此视图。"
+    }
+  },
+  "list_toolbar": {
+    "view_aria": "视图",
+    "search_label": "搜索",
+    "search_placeholder": "搜索…",
+    "sort_aria": "排序方式",
+    "sorted_asc": "当前为升序——切换为降序",
+    "sorted_desc": "当前为降序——切换为升序",
+    "clear_filters_n": "清除 {n} 个筛选条件",
+    "clear_filters": "清除筛选条件",
+    "clear_n": "清除 {n}",
+    "task": {
+      "count": "{total} 个任务",
+      "count_of": "{total} / {population} 个任务",
+      "sort_head": "任务排序方式"
+    },
+    "feature": {
+      "count": "{total} 个功能",
+      "count_of": "{total} / {population} 个功能",
+      "sort_head": "功能排序方式"
+    },
+    "defect": {
+      "count": "{total} 个缺陷",
+      "count_of": "{total} / {population} 个缺陷",
+      "sort_head": "缺陷排序方式"
     }
   }
 }

@@ -2,6 +2,7 @@
 // One defect on the Features triage rail. The focused card carries the blame
 // picker, the verbs and whichever verb is collecting a field.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import FeaturePicker from './FeaturePicker.vue'
@@ -23,6 +24,7 @@ const props = defineProps({
 })
 const blamed = defineModel('blamed', { type: String, default: '' })
 const emit = defineEmits(['focus', 'verb', 'submit', 'cancel', 'remedy', 'auto'])
+const { t } = useI18n()
 
 const value = ref('')
 const field = ref(null)
@@ -75,14 +77,14 @@ defineExpose({ focus: () => card.value?.focus() })
       <span class="tc-when" :title="utcTitle(defect.opened_at)" data-pl-part="card-meta">{{ monthDay(defect.opened_at) }}</span>
     </div>
     <p class="tc-symptom"><RefInlineText :text="defect.symptom" /></p>
-    <p v-if="defect.suspect_paths?.length" class="tc-paths" title="Where it was seen, not who caused it" data-pl-part="card-meta">
+    <p v-if="defect.suspect_paths?.length" class="tc-paths" :title="t('pipeline.triage_card.paths_title')" data-pl-part="card-meta">
       {{ defect.suspect_paths.join(' · ') }}
     </p>
     <DefectImages v-if="defect.images?.length" :defect="defect" />
 
     <template v-if="focused">
       <FeaturePicker v-model="blamed" :disabled="busy" testid="triage-blame" @picked="picked" />
-      <div class="tc-verbs" role="group" aria-label="Triage verbs" data-pl-part="verbs">
+      <div class="tc-verbs" role="group" :aria-label="t('pipeline.triage_card.verbs_aria')" data-pl-part="verbs">
         <Button
           v-for="chord in VERB_ORDER"
           :key="chord"
@@ -97,12 +99,12 @@ defineExpose({ focus: () => card.value?.focus() })
           :data-testid="`triage-verb-${VERBS[chord].key}`"
           @click.stop="emit('verb', chord)"
         >
-          <kbd>{{ VERBS[chord].kbd || chord }}</kbd>{{ VERBS[chord].label }}
+          <kbd>{{ VERBS[chord].kbd || chord }}</kbd>{{ t(VERBS[chord].labelKey) }}
         </Button>
       </div>
       <!-- Below the verbs: a click on the card's body must never land on a write. -->
       <Button v-if="!blamed && !pending" size="sm" variant="ghost" class="tc-auto" :disabled="busy"
-              data-testid="triage-auto-attribute" @click.stop="emit('auto')">Can't find it? Let AI attribute &amp; create task</Button>
+              data-testid="triage-auto-attribute" @click.stop="emit('auto')">{{ t('pipeline.triage_card.auto') }}</Button>
       <div v-if="pending && VERBS[pending].picker" :data-testid="`triage-prompt-${VERBS[pending].key}`">
         <DefectMergePicker
           :defect="defect" :busy="busy"
@@ -117,13 +119,13 @@ defineExpose({ focus: () => card.value?.focus() })
         @submit.prevent="emit('submit', pending, value)"
         @click.stop
       >
-        <label class="sr-only" :for="`tc-${defect.id}`">{{ VERBS[pending].prompt }}</label>
+        <label class="sr-only" :for="`tc-${defect.id}`">{{ t(VERBS[pending].promptKey) }}</label>
         <Input
           :id="`tc-${defect.id}`"
           ref="field"
           v-model="value"
           class="tc-input"
-          :placeholder="VERBS[pending].prompt"
+          :placeholder="t(VERBS[pending].promptKey)"
           :disabled="busy"
           :error="!!problem && !!value"
           @keydown.esc.stop.prevent="emit('cancel')"
@@ -135,7 +137,7 @@ defineExpose({ focus: () => card.value?.focus() })
           :disabled="busy || !!problem"
           data-pl-part="key"
           :data-testid="`triage-submit-${VERBS[pending].key}`"
-        >{{ pending === 'X' ? 'Confirm decline' : VERBS[pending].label }}</Button>
+        >{{ pending === 'X' ? t('pipeline.defect_triage.confirm_decline') : t(VERBS[pending].labelKey) }}</Button>
       </form>
       <DefectRefusal v-if="refusal" :refusal="refusal" :busy="busy"
                      :testid="`triage-refusal-${defect.id}`" @remedy="r => emit('remedy', r)" />

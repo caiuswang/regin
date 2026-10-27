@@ -1,6 +1,8 @@
 <script setup>
 // "Features" (F148 A): the features still being specced or built, most
 // recently active first — the loop's first stage, ahead of the tasks it cuts.
+import { useI18n } from 'vue-i18n'
+import { stageWord } from '../../utils/featureStages.js'
 import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
 
 defineProps({
@@ -9,28 +11,29 @@ defineProps({
   featuresTo: { type: Function, required: true },
 })
 
-const STAGE_LINKS = [{ stage: 'spec', label: 'spec' }, { stage: 'building', label: 'building' }]
+const { t } = useI18n()
+const STAGE_LINKS = ['spec', 'building']
 </script>
 
 <template>
   <section class="pl-panel fif" data-pl-part="panel" data-testid="features-in-flight" aria-labelledby="fif-title">
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="fif-title" class="pl-panel__title" data-pl-part="panel-title">Features</h2>
-      <span class="pl-panel__sub" data-pl-part="panel-meta" data-pl-label="in flight" data-testid="features-in-flight-count">{{ flight.total }}</span>
+      <h2 id="fif-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.features_in_flight_panel.title') }}</h2>
+      <span class="pl-panel__sub" data-pl-part="panel-meta" :data-pl-label="t('pipeline.features_in_flight_panel.in_flight')" data-testid="features-in-flight-count">{{ flight.total }}</span>
       <router-link
-        v-for="link in STAGE_LINKS"
-        :key="link.stage"
-        :to="featuresTo(null, link.stage)"
+        v-for="stage in STAGE_LINKS"
+        :key="stage"
+        :to="featuresTo(null, stage)"
         class="pl-panel__sub fif-link focus-visible:outline-2 focus-visible:outline-blue-500"
         data-pl-part="panel-meta"
-        :data-testid="`features-in-flight-${link.stage}`"
-      >· {{ parts[link.stage] || 0 }} {{ link.label }}</router-link>
+        :data-testid="`features-in-flight-${stage}`"
+      >· {{ parts[stage] || 0 }} {{ stageWord(stage, t) }}</router-link>
       <router-link :to="featuresTo()" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link"
                    data-testid="features-in-flight-all"
-      >View all →</router-link>
+      >{{ t('pipeline.features_in_flight_panel.view_all') }}</router-link>
     </header>
     <p v-if="!flight.rows.length" class="pl-panel__empty" data-pl-part="panel-empty" data-testid="features-in-flight-empty">
-      No feature is being specced or built.
+      {{ t('pipeline.features_in_flight_panel.empty') }}
     </p>
     <ul v-else class="fif-rows">
       <li v-for="row in flight.rows" :key="row.id" class="fif-row" data-pl-part="row" :data-testid="`features-in-flight-row-${row.id}`">
@@ -38,7 +41,7 @@ const STAGE_LINKS = [{ stage: 'spec', label: 'spec' }, { stage: 'building', labe
         <router-link :to="`/features/${row.id}`" class="fif-title focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="row-title">
           {{ row.title }}
         </router-link>
-        <span class="fif-stage" :class="`is-${row.stage}`" data-testid="features-in-flight-stage">{{ row.stage }}</span>
+        <span class="fif-stage" :class="`is-${row.stage}`" data-testid="features-in-flight-stage">{{ stageWord(row.stage, t) }}</span>
         <span class="fif-ago">{{ fmtAgo(row.last_activity_at, AGO_COMPACT) }}</span>
       </li>
     </ul>

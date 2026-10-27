@@ -10,6 +10,7 @@
 // A pipeline theme reads the same split off the hooks: its head counts what
 // is on (one per chip the toolbar shows) and its foot says toggles apply now.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
@@ -31,6 +32,7 @@ const props = defineProps({
   feature: { type: Object, default: null },
 })
 const emit = defineEmits(['patch'])
+const { t } = useI18n()
 
 const open = ref(false)
 const draft = ref({ tag: '', source: '', feature_id: '', assignee: '' })
@@ -38,9 +40,12 @@ const draft = ref({ tag: '', source: '', feature_id: '', assignee: '' })
 const onCount = computed(() => taskChips(props.state, { mode: props.mode }).length)
 
 const priorities = computed(() => String(props.state.priority || '').split(',').filter(Boolean))
-const statusOptions = STATUS_FILTERS.map(s => ({ value: s.key, label: s.key ? s.label : 'Any status' }))
+const statusOptions = computed(() => STATUS_FILTERS.map(s => ({
+  value: s.key,
+  label: t(`pipeline.task_filter_menu.status_option.${s.key || 'any'}`),
+})))
 const userOptions = computed(() => [
-  { value: '', label: 'Anyone' },
+  { value: '', label: t('pipeline.task_filter_menu.anyone') },
   ...props.users.map(u => ({ value: String(u.id), label: u.name })),
 ])
 
@@ -78,17 +83,17 @@ function apply() {
         data-testid="task-filter-button"
       >
         <Icon name="plus" :size="13" />
-        <span>Filter</span>
+        <span>{{ t('pipeline.task_filter_menu.filter') }}</span>
       </Button>
     </template>
 
     <form class="tfm" data-pl-part="filter" @submit.prevent="apply()">
       <div class="tfm-head" data-pl-part="filter-head">
-        <span>Filter</span>
-        <span data-pl-part="count" data-testid="task-filter-on">{{ onCount ? `${onCount} on` : 'None on' }}</span>
+        <span>{{ t('pipeline.task_filter_menu.filter') }}</span>
+        <span data-pl-part="count" data-testid="task-filter-on">{{ t('pipeline.task_filter_menu.on_count', { n: onCount }, onCount) }}</span>
       </div>
       <fieldset class="tfm-field" data-pl-part="field">
-        <legend class="tfm-label" data-pl-part="field-label">Priority</legend>
+        <legend class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.priority') }}</legend>
         <span class="tfm-row" data-pl-part="toggles">
           <Checkbox
             v-for="p in PRIORITIES"
@@ -98,35 +103,35 @@ function apply() {
             :data-testid="`task-filter-priority-${p.value}`"
             @update:model-value="v => togglePriority(p.value, v)"
           >
-            <PlGlyph :kind="`priority.${p.value}`" />{{ p.label }}
+            <PlGlyph :kind="`priority.${p.value}`" />{{ t(`pipeline.task_composer_dialog.priority_option.${p.value}`) }}
           </Checkbox>
         </span>
       </fieldset>
       <label v-if="mode === 'flat'" class="tfm-field" data-pl-part="field">
-        <span class="tfm-label" data-pl-part="field-label">Status</span>
+        <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_filter_menu.status') }}</span>
         <Select
           :model-value="state.status"
           :options="statusOptions"
-          aria-label="Filter by status"
+          :aria-label="t('pipeline.task_filter_menu.status_aria')"
           data-pl-part="input"
           data-testid="list-facet-status"
           @update:model-value="v => emit('patch', { status: v })"
         />
       </label>
       <div class="tfm-field" data-pl-part="field">
-        <span class="tfm-label" data-pl-part="field-label">Show</span>
+        <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_filter_menu.show') }}</span>
         <span class="tfm-row" data-pl-part="checks">
           <Checkbox
             v-if="mode === 'graph'"
             :model-value="state.open !== '0'"
-            label="Open chains only"
+            :label="t('pipeline.task_filter_menu.open_chains')"
             data-pl-part="check"
             data-testid="task-filter-open"
             @update:model-value="v => emit('patch', { open: v ? '' : '0' })"
           />
           <Checkbox
             :model-value="state.unfeatured !== '1'"
-            label="Feature steps"
+            :label="t('pipeline.task_filter_menu.feature_steps')"
             data-pl-part="check"
             data-testid="task-steps-toggle"
             @update:model-value="v => emit('patch', { unfeatured: v ? '' : '1' })"
@@ -134,7 +139,7 @@ function apply() {
           <Checkbox
             v-if="mode === 'flat'"
             :model-value="state.archived === '1'"
-            label="Archived tasks"
+            :label="t('pipeline.task_filter_menu.archived_tasks')"
             data-pl-part="check"
             data-testid="task-archived-toggle"
             @update:model-value="v => emit('patch', { archived: v ? '1' : '' })"
@@ -143,34 +148,34 @@ function apply() {
       </div>
       <div class="tfm-pair">
         <label class="tfm-field" data-pl-part="field">
-          <span class="tfm-label" data-pl-part="field-label">Tag</span>
-          <Input v-model="draft.tag" placeholder="release" data-pl-part="input" data-testid="task-filter-tag" />
+          <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_filter_menu.tag') }}</span>
+          <Input v-model="draft.tag" :placeholder="t('pipeline.task_filter_menu.tag_placeholder')" data-pl-part="input" data-testid="task-filter-tag" />
         </label>
         <label class="tfm-field" data-pl-part="field">
-          <span class="tfm-label" data-pl-part="field-label">Source</span>
-          <Input v-model="draft.source" placeholder="cli, linear…" data-pl-part="input" data-testid="task-filter-source" />
+          <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_filter_menu.source') }}</span>
+          <Input v-model="draft.source" :placeholder="t('pipeline.task_filter_menu.source_placeholder')" data-pl-part="input" data-testid="task-filter-source" />
         </label>
       </div>
       <div class="tfm-pair">
         <!-- Not a <label>: a label re-clicks its first labelable descendant, which after a pick is the chip's clear button. -->
         <div class="tfm-field" data-pl-part="field">
-          <span class="tfm-label" data-pl-part="field-label">Feature</span>
+          <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.feature') }}</span>
           <FeaturePicker
             v-model="draft.feature_id"
             :current="feature"
-            label="Filter by feature"
-            placeholder="Search features…"
+            :label="t('pipeline.task_filter_menu.feature_aria')"
+            :placeholder="t('pipeline.task_filter_menu.feature_placeholder')"
             data-pl-part="input"
             testid="task-filter-feature"
           />
         </div>
         <label class="tfm-field" data-pl-part="field">
-          <span class="tfm-label" data-pl-part="field-label">Assignee</span>
+          <span class="tfm-label" data-pl-part="field-label">{{ t('pipeline.task_edit_sheet.assignee') }}</span>
           <Select v-model="draft.assignee" :options="userOptions" data-pl-part="input" data-testid="task-filter-assignee" />
         </label>
       </div>
-      <div class="tfm-acts" data-pl-part="filter-foot" data-pl-hint="Toggles apply now">
-        <Button variant="primary" size="sm" type="submit" data-pl-part="key--primary" data-testid="task-more-apply">Apply</Button>
+      <div class="tfm-acts" data-pl-part="filter-foot" :data-pl-hint="t('pipeline.task_filter_menu.toggles_hint')">
+        <Button variant="primary" size="sm" type="submit" data-pl-part="key--primary" data-testid="task-more-apply">{{ t('common.actions.apply') }}</Button>
       </div>
     </form>
   </Popover>

@@ -134,7 +134,7 @@ test('test_non_default_locale_is_lazy_loaded', () => {
   assert.ok(assets.some(a => !a.startsWith('locale-') && read(a).includes(enSample)), 'en not bundled with the app')
   const zhChunks = assets.filter(a => a.startsWith('locale-zh-CN-'))
   assert.deepEqual(zhChunks.map(a => a.replace(/-[\w-]{8}\.js$/, '')).sort(),
-    ['locale-zh-CN-common', 'locale-zh-CN-shell'])
+    Object.keys(readLocale('zh-CN')).map(area => `locale-zh-CN-${area}`).sort())
   // Nothing in index.html preloads a locale chunk.
   assert.doesNotMatch(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), /locale-zh-CN/)
 })

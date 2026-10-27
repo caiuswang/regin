@@ -3,6 +3,7 @@
 // 2a — the Quiet loop). Every part stays in the bar and its accessible name;
 // the facts line prints only the counts that move or ask for a decision.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import SegmentBar from './SegmentBar.vue'
 import { loopFacts, loopNote, loopParts } from '../../utils/pipelineFormat'
@@ -15,6 +16,13 @@ const props = defineProps({
   scope: { type: Object, default: () => ({}) },
 })
 
+const { t, te } = useI18n()
+// The server names each stage in English; a known one reads in the locale.
+const stageLabel = (label) => {
+  const key = `pipeline.overview_loop.stage.${String(label).toLowerCase()}`
+  return te(key) ? t(key) : label
+}
+
 const stages = computed(() => (props.loop.stages || []).map(stage => ({
   ...stage, parts: loopParts(stage.parts), facts: loopFacts(stage, props.ready, props.scope),
 })))
@@ -23,7 +31,7 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
 </script>
 
 <template>
-  <section class="ol" :class="{ 'ol--compact': compact }" data-testid="overview-loop" aria-label="The loop">
+  <section class="ol" :class="{ 'ol--compact': compact }" data-testid="overview-loop" :aria-label="t('pipeline.overview_loop.aria')">
     <div class="ol-stages">
       <article
         v-for="stage in stages"
@@ -32,7 +40,7 @@ const note = computed(() => loopNote(props.loop.fix_tasks))
         :data-testid="`loop-${stage.label.toLowerCase()}`"
       >
         <header class="ol-stage__head">
-          <h2 class="ol-stage__label">{{ stage.label }}</h2>
+          <h2 class="ol-stage__label">{{ stageLabel(stage.label) }}</h2>
           <span class="ol-stage__total" data-testid="loop-total">{{ stage.total }}</span>
         </header>
         <SegmentBar :parts="stage.parts" :height="6" data-testid="loop-bar" />

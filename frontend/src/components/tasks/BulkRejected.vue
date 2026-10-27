@@ -1,6 +1,7 @@
 <script setup>
 // The rows a bulk action did not move, each by name and the server's reason.
 // A count ("2 could not be") leaves the operator hunting for which two.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import { taskTitle } from '../../utils/taskTitle.js'
@@ -9,19 +10,20 @@ defineProps({
   rows: { type: Array, required: true },
 })
 const emit = defineEmits(['dismiss'])
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="br" role="alert" data-testid="task-bulk-rejected">
     <div class="br-head">
-      <span>{{ rows.length }} not changed</span>
-      <Button variant="ghost" size="icon" aria-label="Dismiss" class="br-x" @click="emit('dismiss')">
+      <span>{{ t('pipeline.bulk_rejected.not_changed', { n: rows.length }) }}</span>
+      <Button variant="ghost" size="icon" :aria-label="t('pipeline.bulk_rejected.dismiss')" class="br-x" @click="emit('dismiss')">
         <Icon name="x" :size="12" />
       </Button>
     </div>
     <ul class="br-rows">
       <li v-for="row in rows" :key="row.id" :data-testid="`task-bulk-rejected-${row.id}`">
-        <router-link :to="`/tasks/${row.id}`" class="br-ref">#{{ row.id }}</router-link> <span class="br-title">{{ taskTitle(row) }}</span> <span class="br-reason">— {{ row.reason }}</span>
+        <router-link :to="`/tasks/${row.id}`" class="br-ref">#{{ row.id }}</router-link> <span class="br-title">{{ taskTitle(row) }}</span> <span class="br-reason">{{ t('pipeline.bulk_rejected.reason', { reason: row.reason }) }}</span>
       </li>
     </ul>
   </div>

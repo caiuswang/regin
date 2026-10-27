@@ -2,6 +2,7 @@
 // What "Run all N" could not start, one line per refused task with its reason
 // — never just a count. A refused task may sit on a page of Ready that is not
 // loaded, so the report names and links it rather than relying on its row.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import TaskRefusal from './TaskRefusal.vue'
 import { taskTitle } from '../../utils/taskTitle.js'
@@ -10,13 +11,14 @@ defineProps({
   report: { type: Object, required: true },
 })
 defineEmits(['dismiss'])
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="rar" role="alert" data-testid="run-all-report">
     <p class="rar-head">
-      {{ report.started }} started · {{ report.refused.length }} refused
-      <Button variant="link" size="sm" class="rar-dismiss" @click="$emit('dismiss')">Dismiss</Button>
+      {{ t('pipeline.run_all_report.head', { started: report.started, refused: report.refused.length }) }}
+      <Button variant="link" size="sm" class="rar-dismiss" @click="$emit('dismiss')">{{ t('pipeline.run_all_report.dismiss') }}</Button>
     </p>
     <ul class="rar-rows">
       <li

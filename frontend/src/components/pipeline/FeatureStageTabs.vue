@@ -2,7 +2,9 @@
 // All · Spec · Building · Shipped · Escaped, each with the server's stage-blind
 // count (`extras.stage_counts`), so All is always the sum of the four.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
+import { stageLabelKey } from '../../utils/featureStages.js'
 
 const props = defineProps({
   counts: { type: Object, default: null },
@@ -10,19 +12,19 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 const DESKTOP = ['', 'spec', 'building', 'shipped', 'escaped']
 // Mobile leads with what needs attention (design 2c).
 const MOBILE = ['', 'escaped', 'building', 'shipped', 'spec']
-const LABEL = { '': 'All', spec: 'Spec', building: 'Building', shipped: 'Shipped', escaped: 'Escaped' }
 
 const tabs = computed(() => (props.compact ? MOBILE : DESKTOP).map(key => ({
-  key, label: LABEL[key], n: props.counts ? props.counts[key || 'all'] : null,
+  key, label: t(stageLabelKey(key)), n: props.counts ? props.counts[key || 'all'] : null,
 })))
 </script>
 
 <template>
-  <div class="fst" :class="{ 'fst--compact': compact }" role="tablist" aria-label="Feature stage" data-testid="feature-stage-tabs">
+  <div class="fst" :class="{ 'fst--compact': compact }" role="tablist" :aria-label="t('pipeline.stage.tabs_aria')" data-testid="feature-stage-tabs">
     <Button
       v-for="t in tabs"
       :key="t.key || 'all'"

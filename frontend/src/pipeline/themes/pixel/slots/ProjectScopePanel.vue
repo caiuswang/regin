@@ -3,6 +3,7 @@
 // project's stages as one cell per feature and its three figures as keys. Same
 // props, emits and links as the classic panel.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../../../../components/ui/Button.vue'
 import Icon from '../../../../components/ui/Icon.vue'
 import { meterCells, METER_CELLS } from '../meter.js'
@@ -15,11 +16,15 @@ const props = defineProps({
   manageTo: { type: String, default: '' },
 })
 const emit = defineEmits(['all'])
+const { t } = useI18n()
 
 // Settled work first, so the row fills left to right like a progress bar.
 const CELL_ORDER = ['shipped', 'escaped', 'building', 'spec']
 
-const legend = computed(() => STAGES.map(stage => ({ stage, n: Number(props.head.stage_bar?.[stage] || 0) })))
+const legend = computed(() => STAGES.map((stage) => {
+  const n = Number(props.head.stage_bar?.[stage] || 0)
+  return { stage, n, text: t(`pipeline.pixel_project_scope_panel.legend.${stage}`, { n }) }
+}))
 
 // One cell per live feature while that stays countable; past a meter's width
 // the cells become shares, as the loop's meters are.
@@ -37,7 +42,7 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
   <section class="pl-panel px-ps" data-pl-part="panel" data-testid="project-scope" aria-labelledby="px-ps-title">
     <div data-testid="project-head">
       <header class="pl-panel__head px-ps__head" data-pl-part="panel-head">
-        <nav class="px-ps__trail" aria-label="Breadcrumb">
+        <nav class="px-ps__trail" :aria-label="t('pipeline.pixel_project_scope_panel.breadcrumb_aria')">
           <Button
             variant="link"
             size="sm"
@@ -49,25 +54,27 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
           <span aria-hidden="true">/</span>
         </nav>
         <h2 id="px-ps-title" class="pl-panel__title px-ps__name" data-pl-part="panel-title">{{ head.breadcrumb[1] }}</h2>
-        <span class="pl-panel__sub px-ps__count" data-pl-part="panel-meta" data-testid="project-head-count">{{ liveFeatures }} features</span>
+        <span class="pl-panel__sub px-ps__count" data-pl-part="panel-meta" data-testid="project-head-count">{{ t('pipeline.pixel_project_scope_panel.features', { n: liveFeatures }) }}</span>
         <router-link
           v-if="manageTo" :to="manageTo"
           class="px-ps__manage focus-visible:outline-2 focus-visible:outline-blue-500"
           data-pl-part="panel-link"
           data-testid="project-head-manage"
-        ><Icon name="settings" :size="13" />Project settings</router-link>
+        ><Icon name="settings" :size="13" />{{ t('pipeline.pixel_project_scope_panel.settings') }}</router-link>
       </header>
 
       <div class="px-ps__band">
         <div class="px-ps__progress">
           <p class="px-ps__pct" data-testid="project-head-pct">
-            <template v-if="pct"><b>{{ pct }}</b> shipped</template>
-            <template v-else>nothing live</template>
+            <i18n-t v-if="pct" keypath="pipeline.pixel_project_scope_panel.shipped_pct" scope="global">
+              <template #pct><b>{{ pct }}</b></template>
+            </i18n-t>
+            <template v-else>{{ t('pipeline.pixel_project_scope_panel.nothing_live') }}</template>
           </p>
           <div
             class="px-ps__cells"
             role="img"
-            :aria-label="legend.map(l => `${l.n} ${l.stage}`).join(', ')"
+            :aria-label="legend.map(l => l.text).join(', ')"
             data-testid="project-head-cells"
           >
             <span
@@ -81,7 +88,7 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
           <ul class="px-ps__legend" data-testid="project-head-legend">
             <li v-for="l in legend" :key="l.stage" :class="`is-${l.stage}`" :data-testid="`project-head-legend-${l.stage}`">
               <span class="px-cell px-cell--mark" data-pl-part="meter-cell" :data-tone="l.stage" />
-              {{ l.n }} {{ l.stage }}
+              {{ l.text }}
             </li>
           </ul>
         </div>
@@ -93,7 +100,7 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
             :to="{ path: '/tasks', query: featuresTo.query }"
             data-testid="project-head-tasks"
           >
-            <span class="px-fig__label">open tasks</span>
+            <span class="px-fig__label">{{ t('pipeline.pixel_project_scope_panel.open_tasks') }}</span>
             <span class="px-fig__value">{{ head.open_tasks }}</span>
           </router-link>
           <router-link
@@ -103,11 +110,11 @@ const pct = computed(() => (props.head.shipped_pct == null ? null : `${props.hea
             :to="{ path: '/defects', query: { ...featuresTo.query, status: 'open' } }"
             data-testid="project-head-defects"
           >
-            <span class="px-fig__label">open defects</span>
+            <span class="px-fig__label">{{ t('pipeline.pixel_project_scope_panel.open_defects') }}</span>
             <span class="px-fig__value">{{ head.open_defects }}</span>
           </router-link>
           <div class="px-fig px-fig--still" data-testid="project-head-spent">
-            <span class="px-fig__label">spent</span>
+            <span class="px-fig__label">{{ t('pipeline.pixel_project_scope_panel.spent') }}</span>
             <span class="px-fig__value">{{ head.spent_usd == null ? '—' : money(head.spent_usd) }}</span>
           </div>
         </div>

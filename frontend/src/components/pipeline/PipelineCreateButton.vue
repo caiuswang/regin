@@ -3,6 +3,7 @@
 // "▾" beside it offering every kind — Task · Feature · Defect — so nothing
 // has to be created from the tab that happens to list it.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import DropdownMenu from '../ui/DropdownMenu.vue'
 import Icon from '../ui/Icon.vue'
@@ -15,12 +16,13 @@ const props = defineProps({
 })
 
 const { openCreate } = usePipelineCreate()
-const label = computed(() => `New ${props.kind}`)
-const items = CREATE_KINDS.map(k => ({
-  label: k.label,
+const { t } = useI18n()
+const label = computed(() => t(`pipeline.pipeline_create_button.new.${props.kind}`))
+const items = computed(() => CREATE_KINDS.map(k => ({
+  label: t(`pipeline.pipeline_create_button.kind.${k.kind}`),
   testid: `pipeline-new-${k.kind}`,
   onSelect: () => openCreate(k.kind, props.prefill),
-}))
+})))
 </script>
 
 <template>
@@ -36,7 +38,7 @@ const items = CREATE_KINDS.map(k => ({
           variant="primary"
           class="pcb-more"
           data-pl-part="key"
-          aria-label="New… (task, feature or defect)"
+          :aria-label="t('pipeline.pipeline_create_button.more_aria')"
           data-testid="pipeline-new"
         >
           <Icon name="chevron-down" :size="14" />

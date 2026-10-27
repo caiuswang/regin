@@ -4,6 +4,7 @@
 // every header counted by the server (`/api/tasks?group=next_step`). Each
 // group pages on its own; Ideas opens on three, Done on five.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import BulkRejected from './BulkRejected.vue'
 import Button from '../ui/Button.vue'
@@ -34,6 +35,14 @@ const props = defineProps({
   anchor: { type: String, default: '' },
 })
 const emit = defineEmits(['count'])
+const { t, te } = useI18n()
+
+// The group copy is the server's (`lib/tasks/next_step.py::GROUP_COPY`),
+// fixed per key; a key this locale lacks shows the server's text.
+function groupText(group, part) {
+  const key = `pipeline.next_step_list.group.${group.key}.${part}`
+  return te(key) ? t(key) : group[part]
+}
 
 const params = computed(() => props.params)
 const feed = useNextStep(params)
@@ -79,7 +88,7 @@ async function reload() {
   selection.retain(shownIds())
   const body = feed.body.value
   emit('count', body && !feed.error.value
-    ? `${body.open} open · ${doneN.value} done` : '')
+    ? t('pipeline.next_step_list.count', { open: body.open, done: doneN.value }) : '')
 }
 
 async function afterWrite() {
@@ -92,14 +101,14 @@ const { refusals, busyId, act } = useTaskVerbs(afterWrite, {
 })
 
 function moreLabel(group) {
-  if (group.key === 'ideas') return `${group.more} more ideas · sorted by priority`
-  if (group.key === 'done') return `${group.more} more done`
-  return `${group.more} more`
+  if (group.key === 'ideas') return t('pipeline.next_step_list.more_ideas', { n: group.more })
+  if (group.key === 'done') return t('pipeline.next_step_list.more_done', { n: group.more })
+  return t('pipeline.next_step_list.more', { n: group.more })
 }
 
 async function runAll(group) {
-  const ok = await confirm('Run all ready tasks',
-    `Start ${group.n} ${group.n === 1 ? 'run' : 'runs'} — every task in Ready to run?`)
+  const ok = await confirm(t('pipeline.next_step_list.run_all_title'),
+    t('pipeline.next_step_list.run_all_body', { n: group.n }, group.n))
   if (!ok) return
   runningAll.value = true
   runAllReport.value = null
@@ -112,15 +121,16 @@ async function runAll(group) {
       if (result.ok === false) {
         const gated = result.body?.waiting_schedule
         refused.push({ id, title,
-                       message: gated ? `Waiting for its schedule · ${localStamp(result.body.next_fire_at)}`
-                         : (result.msg || 'the run was refused'),
+                       message: gated
+                         ? t('pipeline.next_step_list.waiting_schedule', { at: localStamp(result.body.next_fire_at) })
+                         : (result.msg || t('pipeline.next_step_list.run_refused')),
                        blocking: result.body?.blocking || [] })
       }
     }
     runAllReport.value = { started: ids.length - refused.length, refused }
     flash(refused.length
-      ? `${ids.length - refused.length} started · ${refused.length} refused`
-      : `${ids.length} ${ids.length === 1 ? 'run' : 'runs'} started`, refused.length ? 'error' : undefined)
+      ? t('pipeline.next_step_list.started_refused', { started: ids.length - refused.length, refused: refused.length })
+      : t('pipeline.next_step_list.runs_started', { n: ids.length }, ids.length), refused.length ? 'error' : undefined)
   } finally {
     runningAll.value = false
     await afterWrite()
@@ -157,9 +167,10 @@ async function applyBulk(fields) {
 
 async function deleteSelected() {
   const ids = [...selection.ids.value]
-  const ok = await confirm('Delete tasks',
-    `Delete ${ids.map(id => `#${id} “${titleOf(id)}”`).join(', ')} and their run `
-    + 'history, images and links? This cannot be undone.', true)
+  const names = ids.map(id => t('pipeline.task_verbs.task_name', { id, title: titleOf(id) }))
+    .join(t('pipeline.task_meta.list_separator'))
+  const ok = await confirm(t('pipeline.next_step_list.delete_title'),
+    t('pipeline.next_step_list.delete_body', { names }), true)
   if (!ok) return
   const result = await bulkRemove(ids)
   if (!result) return
@@ -219,12 +230,14 @@ defineExpose({ reload })
     />
     <BulkRejected v-if="bulkRejected.length" :rows="bulkRejected" @dismiss="bulkRejected = []" />
     <p v-if="feed.error.value" class="nsl-note" role="alert" data-testid="next-step-error">
-      Could not read the task list — {{ feed.error.value }}
-      <Button variant="link" size="sm" @click="reload">Retry</Button>
+      {{ t('pipeline.next_step_list.read_failed', { error: feed.error.value }) }}
+      <Button variant="link" size="sm" @click="reload">{{ t('common.actions.retry') }}</Button>
     </p>
-    <p v-else-if="!feed.body.value" class="nsl-note">Loading tasks…</p>
+    <p v-else-if="!feed.body.value" class="nsl-note">{{ t('pipeline.next_step_list.loading') }}</p>
     <p v-else-if="empty" class="nsl-note" data-testid="next-step-empty">
-      No open tasks match. Press <kbd>c</kbd> to capture one.
+      <i18n-t keypath="pipeline.next_step_list.empty" scope="global">
+        <template #key><kbd>c</kbd></template>
+      </i18n-t>
     </p>
 
     <section
@@ -241,7 +254,7 @@ defineExpose({ reload })
           class="nsl-selectall"
           :model-value="groupSelection(group).all"
           :indeterminate="groupSelection(group).some"
-          :aria-label="`Select every shown row in ${group.label}`"
+          :aria-label="t('pipeline.next_step_list.select_all_aria', { label: groupText(group, 'label') })"
           :data-testid="`next-step-select-all-${group.key}`"
           @update:model-value="toggleGroup(group)"
         />
@@ -255,10 +268,10 @@ defineExpose({ reload })
         >
           <Icon :name="collapsed[group.key] ? 'chevron-right' : 'chevron-down'" :size="14" />
           <PlGlyph :kind="nextStepGlyph(group.key)" :scale="2" />
-          <span class="nsl-label" data-pl-part="group-label">{{ group.label }}</span>
+          <span class="nsl-label" data-pl-part="group-label">{{ groupText(group, 'label') }}</span>
           <span class="nsl-n" data-pl-part="count" data-testid="next-step-n">{{ group.n }}</span>
         </Button>
-        <span v-if="group.hint" class="nsl-hint">{{ group.hint }}</span>
+        <span v-if="group.hint" class="nsl-hint">{{ groupText(group, 'hint') }}</span>
         <Button
           v-if="group.key === 'ready' && canWrite"
           variant="link"
@@ -268,7 +281,7 @@ defineExpose({ reload })
           :disabled="runningAll"
           data-testid="next-step-run-all"
           @click="runAll(group)"
-        >Run all {{ group.n }}</Button>
+        >{{ t('pipeline.next_step_list.run_all', { n: group.n }) }}</Button>
       </header>
       <RunAllReport
         v-if="group.key === 'ready' && runAllReport?.refused.length"

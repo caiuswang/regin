@@ -2,6 +2,7 @@
  * The dependency editor's two derived views of one `/api/tasks/graph` read:
  * the candidate list grouped by feature, and the one-hop preview subset.
  */
+import { formatter } from '../i18n/active.js'
 
 export const PREVIEW_CONTEXT_CAP = 50
 
@@ -44,11 +45,15 @@ export function groupCandidates(candidates, { featureId, featureLabel, pickedIds
   }
   return [
     { key: 'own', label: featureLabel, rows: own },
-    { key: 'other', label: featureId == null ? 'Features' : 'Other features', rows: other },
-    { key: 'loose', label: 'Loose tasks', rows: loose },
+    { key: 'other', labelKey: featureId == null ? 'pipeline.task_deps.group.features' : 'pipeline.task_deps.group.other', rows: other },
+    { key: 'loose', labelKey: 'pipeline.task_deps.group.loose', rows: loose },
   ]
     .filter(g => g.rows.length)
-    .map(g => ({ ...g, rows: sortGroup(g.rows, pickedIds) }))
+    .map(g => ({
+      ...g,
+      label: g.labelKey ? formatter().t(g.labelKey) : g.label,
+      rows: sortGroup(g.rows, pickedIds),
+    }))
 }
 
 /**

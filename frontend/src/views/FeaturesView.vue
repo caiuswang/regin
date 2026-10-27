@@ -72,15 +72,17 @@ const status = computed(() => listStatusState({
 const cards = computed(() => [...items.value].sort((a, b) =>
   Number(b.stage === 'escaped') - Number(a.stage === 'escaped')))
 
-const { n } = useI18n()
+const { n, t } = useI18n()
 function dollars(v) {
   return n(Math.round(Number(v || 0)), 'usd_whole')
 }
-watch(() => extras.value.attribution, (a) => {
-  if (!a) return
+// Worded in the getter, so a locale switch re-publishes it.
+watch(() => {
+  const a = extras.value.attribution
+  if (!a) return null
   const pct = a.sessions_pct == null ? '—' : `${a.sessions_pct}%`
-  publish({ subline: `${pct} of sessions attributed · ${dollars(a.declared_usd)} of ${dollars(a.all_usd)}` })
-})
+  return t('pipeline.features_view.subline', { pct, declared: dollars(a.declared_usd), all: dollars(a.all_usd) })
+}, (subline) => { if (subline) publish({ subline }) })
 
 function gotoPage(index) {
   list.patch({ page: String(Math.max(0, Math.min(pageCount.value - 1, index))) })
@@ -114,8 +116,10 @@ let secretAsked = 0
 async function openSecret() {
   const mine = ++secretAsked
   const scope = scopeOf(route.query)
-  const label = scope === SCOPE_ALL ? 'All projects' : scope === SCOPE_NONE ? 'No project'
-    : scope.startsWith('ws:') ? `workspace #${scope.slice(3)}` : `project #${scope}`
+  const label = scope === SCOPE_ALL ? t('pipeline.pipeline_view.scope.all')
+    : scope === SCOPE_NONE ? t('pipeline.pipeline_view.scope.none')
+    : scope.startsWith('ws:') ? t('pipeline.pipeline_view.scope.workspace', { id: scope.slice(3) })
+    : t('pipeline.pipeline_view.scope.project', { id: scope })
   secret.value = { open: true, loop: null, label, error: '' }
   try {
     const qs = scope !== SCOPE_ALL ? `?project=${encodeURIComponent(scope)}` : ''
@@ -150,7 +154,7 @@ watch(revision, () => {
 const root = ref(null)
 const justCreated = provideJustCreated({
   root,
-  noun: 'Feature',
+  noun: 'feature',
   reveal: () => list.patch({ q: '', stage: '', sort: DEFAULT_FEATURE_SORT }),
   reload,
 })
@@ -174,7 +178,7 @@ useTaskShortcuts({
 
     <div class="fv-layout" :class="{ 'fv-layout--folded': isMdUp && railFolded }">
       <div class="fv-main" data-pl-part="panel">
-        <div class="fv-toolbar" data-pl-part="panel-head" data-pl-title="Features">
+        <div class="fv-toolbar" data-pl-part="panel-head" :data-pl-title="t('pipeline.features_view.title')">
           <PlSlot
             name="FeatureStageTabs"
             :counts="extras.stage_counts || null"
@@ -192,8 +196,8 @@ useTaskShortcuts({
                 v-model="draft"
                 type="search"
                 class="fv-search__input"
-                placeholder="Search features"
-                aria-label="Search features by title, spec or tracker reference"
+                :placeholder="t('pipeline.features_view.search_placeholder')"
+                :aria-label="t('pipeline.features_view.search_aria')"
                 data-testid="list-search"
                 @keydown.enter.prevent="list.patch({ q: draft.trim() })"
                 @keydown.esc.prevent="draft = state.q"
@@ -204,9 +208,9 @@ useTaskShortcuts({
               :model-value="appliedSort"
               :options="FEATURE_SORT_OPTIONS"
               field="SORT"
-              head="Sort features by"
+              :head="t('pipeline.features_view.sort_head')"
               bare
-              aria-label="Sort features"
+              :aria-label="t('pipeline.features_view.sort_aria')"
               testid="features-sort"
               @update:model-value="list.chooseSort"
             />
@@ -220,13 +224,13 @@ useTaskShortcuts({
           :page="page"
           :dirty-count="list.dirtyCount.value"
           :error="error || ''"
-          empty-text="No features yet. Declaring one is the only way in."
+          :empty-text="t('pipeline.features_view.empty')"
           @retry="load"
           @clear="list.reset"
           @first-page="list.patch({ page: '0' })"
         >
           <template #create>
-            <Button v-if="canWrite" variant="secondary" size="sm" @click="openCreate('feature')">New feature</Button>
+            <Button v-if="canWrite" variant="secondary" size="sm" @click="openCreate('feature')">{{ t('pipeline.features_view.new_feature') }}</Button>
           </template>
         </ListStatus>
 
@@ -263,9 +267,9 @@ useTaskShortcuts({
         />
       </aside>
       <section v-else class="fv-triage-card" data-testid="features-triage-card" data-pl-part="panel">
-        <span>Reports nobody has routed</span>
+        <span>{{ t('pipeline.features_view.triage_card') }}</span>
         <Button variant="secondary" class="fv-triage-go" data-testid="features-triage-open" data-pl-part="key" @click="triaging = true">
-          Triage
+          {{ t('pipeline.features_view.triage') }}
         </Button>
       </section>
     </div>

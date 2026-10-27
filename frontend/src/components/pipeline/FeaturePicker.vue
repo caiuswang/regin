@@ -10,15 +10,17 @@
 // Every keystroke asks; a response that arrives after a newer one is dropped
 // by its sequence number rather than by waiting a fixed time before asking.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
 
 const props = defineProps({
-  placeholder: { type: String, default: 'Search features…' },
+  // Unset, each reads in the locale.
+  placeholder: { type: String, default: undefined },
   disabled: { type: Boolean, default: false },
-  label: { type: String, default: 'Blame a feature' },
+  label: { type: String, default: undefined },
   testid: { type: String, default: 'feature-picker' },
   size: { type: Number, default: 20 },
   // The feature the model already names, so an edit form opens on its chip
@@ -27,6 +29,9 @@ const props = defineProps({
 })
 const model = defineModel({ type: String, default: '' })
 const emit = defineEmits(['picked'])
+const { t } = useI18n()
+const placeholderText = computed(() => props.placeholder ?? t('pipeline.feature_picker.placeholder'))
+const labelText = computed(() => props.label ?? t('pipeline.feature_picker.label'))
 
 const query = ref('')
 const open = ref(false)
@@ -125,7 +130,7 @@ defineExpose({ focus: () => field.value?.focus() })
       <span class="fp-chosen__label">#{{ chosen.id }} {{ chosen.title }}</span>
       <Button
         variant="ghost" size="icon" class="fp-clear" :disabled="disabled"
-        :aria-label="`Change feature (now #${chosen.id})`"
+        :aria-label="t('pipeline.feature_picker.change_aria', { id: chosen.id })"
         :data-testid="`${testid}-clear`"
         @click.stop="clear"
       ><Icon name="x" :size="12" /></Button>
@@ -137,11 +142,11 @@ defineExpose({ focus: () => field.value?.focus() })
         type="text"
         role="combobox"
         autocomplete="off"
-        :aria-label="label"
+        :aria-label="labelText"
         :aria-expanded="open"
         :aria-controls="listId"
         :aria-activedescendant="open && rows[active] ? `${listId}-${rows[active].id}` : undefined"
-        :placeholder="placeholder"
+        :placeholder="placeholderText"
         :disabled="disabled"
         :data-testid="testid"
         data-pl-part="input"
@@ -155,13 +160,13 @@ defineExpose({ focus: () => field.value?.focus() })
         :id="listId"
         class="fp-list"
         role="listbox"
-        :aria-label="label"
+        :aria-label="labelText"
         :data-testid="`${testid}-list`"
         data-pl-part="picker"
       >
         <li v-if="error" class="fp-note fp-note--error" role="alert">{{ error }}</li>
         <li v-else-if="!rows.length" class="fp-note">
-          {{ loading ? 'Searching…' : 'No live feature matches.' }}
+          {{ loading ? t('pipeline.feature_picker.searching') : t('pipeline.feature_picker.no_match') }}
         </li>
         <li
           v-for="(row, i) in rows"
@@ -177,7 +182,7 @@ defineExpose({ focus: () => field.value?.focus() })
           @click.stop="choose(row)"
         >#{{ row.id }} {{ row.title }}</li>
         <li v-if="more" class="fp-note" :data-testid="`${testid}-more`">
-          {{ more }} more — keep typing to narrow
+          {{ t('pipeline.feature_picker.more', { n: more }) }}
         </li>
       </ul>
     </template>

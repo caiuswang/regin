@@ -3,12 +3,15 @@
 // route to open work goes through a feature or an armed/running state, so an
 // idea nobody cut a feature for is reachable only from here.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   loose: { type: Object, required: true },
   tasksTo: { type: Object, required: true },
 })
 
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 const allTo = computed(() => ({
   ...props.tasksTo, query: { ...props.tasksTo.query, unfeatured: '1' },
 }))
@@ -17,15 +20,15 @@ const allTo = computed(() => ({
 <template>
   <section class="pl-panel lt" data-pl-part="panel" data-testid="loose-tasks" aria-labelledby="lt-title">
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="lt-title" class="pl-panel__title" data-pl-part="panel-title">No feature</h2>
-      <span class="pl-panel__sub" data-pl-part="panel-meta" data-pl-label="open" data-testid="loose-tasks-count">{{ loose.total }} open</span>
+      <h2 id="lt-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.loose_tasks_panel.title') }}</h2>
+      <span class="pl-panel__sub" data-pl-part="panel-meta" :data-pl-label="t('pipeline.loose_tasks_panel.open_label')" data-testid="loose-tasks-count">{{ t('pipeline.loose_tasks_panel.count', { n: loose.total }) }}</span>
       <router-link
         v-if="loose.total > loose.rows.length"
         :to="allTo"
         class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500"
         data-pl-part="panel-link"
         data-testid="loose-tasks-all"
-      >View all {{ loose.total }} →</router-link>
+      >{{ t('pipeline.loose_tasks_panel.view_all', { n: loose.total }) }}</router-link>
     </header>
     <ul class="lt-rows">
       <li v-for="row in loose.rows" :key="row.id" class="lt-row" data-pl-part="row" :data-testid="`loose-tasks-row-${row.id}`">
@@ -33,7 +36,7 @@ const allTo = computed(() => ({
         <router-link :to="`/tasks/${row.id}`" class="lt-title focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="row-title">
           {{ row.title }}
         </router-link>
-        <span class="lt-status" :class="`is-${row.status}`">{{ row.status }}</span>
+        <span class="lt-status" :class="`is-${row.status}`">{{ statusWord(row.status) }}</span>
       </li>
     </ul>
   </section>

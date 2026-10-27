@@ -6,6 +6,7 @@
 // with "Done recently" once anything in scope finished this week. Mobile shows
 // the same blocks and rows as desktop; `compact` only changes row density.
 import { computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { finishedHolders, slotsFull, useRunSlots } from '../../composables/useRunSlots.js'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -24,6 +25,7 @@ const props = defineProps({
   tasksTo: { type: Object, required: true },
 })
 const emit = defineEmits(['ran'])
+const { t } = useI18n()
 
 const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
 const { refusals, busyId, act, releaseTrace } = useTaskVerbs(async () => emit('ran'))
@@ -45,13 +47,16 @@ const groupTo = group => ({ path: props.tasksTo.path,
                             query: { ...props.tasksTo.query, view: 'list', group } })
 
 // The feature half of the second line is its own link, so it is not folded
-// into the text `runNextSub` prints.
-const subOf = row => runNextSub({ ...row, feature_id: null })
-  .replace(/^No feature$/, '')
+// into the text `runNextSub` prints. Without fixed defects that text would be
+// its "No feature" placeholder, which this panel words itself.
+const subOf = row => (row.fixes_defects?.length ? runNextSub({ ...row, feature_id: null }) : '')
+
+const stepOf = row => (row.step
+  ? ` · ${t('pipeline.run_next_panel.step', { n: row.step.n, total: row.step.of })}` : '')
 
 const doneSub = row => (row.feature_id
-  ? `#${row.feature_id} ${row.feature_title || ''}${row.step ? ` · step ${row.step.n} of ${row.step.of}` : ''}`
-  : 'No feature')
+  ? `#${row.feature_id} ${row.feature_title || ''}${stepOf(row)}`
+  : t('pipeline.run_next_panel.no_feature'))
 
 // The first row is the one to run when its dependencies are clear; a theme
 // may lift it into an "up next" hero with the panel's one primary key.
@@ -65,22 +70,25 @@ const isHero = (row, i) => i === 0 && row.action.kind === 'run'
       @stopped="emit('ran')" @closed="slotClosed"
     />
     <header class="pl-panel__head" data-pl-part="panel-head" :class="{ 'rn-head--after': showRunning }">
-      <h2 id="rn-title" class="pl-panel__title" data-pl-part="panel-title">Run next</h2>
+      <h2 id="rn-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.run_next_panel.title') }}</h2>
       <span class="pl-panel__sub" data-pl-part="panel-meta" data-pl-label="ready" data-testid="run-next-count">{{ runNext.ready }}</span>
       <router-link
         v-if="runNext.blocked" :to="groupTo('blocked')"
         class="pl-panel__sub rn-link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-meta"
         data-testid="run-next-blocked"
-      >· {{ runNext.blocked }} blocked</router-link>
+      >{{ t('pipeline.run_next_panel.blocked', { n: runNext.blocked }) }}</router-link>
       <router-link :to="groupTo('ready')" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link"
                    data-testid="run-next-all"
-      >All in Tasks →</router-link>
+      >{{ t('pipeline.run_next_panel.all') }}</router-link>
     </header>
-    <p v-if="!runNext.rows.length" class="pl-panel__empty" data-pl-part="panel-empty" data-testid="run-next-empty">
-      Nothing armed —
-      <router-link :to="groupTo('ideas')" class="rn-link" data-testid="run-next-ideas">arm an idea</router-link>
-      to see it here.
-    </p>
+    <i18n-t
+      v-if="!runNext.rows.length" keypath="pipeline.run_next_panel.empty" tag="p" scope="global"
+      class="pl-panel__empty" data-pl-part="panel-empty" data-testid="run-next-empty"
+    >
+      <template #link>
+        <router-link :to="groupTo('ideas')" class="rn-link" data-testid="run-next-ideas">{{ t('pipeline.run_next_panel.arm_idea') }}</router-link>
+      </template>
+    </i18n-t>
     <ul v-else class="rn-rows">
       <li
         v-for="(row, i) in runNext.rows"
@@ -101,8 +109,8 @@ const isHero = (row, i) => i === 0 && row.action.kind === 'run'
               :to="`/features/${row.feature_id}`"
               class="rn-link"
               :data-testid="`run-next-feature-${row.id}`"
-            >#{{ row.feature_id }} {{ row.feature_title || '' }}</router-link>{{ row.step ? ` · step ${row.step.n} of ${row.step.of}` : '' }}</template>
-            <template v-else-if="!subOf(row)">No feature</template>
+            >#{{ row.feature_id }} {{ row.feature_title || '' }}</router-link>{{ stepOf(row) }}</template>
+            <template v-else-if="!subOf(row)">{{ t('pipeline.run_next_panel.no_feature') }}</template>
           </span>
         </span>
         <router-link
@@ -110,7 +118,9 @@ const isHero = (row, i) => i === 0 && row.action.kind === 'run'
           class="rn-wait focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="wait" :data-testid="`run-next-wait-${row.id}`"
         >
           <Icon name="dependency-tree" :size="12" />
-          waits on #{{ row.action.on }}{{ row.action.on_status === 'running' ? ' (running)' : '' }}
+          {{ row.action.on_status === 'running'
+            ? t('pipeline.run_next_panel.waits_on_running', { id: row.action.on })
+            : t('pipeline.run_next_panel.waits_on', { id: row.action.on }) }}
         </router-link>
         <Button
           v-else-if="canWrite"
@@ -120,11 +130,11 @@ const isHero = (row, i) => i === 0 && row.action.kind === 'run'
           :class="{ 'rn-run--compact': compact }"
           :data-pl-part="isHero(row, i) ? 'key--primary' : 'key'"
           :disabled="busyId === row.id || slotsFull(refusals[row.id])"
-          :aria-label="`Run #${row.id}`"
+          :aria-label="t('pipeline.run_next_panel.run_aria', { id: row.id })"
           :data-testid="`run-next-run-${row.id}`"
           @click="act('run', row)"
         >
-          <Icon name="play" :size="11" /><span v-if="!compact">Run</span>
+          <Icon name="play" :size="11" /><span v-if="!compact">{{ t('pipeline.run_next_panel.run') }}</span>
         </Button>
         <TaskRefusal
           v-if="refusals[row.id]" class="rn-refusal" :refusal="refusals[row.id]"
@@ -135,11 +145,11 @@ const isHero = (row, i) => i === 0 && row.action.kind === 'run'
     </ul>
     <template v-if="recentlyDone?.rows.length">
       <header class="pl-panel__head rn-head--after" data-pl-part="panel-head" data-testid="run-next-done">
-        <h3 class="pl-panel__title" data-pl-part="panel-title">Done recently</h3>
-        <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="run-next-done-week">· {{ recentlyDone.week }} this week</span>
+        <h3 class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.run_next_panel.done_title') }}</h3>
+        <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="run-next-done-week">{{ t('pipeline.run_next_panel.done_week', { n: recentlyDone.week }) }}</span>
         <router-link :to="groupTo('done')" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link"
                      data-testid="run-next-done-all"
-        >All done →</router-link>
+        >{{ t('pipeline.run_next_panel.done_all') }}</router-link>
       </header>
       <ul class="rn-rows">
         <li

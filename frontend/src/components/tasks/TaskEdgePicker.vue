@@ -4,6 +4,7 @@
 // tasks wait for `task`. Existing edges in that direction are shown checked so
 // the same picker can also adjust or remove them.
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -21,6 +22,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'saved'])
+const { t, te } = useI18n()
+const statusWord = s => (te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s)
 
 const { nodes, edges, loading, error, load } = useTaskGraph()
 const picked = ref([])
@@ -35,18 +38,20 @@ const featureId = computed(() => props.task.feature_id
   ?? nodes.value.find(n => n.id === taskId.value)?.feature_id ?? null)
 const featureLabel = computed(() => {
   const title = props.task.feature_title || props.task.feature?.title
-  return `This feature (#${featureId.value}${title ? ` ${title}` : ''})`
+  return title
+    ? t('pipeline.task_deps.this_feature_titled', { id: featureId.value, title })
+    : t('pipeline.task_deps.this_feature', { id: featureId.value })
 })
 
 const titleText = computed(() =>
   props.direction === 'depends-on'
-    ? `#${taskId.value} waits for`
-    : `Waits for #${taskId.value}`)
+    ? t('pipeline.task_edge_picker.title_depends_on', { id: taskId.value })
+    : t('pipeline.task_edge_picker.title_blocks', { id: taskId.value }))
 
 const descriptionText = computed(() =>
   props.direction === 'depends-on'
-    ? 'Tasks that go first.'
-    : 'Tasks that go next.')
+    ? t('pipeline.task_edge_picker.description_depends_on')
+    : t('pipeline.task_edge_picker.description_blocks'))
 
 // Existing edges in the chosen direction: depends-on = task's blockers,
 // blocks = tasks that list task as a blocker.
@@ -90,6 +95,12 @@ const groups = computed(() => groupCandidates(candidates.value, {
 
 const pickedCount = computed(() => picked.value.length)
 
+function groupLabel(group) {
+  if (group.key === 'own') return group.label
+  if (group.key === 'loose') return t('pipeline.task_deps.group.loose')
+  return featureId.value == null ? t('pipeline.task_deps.group.features') : t('pipeline.task_deps.group.other')
+}
+
 function kindOf(id) {
   return picked.value.find(e => e.id === id)?.kind || 'requires'
 }
@@ -115,7 +126,7 @@ async function serverDeps(id) {
 async function saveDependsOn() {
   const result = await api.put(`/tasks/${taskId.value}/deps`, { depends_on: picked.value })
   if (result.ok === false) {
-    refusal.value = { message: result.msg || 'The server refused these dependencies.', pair: result.body?.pair || [] }
+    refusal.value = { message: result.msg || t('pipeline.task_deps.refused'), pair: result.body?.pair || [] }
     return false
   }
   return true
@@ -130,7 +141,7 @@ async function saveBlocks() {
       depends_on: [...merged].map(([id, kind]) => ({ id, kind })),
     })
     if (result.ok === false) {
-      refusal.value = { message: result.msg || `The server refused the change for task ${e.id}.`, pair: result.body?.pair || [] }
+      refusal.value = { message: result.msg || t('pipeline.task_edge_picker.refused_for', { id: e.id }), pair: result.body?.pair || [] }
       return false
     }
   }
@@ -159,27 +170,27 @@ async function submit() {
     :description="descriptionText"
     @update:open="v => !v && emit('close')"
   >
-    <div v-if="loading" class="tep-note">reading the task graph…</div>
+    <div v-if="loading" class="tep-note">{{ t('pipeline.task_deps.loading_graph') }}</div>
     <div v-else-if="error" class="live-launch-warn" data-testid="task-edge-picker-error">
       {{ error }}
     </div>
     <div v-else-if="candidates.length === 0" class="tep-note" data-testid="task-edge-picker-empty">
-      There is no other task to connect to yet.
+      {{ t('pipeline.task_edge_picker.empty') }}
     </div>
     <div v-else class="tep-body">
       <div class="tep-head">
         <Input
           v-model="filter"
           type="search"
-          placeholder="Filter by id or title"
-          aria-label="Filter tasks"
+          :placeholder="t('pipeline.task_deps.filter_placeholder')"
+          :aria-label="t('pipeline.task_deps.filter_aria')"
           data-pl-part="input"
           data-testid="task-edge-picker-filter"
         />
-        <span class="tep-count" data-pl-part="meta-label">{{ pickedCount }} selected</span>
+        <span class="tep-count" data-pl-part="meta-label">{{ t('pipeline.task_deps.selected', { n: pickedCount }) }}</span>
       </div>
       <div v-if="groups.length === 0" class="tep-note" data-testid="task-edge-picker-no-match">
-        No task matches “{{ filter.trim() }}”.
+        {{ t('pipeline.task_deps.no_match', { q: filter.trim() }) }}
       </div>
       <div v-else class="tep-list" data-testid="task-edge-picker-list">
         <section
@@ -189,7 +200,7 @@ async function submit() {
           :data-testid="`task-edge-picker-group-${group.key}`"
         >
           <h3 class="tep-group-head">
-            <span>{{ group.label }}</span>
+            <span>{{ groupLabel(group) }}</span>
             <span class="tep-group-count">{{ group.rows.length }}</span>
           </h3>
           <div
@@ -204,7 +215,7 @@ async function submit() {
                 :model-value="pickedIds.has(node.id)"
                 data-pl-part="check"
                 :data-testid="`task-edge-picker-check-${node.id}`"
-                :aria-label="`Connect task ${node.id}`"
+                :aria-label="t('pipeline.task_edge_picker.connect', { id: node.id })"
                 @update:model-value="on => toggle(node.id, on)"
               />
               <TaskStatusIcon :status="node.status" :size="12" />
@@ -214,28 +225,29 @@ async function submit() {
             <DepKindToggle
               v-if="pickedIds.has(node.id)"
               :model-value="kindOf(node.id)"
-              :label="`What task ${node.id} means`"
+              :label="t('pipeline.task_edge_picker.kind_label', { id: node.id })"
               :data-testid="`task-edge-picker-kind-${node.id}`"
               @update:model-value="kind => setKind(node.id, kind)"
             />
-            <span v-else class="tep-status">{{ node.status }}</span>
+            <span v-else class="tep-status">{{ statusWord(node.status) }}</span>
           </div>
         </section>
       </div>
-      <p class="tep-hint">
-        <strong>needs it</strong> waits for success · <strong>just after</strong> waits for it to stop
-      </p>
+      <i18n-t keypath="pipeline.task_edge_picker.hint" tag="p" class="tep-hint" scope="global">
+        <template #requires><strong>{{ t('pipeline.task_deps.kind_label.requires') }}</strong></template>
+        <template #after><strong>{{ t('pipeline.task_deps.kind_label.after') }}</strong></template>
+      </i18n-t>
     </div>
 
     <p v-if="refusal" class="live-launch-warn" role="alert" data-testid="task-edge-picker-refusal">
       {{ refusal.message }}
       <span v-if="refusal.pair.length === 2">
-        — offending pair <strong>{{ refusal.pair[0] }} → {{ refusal.pair[1] }}</strong>
+        {{ t('pipeline.task_edge_picker.offending_pair') }} <strong>{{ refusal.pair[0] }} → {{ refusal.pair[1] }}</strong>
       </span>
     </p>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" :disabled="saving" @click="emit('close')">Cancel</Button>
+      <Button variant="ghost" data-pl-part="key" :disabled="saving" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"
@@ -243,7 +255,7 @@ async function submit() {
         data-testid="task-edge-picker-save"
         @click="submit"
       >
-        {{ saving ? 'Saving…' : 'Save' }}
+        {{ saving ? t('common.status.saving') : t('common.actions.save') }}
       </Button>
     </template>
   </Dialog>

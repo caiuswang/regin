@@ -3,6 +3,7 @@
 // defect tally when any defect is blamed. Same fields and links as classic's
 // four cells, so the testids carry over.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AGO_COMPACT, fmtAgo } from '../../../../utils/time.js'
 import { defectTally } from '../../../../utils/pipelineFormat.js'
 import { defectsLink, tasksLink } from '../../../../utils/featureLinks'
@@ -11,9 +12,11 @@ const props = defineProps({
   row: { type: Object, required: true },
 })
 
+const { t } = useI18n()
+
 const rounds = computed(() => {
   const n = Math.max(0, props.row.rounds || 0)
-  return `${n} round${n === 1 ? '' : 's'}`
+  return t('pipeline.pixel_feature_stats.rounds', { n }, n)
 })
 </script>
 
@@ -26,10 +29,10 @@ const rounds = computed(() => {
         :to="tasksLink(row.id)"
         data-pl-part="stat-link"
         :data-testid="`feature-tasks-link-${row.id}`"
-      >{{ row.tasks_done }}/{{ row.tasks }} tasks</router-link>
-      <span v-else>0/0 tasks</span>
+      >{{ t('pipeline.pixel_feature_stats.tasks', { done: row.tasks_done, total: row.tasks }) }}</router-link>
+      <span v-else>{{ t('pipeline.pixel_feature_stats.tasks', { done: 0, total: 0 }) }}</span>
     </span>
-    <span data-pl-part="stat-line" data-testid="feature-rounds" :aria-label="`${row.rounds} rounds`">
+    <span data-pl-part="stat-line" data-testid="feature-rounds" :aria-label="t('pipeline.pixel_feature_stats.rounds_aria', { n: row.rounds })">
       <span data-pl-part="stat-mark" aria-hidden="true">↻</span><span data-pl-part="stat-text"><span>{{ rounds }} ·</span> <span>{{ fmtAgo(row.last_activity, AGO_COMPACT) }}</span></span>
     </span>
     <span v-if="row.defects.total" data-pl-part="stat-line" :data-warn="row.defects.open ? '' : undefined">

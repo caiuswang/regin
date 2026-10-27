@@ -2,6 +2,7 @@
 // "Projects" (1a / 2a, scope all): the active projects under the attention
 // sort — escapes, then open defects, then activity. Quiet ones are only
 // counted; finding or re-sorting projects is the chip picker's job.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import ProjectsFirstRun from '../projects/ProjectsFirstRun.vue'
 import SegmentBar from './SegmentBar.vue'
@@ -15,21 +16,21 @@ const emit = defineEmits(['pick', 'all', 'added'])
 
 // Each count is a way to its rows: the same tab, under that project.
 const to = (path, id, extra = {}) => ({ path, query: { project: String(id), ...extra } })
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const { t } = useI18n()
 </script>
 
 <template>
   <section class="pl-panel pj" data-pl-part="panel" :class="{ 'pj--compact': compact }" data-testid="projects-panel" aria-labelledby="pj-title">
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="pj-title" class="pl-panel__title" data-pl-part="panel-title">Projects</h2>
-      <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="projects-counts">{{ panel.active }} active · {{ panel.quiet }} quiet</span>
+      <h2 id="pj-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.projects_panel.title') }}</h2>
+      <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="projects-counts">{{ t('pipeline.projects_panel.counts', { active: panel.active, quiet: panel.quiet }) }}</span>
       <Button variant="link" size="sm" class="pj-all" data-testid="projects-all" @click="emit('all')">
-        All {{ panel.total }} projects →
+        {{ t('pipeline.projects_panel.all', { n: panel.total }) }}
       </Button>
     </header>
     <ProjectsFirstRun v-if="!panel.total" @added="emit('added', $event)" />
     <p v-else-if="!panel.rows.length" class="pl-panel__empty" data-pl-part="panel-empty" data-testid="projects-empty">
-      All {{ panel.total }} projects quiet
+      {{ t('pipeline.projects_panel.all_quiet', { n: panel.total }) }}
     </p>
     <ul v-else>
       <li v-for="row in panel.rows" :key="row.id" class="pj-row" :data-testid="`projects-row-${row.id}`">
@@ -44,35 +45,35 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
         </Button>
         <template v-if="!compact">
           <SegmentBar class="pj-bar" :parts="loopBar(row.stage_bar)" :height="6" />
-          <router-link class="pj-fig pj-link" :to="to('/features', row.id)" :data-testid="`projects-features-${row.id}`">{{ row.features }} features</router-link>
-          <router-link class="pj-fig pj-link" :to="to('/tasks', row.id)" :data-testid="`projects-tasks-${row.id}`">{{ row.open_tasks }} open tasks</router-link>
+          <router-link class="pj-fig pj-link" :to="to('/features', row.id)" :data-testid="`projects-features-${row.id}`">{{ t('pipeline.projects_panel.features', { n: row.features }) }}</router-link>
+          <router-link class="pj-fig pj-link" :to="to('/tasks', row.id)" :data-testid="`projects-tasks-${row.id}`">{{ t('pipeline.projects_panel.open_tasks', { n: row.open_tasks }) }}</router-link>
         </template>
         <span class="pj-attention" :data-testid="`projects-attention-${row.id}`">
           <router-link
             v-if="row.escaped" class="pj-link" :to="to('/features', row.id, { stage: 'escaped' })"
             :data-testid="`projects-escaped-${row.id}`"
-          >{{ row.escaped }} escaped</router-link><template v-if="row.escaped && row.open_defects"> · </template><router-link
+          >{{ t('pipeline.projects_panel.escaped', { n: row.escaped }) }}</router-link><template v-if="row.escaped && row.open_defects"> · </template><router-link
             v-if="row.open_defects" class="pj-link" :to="to('/defects', row.id, { status: 'open' })"
             :data-testid="`projects-defects-${row.id}`"
-          >{{ plural(row.open_defects, 'open defect') }}</router-link>
+          >{{ t('pipeline.projects_panel.open_defects', { n: row.open_defects }, row.open_defects) }}</router-link>
         </span>
       </li>
     </ul>
     <div v-if="panel.no_project" class="pj-row" data-testid="projects-row-none">
       <Button variant="ghost" class="pj-pick" data-testid="projects-pick-none" @click="emit('pick', panel.no_project.scope)">
-        <span class="pj-name">No project</span>
-        <span class="pj-activity">tasks and defects filed nowhere</span>
+        <span class="pj-name">{{ t('pipeline.pipeline_view.scope.none') }}</span>
+        <span class="pj-activity">{{ t('pipeline.projects_panel.none_activity') }}</span>
       </Button>
       <template v-if="!compact">
         <span class="pj-bar" />
         <span class="pj-fig" />
-        <router-link class="pj-fig pj-link" :to="to('/tasks', panel.no_project.scope)" data-testid="projects-tasks-none">{{ panel.no_project.open_tasks }} open tasks</router-link>
+        <router-link class="pj-fig pj-link" :to="to('/tasks', panel.no_project.scope)" data-testid="projects-tasks-none">{{ t('pipeline.projects_panel.open_tasks', { n: panel.no_project.open_tasks }) }}</router-link>
       </template>
       <span class="pj-attention">
         <router-link
           v-if="panel.no_project.open_defects" class="pj-link" :to="to('/defects', panel.no_project.scope, { status: 'open' })"
           data-testid="projects-defects-none"
-        >{{ plural(panel.no_project.open_defects, 'open defect') }}</router-link>
+        >{{ t('pipeline.projects_panel.open_defects', { n: panel.no_project.open_defects }, panel.no_project.open_defects) }}</router-link>
       </span>
     </div>
   </section>

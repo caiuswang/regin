@@ -3,6 +3,7 @@
 // same builder the launch calls. Fetched only once opened: assembling it
 // resolves every reference, which is not free.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 
 const props = defineProps({
@@ -12,7 +13,13 @@ const props = defineProps({
   startOpen: { type: Boolean, default: false },
 })
 
-const SOURCE_LABEL = { project: 'project', default: 'default', none: 'not set' }
+const { t } = useI18n()
+
+const SOURCE_LABEL = {
+  project: 'pipeline.launch_prompt_preview.source.project',
+  default: 'pipeline.launch_prompt_preview.source.default',
+  none: 'pipeline.launch_prompt_preview.source.none',
+}
 
 const open = ref(props.startOpen)
 const loading = ref(false)
@@ -41,7 +48,7 @@ watch(() => [open.value, props.taskId, props.refreshKey], ([isOpen]) => {
 const languageLine = computed(() => {
   const p = preview.value
   if (!p) return ''
-  return p.language_source === 'none' ? 'no output language' : p.language
+  return p.language_source === 'none' ? t('pipeline.launch_prompt_preview.no_language') : p.language
 })
 
 function onToggle(event) { open.value = event.target.open }
@@ -50,21 +57,21 @@ function onToggle(event) { open.value = event.target.open }
 <template>
   <details class="lpp" data-testid="launch-prompt" :open="open" @toggle="onToggle">
     <summary class="lpp-summary">
-      <span class="lpp-title">Launch prompt</span>
+      <span class="lpp-title">{{ t('pipeline.launch_prompt_preview.title') }}</span>
       <template v-if="preview">
         <span class="lpp-lang" data-testid="launch-prompt-language">{{ languageLine }}</span>
         <span class="lpp-tag" :data-source="preview.language_source" data-testid="launch-prompt-source">
-          {{ SOURCE_LABEL[preview.language_source] || preview.language_source }}
+          {{ SOURCE_LABEL[preview.language_source] ? t(SOURCE_LABEL[preview.language_source]) : preview.language_source }}
         </span>
       </template>
     </summary>
     <p v-if="error" class="lpp-error" role="alert" data-testid="launch-prompt-error">
-      Could not build the preview: {{ error }}
+      {{ t('pipeline.launch_prompt_preview.error', { error }) }}
     </p>
-    <p v-else-if="loading && !preview" class="lpp-note">Building…</p>
+    <p v-else-if="loading && !preview" class="lpp-note">{{ t('pipeline.launch_prompt_preview.building') }}</p>
     <template v-else-if="preview">
       <p v-if="preview.run_id_placeholder" class="lpp-note" data-testid="launch-prompt-placeholder">
-        Not armed yet — the finish command's run id is filled in when it is.
+        {{ t('pipeline.launch_prompt_preview.placeholder') }}
       </p>
       <pre class="lpp-text" data-testid="launch-prompt-text">{{ preview.prompt }}</pre>
     </template>

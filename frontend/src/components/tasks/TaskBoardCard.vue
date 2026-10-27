@@ -5,6 +5,7 @@
 // link is stretched over the card, and the controls sit above it — a button
 // inside an anchor is not a button a keyboard or a screen reader can reach.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { slotsFull } from '../../composables/useRunSlots.js'
 import Icon from '../ui/Icon.vue'
 import TaskFacts from './TaskFacts.vue'
@@ -26,12 +27,13 @@ const props = defineProps({
   canWrite: { type: Boolean, default: true },
 })
 const emit = defineEmits(['verb'])
+const { t: tr } = useI18n()
 
 const corner = computed(() => {
   const t = props.task
-  if (t.live) return `live · ${liveFor(t.live.started_at)}`
+  if (t.live) return tr('pipeline.task_board_card.live', { span: liveFor(t.live.started_at) })
   if ((t.status === 'done' || t.status === 'failed') && t.run_count) {
-    return `${t.run_count} ${t.run_count === 1 ? 'attempt' : 'attempts'}`
+    return tr('pipeline.task_board_card.attempts', { n: t.run_count }, t.run_count)
   }
   return ''
 })

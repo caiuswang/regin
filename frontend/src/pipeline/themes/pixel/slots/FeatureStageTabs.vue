@@ -2,7 +2,9 @@
 // Pixel stage tabs: classic's tabs, counts and select, each led by its sprite.
 // Order, testids and roles are classic's, so the tab is the same control.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PixelSprite from '../PixelSprite.vue'
+import { stageLabelKey } from '../../../../utils/featureStages.js'
 
 const props = defineProps({
   counts: { type: Object, default: null },
@@ -10,6 +12,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select', 'secret'])
+const { t } = useI18n()
 
 // The browser's own click count (`detail`), not a timer: a third click in one
 // gesture on ALL opens the secret stage (R12). It still selects ALL first.
@@ -20,13 +23,12 @@ function pick(t, e) {
 
 const DESKTOP = ['', 'spec', 'building', 'shipped', 'escaped']
 const MOBILE = ['', 'escaped', 'building', 'shipped', 'spec']
-const LABEL = { '': 'All', spec: 'Spec', building: 'Building', shipped: 'Shipped', escaped: 'Escaped' }
 const SPRITE = { '': 'bot', spec: 'scroll', building: 'hammer', shipped: 'flag', escaped: 'bug' }
 
 const tabs = computed(() => (props.compact ? MOBILE : DESKTOP).map(key => ({
   key,
   id: key || 'all',
-  label: LABEL[key],
+  label: t(stageLabelKey(key)),
   sprite: SPRITE[key],
   n: props.counts ? props.counts[key || 'all'] : null,
 })))
@@ -35,7 +37,7 @@ const tabs = computed(() => (props.compact ? MOBILE : DESKTOP).map(key => ({
 <template>
   <div
     role="tablist"
-    aria-label="Feature stage"
+    :aria-label="t('pipeline.stage.tabs_aria')"
     data-testid="feature-stage-tabs"
     data-pl-part="stage-tabs"
     :data-pl-compact="compact ? '' : undefined"

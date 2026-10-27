@@ -6,6 +6,7 @@
 // The header's slot chip and the "finished but still open" group answer the
 // question a refused Run raises — who holds the pool — before Run is refused.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import RunSlotList from '../tasks/RunSlotList.vue'
@@ -22,6 +23,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['stopped', 'closed'])
+const { t } = useI18n()
 
 const slotsOpen = ref(false)
 const finished = computed(() => finishedHolders(props.slots))
@@ -37,21 +39,21 @@ function watchTo(row) {
 <template>
   <div class="rnw" :class="{ 'rnw--compact': compact }" data-testid="running-now">
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="rnw-title" class="pl-panel__title" data-pl-part="panel-title">Running now</h2>
+      <h2 id="rnw-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.running_now.title') }}</h2>
       <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="running-now-count">{{ running.total }}</span>
       <Button
         v-if="slots" variant="ghost" size="sm" class="rnw-slots" data-pl-part="tag"
         :aria-expanded="slotsOpen" aria-controls="rnw-slot-list" data-testid="run-slots-chip"
         @click="slotsOpen = !slotsOpen"
-      >Run slots {{ slots.used }}/{{ slots.limit }}</Button>
-      <router-link to="/live" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link">Open Live →</router-link>
+      >{{ t('pipeline.running_now.slots', { used: slots.used, limit: slots.limit }) }}</Button>
+      <router-link to="/live" class="pl-panel__link focus-visible:outline-2 focus-visible:outline-blue-500" data-pl-part="panel-link">{{ t('pipeline.running_now.open_live') }}</router-link>
     </header>
     <div v-if="slotsOpen && slots" id="rnw-slot-list" class="rnw-slotlist" data-pl-part="slot-list">
       <RunSlotList
         :holders="slots.holders" :can-write="canWrite" testid="run-slots-holders"
         @closed="trace => emit('closed', trace)"
       />
-      <p v-if="!slots.holders.length" class="rnw-empty" data-pl-part="panel-empty">No run holds a slot.</p>
+      <p v-if="!slots.holders.length" class="rnw-empty" data-pl-part="panel-empty">{{ t('pipeline.running_now.no_holder') }}</p>
     </div>
     <ul class="rnw-rows" aria-labelledby="rnw-title">
       <li v-for="row in running.rows" :key="row.id" class="rnw-row" data-pl-part="row" :data-testid="`running-now-row-${row.id}`">
@@ -61,16 +63,16 @@ function watchTo(row) {
           <span class="rnw-sub">{{ runningSub(row) }}</span>
         </router-link>
         <span class="rnw-facts">
-          <span v-if="row.live" class="rnw-live" data-pl-part="live"><i class="rnw-dot" aria-hidden="true" />live · {{ fmtAgo(row.live?.started_at, AGO_COMPACT) }}</span>
+          <span v-if="row.live" class="rnw-live" data-pl-part="live"><i class="rnw-dot" aria-hidden="true" />{{ t('pipeline.running_now.live', { ago: fmtAgo(row.live?.started_at, AGO_COMPACT) }) }}</span>
           <span class="rnw-meta">{{ runningMeta(row) }}</span>
         </span>
         <router-link
           :to="watchTo(row)"
           class="rnw-watch"
           data-pl-part="key"
-          :aria-label="`Watch #${row.id}`"
+          :aria-label="t('pipeline.running_now.watch_aria', { id: row.id })"
           :data-testid="`running-now-watch-${row.id}`"
-        >Watch</router-link>
+        >{{ t('pipeline.running_now.watch') }}</router-link>
         <Button
           v-if="canWrite"
           variant="secondary"
@@ -79,18 +81,18 @@ function watchTo(row) {
           data-pl-part="key"
           data-tone="danger"
           :disabled="busyId === row.id"
-          :aria-label="`Stop #${row.id}`"
+          :aria-label="t('pipeline.running_now.stop_aria', { id: row.id })"
           :data-testid="`running-now-stop-${row.id}`"
           @click="act('stop', row)"
-        >Stop</Button>
+        >{{ t('pipeline.running_now.stop') }}</Button>
         <TaskRefusal v-if="refusals[row.id]" class="rnw-refusal" :refusal="refusals[row.id]" />
       </li>
     </ul>
     <template v-if="finished.length">
-      <h3 id="rnw-finished-title" class="rnw-group" data-pl-part="group-label" data-testid="running-now-finished-title">Finished, session still open</h3>
+      <h3 id="rnw-finished-title" class="rnw-group" data-pl-part="group-label" data-testid="running-now-finished-title">{{ t('pipeline.running_now.finished') }}</h3>
       <div class="rnw-slotlist" data-pl-part="slot-list" data-testid="running-now-finished">
         <RunSlotList
-          :holders="finished" :can-write="canWrite" close-label="Close session"
+          :holders="finished" :can-write="canWrite" :close-label="t('pipeline.running_now.close_session')"
           testid="running-now-finished-list" @closed="trace => emit('closed', trace)"
         />
       </div>

@@ -15,6 +15,7 @@ import { parse } from 'vue/compiler-sfc'
 const SOURCE_LOCALE = 'en'
 
 // Paths under src/ whose templates are migrated — grows one slice at a time.
+// An entry ending in `/` covers every .vue below that directory.
 export const RAW_TEXT_PATHS = [
   'components/AppLayout.vue',
   'components/AppSidebar.vue',
@@ -29,6 +30,21 @@ export const RAW_TEXT_PATHS = [
   'views/SettingsView.vue',
   'views/UsersView.vue',
   'views/InboxView.vue',
+  'components/pipeline/',
+  'components/tasks/',
+  'components/projects/',
+  'components/features/FeatureNextStep.vue',
+  'pipeline/',
+  'views/PipelineView.vue',
+  'views/FeaturesView.vue',
+  'views/FeatureLedgerView.vue',
+  'views/TasksView.vue',
+  'views/TaskDetailView.vue',
+  'views/DefectsView.vue',
+  'views/DefectDetailView.vue',
+  'views/PlansView.vue',
+  'views/PlanDetailView.vue',
+  'views/ProjectStagesView.vue',
 ]
 
 // Attributes whose static value is read by a person.
@@ -162,8 +178,17 @@ function walkTemplate(node, visit, inVerbatim = false) {
   for (const child of node.children || []) walkTemplate(child, visit, verbatim)
 }
 
+function expandRawPaths(srcDir, rawPaths) {
+  return rawPaths.flatMap(rel => {
+    if (!rel.endsWith('/')) return [rel]
+    const dir = path.join(srcDir, rel)
+    return walkSources(dir).filter(f => f.endsWith('.vue'))
+      .map(f => path.relative(srcDir, f).split(path.sep).join('/'))
+  })
+}
+
 function checkRawText(srcDir, rawPaths, errors) {
-  for (const rel of rawPaths) {
+  for (const rel of expandRawPaths(srcDir, rawPaths)) {
     const file = path.join(srcDir, rel)
     if (!fs.existsSync(file) || !rel.endsWith('.vue')) continue
     const source = fs.readFileSync(file, 'utf8')

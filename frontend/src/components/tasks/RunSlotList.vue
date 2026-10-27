@@ -4,24 +4,27 @@
 // waiting on an answer or still working must be opened, because closing it
 // would throw away a question or a turn; a run starting or stopping has
 // nothing to take.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { closeRun } from '../../composables/useRunSlots.js'
 import { useFlash } from '../../composables/useFlash.js'
 
-defineProps({
+const props = defineProps({
   holders: { type: Array, required: true },
   canWrite: { type: Boolean, default: true },
-  closeLabel: { type: String, default: 'Close' },
+  closeLabel: { type: String, default: '' },
   testid: { type: String, default: 'run-slot-list' },
 })
 const emit = defineEmits(['closed'])
 const { flash } = useFlash()
+const { t } = useI18n()
+const closeText = computed(() => props.closeLabel || t('common.actions.close'))
 
 const OPEN = new Set(['waiting-input', 'waiting-permission', 'working', 'retrying'])
 const PHASE_LABEL = {
-  'waiting-input': 'waiting for an answer',
-  'waiting-permission': 'waiting for permission',
+  'waiting-input': 'pipeline.run_slot_list.phase.waiting_input',
+  'waiting-permission': 'pipeline.run_slot_list.phase.waiting_permission',
 }
 
 const closing = ref('')
@@ -51,21 +54,24 @@ const short = cwd => (cwd ? cwd.split('/').filter(Boolean).pop() : '')
         data-testid="run-slot-task"
       >#{{ h.task_id }} {{ h.task_title }}</RouterLink>
       <span v-else class="rsl-what rsl-what--live" data-pl-part="slot-what" :title="h.cwd || ''">
-        Live session{{ h.cwd ? ` · ${short(h.cwd)}` : '' }}
+        {{ h.cwd ? t('pipeline.run_slot_list.live_session_in', { cwd: short(h.cwd) }) : t('pipeline.run_slot_list.live_session') }}
       </span>
-      <span class="rsl-phase" data-pl-part="slot-phase" data-testid="run-slot-phase">{{ PHASE_LABEL[h.phase] || h.phase }}</span>
+      <span class="rsl-phase" data-pl-part="slot-phase" data-testid="run-slot-phase">{{ PHASE_LABEL[h.phase] ? t(PHASE_LABEL[h.phase]) : h.phase }}</span>
       <Button
         v-if="h.phase === 'idle' && canWrite"
         variant="secondary" size="sm" class="rsl-close" data-pl-part="key" data-tone="danger"
         :disabled="closing === h.trace_id"
-        :aria-label="`${closeLabel} ${h.task_id ? `#${h.task_id}` : 'live session'}`"
+        :aria-label="t('pipeline.run_slot_list.close_aria', {
+          label: closeText,
+          target: h.task_id ? `#${h.task_id}` : t('pipeline.run_slot_list.live_session_target'),
+        })"
         data-testid="run-slot-close"
         @click="close(h)"
-      >{{ closeLabel }}</Button>
+      >{{ closeText }}</Button>
       <RouterLink
         v-else-if="OPEN.has(h.phase)" class="rsl-open" data-pl-part="key" :to="`/live/${h.trace_id}`"
         data-testid="run-slot-open"
-      >Open</RouterLink>
+      >{{ t('common.actions.open') }}</RouterLink>
     </li>
   </ul>
 </template>

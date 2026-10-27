@@ -6,6 +6,7 @@
 // state therefore gets its own geometry — hollow, ringed, quartered, half,
 // check, cross, struck — and carries its name as the accessible label.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   status: { type: String, default: 'idea' },
@@ -13,6 +14,11 @@ const props = defineProps({
 })
 
 const status = computed(() => props.status || 'idea')
+const { t, te } = useI18n()
+const label = computed(() => {
+  const key = `pipeline.task_status.${status.value}`
+  return te(key) ? t(key) : status.value
+})
 </script>
 
 <template>
@@ -23,10 +29,10 @@ const status = computed(() => props.status || 'idea')
     :height="size"
     viewBox="0 0 16 16"
     role="img"
-    :aria-label="status"
+    :aria-label="label"
     :data-status="status"
   >
-    <title>{{ status }}</title>
+    <title>{{ label }}</title>
     <circle class="ts-ring" cx="8" cy="8" r="6" />
 
     <circle v-if="status === 'armed'" class="ts-fill" cx="8" cy="8" r="2.5" />

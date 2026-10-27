@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { useConfirm } from './useConfirm'
 import { refusalOf, runRemedy } from './useDefectRemedy'
 import { useFlash } from './useFlash'
@@ -18,64 +19,66 @@ import { useFlash } from './useFlash'
 // Accept means one thing on every surface (D6): attribute AND author the fix
 // task, because most accepts need one. Accept only (⇧A) attributes and stops.
 
+const t = (key, params) => formatter().t(key, params)
+
 const needsFeature = (_v, featureId) => (featureId
-  ? '' : 'Blame a feature first — none is preselected.')
+  ? '' : t('pipeline.defect_triage.needs_feature'))
 
 export const VERBS = {
   A: {
     key: 'accept',
-    label: 'Accept',
+    labelKey: 'pipeline.defect_triage.verbs.accept',
     path: 'attribute',
     body: (_v, featureId) => ({ feature_id: Number(featureId) }),
     invalid: needsFeature,
     immediate: true,
     withFix: true,
-    done: (id) => `#${id} attributed; fix task created.`,
+    done: (id) => t('pipeline.defect_triage.accepted_fixed', { id }),
   },
   'Shift+A': {
     key: 'accept-only',
-    label: 'Accept only',
+    labelKey: 'pipeline.defect_triage.verbs.accept_only',
     kbd: '⇧A',
     path: 'attribute',
     body: (_v, featureId) => ({ feature_id: Number(featureId) }),
     invalid: needsFeature,
     immediate: true,
-    done: (id) => `#${id} attributed.`,
+    done: (id) => t('pipeline.defect_triage.accepted', { id }),
   },
   D: {
     key: 'duplicate',
-    label: 'Dup',
+    labelKey: 'pipeline.defect_triage.verbs.duplicate',
     // The keeper is chosen in the merge picker, which previews it first.
     picker: true,
     path: 'merge',
     body: (v) => ({ into: Number(v) }),
     invalid: (v) => (/^\d+$/.test(String(v).trim()) && Number(v) > 0
-      ? '' : 'Pick the defect to keep.'),
-    done: (id, v) => `#${id} folded into #${Number(v)}.`,
-    link: (v) => ({ to: `/defects/${Number(v)}`, label: `Open #${Number(v)}` }),
+      ? '' : t('pipeline.defect_triage.pick_keeper')),
+    done: (id, v) => t('pipeline.defect_remedy.merged', { id, into: Number(v) }),
+    link: (v) => ({ to: `/defects/${Number(v)}`, label: t('pipeline.defect_remedy.open', { id: Number(v) }) }),
   },
   X: {
     key: 'decline',
-    label: 'Decline',
-    prompt: 'why — optional',
+    labelKey: 'pipeline.defect_triage.verbs.decline',
+    promptKey: 'pipeline.defect_triage.decline_prompt',
     path: 'decline',
     body: (v) => ({ reason: String(v).trim() || null }),
     // The confirm step is the prompt's submit: a decline closes the report,
     // so it is never one keystroke.
     invalid: () => '',
     optional: true,
-    done: (id) => `#${id} declined.`,
+    done: (id) => t('pipeline.defect_triage.declined', { id }),
   },
   S: {
     key: 'snooze',
-    label: 'Snooze',
+    labelKey: 'pipeline.defect_triage.verbs.snooze',
     // A snooze has no deadline to type: it ends when something writes to the
     // defect, which is an event.
     path: 'snooze',
     body: () => ({}),
     invalid: () => '',
     immediate: true,
-    done: (id) => `#${id} snoozed until something touches it.`,
+    done: (id) => t('pipeline.defect_triage.snoozed', { id }),
   },
 }
 
@@ -205,7 +208,7 @@ export function useDefectTriage() {
     if (!(await post(row, FIX, ''))) {
       const why = refusal.value
       await settle('')
-      notice.value = { msg: `#${row.id} attributed, but the fix task was refused — ${why.msg}`,
+      notice.value = { msg: t('pipeline.defect_triage.fix_refused', { id: row.id, why: why.msg }),
                        remedy: why.remedy }
       return undefined
     }
@@ -231,14 +234,17 @@ export function useDefectTriage() {
       refusal.value = refusalOf(body)
       return undefined
     }
-    const named = body.defect.feature_title || `feature #${body.defect.feature_id}`
+    const named = body.defect.feature_title
+      || t('pipeline.defect_triage.feature_fallback', { id: body.defect.feature_id })
     if (body.fix_error) {
       await settle('')
-      notice.value = { msg: `AI attributed #${row.id} to ${named}, but the fix task was refused — ${body.fix_error}` }
+      notice.value = { msg: t('pipeline.defect_triage.auto_fix_refused',
+                              { id: row.id, feature: named, why: body.fix_error }) }
       return undefined
     }
-    return settle(`AI attributed #${row.id} to ${named}; fix task created`
-      + (body.reason ? ` — ${body.reason}` : '.'))
+    return settle(body.reason
+      ? t('pipeline.defect_triage.auto_done_reason', { id: row.id, feature: named, reason: body.reason })
+      : t('pipeline.defect_triage.auto_done', { id: row.id, feature: named }))
   }
 
   async function submit(chord, value = '') {

@@ -5,6 +5,7 @@
 // A refusal for capacity carries the slot holders instead, so the operator can
 // free one where they stand; `release` is the owner's, since the refusal map
 // is not this component's to edit.
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import RunSlotList from './RunSlotList.vue'
 
@@ -12,6 +13,7 @@ const props = defineProps({
   refusal: { type: Object, required: true },
 })
 const emit = defineEmits(['focus', 'released'])
+const { t } = useI18n()
 const canWrite = api.getStoredUser()?.role !== 'viewer'
 
 function released(traceId) {
@@ -22,7 +24,7 @@ function released(traceId) {
 
 <template>
   <div v-if="refusal.slots" class="task-refusal" role="alert" data-pl-part="refusal" data-testid="task-refusal">
-    <span data-pl-part="refusal-head" data-testid="task-refusal-slots">Run slots full ({{ refusal.slots.used }}/{{ refusal.slots.limit }})</span>
+    <span data-pl-part="refusal-head" data-testid="task-refusal-slots">{{ t('pipeline.task_refusal.slots_full', { used: refusal.slots.used, limit: refusal.slots.limit }) }}</span>
     <RunSlotList
       :holders="refusal.slots.holders" :can-write="canWrite"
       testid="task-refusal-holders"
@@ -40,7 +42,7 @@ function released(traceId) {
           :to="`/tasks#task-${id}`"
           :data-testid="`task-blocker-${id}`"
           @click="$emit('focus', id)"
-        >task {{ id }}</RouterLink>
+        >{{ t('pipeline.task_refusal.blocker', { id }) }}</RouterLink>
       </span>
     </template>
   </p>

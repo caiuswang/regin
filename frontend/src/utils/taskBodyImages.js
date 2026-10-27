@@ -11,9 +11,16 @@
 // (`runs.py`), referenced or not — making a reference decide delivery is a
 // contract change this deliberately does not make.
 
+import { formatter } from '../i18n/active.js'
+
 const IMAGE_REF = /!\[([^\]]*)\]\(image:(\d+)\)/g
 
+// English only — render `imageRefHint()` wherever the active locale should apply.
 export const IMAGE_REF_HINT = 'Embed an attachment with ![](image:0) — the index is on each thumbnail.'
+
+export function imageRefHint() {
+  return formatter().t('pipeline.task_body_images.ref_hint')
+}
 
 /** Every `idx` an `![](image:N)` in `markdown` names. */
 export function imageRefsIn(markdown) {
@@ -63,6 +70,6 @@ export function resolveImageRefs(markdown, items) {
     if (item.idx !== null && item.idx !== undefined) urls[item.idx] = item.url
   }
   return markdown.replace(IMAGE_REF, (whole, alt, idx) => (
-    urls[idx] ? `![${alt}](${urls[idx]})` : `*(image:${idx} — no longer attached)*`
+    urls[idx] ? `![${alt}](${urls[idx]})` : `*(${formatter().t('pipeline.task_body_images.detached', { idx })})*`
   ))
 }

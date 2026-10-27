@@ -1,5 +1,6 @@
 import { computed, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { DEFAULT_THEME, FALLBACK_THEME, THEMES, THEME_LIST, classicTheme, isThemeId } from '../pipeline/themes/registry'
+import { formatter } from '../i18n/active.js'
 import { useFlash } from './useFlash'
 
 // The pipeline shell's theme: 'classic' | 'pixel' (registry.js). A viewer
@@ -46,7 +47,10 @@ async function resolve(id) {
   } catch {
     if (token !== request) return
     activeId.value = FALLBACK_THEME
-    useFlash().flash(`${THEMES[id].label} theme failed to load — showing ${THEMES[FALLBACK_THEME].label}`, 'error')
+    const { t } = formatter()
+    useFlash().flash(t('pipeline.pipeline_theme.load_failed', {
+      theme: t(THEMES[id].labelKey), fallback: t(THEMES[FALLBACK_THEME].labelKey),
+    }), 'error')
   }
   status.value = 'ready'
 }

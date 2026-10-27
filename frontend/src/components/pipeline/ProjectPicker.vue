@@ -5,6 +5,7 @@
 // Rows come from `/api/pipeline/projects?sort=attention`, so the order, the
 // search match and the "Find among N" count are all the server's.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select'])
+const { t } = useI18n()
 
 const open = ref(false)
 const q = ref('')
@@ -64,8 +66,8 @@ const needsAttention = row => row.id != null
 const { items: workspaces, load: loadWorkspaces } = useWorkspaces()
 const split = computed(() => workspaceSections(workspaces.value, items.value, q.value))
 const groups = computed(() => [
-  { label: 'Needs attention', rows: split.value.loose.filter(needsAttention) },
-  { label: 'Recent', rows: split.value.loose.filter(r => !needsAttention(r)) },
+  { labelKey: 'pipeline.project_picker.group.attention', rows: split.value.loose.filter(needsAttention) },
+  { labelKey: 'pipeline.project_picker.group.recent', rows: split.value.loose.filter(r => !needsAttention(r)) },
 ].filter(g => g.rows.length))
 const more = computed(() => Math.max(0, total.value - items.value.length))
 
@@ -171,7 +173,7 @@ defineExpose({ open: () => { open.value = true } })
           variant="ghost"
           size="sm"
           class="pp-chip__clear"
-          aria-label="Clear project scope"
+          :aria-label="t('pipeline.project_picker.clear_aria')"
           data-testid="pipeline-project-clear"
           @click="emit('select', SCOPE_ALL)"
         >
@@ -186,7 +188,7 @@ defineExpose({ open: () => { open.value = true } })
         :side-offset="6"
         class="pp-panel"
         data-pl-part="picker"
-        data-pl-hint="↑↓ move · Enter pick · Esc close"
+        :data-pl-hint="t('pipeline.project_picker.hint')"
         data-testid="project-picker"
         @open-auto-focus.prevent
       >
@@ -198,8 +200,8 @@ defineExpose({ open: () => { open.value = true } })
             type="search"
             class="pp-search__input"
             data-pl-part="input"
-            :placeholder="projectCount == null ? 'Find a project' : `Find among ${projectCount} projects`"
-            aria-label="Find a project"
+            :placeholder="projectCount == null ? t('pipeline.project_picker.find') : t('pipeline.project_picker.find_among', { n: projectCount })"
+            :aria-label="t('pipeline.project_picker.find')"
             data-testid="project-picker-search"
             @keydown="onKeydown"
           />
@@ -216,12 +218,12 @@ defineExpose({ open: () => { open.value = true } })
         >
           <span class="pp-check"><Icon v-if="scope === SCOPE_ALL" name="check" :size="12" /></span>
           <PlGlyph kind="portfolio"><Icon name="layout-grid" :size="13" /></PlGlyph>
-          <span class="pp-name">All projects</span>
-          <span class="pp-hint">portfolio view</span>
+          <span class="pp-name">{{ t('pipeline.pipeline_view.scope.all') }}</span>
+          <span class="pp-hint">{{ t('pipeline.project_picker.portfolio') }}</span>
         </Button>
         <p v-if="error" class="pp-error" role="alert">{{ error }}</p>
         <div v-if="split.sections.length" class="pp-group" data-testid="project-picker-workspaces">
-          <div class="pp-group__label" data-pl-part="picker-group">Workspaces</div>
+          <div class="pp-group__label" data-pl-part="picker-group">{{ t('pipeline.project_picker.workspaces') }}</div>
           <template v-for="s in split.sections" :key="`ws-${s.ws.id}`">
             <Button
               variant="ghost"
@@ -235,7 +237,7 @@ defineExpose({ open: () => { open.value = true } })
               <span class="pp-check"><Icon v-if="wsSelected(s.ws)" name="check" :size="12" /></span>
               <Icon name="folder" :size="13" />
               <span class="pp-name">{{ s.ws.name }}</span>
-              <span class="pp-hint">{{ s.ws.members.length }} repos</span>
+              <span class="pp-hint">{{ t('pipeline.project_picker.repos', { n: s.ws.members.length }) }}</span>
             </Button>
             <Button
               v-for="row in s.rows"
@@ -250,15 +252,15 @@ defineExpose({ open: () => { open.value = true } })
             >
               <span class="pp-check"><Icon v-if="selected(row)" name="check" :size="12" /></span>
               <PlGlyph :kind="rowGlyph(row)" />
-              <span class="pp-name">{{ row.name || `project #${row.id}` }}</span>
+              <span class="pp-name">{{ row.name || t('pipeline.pipeline_view.scope.project', { id: row.id }) }}</span>
               <span class="pp-bar"><SegmentBar :parts="stageParts(row.features?.by_stage)" :height="4" /></span>
-              <span v-if="row.defects?.open" class="pp-open">{{ row.defects.open }} open</span>
+              <span v-if="row.defects?.open" class="pp-open">{{ t('pipeline.project_picker.open', { n: row.defects.open }) }}</span>
               <span v-else class="pp-none">—</span>
             </Button>
           </template>
         </div>
-        <div v-for="g in groups" :key="g.label" class="pp-group">
-          <div class="pp-group__label" data-pl-part="picker-group">{{ g.label }}</div>
+        <div v-for="g in groups" :key="g.labelKey" class="pp-group">
+          <div class="pp-group__label" data-pl-part="picker-group">{{ t(g.labelKey) }}</div>
           <Button
             v-for="row in g.rows"
             :key="row.scope"
@@ -272,9 +274,9 @@ defineExpose({ open: () => { open.value = true } })
           >
             <span class="pp-check"><Icon v-if="selected(row)" name="check" :size="12" /></span>
             <PlGlyph :kind="rowGlyph(row)" />
-            <span class="pp-name">{{ row.name || (row.id == null ? 'No project' : `project #${row.id}`) }}</span>
+            <span class="pp-name">{{ row.name || (row.id == null ? t('pipeline.pipeline_view.scope.none') : t('pipeline.pipeline_view.scope.project', { id: row.id })) }}</span>
             <span class="pp-bar"><SegmentBar :parts="stageParts(row.features?.by_stage)" :height="4" /></span>
-            <span v-if="row.defects?.open" class="pp-open">{{ row.defects.open }} open</span>
+            <span v-if="row.defects?.open" class="pp-open">{{ t('pipeline.project_picker.open', { n: row.defects.open }) }}</span>
             <span v-else class="pp-none">—</span>
           </Button>
         </div>
@@ -285,8 +287,8 @@ defineExpose({ open: () => { open.value = true } })
           class="pp-more"
           data-testid="project-picker-more"
           @click="load({ more: true })"
-        >{{ more }} more</Button>
-        <p v-if="!error && !items.length && q" class="pp-empty">No project matches “{{ q }}”.</p>
+        >{{ t('pipeline.project_picker.more', { n: more }) }}</Button>
+        <p v-if="!error && !items.length && q" class="pp-empty">{{ t('pipeline.project_picker.no_match', { q }) }}</p>
         <router-link
           v-if="manageTo"
           :to="manageTo"
@@ -297,7 +299,7 @@ defineExpose({ open: () => { open.value = true } })
         >
           <span class="pp-check" />
           <Icon name="settings" :size="13" />
-          <span class="pp-name">Project settings…</span>
+          <span class="pp-name">{{ t('pipeline.project_picker.settings') }}</span>
         </router-link>
         <Button
           v-if="canAdd"
@@ -308,7 +310,7 @@ defineExpose({ open: () => { open.value = true } })
           @click="startAdd"
         >
           <span class="pp-check" />
-          <span class="pp-name">+ Add project…</span>
+          <span class="pp-name">{{ t('pipeline.project_picker.add') }}</span>
         </Button>
       </PopoverContent>
     </PopoverPortal>

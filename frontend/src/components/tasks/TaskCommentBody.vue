@@ -7,6 +7,7 @@
 // `resolveImageRefs` is built from this comment alone. An image the body does
 // not cite is still the comment's, and is shown beneath it as an attachment.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import MarkdownContent from '../MarkdownContent.vue'
 import { imageRefsIn, resolveImageRefs, splitImageRefs } from '../../utils/taskBodyImages'
@@ -15,6 +16,7 @@ const props = defineProps({
   comment: { type: Object, required: true },
   project: { type: Number, default: null },
 })
+const { t } = useI18n()
 
 const items = ref([])
 const ready = ref(false)
@@ -73,7 +75,7 @@ const attachments = computed(() => {
         class="tcb-attachment focus-visible:outline-2 focus-visible:outline-offset-2"
         :data-idx="item.idx"
         data-testid="task-comment-attachment"
-      ><img :src="item.url" :alt="`image ${item.idx}`"></a>
+      ><img :src="item.url" :alt="t('pipeline.task_comment_body.image_alt', { n: item.idx })"></a>
     </div>
   </div>
 </template>

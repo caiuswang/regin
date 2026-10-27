@@ -1,6 +1,7 @@
 <script setup>
 // One feature as a phone card (2c). An escaped card is bordered and lists the
 // defects blamed on it.
+import { useI18n } from 'vue-i18n'
 import PlSlot from './PlSlot.vue'
 import FeatureExpansion from './FeatureExpansion.vue'
 import FeatureNextStep from '../features/FeatureNextStep.vue'
@@ -13,6 +14,7 @@ defineProps({
 })
 
 const justCreated = useJustCreated()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -24,8 +26,8 @@ const justCreated = useJustCreated()
     </header>
     <div class="fc-line">
       <PlSlot name="StageTrack" :stage="feature.stage" compact />
-      <span class="fc-fig">tasks {{ feature.tasks_done }} / {{ feature.tasks }}</span>
-      <span class="fc-fig" :class="{ 'is-warn': feature.defects.open }">defects {{ feature.defects.open }} / {{ feature.defects.total }}</span>
+      <span class="fc-fig">{{ t('pipeline.feature_card.tasks', { done: feature.tasks_done, total: feature.tasks }) }}</span>
+      <span class="fc-fig" :class="{ 'is-warn': feature.defects.open }">{{ t('pipeline.feature_card.defects', { open: feature.defects.open, total: feature.defects.total }) }}</span>
     </div>
     <FeatureFollowsChips :ids="feature.follows || []" />
     <FeatureNextStep :step="feature.next_step" />

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import api from '../api'
 import Card from '../components/Card.vue'
@@ -9,6 +10,7 @@ import Breadcrumb from '../components/Breadcrumb.vue'
 import { shortTraceId } from '../utils/traceFormatters.js'
 import { fmtLocalDateTime } from '../utils/time.js'
 
+const { t } = useI18n()
 const route = useRoute()
 const plan = ref(null)
 const mentions = ref({ skills: [] })
@@ -27,7 +29,7 @@ onMounted(async () => {
     mentions.value = m
     sessions.value = s.items || []
   } catch (e) {
-    error.value = e.message || 'Failed to load plan'
+    error.value = e.message || t('pipeline.plans.load_failed')
   } finally {
     loading.value = false
   }
@@ -40,27 +42,27 @@ function fmtDate(iso) {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading plan…</div>
+  <div v-if="loading" class="empty-state">{{ t('pipeline.plans.loading_plan') }}</div>
   <div v-else-if="error" class="empty-state text-rose-600">{{ error }}</div>
   <div v-else>
     <Breadcrumb :items="[
-      { label: 'Plans', to: '/plans' },
+      { label: t('pipeline.plans.title'), to: '/plans' },
       { label: plan.title, to: null },
     ]" />
 
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Plan</div>
+        <div class="page-eyebrow">{{ t('pipeline.plans.plan_eyebrow') }}</div>
         <h1 class="page-title">{{ plan.title }}</h1>
         <p class="page-subtitle">
           <code class="cell-code">{{ plan.filename }}</code>
-          · last updated {{ fmtDate(plan.updated_at) }} · {{ plan.size }} B
+          {{ t('pipeline.plans.meta', { date: fmtDate(plan.updated_at), size: plan.size }) }}
         </p>
       </div>
     </header>
 
     <Card v-if="mentions.skills.length">
-      <h2 class="card-header">Skills used by authoring session</h2>
+      <h2 class="card-header">{{ t('pipeline.plans.skills_heading') }}</h2>
       <div class="flex flex-wrap gap-2">
         <router-link
           v-for="s in mentions.skills"
@@ -69,14 +71,14 @@ function fmtDate(iso) {
           class="skill-pill focus-visible:outline-2 focus-visible:outline-blue-500"
         >
           <span class="skill-pill-name">{{ s.skill_id }}</span>
-          <span v-if="s.last_read_at" class="skill-pill-meta">read {{ fmtDate(s.last_read_at) }}</span>
-          <span v-else class="skill-pill-meta is-muted">not read yet</span>
+          <span v-if="s.last_read_at" class="skill-pill-meta">{{ t('pipeline.plans.read_at', { date: fmtDate(s.last_read_at) }) }}</span>
+          <span v-else class="skill-pill-meta is-muted">{{ t('pipeline.plans.not_read') }}</span>
         </router-link>
       </div>
     </Card>
 
     <Card v-if="sessions.length">
-      <h2 class="card-header">Linked sessions</h2>
+      <h2 class="card-header">{{ t('pipeline.plans.sessions_heading') }}</h2>
       <div class="divide-y divide-slate-100">
         <router-link
           v-for="s in sessions" :key="s.id"
@@ -84,13 +86,13 @@ function fmtDate(iso) {
           class="flex items-center justify-between text-sm py-2 -mx-3 px-3 rounded hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-500 no-underline text-inherit"
         >
           <div class="flex items-center gap-2">
-            <code class="cell-code">{{ s.session_id ? shortTraceId(s.session_id) : 'unknown' }}…</code>
-            <Badge v-if="!s.ended_at" color="green" label="active" />
-            <span v-else class="text-slate-400 text-xs">ended</span>
+            <code class="cell-code">{{ s.session_id ? shortTraceId(s.session_id) : t('pipeline.plans.unknown_session') }}…</code>
+            <Badge v-if="!s.ended_at" color="green" :label="t('pipeline.plans.active')" />
+            <span v-else class="text-slate-400 text-xs">{{ t('pipeline.plans.ended') }}</span>
           </div>
           <div class="text-slate-400 text-xs font-mono">
-            <span v-if="!s.ended_at">started {{ fmtDate(s.started_at) }}</span>
-            <span v-else>{{ fmtDate(s.started_at) }} – {{ fmtDate(s.ended_at) }}</span>
+            <span v-if="!s.ended_at">{{ t('pipeline.plans.started_at', { date: fmtDate(s.started_at) }) }}</span>
+            <span v-else>{{ t('pipeline.plans.range', { start: fmtDate(s.started_at), end: fmtDate(s.ended_at) }) }}</span>
           </div>
         </router-link>
       </div>

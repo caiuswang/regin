@@ -25,11 +25,13 @@ import { ADD_PROJECT_VALUE, withAddProject } from '../../composables/useAddProje
 import AddProjectDialog from '../projects/AddProjectDialog.vue'
 import { useFlash } from '../../composables/useFlash.js'
 import { taskTitle } from '../../utils/taskTitle.js'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   task: { type: Object, required: true },
 })
 const emit = defineEmits(['close', 'armed'])
+const { t } = useI18n()
 
 const {
   options, loading, error, saving, armError,
@@ -79,8 +81,9 @@ const featureIntegration = ref('')
 const baseNote = computed(() => {
   const name = featureIntegration.value
   if (!draft.useWorktree || !name || draft.worktreeBase === name) return ''
-  return `This feature integrates on ${name}; the worktree forks from `
-    + `${draft.worktreeBase || 'the default base'}.`
+  return t('pipeline.task_arm_sheet.base_note', {
+    name, base: draft.worktreeBase || t('pipeline.task_arm_sheet.default_base'),
+  })
 })
 
 async function integrationBranch(task) {
@@ -198,8 +201,9 @@ async function projectAdded(added) {
 const cwdMismatch = computed(() => {
   const repo = projectRepo.value
   if (!repo?.path || cwdWithin(draft.cwd, repo.path)) return ''
-  return `Filed under ${repo.name} but will run in `
-    + `${draft.cwd || 'the server working directory'}.`
+  return t('pipeline.task_arm_sheet.cwd_mismatch', {
+    name: repo.name, cwd: draft.cwd || t('pipeline.task_arm_sheet.server_cwd'),
+  })
 })
 
 const { flash } = useFlash()
@@ -208,8 +212,8 @@ async function submit() {
   if (!await arm(props.task, draft)) return
   armCount.value += 1
   rememberArm(draft)
-  flash(`#${props.task.id} armed`, 'success',
-    { link: { to: `/tasks/${props.task.id}`, label: 'Open' } })
+  flash(t('pipeline.task_arm_sheet.armed_flash', { id: props.task.id }), 'success',
+    { link: { to: `/tasks/${props.task.id}`, label: t('common.actions.open') } })
   emit('armed')
 }
 </script>
@@ -217,32 +221,32 @@ async function submit() {
 <template>
   <Dialog
     :open="true"
-    title="Arm this task"
-    short-title="Arm task"
+    :title="t('pipeline.task_arm_sheet.title')"
+    :short-title="t('pipeline.task_arm_sheet.short_title')"
     :description="taskTitle(task)"
-    :kicker="`Idea → queue · #${task.id}`"
-    hint="Esc close"
+    :kicker="t('pipeline.task_arm_sheet.kicker', { id: task.id })"
+    :hint="t('pipeline.task_arm_sheet.hint')"
     data-pl-part="dialog"
     data-testid="task-arm"
     @update:open="v => !v && emit('close')"
   >
     <template #mark><PlGlyph kind="dialog.arm" :scale="2" /></template>
-    <div v-if="loading || prefilling" class="task-arm-note">reading launch options…</div>
+    <div v-if="loading || prefilling" class="task-arm-note">{{ t('pipeline.task_arm_sheet.reading') }}</div>
     <div v-else-if="error" class="live-launch-warn" data-testid="task-arm-error">
       {{ error }}
     </div>
     <div v-else class="live-launch" data-testid="task-arm-form">
       <p v-if="recalled" class="task-arm-recalled" data-pl-part="dialog-note" data-testid="task-arm-recalled">
-        <span>Filled in from your last arm — check it before you arm this one.</span>
+        <span>{{ t('pipeline.task_arm_sheet.recalled') }}</span>
         <Button variant="ghost" size="sm" data-pl-part="key" data-testid="task-arm-reset" @click="resetDraft">
-          Reset
+          {{ t('common.actions.reset') }}
         </Button>
       </p>
 
       <!-- Sections are display:contents here, so the form reads as the one
            column it always was; a theme may lay each out on its own grid. -->
       <div class="task-arm-sec" data-pl-part="dialog-section" data-pl-section="Where">
-        <label class="live-launch-lbl" for="task-arm-cwd" data-pl-part="field-label">working directory</label>
+        <label class="live-launch-lbl" for="task-arm-cwd" data-pl-part="field-label">{{ t('pipeline.task_arm_sheet.cwd_label') }}</label>
         <Select
           id="task-arm-cwd"
           v-model="cwdModel"
@@ -250,7 +254,7 @@ async function submit() {
           :options="withAddProject(cwdChoices)"
           data-pl-part="input"
           data-testid="task-arm-cwd"
-          aria-label="Working directory"
+          :aria-label="t('pipeline.task_arm_sheet.cwd_aria')"
         />
         <p v-if="cwdMismatch" class="task-arm-note" role="status" data-testid="task-arm-cwd-mismatch">
           {{ cwdMismatch }}
@@ -270,7 +274,7 @@ async function submit() {
 
       <div class="task-arm-sec" data-pl-part="dialog-section" data-pl-section="Agent">
         <template v-if="providerOptions.length">
-          <label class="live-launch-lbl" for="task-arm-provider" data-pl-part="field-label" data-pl-field="provider">agent</label>
+          <label class="live-launch-lbl" for="task-arm-provider" data-pl-part="field-label" data-pl-field="provider">{{ t('pipeline.task_arm_sheet.provider_label') }}</label>
           <Select
             id="task-arm-provider"
             v-model="draft.provider"
@@ -279,14 +283,16 @@ async function submit() {
             data-pl-part="input"
             data-pl-field="provider"
             data-testid="task-arm-provider"
-            aria-label="Agent provider"
+            :aria-label="t('pipeline.task_arm_sheet.provider_aria')"
           />
           <p v-if="missingBinary" class="task-arm-note" role="status" data-testid="task-arm-provider-missing">
-            <code>{{ missingBinary }}</code> is not on the server's PATH, so this run will be refused until it is installed.
+            <i18n-t keypath="pipeline.task_arm_sheet.missing_binary" scope="global">
+              <template #binary><code>{{ missingBinary }}</code></template>
+            </i18n-t>
           </p>
         </template>
 
-        <label v-if="shows('permission_mode')" class="live-launch-lbl" for="task-arm-mode" data-pl-part="field-label" data-pl-field="mode">permission mode</label>
+        <label v-if="shows('permission_mode')" class="live-launch-lbl" for="task-arm-mode" data-pl-part="field-label" data-pl-field="mode">{{ t('pipeline.task_arm_sheet.mode_label') }}</label>
         <Select
           v-if="shows('permission_mode')"
           id="task-arm-mode"
@@ -296,10 +302,10 @@ async function submit() {
           data-pl-part="input"
           data-pl-field="mode"
           data-testid="task-arm-mode"
-          aria-label="Permission mode"
+          :aria-label="t('pipeline.task_arm_sheet.mode_aria')"
         />
 
-        <label v-if="shows('model')" class="live-launch-lbl" for="task-arm-model" data-pl-part="field-label" data-pl-field="model">model</label>
+        <label v-if="shows('model')" class="live-launch-lbl" for="task-arm-model" data-pl-part="field-label" data-pl-field="model">{{ t('pipeline.task_arm_sheet.model_label') }}</label>
         <Select
           v-if="shows('model')"
           id="task-arm-model"
@@ -309,7 +315,7 @@ async function submit() {
           data-pl-part="input"
           data-pl-field="model"
           data-testid="task-arm-model"
-          aria-label="Model"
+          :aria-label="t('pipeline.task_arm_sheet.model_aria')"
         />
         <Input
           v-if="shows('model') && draft.model === CUSTOM_MODEL"
@@ -317,11 +323,11 @@ async function submit() {
           data-pl-part="input"
           data-pl-field="custom"
           data-testid="task-arm-model-custom"
-          placeholder="e.g. claude-opus-4-8"
-          aria-label="Custom model id"
+          :placeholder="t('pipeline.task_arm_sheet.model_custom_placeholder')"
+          :aria-label="t('pipeline.task_arm_sheet.model_custom_aria')"
         />
 
-        <label v-if="shows('effort')" class="live-launch-lbl" for="task-arm-effort" data-pl-part="field-label" data-pl-field="effort">effort</label>
+        <label v-if="shows('effort')" class="live-launch-lbl" for="task-arm-effort" data-pl-part="field-label" data-pl-field="effort">{{ t('pipeline.task_arm_sheet.effort_label') }}</label>
         <Select
           v-if="shows('effort')"
           id="task-arm-effort"
@@ -331,7 +337,7 @@ async function submit() {
           data-pl-part="input"
           data-pl-field="effort"
           data-testid="task-arm-effort"
-          aria-label="Reasoning effort"
+          :aria-label="t('pipeline.task_arm_sheet.effort_aria')"
         />
 
         <TaskArmSkills
@@ -346,22 +352,22 @@ async function submit() {
       </div>
 
       <div class="task-arm-sec" data-pl-part="dialog-section" data-pl-section="Finish">
-        <label class="live-launch-lbl" for="task-arm-launch" data-pl-part="field-label">launch</label>
+        <label class="live-launch-lbl" for="task-arm-launch" data-pl-part="field-label">{{ t('pipeline.task_arm_sheet.launch_label') }}</label>
         <PlSlot
           id="task-arm-launch"
           v-model="draft.launch"
           name="ChoiceField"
           :options="launchChoices"
           data-testid="task-arm-launch"
-          aria-label="Launch mode"
+          :aria-label="t('pipeline.task_arm_sheet.launch_aria')"
         />
         <p v-if="draft.launch === 'tmux' && options?.detached_detail" class="task-arm-note" data-testid="task-arm-launch-off">
-          a tmux run will be refused here: {{ options.detached_detail }}.
+          {{ t('pipeline.task_arm_sheet.tmux_refused', { detail: options.detached_detail }) }}
         </p>
 
         <label class="live-launch-check" data-pl-part="check">
           <Checkbox v-model="draft.one_shot" data-testid="task-arm-oneshot" />
-          <span>Auto close — end the session once the agent reports done</span>
+          <span>{{ t('pipeline.task_arm_sheet.one_shot') }}</span>
         </label>
       </div>
 
@@ -376,19 +382,20 @@ async function submit() {
 
       <p v-if="armError" class="live-launch-warn" role="alert" data-testid="task-arm-refusal">
         {{ armError.message }}
-        <span v-if="armError.field"> — rejected field: <code>{{ armError.field }}</code></span>
+        <span v-if="armError.field"> {{ t('pipeline.task_arm_sheet.rejected_field') }} <code>{{ armError.field }}</code></span>
       </p>
       <!-- Arming still writes parameters with the SDK tier off — it is the run
            that would be refused, and saying so here is earlier than finding out
            from a 409. -->
       <p v-if="!options?.enabled" class="task-arm-note" data-testid="task-arm-sdk-off">
-        the agent SDK tier is off, so an armed task will refuse to run until
-        <code>agent_sdk.enabled</code> is set.
+        <i18n-t keypath="pipeline.task_arm_sheet.sdk_off" scope="global">
+          <template #flag><code>agent_sdk.enabled</code></template>
+        </i18n-t>
       </p>
     </div>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" @click="emit('close')">Cancel</Button>
+      <Button variant="ghost" data-pl-part="key" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         :disabled="saving || loading || prefilling || !!error"
@@ -397,7 +404,7 @@ async function submit() {
         data-testid="task-arm-submit"
         @click="submit"
       >
-        {{ saving ? 'Arming…' : 'Arm task' }}
+        {{ saving ? t('pipeline.task_arm_sheet.arming') : t('pipeline.task_arm_sheet.short_title') }}
       </Button>
     </template>
   </Dialog>

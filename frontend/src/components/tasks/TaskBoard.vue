@@ -7,6 +7,7 @@
 // the row; Done stays open while it holds failed tasks, or they would be
 // unreachable.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -24,11 +25,13 @@ const props = defineProps({
 })
 const emit = defineEmits(['count', 'compose', 'view'])
 
+const { t } = useI18n()
 const COLUMNS = {
-  idea: { label: 'Ideas', hint: () => 'arm to run', noun: 'ideas' },
-  armed: { label: 'Armed', hint: c => (c.blocked ? `${c.blocked} blocked` : ''), noun: 'armed' },
-  running: { label: 'Running', hint: () => '', noun: 'running' },
-  done: { label: 'Done', hint: () => 'newest first', noun: 'done' },
+  idea: { label: () => t('pipeline.task_board.col.idea'), hint: () => t('pipeline.task_board.hint.idea') },
+  armed: { label: () => t('pipeline.task_board.col.armed'),
+           hint: c => (c.blocked ? t('pipeline.task_board.hint.blocked', { n: c.blocked }) : '') },
+  running: { label: () => t('pipeline.task_board.col.running'), hint: () => '' },
+  done: { label: () => t('pipeline.task_board.col.done'), hint: () => t('pipeline.task_board.hint.done') },
 }
 
 const params = computed(() => props.params)
@@ -53,8 +56,8 @@ async function reload() {
   if (!body || board.error.value) { emit('count', ''); return }
   const shown = body.columns.reduce((sum, c) => sum + c.n, 0) + body.failed
   emit('count', shown === body.population
-    ? `${shown} ${shown === 1 ? 'task' : 'tasks'}`
-    : `${shown} of ${body.population} tasks`)
+    ? t('pipeline.task_board.count', { n: shown }, shown)
+    : t('pipeline.task_board.count_of', { n: shown, total: body.population }))
 }
 
 const canWrite = api.getStoredUser()?.role !== 'viewer'
@@ -82,18 +85,18 @@ defineExpose({ reload })
 <template>
   <div class="tb" data-testid="task-board">
     <p v-if="board.error.value" class="tb-note" role="alert">
-      Could not read the board — {{ board.error.value }}
-      <Button variant="link" size="sm" @click="reload">Retry</Button>
+      {{ t('pipeline.task_board.read_failed', { error: board.error.value }) }}
+      <Button variant="link" size="sm" @click="reload">{{ t('common.actions.retry') }}</Button>
     </p>
-    <p v-else-if="!board.body.value" class="tb-note">Loading the board…</p>
+    <p v-else-if="!board.body.value" class="tb-note">{{ t('pipeline.task_board.loading') }}</p>
     <template v-else>
       <div v-if="queueClear" class="tb-clear" role="status" data-pl-part="notice" data-testid="board-queue-clear">
         <Icon name="circle-check" :size="15" class="tb-clear-icon" />
-        <span><b>Queue is clear.</b> Nothing armed or running — {{ doneWeek }}
-          {{ doneWeek === 1 ? 'task' : 'tasks' }} done this week.</span>
+        <span><b>{{ t('pipeline.task_board.queue_clear') }}</b> {{
+          t('pipeline.task_board.done_this_week', { n: doneWeek }, doneWeek) }}</span>
         <span class="tb-clear-actions">
-          <Button variant="secondary" size="sm" data-pl-part="key" @click="emit('compose')">New task</Button>
-          <Button variant="link" size="sm" @click="emit('view', 'list')">Switch to List</Button>
+          <Button variant="secondary" size="sm" data-pl-part="key" @click="emit('compose')">{{ t('pipeline.task_board.new_task') }}</Button>
+          <Button variant="link" size="sm" @click="emit('view', 'list')">{{ t('pipeline.task_board.switch_to_list') }}</Button>
         </span>
       </div>
       <div class="tb-cols">
@@ -104,11 +107,11 @@ defineExpose({ reload })
             data-kind="rail"
             data-pl-part="column"
             :data-testid="`board-column-${col.status}`"
-            :aria-label="`${COLUMNS[col.status].label}: no tasks`"
+            :aria-label="t('pipeline.task_board.rail_aria', { label: COLUMNS[col.status].label() })"
           >
-            <PlGlyph :kind="statusGlyph(col.status)" :label="col.status" :scale="2"><TaskStatusIcon :status="col.status" :size="14" /></PlGlyph>
+            <PlGlyph :kind="statusGlyph(col.status)" :label="t(`pipeline.task_status.${col.status}`)" :scale="2"><TaskStatusIcon :status="col.status" :size="14" /></PlGlyph>
             <span class="tb-rail-n" data-pl-part="count" data-testid="board-rail-n">0</span>
-            <span class="tb-rail-label" data-pl-part="group-label" data-testid="board-rail-label">{{ COLUMNS[col.status].label }}</span>
+            <span class="tb-rail-label" data-pl-part="group-label" data-testid="board-rail-label">{{ COLUMNS[col.status].label() }}</span>
           </section>
           <section
             v-else
@@ -118,8 +121,8 @@ defineExpose({ reload })
             :data-testid="`board-column-${col.status}`"
           >
             <header class="tb-head" data-pl-part="group-head" :data-pl-group="col.status">
-              <PlGlyph :kind="statusGlyph(col.status)" :label="col.status" :scale="2"><TaskStatusIcon :status="col.status" :size="14" /></PlGlyph>
-              <span class="tb-label" data-pl-part="group-label">{{ COLUMNS[col.status].label }}</span>
+              <PlGlyph :kind="statusGlyph(col.status)" :label="t(`pipeline.task_status.${col.status}`)" :scale="2"><TaskStatusIcon :status="col.status" :size="14" /></PlGlyph>
+              <span class="tb-label" data-pl-part="group-label">{{ COLUMNS[col.status].label() }}</span>
               <span class="tb-n" data-pl-part="count" data-testid="board-column-n">{{ col.n }}</span>
               <span class="tb-hint" data-pl-part="meta-label">{{ COLUMNS[col.status].hint(col) }}</span>
             </header>
@@ -130,7 +133,7 @@ defineExpose({ reload })
             >
               <div class="tb-subhead" data-pl-part="group-head" data-pl-group="failed">
                 <TaskStatusIcon status="failed" :size="12" />
-                <span data-pl-part="group-label">Failed</span>
+                <span data-pl-part="group-label">{{ t('pipeline.task_board.failed') }}</span>
                 <span class="tb-n" data-pl-part="count" data-testid="board-failed-n">{{ failedCount }}</span>
               </div>
               <div v-if="board.failed.value?.cards?.length" class="tb-cards">
@@ -148,7 +151,8 @@ defineExpose({ reload })
                 data-pl-part="more"
                 data-testid="board-failed-show"
                 @click="board.showFailed()"
-              >{{ board.failed.value ? `${board.failed.value.more} more failed` : `Show ${failedCount} failed` }}</Button>
+              >{{ board.failed.value ? t('pipeline.task_board.more_failed', { n: board.failed.value.more })
+                : t('pipeline.task_board.show_failed', { n: failedCount }) }}</Button>
             </div>
             <div v-if="col.cards.length" class="tb-cards">
               <TaskBoardCard
@@ -165,7 +169,7 @@ defineExpose({ reload })
               data-pl-part="more"
               :data-testid="`board-more-${col.status}`"
               @click="board.more(col.status)"
-            >{{ col.more }} more {{ COLUMNS[col.status].noun }}</Button>
+            >{{ t(`pipeline.task_board.more.${col.status}`, { n: col.more }) }}</Button>
           </section>
         </template>
       </div>

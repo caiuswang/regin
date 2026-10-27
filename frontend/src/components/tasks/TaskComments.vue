@@ -10,6 +10,7 @@
 // in one transaction and a discarded draft never reaches it at all. The draft
 // numbers its images from 1, the same scope a posted comment resolves in.
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -27,6 +28,7 @@ const props = defineProps({
   project: { type: Number, default: null },
   feature: { type: Number, default: null },
 })
+const { t } = useI18n()
 
 const threads = ref([])
 const draft = ref('')
@@ -44,7 +46,7 @@ async function load() {
   error.value = ''
   const body = await api.get(`/tasks/${props.taskId}/comments`)
   if (body?.ok === false) {
-    error.value = body.msg || 'could not read comments'
+    error.value = body.msg || t('pipeline.task_comments.load_failed')
     return
   }
   threads.value = body.threads || []
@@ -95,13 +97,13 @@ async function post(threadId = null) {
       ...(threadId ? { thread_id: threadId } : {}),
     })
     if (body?.ok === false) {
-      failed.value = body.msg || 'the comment was refused'
+      failed.value = body.msg || t('pipeline.task_comments.refused')
       return
     }
     discard()
     await load()
   } catch (e) {
-    failed.value = e?.message || 'the comment was not sent'
+    failed.value = e?.message || t('pipeline.task_comments.not_sent')
   } finally {
     busy.value = false
   }
@@ -111,7 +113,7 @@ async function setResolution(thread, state) {
   const body = await api.patch(
     `/tasks/${props.taskId}/comments/${thread.id}`, { resolution_state: state })
   if (body?.ok === false) {
-    error.value = body.msg || 'could not change the thread'
+    error.value = body.msg || t('pipeline.task_comments.resolve_failed')
     return
   }
   await load()
@@ -123,12 +125,12 @@ onMounted(load)
 
 <template>
   <Card data-testid="task-comments">
-    <h2 class="card-header">Comments</h2>
+    <h2 class="card-header">{{ t('pipeline.task_comments.title') }}</h2>
 
     <p v-if="error" class="tc-error" role="alert">{{ error }}</p>
 
     <p v-if="!threads.length" class="tc-empty" data-testid="task-comments-empty">
-      No one has commented on this task.
+      {{ t('pipeline.task_comments.empty') }}
     </p>
 
     <ul v-else class="tc-threads">
@@ -150,7 +152,7 @@ onMounted(load)
             @click="setResolution(thread,
                                   thread.resolution_state === 'resolved'
                                     ? 'open' : 'resolved')"
-          >{{ thread.resolution_state === 'resolved' ? 'Reopen' : 'Resolve' }}</Button>
+          >{{ thread.resolution_state === 'resolved' ? t('pipeline.task_comments.reopen') : t('pipeline.task_comments.resolve') }}</Button>
         </header>
 
         <div
@@ -168,7 +170,7 @@ onMounted(load)
           variant="ghost" size="sm"
           :data-testid="`task-thread-reply-${thread.id}`"
           @click="post(thread.id)"
-        >Reply here</Button>
+        >{{ t('pipeline.task_comments.reply') }}</Button>
       </li>
     </ul>
 
@@ -184,8 +186,8 @@ onMounted(load)
         :expandable="false" :outline="false" mode-scope="compose"
         preview-testid="task-comment-draft-rich"
         :rows="2"
-        placeholder="Add a comment"
-        aria-label="Add a comment"
+        :placeholder="t('pipeline.task_comments.draft_placeholder')"
+        :aria-label="t('pipeline.task_comments.draft_placeholder')"
         data-testid="task-comment-draft"
         @submit="post()"
         @attach-error="failed = $event"
@@ -202,12 +204,12 @@ onMounted(load)
           variant="ghost" size="sm" :disabled="busy"
           data-testid="task-comment-discard"
           @click="discard"
-        >Discard</Button>
+        >{{ t('pipeline.task_comments.discard') }}</Button>
         <Button
           type="submit" variant="secondary" size="sm"
           :disabled="busy || !hasDraft"
           data-testid="task-comment-submit"
-        >{{ busy ? 'Posting…' : 'Comment' }}</Button>
+        >{{ busy ? t('pipeline.task_comments.posting') : t('pipeline.task_comments.submit') }}</Button>
       </div>
     </form>
   </Card>

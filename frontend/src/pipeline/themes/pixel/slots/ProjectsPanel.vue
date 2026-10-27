@@ -1,6 +1,7 @@
 <script setup>
 // Projects as save slots (Overview): the same active rows, attention
 // sort and links as the classic panel, drawn as one card per project.
+import { useI18n } from 'vue-i18n'
 import Button from '../../../../components/ui/Button.vue'
 import ProjectsFirstRun from '../../../../components/projects/ProjectsFirstRun.vue'
 import PixelSprite from '../PixelSprite.vue'
@@ -12,11 +13,14 @@ defineProps({
 })
 const emit = defineEmits(['pick', 'all', 'added'])
 
+const { t } = useI18n()
+
 const to = (path, id, extra = {}) => ({ path, query: { project: String(id), ...extra } })
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const openDefects = n => t('pipeline.pixel_projects_panel.open_defects', { n }, n)
 
 function seen(row) {
-  return row.last_activity ? fmtAgo(row.last_activity, { style: 'narrow' }) || 'no activity' : 'no activity'
+  const none = t('pipeline.pixel_projects_panel.no_activity')
+  return row.last_activity ? fmtAgo(row.last_activity, { style: 'narrow' }) || none : none
 }
 </script>
 
@@ -29,8 +33,8 @@ function seen(row) {
     aria-labelledby="pj-title"
   >
     <header class="pl-panel__head" data-pl-part="panel-head">
-      <h2 id="pj-title" class="pl-panel__title" data-pl-part="panel-title">Projects</h2>
-      <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="projects-counts">{{ panel.active }} active · {{ panel.quiet }} quiet</span>
+      <h2 id="pj-title" class="pl-panel__title" data-pl-part="panel-title">{{ t('pipeline.pixel_projects_panel.title') }}</h2>
+      <span class="pl-panel__sub" data-pl-part="panel-meta" data-testid="projects-counts">{{ t('pipeline.pixel_projects_panel.counts', { active: panel.active, quiet: panel.quiet }) }}</span>
       <Button
         variant="link"
         size="sm"
@@ -38,11 +42,11 @@ function seen(row) {
         data-pl-part="panel-link"
         data-testid="projects-all"
         @click="emit('all')"
-      >All {{ panel.total }} projects →</Button>
+      >{{ t('pipeline.pixel_projects_panel.all_link', { n: panel.total }) }}</Button>
     </header>
     <ProjectsFirstRun v-if="!panel.total" @added="emit('added', $event)" />
     <p v-else-if="!panel.rows.length" class="pl-panel__empty" data-pl-part="panel-empty" data-testid="projects-empty">
-      All {{ panel.total }} projects quiet
+      {{ t('pipeline.pixel_projects_panel.all_quiet', { n: panel.total }) }}
     </p>
     <ul v-else class="px-pj__slots">
       <li
@@ -68,45 +72,45 @@ function seen(row) {
           <router-link
             class="px-slot__link" :to="to('/features', row.id)"
             :data-testid="`projects-features-${row.id}`"
-          >⚑ {{ row.stage_bar?.shipped || 0 }}/{{ row.features }} shipped</router-link>
+          >⚑ {{ t('pipeline.pixel_projects_panel.shipped', { shipped: row.stage_bar?.shipped || 0, total: row.features }) }}</router-link>
           ·
           <router-link
             class="px-slot__link" :to="to('/tasks', row.id)"
             :data-testid="`projects-tasks-${row.id}`"
-          >◎ {{ row.open_tasks }} tasks</router-link>
+          >◎ {{ t('pipeline.pixel_projects_panel.tasks', { n: row.open_tasks }) }}</router-link>
         </p>
         <p class="px-slot__attention" :class="{ 'is-clear': !row.escaped && !row.open_defects }">
           <PixelSprite v-if="row.escaped || row.open_defects" name="bug" />
           <span :data-testid="`projects-attention-${row.id}`"><router-link
             v-if="row.escaped" class="px-slot__link" :to="to('/features', row.id, { stage: 'escaped' })"
             :data-testid="`projects-escaped-${row.id}`"
-          >{{ row.escaped }} escaped</router-link><template v-if="row.escaped && row.open_defects"> · </template><router-link
+          >{{ t('pipeline.pixel_projects_panel.escaped', { n: row.escaped }) }}</router-link><template v-if="row.escaped && row.open_defects"> · </template><router-link
             v-if="row.open_defects" class="px-slot__link" :to="to('/defects', row.id, { status: 'open' })"
             :data-testid="`projects-defects-${row.id}`"
-          >{{ plural(row.open_defects, 'open defect') }}</router-link><template v-if="!row.escaped && !row.open_defects">All clear</template></span>
+          >{{ openDefects(row.open_defects) }}</router-link><template v-if="!row.escaped && !row.open_defects">{{ t('pipeline.pixel_projects_panel.all_clear') }}</template></span>
         </p>
       </li>
     </ul>
     <div v-if="panel.no_project" class="px-pj__slots">
       <div class="px-slot" data-pl-part="card" data-testid="projects-row-none">
-        <div class="px-slot__head"><span>filed nowhere</span></div>
+        <div class="px-slot__head"><span>{{ t('pipeline.pixel_projects_panel.filed_nowhere') }}</span></div>
         <Button variant="ghost" class="px-slot__pick" data-testid="projects-pick-none" @click="emit('pick', panel.no_project.scope)">
           <PixelSprite name="tray" :scale="2" />
-          <span class="px-slot__name">No project</span>
+          <span class="px-slot__name">{{ t('pipeline.pixel_projects_panel.no_project') }}</span>
         </Button>
         <p class="px-slot__figs">
           <router-link
             class="px-slot__link" :to="to('/tasks', panel.no_project.scope)"
             data-testid="projects-tasks-none"
-          >◎ {{ panel.no_project.open_tasks }} tasks</router-link>
+          >◎ {{ t('pipeline.pixel_projects_panel.tasks', { n: panel.no_project.open_tasks }) }}</router-link>
         </p>
         <p class="px-slot__attention" :class="{ 'is-clear': !panel.no_project.open_defects }">
           <PixelSprite v-if="panel.no_project.open_defects" name="bug" />
           <router-link
             v-if="panel.no_project.open_defects" class="px-slot__link" :to="to('/defects', panel.no_project.scope, { status: 'open' })"
             data-testid="projects-defects-none"
-          >{{ plural(panel.no_project.open_defects, 'open defect') }}</router-link>
-          <template v-else>All clear</template>
+          >{{ openDefects(panel.no_project.open_defects) }}</router-link>
+          <template v-else>{{ t('pipeline.pixel_projects_panel.all_clear') }}</template>
         </p>
       </div>
     </div>

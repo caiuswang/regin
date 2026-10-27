@@ -10,8 +10,14 @@ from __future__ import annotations
 
 from lib.auth import create_token
 from lib.features import events
+from tests.tasks.test_slicing import ACCEPTANCE, _table
 
 VIEWER = {"Authorization": f"Bearer {create_token(3, 'vw', 'viewer')}"}
+THREE_SLICES = ACCEPTANCE + "\n## Work slices\n\n" + _table(
+    "| S0 | one | a thing | R1 | test_a | — | `master` |",
+    "| S1 | two | b thing | R1 | test_b | S0 | `master` |",
+    "| S2 | three | c thing | R4 | test_c | S1 | `master` |",
+)
 SLICED_SPEC = """## Spec
 
 | # | Slice | Delivers | Spec refs | Tests | Schema | Depends on | Base | Skill |
@@ -49,7 +55,7 @@ def test_next_step_endpoint_names_write_spec_for_a_bare_feature(
     assert head["task_count"] == 0
     assert head["next_step"] == {
         "kind": "write_spec", "label": "Write the spec",
-        "target": f"/features/{row.id}#feature-spec"}
+        "target": f"/features/{row.id}#feature-spec", "params": {}}
 
 
 def test_next_step_endpoint_404s_an_unknown_feature(flask_client):
@@ -57,3 +63,19 @@ def test_next_step_endpoint_404s_an_unknown_feature(flask_client):
 
     assert resp.status_code == 404
     assert "9999" in resp.get_json()["error"]
+
+
+def test_next_step_carries_params_for_client_translation(flask_client,
+                                                          feature_row):
+    row = feature_row("three slices")
+    flask_client.patch(f"/api/features/{row.id}", json={"body": THREE_SLICES},
+                       headers={"Authorization":
+                                f"Bearer {create_token(2, 'ed', 'editor')}"})
+
+    step = flask_client.get(f"/api/features/{row.id}/next-step",
+                            headers=VIEWER).get_json()["next_step"]
+
+    assert step["kind"] == "slice"
+    assert step["params"] == {"count": 3}
+    assert step["label"] == "Transcribe 3 slices"
+    assert step["target"] == f"/features/{row.id}#slices"

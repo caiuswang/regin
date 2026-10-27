@@ -4,11 +4,13 @@
 // matches, or this page is past the end. Three causes, three remedies; one
 // sentence for all of them sends a reader to change a filter that is working.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 
 const props = defineProps({
   //: 'loading' | 'error' | 'empty' | 'no-match' | 'past-end' | 'rows'
   state: { type: String, required: true },
+  //: 'task' | 'feature' | 'defect' — each kind has its own whole sentences.
   noun: { type: String, required: true },
   total: { type: Number, default: 0 },
   page: { type: Number, default: 0 },
@@ -20,44 +22,45 @@ const props = defineProps({
 })
 const emit = defineEmits(['retry', 'clear', 'first-page'])
 
-const plural = computed(() => `${props.noun}s`)
-const filters = computed(() => (props.dirtyCount === 1 ? 'this filter'
-  : props.dirtyCount > 1 ? `these ${props.dirtyCount} filters` : 'this view'))
+const { t } = useI18n()
+const say = (slug, named) => t(`common.list_status.${props.noun}.${slug}`, named)
+const noMatch = computed(() => (props.dirtyCount === 1 ? say('no_match_filter')
+  : props.dirtyCount > 1 ? say('no_match_filters', { n: props.dirtyCount }) : say('no_match_view')))
 </script>
 
 <template>
   <div v-if="state !== 'rows'" class="ls" :data-state="state" data-testid="list-status">
-    <div v-if="state === 'loading'" class="ls-skeleton" aria-busy="true" aria-label="Loading">
+    <div v-if="state === 'loading'" class="ls-skeleton" aria-busy="true" :aria-label="t('common.list_status.loading_aria')">
       <div v-for="n in 3" :key="n" class="ls-skeleton-row" />
     </div>
 
     <div v-else-if="state === 'error'" class="ls-box ls-error" role="alert">
-      <p>{{ error || `The ${plural} could not be read.` }}</p>
+      <p>{{ error || say('error') }}</p>
       <Button variant="secondary" size="sm" data-testid="list-status-retry" @click="emit('retry')">
-        Retry
+        {{ t('common.actions.retry') }}
       </Button>
     </div>
 
     <div v-else-if="state === 'empty'" class="ls-box">
-      <p>{{ emptyText || `No ${plural} yet.` }}</p>
+      <p>{{ emptyText || say('empty') }}</p>
       <slot name="create" />
     </div>
 
     <div v-else-if="state === 'no-match'" class="ls-box">
-      <p>No {{ plural }} match {{ filters }}.</p>
+      <p>{{ noMatch }}</p>
       <Button
         v-if="dirtyCount"
         variant="secondary"
         size="sm"
         data-testid="list-status-clear"
         @click="emit('clear')"
-      >Clear</Button>
+      >{{ t('common.actions.clear') }}</Button>
     </div>
 
     <div v-else-if="state === 'past-end'" class="ls-box">
-      <p>Page {{ page + 1 }} is past the end of {{ total }}.</p>
+      <p>{{ t('common.list_status.past_end', { page: page + 1, total }) }}</p>
       <Button variant="secondary" size="sm" data-testid="list-status-first" @click="emit('first-page')">
-        First page
+        {{ t('common.list_status.first_page') }}
       </Button>
     </div>
   </div>

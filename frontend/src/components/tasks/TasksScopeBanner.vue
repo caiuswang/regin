@@ -5,6 +5,7 @@
 // primary button (F155 R1), not a line of prose. An empty scope repeats it
 // under the head rather than leaving a blank list that only says "press c".
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Button from '../ui/Button.vue'
 import { useTaskVerbs } from '../../composables/useTaskVerbs.js'
@@ -19,10 +20,16 @@ const props = defineProps({
 const emit = defineEmits(['new-task', 'changed'])
 
 const router = useRouter()
+const i18n = useI18n()
+const { t } = i18n
 const verbs = useTaskVerbs(() => emit('changed'))
 
 const action = computed(() => (props.canWrite && props.head
-  ? scopeHeadAction(props.head.id, props.head.next_step) : null))
+  ? scopeHeadAction(props.head.id, props.head.next_step, i18n) : null))
+const stage = computed(() => {
+  const key = `pipeline.tasks_scope_banner.stage.${props.head?.stage}`
+  return i18n.te(key) ? t(key) : props.head?.stage
+})
 const empty = computed(() => props.head?.task_count === 0)
 const refusal = computed(() => {
   const id = action.value?.runTaskId
@@ -43,14 +50,14 @@ function go() {
         <router-link :to="`/features/${featureId}`" data-testid="tasks-scope-feature">
           <strong>#{{ featureId }}</strong>{{ head ? ` ${head.title}` : '' }}
         </router-link>
-        <span v-if="head" class="tsh-stage" data-testid="tasks-scope-stage"> · {{ head.stage }}</span>
-        <span class="tsh-out"> · <router-link to="/tasks">every task</router-link></span>
+        <span v-if="head" class="tsh-stage" data-testid="tasks-scope-stage"> · {{ stage }}</span>
+        <span class="tsh-out"> · <router-link to="/tasks">{{ t('pipeline.tasks_scope_banner.every_task') }}</router-link></span>
       </p>
       <span class="tsh-verbs">
         <Button
           v-if="canWrite" variant="secondary" size="sm"
           data-testid="tasks-scope-new" @click="emit('new-task')"
-        >New task in #{{ featureId }}</Button>
+        >{{ t('pipeline.tasks_scope_banner.new_task_in', { id: featureId }) }}</Button>
         <Button
           v-if="action" variant="primary"
           :disabled="verbs.busyId.value === action.runTaskId && !!action.runTaskId"
@@ -60,15 +67,18 @@ function go() {
     </div>
     <p v-if="refusal" class="tsh-refusal" role="alert" data-testid="tasks-scope-refusal">{{ refusal }}</p>
     <p v-if="empty" class="tsh-empty" data-testid="tasks-scope-empty">
-      No tasks under #{{ featureId }} yet.
+      {{ t('pipeline.tasks_scope_banner.no_tasks_yet', { id: featureId }) }}
       <template v-if="action">
-        Its next step:
+        {{ t('pipeline.tasks_scope_banner.its_next_step') }}
         <Button
           variant="primary" size="sm" class="tsh-empty-go"
           data-testid="tasks-scope-empty-primary" @click="go"
         >{{ action.label }}</Button>
       </template>
-      <template v-else-if="canWrite">Add one with <kbd>c</kbd> — it is filed under #{{ featureId }}.</template>
+      <i18n-t v-else-if="canWrite" keypath="pipeline.tasks_scope_banner.add_one_with" scope="global">
+        <template #key><kbd>c</kbd></template>
+        <template #id>{{ featureId }}</template>
+      </i18n-t>
     </p>
   </section>
 </template>

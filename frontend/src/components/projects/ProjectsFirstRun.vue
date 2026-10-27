@@ -2,11 +2,13 @@
 // The Projects panel before any project exists: where to add one, or — for a
 // viewer, who cannot — who can.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import AddProjectDialog from './AddProjectDialog.vue'
 import { canAddProjects } from '../../composables/useAddProject'
 
 const emit = defineEmits(['added'])
+const { t } = useI18n()
 const canAdd = canAddProjects()
 const adding = ref(false)
 </script>
@@ -14,11 +16,11 @@ const adding = ref(false)
 <template>
   <div class="pfr" data-pl-part="panel-empty" data-testid="projects-first-run">
     <template v-if="canAdd">
-      <p class="pfr-text">No projects yet — add a repo or a workspace</p>
-      <Button size="sm" variant="primary" data-pl-part="key--primary" data-testid="projects-first-run-add" @click="adding = true">Add project</Button>
+      <p class="pfr-text">{{ t('pipeline.projects_first_run.empty_can_add') }}</p>
+      <Button size="sm" variant="primary" data-pl-part="key--primary" data-testid="projects-first-run-add" @click="adding = true">{{ t('pipeline.projects_first_run.add') }}</Button>
       <AddProjectDialog v-model:open="adding" @added="emit('added', $event)" />
     </template>
-    <p v-else class="pfr-text">No projects yet — an editor can add one under Repos</p>
+    <p v-else class="pfr-text">{{ t('pipeline.projects_first_run.empty_viewer') }}</p>
   </div>
 </template>
 

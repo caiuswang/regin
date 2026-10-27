@@ -6,6 +6,7 @@
 // are always visible, never revealed on hover. A row waiting on a dependency
 // is dimmed and its primary is the link to what it waits on.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { slotsFull } from '../../composables/useRunSlots.js'
 import Checkbox from '../ui/Checkbox.vue'
 import TaskFacts from './TaskFacts.vue'
@@ -28,6 +29,7 @@ const props = defineProps({
   selected: { type: Boolean, default: false },
 })
 const emit = defineEmits(['verb', 'select'])
+const { t } = useI18n()
 
 const waiting = computed(() => !!props.task.waits_on)
 </script>
@@ -45,7 +47,7 @@ const waiting = computed(() => !!props.task.waits_on)
       v-if="canWrite"
       class="nsr-sel"
       :model-value="selected"
-      :aria-label="`Select #${task.id}`"
+      :aria-label="t('pipeline.next_step_row.select_aria', { id: task.id })"
       data-testid="task-select"
       @update:model-value="emit('select', task)"
     />

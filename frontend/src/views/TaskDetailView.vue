@@ -5,6 +5,7 @@
 // task referenced from a commit, an inbox message or a blocking-dependency
 // list needs an address, and a modal has none.
 import { computed, onMounted, provide, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { closeRun, slotsFull, useRunSlots } from '../composables/useRunSlots.js'
 import api from '../api'
@@ -45,6 +46,7 @@ import { usePipelineLive } from '../composables/usePipelineEvents'
 import { useFlash } from '../composables/useFlash'
 import { taskTitle } from '../utils/taskTitle.js'
 
+const { t, te } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const { byId, ensure: ensureProjects } = useProjects()
@@ -70,7 +72,8 @@ const id = computed(() => Number(route.params.id))
 // carries the query the tab was last left under, so a filter, a search or a
 // scope survives the round trip. An arrival by deep link has none, and the
 // bare path is the right answer there.
-const back = useDetailBack(() => ({ to: { path: '/tasks', query: rememberedQuery('/tasks') }, label: 'Tasks' }))
+const back = useDetailBack(() => ({ to: { path: '/tasks', query: rememberedQuery('/tasks') },
+  label: t('pipeline.task_detail_view.back_tasks') }))
 
 const project = computed(() => task.value ? byId(task.value.project_id) : null)
 
@@ -97,20 +100,17 @@ const reportFeature = computed(() => {
 })
 const { flash } = useFlash()
 function defectReported({ defect, outcome }) {
-  const where = defect.feature_id ? `on feature #${defect.feature_id}` : 'in triage'
-  const verb = outcome === 'deduped' ? 'matched an open report' : 'reported'
-  flash(`Defect #${defect.id} ${verb} ${where}`, 'success',
-    { link: { to: `/defects/${defect.id}`, label: 'Open' } })
+  const key = `${outcome === 'deduped' ? 'matched' : 'reported'}_${defect.feature_id ? 'on_feature' : 'in_triage'}`
+  flash(t(`pipeline.task_detail_view.defect.${key}`, { id: defect.id, feature: defect.feature_id }), 'success',
+    { link: { to: `/defects/${defect.id}`, label: t('common.actions.open') } })
 }
 
 // What a step with no written instructions is for — its kind says it, and an
 // empty body would otherwise read as a step with nothing to do.
 const DELIVERABLE = {
-  spec: fid => 'Deliverable: the feature\'s spec, written onto the feature with '
-    + `regin feature spec ${fid} --file -. No code changes; the run ends by `
-    + 'finishing so the operator can approve.',
-  build: () => 'Deliverable: code that makes the feature spec\'s acceptance items green.',
-  fix: () => 'Deliverable: the linked defect closed.',
+  spec: fid => t('pipeline.task_detail_view.deliverable.spec', { fid }),
+  build: () => t('pipeline.task_detail_view.deliverable.build'),
+  fix: () => t('pipeline.task_detail_view.deliverable.fix'),
 }
 const deliverable = computed(
   () => DELIVERABLE[task.value?.kind]?.(task.value.feature_id) || '')
@@ -143,7 +143,7 @@ async function closeSession() {
   if (refused) flash(refused, 'error')
   else {
     releaseTrace(traceId)
-    flash(`Closed the session of #${task.value.id}`, 'success')
+    flash(t('pipeline.task_detail_view.session_closed', { id: task.value.id }), 'success')
   }
   await loadSlots()
 }
@@ -159,6 +159,11 @@ function act(verb) {
 const shelfVerb = computed(() => {
   const menu = task.value?.menu || []
   return ['restore', 'archive'].find(v => menu.includes(v)) || ''
+})
+
+const statusLabel = computed(() => {
+  const key = `pipeline.task_status.${task.value?.status}`
+  return te(key) ? t(key) : task.value?.status
 })
 
 // `quiet` keeps the page on screen: an event re-read must not flash "Loading…".
@@ -185,7 +190,7 @@ async function load({ quiet = false } = {}) {
   } catch (e) {
     if (want !== id.value) return
     error.value = e.status === 404
-      ? `No task ${taskRef({ id: want })}.`
+      ? t('pipeline.task_detail_view.not_found', { ref: taskRef({ id: want }) })
       : (e.message || String(e))
   } finally {
     if (want === id.value) loading.value = false
@@ -195,9 +200,8 @@ async function load({ quiet = false } = {}) {
 // Back to the list rather than staying on an address that can now only 404.
 async function deleteTask() {
   const ok = await confirm(
-    'Delete task',
-    `Delete “${taskTitle(task.value, featureTitle.value)}” and its run history, images and links? `
-    + 'This cannot be undone — archive it instead to keep it.', true)
+    t('pipeline.task_verbs.delete_title'),
+    t('pipeline.task_detail_view.delete_body', { title: taskTitle(task.value, featureTitle.value) }), true)
   if (!ok) return
   if (await remove(task.value)) back.leave()
 }
@@ -244,11 +248,11 @@ onMounted(() => { ensureProjects(); load() })
           @click="reporting = true"
         >
           <Icon name="alert-triangle" :size="13" />
-          <span>Report defect</span>
+          <span>{{ t('pipeline.task_detail_view.report_defect') }}</span>
         </Button>
         <Button variant="ghost" data-testid="task-detail-runs" @click="sheet = 'runs'">
           <Icon name="list" :size="13" />
-          <span>Runs</span>
+          <span>{{ t('pipeline.task_detail_view.runs') }}</span>
         </Button>
         <Button
           v-if="canWrite && shelfVerb"
@@ -258,7 +262,7 @@ onMounted(() => { ensureProjects(); load() })
           @click="act(shelfVerb)"
         >
           <Icon :name="shelfVerb === 'archive' ? 'archive' : 'refresh-cw'" :size="13" />
-          <span>{{ shelfVerb === 'archive' ? 'Archive' : 'Restore' }}</span>
+          <span>{{ t(shelfVerb === 'archive' ? 'pipeline.task_verbs.label.archive' : 'pipeline.task_verbs.label.restore') }}</span>
         </Button>
         <TaskVerbMenu
           v-if="canWrite" :task="task" :busy="busyId === task.id"
@@ -272,19 +276,19 @@ onMounted(() => { ensureProjects(); load() })
       @created="defectReported"
     />
 
-    <div v-if="loading" class="empty-state">Loading…</div>
+    <div v-if="loading" class="empty-state">{{ t('common.status.loading') }}</div>
     <div v-else-if="error" class="empty-state" role="alert" data-testid="task-detail-error">
       {{ error }}
     </div>
 
     <template v-else-if="task">
       <div v-if="openSession" class="td-open-session" role="status" data-testid="task-open-session">
-        <span>Session still open ({{ openSession.phase }}), holding 1 run slot</span>
+        <span>{{ t('pipeline.task_detail_view.session_open', { phase: openSession.phase }) }}</span>
         <Button
           v-if="canWrite && openSession.phase === 'idle'" variant="secondary" size="sm"
           :disabled="closingSession" data-testid="task-open-session-close"
           @click="closeSession"
-        >Close session</Button>
+        >{{ t('pipeline.task_detail_view.close_session') }}</Button>
       </div>
       <TaskRefusal
         v-if="refusals[task.id]"
@@ -295,54 +299,54 @@ onMounted(() => { ensureProjects(); load() })
       <Card>
         <dl class="td-facts">
           <div class="td-fact">
-            <dt>ID</dt>
-            <dd><CopyId :value="String(task.id)" label="task id" /></dd>
+            <dt>{{ t('pipeline.task_detail_view.fact.id') }}</dt>
+            <dd><CopyId :value="String(task.id)" :label="t('pipeline.task_detail_view.copy_id')" /></dd>
           </div>
           <div class="td-fact">
-            <dt>Status</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.status') }}</dt>
             <!-- The execution lifecycle, and only that. The done-claim moved
                  to the feature's own page: a task's status is what a run
                  settling writes, and one control carrying both axes is what
                  let a settling run ship a feature nobody claimed. -->
             <dd><Badge :color="taskStatusColor(task.status)"
-                       :label="task.status" /></dd>
+                       :label="statusLabel" /></dd>
           </div>
           <div class="td-fact">
-            <dt>Priority</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.priority') }}</dt>
             <dd class="td-priority">
               <TaskPriorityIcon :value="task.priority" />
               {{ priorityMeta(task.priority).label }}
             </dd>
           </div>
           <div class="td-fact">
-            <dt>Project</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.project') }}</dt>
             <dd>
               <Badge v-if="project" color="cyan" :label="project.name" />
-              <span v-else class="td-none">No project</span>
+              <span v-else class="td-none">{{ t('pipeline.task_meta.no_project') }}</span>
             </dd>
           </div>
           <div v-if="task.fixes_defects?.length" class="td-fact">
-            <dt>Fixes</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.fixes') }}</dt>
             <dd class="td-tags" data-testid="task-fixes-defects">
               <router-link v-for="d in task.fixes_defects" :key="d"
                            class="td-defect" :to="`/defects/${d}`"
-              >defect #{{ d }}</router-link>
+              >{{ t('pipeline.task_verbs.defect_link', { id: d }) }}</router-link>
             </dd>
           </div>
           <div class="td-fact">
-            <dt>Source</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.source') }}</dt>
             <dd>{{ task.source }}</dd>
           </div>
           <div class="td-fact">
-            <dt>Created</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.created') }}</dt>
             <dd :title="utcTitle(task.created_at)">{{ localStamp(task.created_at) }}</dd>
           </div>
           <div class="td-fact">
-            <dt>Updated</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.updated') }}</dt>
             <dd :title="utcTitle(task.updated_at)">{{ localStamp(task.updated_at) }}</dd>
           </div>
           <div v-if="task.tags.length" class="td-fact">
-            <dt>Tags</dt>
+            <dt>{{ t('pipeline.task_detail_view.fact.tags') }}</dt>
             <dd class="td-tags">
               <Badge v-for="tag in task.tags" :key="tag" color="purple" :label="tag" />
             </dd>
@@ -400,7 +404,7 @@ onMounted(() => { ensureProjects(); load() })
            different ones is a second run row, which is what retired
            "a sub-task is a rerun". -->
       <Card v-if="armed">
-        <h2 class="card-header">Next attempt</h2>
+        <h2 class="card-header">{{ t('pipeline.task_detail_view.next_attempt') }}</h2>
         <pre class="td-params">{{ JSON.stringify(
           { ...armed.params, autorun: armed.autorun },
           null, 2) }}</pre>

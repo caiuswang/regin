@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 
 /**
@@ -9,6 +10,7 @@ import api from '../api'
  * the loop is the difference between a fixable message and "invalid".
  */
 export function useTaskDeps() {
+  const { t } = useI18n()
   const saving = ref(false)
   const depError = ref(null)
 
@@ -18,7 +20,7 @@ export function useTaskDeps() {
     saving.value = false
     if (result.ok === false) {
       depError.value = {
-        message: result.msg || 'The server refused these dependencies.',
+        message: result.msg || t('pipeline.task_deps.refused'),
         pair: result.body?.pair || [],
       }
       return false

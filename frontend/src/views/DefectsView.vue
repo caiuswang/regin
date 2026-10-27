@@ -7,6 +7,7 @@
 // it — `GET /api/defects` is an offset page with its own counts, so nothing
 // here filters or counts a loaded array.
 import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../api'
 import { usePipelineHeaderPublisher } from '../composables/usePipelineHeader'
@@ -32,15 +33,13 @@ const route = useRoute()
 const router = useRouter()
 const publish = usePipelineHeaderPublisher()
 const { flash } = useFlash()
+const { t } = useI18n()
 
 // `lib/defects/query.py::SORTS`, restated so the select is never empty.
-const SORT_OPTIONS = [
-  { value: 'opened', label: 'Opened' },
-  { value: 'updated', label: 'Updated' },
-  { value: 'round', label: 'Round' },
-  { value: 'status', label: 'Status' },
-  { value: 'feature', label: 'Feature' },
-]
+const SORT_KEYS = ['opened', 'updated', 'round', 'status', 'feature']
+const sortOptions = computed(() => SORT_KEYS.map(value => ({
+  value, label: t(`pipeline.defects_view.sort.${value}`),
+})))
 
 const list = useListQuery({
   defaults: { q: '', status: '', triage: '', sort: 'opened:desc' },
@@ -67,16 +66,16 @@ const {
 })
 
 const facets = computed(() => [
-  { key: 'status', label: 'Status', value: state.value.status, options: [
-    { value: '', label: 'Any status' },
-    { value: 'open', label: 'Open' },
-    { value: 'closed', label: 'Closed' },
+  { key: 'status', label: t('pipeline.defects_view.facet.status'), value: state.value.status, options: [
+    { value: '', label: t('pipeline.defects_view.facet.any_status') },
+    { value: 'open', label: t('pipeline.defects_view.facet.open') },
+    { value: 'closed', label: t('pipeline.defects_view.facet.closed') },
   ] },
-  { key: 'triage', label: 'Triage', value: state.value.triage, options: [
-    { value: '', label: 'Any triage' },
-    { value: 'queue', label: 'In the queue' },
-    { value: 'snoozed', label: 'Snoozed' },
-    { value: 'declined', label: 'Declined' },
+  { key: 'triage', label: t('pipeline.defects_view.facet.triage'), value: state.value.triage, options: [
+    { value: '', label: t('pipeline.defects_view.facet.any_triage') },
+    { value: 'queue', label: t('pipeline.defects_view.facet.queue') },
+    { value: 'snoozed', label: t('pipeline.defects_view.facet.snoozed') },
+    { value: 'declined', label: t('pipeline.defects_view.facet.declined') },
   ] },
 ])
 
@@ -96,7 +95,7 @@ const status = computed(() => listStatusState({
   total: total.value, population: population.value,
 }))
 
-publish({ subline: 'Every defect, open or closed, triaged or not.' })
+watch(() => t('pipeline.defects_view.subline'), subline => publish({ subline }), { immediate: true })
 
 const { openCreate } = usePipelineCreate()
 useTaskShortcuts({ c: () => { if (canWrite.value) openCreate('defect') } })
@@ -125,7 +124,7 @@ watch(() => (route.path === '/defects' ? JSON.stringify(route.query) : null),
 function onChanged(message, info) {
   if (message) {
     flash(message, 'success', info?.keeper
-      ? { link: { to: `/defects/${info.keeper}`, label: `Open #${info.keeper}` } } : {})
+      ? { link: { to: `/defects/${info.keeper}`, label: t('pipeline.defect_remedy.open', { id: info.keeper }) } } : {})
   }
   invalidatePipelineCounts()
   if (info?.keeper) {
@@ -146,10 +145,10 @@ function onChanged(message, info) {
 
     <PipelineListToolbar
       :q="state.q"
-      search-label="Search defects by symptom"
-      search-placeholder="Search symptoms"
+:search-label="t('pipeline.defects_view.search_label')"
+      :search-placeholder="t('pipeline.defects_view.search_placeholder')"
       :facets="facets"
-      :sort-options="SORT_OPTIONS"
+      :sort-options="sortOptions"
       :sort-key="sortKey"
       :sort-dir="sortDir"
       :total="loaded ? total : null"
@@ -161,16 +160,16 @@ function onChanged(message, info) {
     >
       <template #controls>
         <span v-if="featureId" class="dv-chip" data-testid="defects-feature-chip" data-pl-part="tag">
-          <router-link :to="`/features/${featureId}`">feature #{{ featureId }}</router-link>
+          <router-link :to="`/features/${featureId}`">{{ t('pipeline.defects_view.feature_chip', { id: featureId }) }}</router-link>
           <Button variant="ghost" size="icon" class="dv-chip__x"
-                  :aria-label="`Show defects of every feature, not only #${featureId}`"
+                  :aria-label="t('pipeline.defects_view.feature_clear_aria', { id: featureId })"
                   data-testid="defects-feature-clear" @click="clearKept('feature_id')"
           ><Icon name="x" :size="12" /></Button>
         </span>
         <span v-if="queueOut" class="dv-chip" data-testid="defects-queue-chip" data-pl-part="tag">
-          out of the triage queue
+          {{ t('pipeline.defects_view.queue_chip') }}
           <Button variant="ghost" size="icon" class="dv-chip__x"
-                  aria-label="Include defects still in the triage queue"
+                  :aria-label="t('pipeline.defects_view.queue_clear_aria')"
                   data-testid="defects-queue-clear" @click="clearKept('queue')"
           ><Icon name="x" :size="12" /></Button>
         </span>
@@ -184,7 +183,7 @@ function onChanged(message, info) {
       :page="page"
       :dirty-count="list.dirtyCount.value"
       :error="error || ''"
-      empty-text="No defects yet. One is declared from a task, a feature, or `regin defects open`."
+      :empty-text="t('pipeline.defects_view.empty')"
       @retry="load"
       @clear="list.reset"
       @first-page="list.patch({ page: '0' })"

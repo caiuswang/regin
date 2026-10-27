@@ -1,4 +1,5 @@
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 export const MODE_REPO = 'repo'
 export const MODE_WORKSPACE = 'workspace'
@@ -7,8 +8,9 @@ export const MODE_WORKSPACE = 'workspace'
 // becoming the working directory.
 export const ADD_PROJECT_VALUE = '::add-project::'
 
-export const NOT_FOUND = 'Path does not exist'
-export const NO_REPOS = 'Not a git repo, and holds no git repos'
+//: Message keys; `probeVerdict` words them when it is read.
+export const NOT_FOUND = 'pipeline.add_project.not_found'
+export const NO_REPOS = 'pipeline.add_project.no_repos'
 
 /** Registering a repo or a workspace needs editor; with auth off there is no
  * stored user, and the server lets that request through. */
@@ -24,17 +26,17 @@ export function canAddProjects() {
  * answers `{ existing: true }` so the caller can name it.
  */
 export function probeVerdict(probe) {
-  if (!probe.exists) return { modes: [], error: NOT_FOUND }
+  if (!probe.exists) return { modes: [], error: formatter().t(NOT_FOUND) }
   if (probe.workspace_id != null) return { modes: [], error: '', existing: true }
   const children = probe.child_repos?.length || 0
   if (probe.is_git) {
     return { modes: children ? [MODE_REPO, MODE_WORKSPACE] : [MODE_REPO], error: '' }
   }
-  return children ? { modes: [MODE_WORKSPACE], error: '' } : { modes: [], error: NO_REPOS }
+  return children ? { modes: [MODE_WORKSPACE], error: '' } : { modes: [], error: formatter().t(NO_REPOS) }
 }
 
 /** Working-directory options with "+ Add project…" ruled off at the end. */
 export function withAddProject(options) {
   if (!canAddProjects()) return options
-  return [...options, { separator: true }, { value: ADD_PROJECT_VALUE, label: '+ Add project…' }]
+  return [...options, { separator: true }, { value: ADD_PROJECT_VALUE, label: formatter().t('pipeline.add_project.option') }]
 }
