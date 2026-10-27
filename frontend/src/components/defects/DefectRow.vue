@@ -43,7 +43,8 @@ const emit = defineEmits(['changed'])
 
 const route = useRoute()
 const { t, te } = useI18n()
-const statusLabel = s => (te(`misc.defect_row.status.${s}`) ? t(`misc.defect_row.status.${s}`) : s)
+const label = (group, v) => (te(`misc.defect_row.${group}.${v}`) ? t(`misc.defect_row.${group}.${v}`) : v)
+const statusLabel = s => label('status', s)
 const open = ref(!props.collapsible)
 const head = ref(null)
 const anchor = computed(() => `defect-${props.defect.id}`)
@@ -188,14 +189,14 @@ async function collapse() {
         </template>
         <template v-if="defect.fix_state">
           <dt>{{ t('misc.defect_row.fix_state') }}</dt>
-          <dd class="mono">{{ defect.fix_state }}</dd>
+          <dd class="mono">{{ label('fix_states', defect.fix_state) }}</dd>
         </template>
         <!-- The event blame was assigned against. An escape is `shipped` — one
              comparison against an immutable row, so there is no "we never
              looked" reading to render as a gap. -->
         <template v-if="defect.blamed_event_kind">
           <dt>{{ t('misc.defect_row.blamed_against') }}</dt>
-          <dd class="mono">{{ defect.blamed_event_kind }}</dd>
+          <dd class="mono">{{ label('blame_events', defect.blamed_event_kind) }}</dd>
         </template>
       </dl>
 

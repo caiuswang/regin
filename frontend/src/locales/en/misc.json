@@ -1113,7 +1113,23 @@
     "missing_check": "missing check",
     "declined_because": "declined because",
     "fix_state": "fix state",
-    "blamed_against": "blamed against"
+    "blamed_against": "blamed against",
+    "fix_states": {
+      "idea": "idea",
+      "armed": "armed",
+      "queued": "queued",
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "archived": "archived"
+    },
+    "blame_events": {
+      "specced": "specced",
+      "build_started": "build started",
+      "shipped": "shipped",
+      "restarted": "restarted",
+      "abandoned": "abandoned"
+    }
   },
   "defect_symptom": {
     "unsaved_removed": "#{id}: unsaved image removed.",

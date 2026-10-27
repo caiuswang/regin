@@ -1113,7 +1113,23 @@
     "missing_check": "缺失的检查",
     "declined_because": "拒绝原因",
     "fix_state": "修复状态",
-    "blamed_against": "归咎依据"
+    "blamed_against": "归咎依据",
+    "fix_states": {
+      "idea": "构想",
+      "armed": "待命",
+      "queued": "排队中",
+      "running": "运行中",
+      "done": "已完成",
+      "failed": "失败",
+      "archived": "已归档"
+    },
+    "blame_events": {
+      "specced": "已写规格",
+      "build_started": "开始构建",
+      "shipped": "已交付",
+      "restarted": "已重启",
+      "abandoned": "已放弃"
+    }
   },
   "defect_symptom": {
     "unsaved_removed": "#{id}：已移除未保存的图片。",
