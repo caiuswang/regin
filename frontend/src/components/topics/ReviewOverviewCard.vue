@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -14,7 +15,8 @@ const props = defineProps({
 })
 
 const { copyText, isCopied } = useCopy()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 // The reviewer writes the note as free-form markdown; the copy affordance hands
 // back that same source text (all comments joined), not the rendered HTML.
@@ -31,7 +33,7 @@ function feedbackThreadColor(status) {
 <template>
   <div class="rounded border border-amber-200 bg-amber-50/70 px-4 py-3" data-testid="review-overview-card">
     <div class="flex flex-wrap items-center gap-2">
-      <Badge :color="feedbackThreadColor(thread.resolution_state)" :label="thread.resolution_state || 'open'" />
+      <Badge :color="feedbackThreadColor(thread.resolution_state)" :label="enumLabel(i18n, 'resolution_state', thread.resolution_state || 'open')" />
       <span class="text-xs font-medium text-slate-700">{{ t('guidance.review_overview_card.revision_overview') }}</span>
       <span v-if="thread.revision_number" class="text-[11px] text-slate-500">{{ t('guidance.review_overview_card.opened_in', { n: thread.revision_number }) }}</span>
       <span v-if="thread.addressed_in_revision_number" class="text-[11px] text-slate-500">{{ t('guidance.review_overview_card.addressed_in', { n: thread.addressed_in_revision_number }) }}</span>

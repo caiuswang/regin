@@ -1839,7 +1839,13 @@
     },
     "none_declared": "未声明",
     "charged_elsewhere": "计入他处",
-    "no_usage": "无用量"
+    "no_usage": "无用量",
+    "gap_label": {
+      "no_usage_captured": "未采集用量",
+      "model_unpriced": "模型无定价",
+      "zero_duration": "时长为零",
+      "traceless_runs": "无 trace 的运行"
+    }
   },
   "use_notification_center": {
     "no_session": "无会话",

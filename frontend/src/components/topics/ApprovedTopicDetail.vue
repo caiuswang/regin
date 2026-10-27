@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
@@ -21,7 +22,8 @@ const emit = defineEmits(['refresh-all', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const { startBusy, stopBusy, isBusy } = useBusyAction()
 
@@ -141,7 +143,7 @@ async function deleteTopic() {
           <h2 class="topics-run-title">{{ selectedTopic.label }}</h2>
           <div class="topics-run-header-id">
             <code class="text-xs text-slate-500">{{ selectedTopic.id }}</code>
-            <Badge :color="selectedTopic.broken_ref_count ? 'red' : 'green'" :label="selectedTopic.status || 'active'" />
+            <Badge :color="selectedTopic.broken_ref_count ? 'red' : 'green'" :label="enumLabel(i18n, 'topic_status', selectedTopic.status || 'active')" />
             <span class="text-xs text-slate-500">{{ countsLine }}<span v-if="selectedTopic.broken_ref_count"> · {{ t('guidance.approved_topic_detail.broken_n', { n: selectedTopic.broken_ref_count }) }}</span></span>
             <span
               v-if="selectedTopic.recall"

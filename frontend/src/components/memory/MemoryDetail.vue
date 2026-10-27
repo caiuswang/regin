@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import { ref, computed, watch, nextTick } from 'vue'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
@@ -15,7 +16,8 @@ const props = defineProps({
   memoryId: { type: String, default: null },
 })
 const emit = defineEmits(['changed', 'navigate', 'close'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const { confirm } = useConfirm()
 const { flash } = useFlash()
 
@@ -182,12 +184,12 @@ function timeLabel(iso) {
       <div class="flex flex-col min-[1600px]:flex-row gap-8 min-[1600px]:gap-12 items-start">
         <div class="w-full min-[1600px]:flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-3">
-            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{{ memory.kind }}</span>
-            <span class="text-[10px] font-mono text-slate-400">{{ memory.tier }}</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{{ enumLabel(i18n, 'memory_kind', memory.kind) }}</span>
+            <span class="text-[10px] font-mono text-slate-400">{{ enumLabel(i18n, 'memory_tier', memory.tier) }}</span>
             <span
               v-if="memory.status !== 'active'"
               class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800"
-            >{{ memory.status }}</span>
+            >{{ enumLabel(i18n, 'memory_status', memory.status) }}</span>
           </div>
 
           <template v-if="editing">

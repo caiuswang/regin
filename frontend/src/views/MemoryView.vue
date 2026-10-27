@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../utils/enumLabel.js'
 import api from '../api'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { useConfirm } from '../composables/useConfirm'
@@ -24,7 +25,8 @@ import MemoryTaxonomy from '../components/memory/MemoryTaxonomy.vue'
 import MemoryWikiRecalls from '../components/memory/MemoryWikiRecalls.vue'
 import MemoryDoctor from '../components/memory/MemoryDoctor.vue'
 
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const { confirm } = useConfirm()
 const { isMdUp } = useBreakpoint()
 const { width: listWidth, onResizeStart, onResizeKey } =
@@ -443,7 +445,7 @@ onBeforeUnmount(() => headerObserver?.disconnect())
                   <span
                     class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
                     :class="kindCls(h.kind)"
-                  >{{ h.kind }}</span>
+                  >{{ enumLabel(i18n, 'memory_kind', h.kind) }}</span>
                   <span class="font-mono tabular-nums text-[10px] text-slate-400">{{ h.score.toFixed(2) }}</span>
                   <span class="text-sm font-medium text-slate-800 truncate">{{ h.title || h.kind }}</span>
                 </div>

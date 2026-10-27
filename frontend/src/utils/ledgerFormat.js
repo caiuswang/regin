@@ -41,7 +41,7 @@ export function gapList(gaps) {
     .filter(([, count]) => count)
     .map(([name, count]) => ({
       name, count,
-      label: name.replace(/_/g, '-'),
+      label: GAP_NAMES.includes(name) ? formatter().t(`misc.ledger_format.gap_label.${name}`) : name.replace(/_/g, '-'),
       blurb: GAP_BLURB[name] || name,
     }))
 }

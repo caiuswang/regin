@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import Badge from '../Badge.vue'
@@ -21,7 +22,8 @@ const emit = defineEmits(['refresh', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const SEARCH_KEY = 'regin_proposal_runs_search'
 const STATE_KEY = 'regin_proposal_runs_state'
@@ -209,7 +211,7 @@ function activityTs(run) {
         >
           <span class="text-sm font-medium text-fg line-clamp-2">{{ run.title || t('guidance.proposal_runs_list.untitled') }}</span>
           <span class="flex flex-wrap items-center gap-1.5">
-            <Badge :color="proposalStateColor(run.state)" :label="run.state || 'completed'" />
+            <Badge :color="proposalStateColor(run.state)" :label="enumLabel(i18n, 'proposal_state', run.state || 'completed')" />
             <Badge :color="proposalReviewColor(run.review_state)" :label="(run.review_state || 'pending_review').replaceAll('_', ' ')" />
             <Badge v-if="run.open_drift_note_count" color="yellow" :label="t('guidance.proposal_runs_list.wiki_drift_badge', { n: run.open_drift_note_count })" />
           </span>
@@ -268,7 +270,7 @@ function activityTs(run) {
               <div v-if="run.error" class="topics-row-meta text-red-600 line-clamp-2">{{ run.error }}</div>
             </Button>
           </td>
-          <td><Badge :color="proposalStateColor(run.state)" :label="run.state || 'completed'" /></td>
+          <td><Badge :color="proposalStateColor(run.state)" :label="enumLabel(i18n, 'proposal_state', run.state || 'completed')" /></td>
           <td>{{ run.provider }}<span v-if="run.agent" class="text-xs text-slate-500"> · {{ run.agent }}</span></td>
           <td><Badge :color="proposalReviewColor(run.review_state)" :label="(run.review_state || 'pending_review').replaceAll('_', ' ')" /></td>
           <td class="text-right">{{ run.revision_count || (run.latest_revision_number ? 1 : 0) }}</td>

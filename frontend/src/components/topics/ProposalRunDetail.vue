@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { useProposalApplyAll } from '../../composables/useProposalApplyAll'
@@ -32,7 +33,8 @@ const emit = defineEmits(['refresh', 'refresh-all', 'error'])
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const editingProposalTopicId = ref(null)
 const proposalDraft = ref({})
@@ -461,7 +463,7 @@ watch(selectedProposalId, () => {
             </div>
             <div class="topics-detail-actions">
               <div class="topics-detail-status-row">
-                <Badge :color="topicReviewStatusColor(selectedDraftTopic.review_status)" :label="selectedDraftTopic.review_status || 'pending'" />
+                <Badge :color="topicReviewStatusColor(selectedDraftTopic.review_status)" :label="enumLabel(i18n, 'review_status', selectedDraftTopic.review_status || 'pending')" />
               </div>
               <div class="topics-detail-button-row btn-row">
                 <Button

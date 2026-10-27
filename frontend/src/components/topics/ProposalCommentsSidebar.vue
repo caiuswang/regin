@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { fmtLocalDateTime } from '../../utils/time.js'
@@ -11,7 +12,8 @@ import Select from '../ui/Select.vue'
 import ProposalReviewNoteCard from './ProposalReviewNoteCard.vue'
 
 const { confirm } = useConfirm()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const props = defineProps({
   repoName: { type: String, required: true },
@@ -392,7 +394,7 @@ watch(
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <Badge :color="threadTone(thread)" :label="thread.resolution_state || 'open'" />
+            <Badge :color="threadTone(thread)" :label="enumLabel(i18n, 'resolution_state', thread.resolution_state || 'open')" />
             <span class="text-xs font-medium text-slate-700">{{ threadTargetLabel(thread) }}</span>
             <span v-if="thread.revision_number" class="text-[11px] text-slate-500">
               {{ t('guidance.proposal_comments_sidebar.opened_in', { n: thread.revision_number }) }}

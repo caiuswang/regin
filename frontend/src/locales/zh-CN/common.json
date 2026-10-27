@@ -155,5 +155,105 @@
   "toggle": {
     "on": "开",
     "off": "关"
+  },
+  "enum": {
+    "severity": {
+      "error": "错误",
+      "warn": "警告",
+      "info": "提示"
+    },
+    "run_status": {
+      "idea": "想法",
+      "armed": "已就绪",
+      "queued": "排队中",
+      "starting": "启动中",
+      "running": "运行中",
+      "done": "已完成",
+      "failed": "失败",
+      "exited": "已退出",
+      "cancelled": "已取消",
+      "stopped": "已停止"
+    },
+    "task_source": {
+      "cli": "CLI",
+      "defect": "缺陷",
+      "feature": "功能",
+      "spec": "规格",
+      "web": "Web",
+      "capture": "捕获",
+      "linear": "Linear",
+      "api": "API"
+    },
+    "notification_status": {
+      "completed": "已完成",
+      "failed": "失败",
+      "killed": "已终止",
+      "stopped": "已停止"
+    },
+    "command_kind": {
+      "command": "命令",
+      "skill": "技能",
+      "workflow": "工作流",
+      "plugin": "插件",
+      "builtin": "内置"
+    },
+    "risk": {
+      "destructive": "破坏性"
+    },
+    "memory_kind": {
+      "lesson": "经验",
+      "fact": "事实",
+      "gotcha": "陷阱",
+      "procedure": "流程",
+      "preference": "偏好",
+      "digest": "摘要"
+    },
+    "memory_status": {
+      "active": "活跃",
+      "proposed": "已提议",
+      "retired": "已退役"
+    },
+    "memory_tier": {
+      "episodic": "情景",
+      "working": "工作"
+    },
+    "proposal_state": {
+      "draft": "草稿",
+      "proposed": "已提议",
+      "pending_ratification": "待批准",
+      "ratified": "已批准",
+      "approved": "已通过",
+      "rejected": "已拒绝",
+      "superseded": "已取代",
+      "queued": "排队中",
+      "running": "运行中",
+      "completed": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消"
+    },
+    "review_status": {
+      "pending": "待审",
+      "accepted": "已接受",
+      "merged": "已合并",
+      "ignored": "已忽略",
+      "failed": "失败",
+      "running": "运行中",
+      "signaled": "已通知"
+    },
+    "resolution_state": {
+      "open": "未解决",
+      "addressed": "已处理",
+      "dismissed": "已驳回"
+    },
+    "ref_tier": {
+      "primary": "主要",
+      "reference": "参考"
+    },
+    "topic_status": {
+      "active": "活跃",
+      "draft": "草稿",
+      "deprecated": "已弃用",
+      "archived": "已归档"
+    }
   }
 }

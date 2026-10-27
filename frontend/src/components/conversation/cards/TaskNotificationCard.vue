@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../../utils/enumLabel.js'
 import { fmtDuration } from '../../../utils/time.js'
 import { fmtTokens } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
@@ -10,7 +11,8 @@ const props = defineProps({
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const PREVIEW_CHARS = 320
 
@@ -46,7 +48,7 @@ const vitals = computed(() => {
         :class="attrs.status === 'completed'
           ? 'bg-green-50 text-green-700 border-green-200'
           : 'bg-red-50 text-red-700 border-red-200'"
-      >{{ attrs.status }}</span>
+      >{{ enumLabel(i18n, 'notification_status', attrs.status) }}</span>
     </div>
     <div
       v-if="attrs.summary"

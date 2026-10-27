@@ -434,7 +434,16 @@
     "handler_default_option": "{label} (default {priority})",
     "priority_placeholder": "priority",
     "save": "Save providers",
-    "saved": "Providers saved."
+    "saved": "Providers saved.",
+    "path_field": {
+      "skills_dir": "skills dir",
+      "plans_dir": "plans dir",
+      "traces_dir": "traces dir",
+      "hook_settings_path": "hook settings path",
+      "hook_manager_config_path": "hook manager config path",
+      "hook_payload_log_path": "hook payload log path",
+      "transcript_projects_dir": "transcript projects dir"
+    }
   },
   "settings_rule_triggers": {
     "title": "Rule Triggers",

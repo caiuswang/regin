@@ -96,7 +96,11 @@ test('shadowed-gating warning from the GET payload reaches the page', async ({ p
     if (route.request().method() !== 'GET') return route.continue()
     const res = await route.fetch()
     const body = await res.json()
-    body.warnings = ['Gating is configured but inert: test reason.']
+    body.warnings = [{
+      code: 'gating_inert_skips_callback',
+      text: 'server text, shown only when no locale has the code',
+      params: { mode: 'acceptEdits' },
+    }]
     return route.fulfill({ response: res, body: JSON.stringify(body) })
   })
   await openTab(page, errors)

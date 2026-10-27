@@ -2,6 +2,7 @@
 import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../utils/enumLabel.js'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -10,7 +11,8 @@ import Tabs from '../components/ui/Tabs.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const data = ref(null)
 const scriptsData = ref(null)
@@ -207,9 +209,9 @@ function fmtSize(bytes) {
                     </div>
                   </td>
                   <td>
-                    <Badge v-if="r.severity === 'error'" color="red" :label="r.severity" />
-                    <Badge v-else-if="r.severity === 'warn'" color="yellow" :label="r.severity" />
-                    <span v-else class="text-slate-500">{{ r.severity }}</span>
+                    <Badge v-if="r.severity === 'error'" color="red" :label="enumLabel(i18n, 'severity', r.severity)" />
+                    <Badge v-else-if="r.severity === 'warn'" color="yellow" :label="enumLabel(i18n, 'severity', r.severity)" />
+                    <span v-else class="text-slate-500">{{ enumLabel(i18n, 'severity', r.severity) }}</span>
                   </td>
                   <td v-if="data.group_by === 'layer'">
                     <router-link v-if="r.guide_kind === 'pattern'" :to="`/patterns/${r.guide}`"

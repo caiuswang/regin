@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import RegenerateScopeMenu from './RegenerateScopeMenu.vue'
@@ -28,7 +29,8 @@ const emit = defineEmits([
   'delete',
 ])
 
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 function isBusy(action = '') {
   if (!props.busyAction) return false
@@ -65,7 +67,7 @@ function proposalReviewColor(status) {
       <div class="topics-run-header-id">
         <code class="text-xs text-slate-500">{{ selectedRun.id }}</code>
         <span v-if="fmtAgo(selectedRun.last_activity_at, AGO_DATED)" class="text-xs text-slate-500">{{ t('guidance.proposal_run_header.updated', { ago: fmtAgo(selectedRun.last_activity_at, AGO_DATED) }) }}</span>
-        <Badge :color="proposalStateColor(selectedRun.state)" :label="selectedRun.state || 'completed'" />
+        <Badge :color="proposalStateColor(selectedRun.state)" :label="enumLabel(i18n, 'proposal_state', selectedRun.state || 'completed')" />
         <span class="text-xs text-slate-500">{{ selectedRun.provider }}<span v-if="selectedRun.agent"> · {{ selectedRun.agent }}</span></span>
         <Badge
           :color="proposalReviewColor(selectedProposalReviewState)"

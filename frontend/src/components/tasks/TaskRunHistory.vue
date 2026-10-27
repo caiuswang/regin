@@ -7,6 +7,7 @@
 // Each attempt links to /trace/sessions/<trace_id> — the mounted trace route.
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import Badge from '../Badge.vue'
 import Dialog from '../ui/Dialog.vue'
 import { useTaskRuns } from '../../composables/useTaskRuns.js'
@@ -17,7 +18,8 @@ const props = defineProps({
   task: { type: Object, required: true },
 })
 const emit = defineEmits(['close'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const { runs, fires, loading, error, load } = useTaskRuns()
 
@@ -70,7 +72,7 @@ onMounted(() => load(props.task.id))
       <li v-for="run in runs" :key="run.id" class="task-run">
         <div class="task-run-head">
           <span class="task-run-attempt">{{ t('pipeline.task_run_history.attempt', { n: run.attempt }) }}</span>
-          <Badge :color="runColor(run.status)" :label="run.status" />
+          <Badge :color="runColor(run.status)" :label="enumLabel(i18n, 'run_status', run.status)" />
           <Badge
             v-if="liveLabel(run)"
             :color="liveLabel(run).color"

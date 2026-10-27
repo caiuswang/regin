@@ -13,6 +13,7 @@
 // matching icon. `loading` is distinct from an empty list on purpose — the
 // catalog handshake is slow enough that "no match" during it would be a lie.
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import { ref, watch, nextTick } from 'vue'
 import Icon from '../ui/Icon.vue'
 
@@ -32,7 +33,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'hover'])
 
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const listEl = ref(null)
 
 const rowName = (item) => item.name ?? item.path ?? ''
@@ -93,12 +95,12 @@ watch(() => props.activeIndex, async () => {
         v-if="item.risk === 'destructive'"
         class="live-cmd-kind live-cmd-risk"
         data-testid="live-command-risk"
-      >{{ item.risk }}</span>
+      >{{ enumLabel(i18n, 'risk', item.risk) }}</span>
       <span
         v-if="!fileIcon(item) && item.kind"
         class="live-cmd-kind"
         :class="`live-cmd-kind-${item.kind}`"
-      >{{ item.kind }}</span>
+      >{{ enumLabel(i18n, 'command_kind', item.kind) }}</span>
     </div>
   </div>
   </Teleport>

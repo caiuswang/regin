@@ -434,7 +434,16 @@
     "handler_default_option": "{label}（默认 {priority}）",
     "priority_placeholder": "优先级",
     "save": "保存提供方设置",
-    "saved": "提供方设置已保存。"
+    "saved": "提供方设置已保存。",
+    "path_field": {
+      "skills_dir": "技能目录",
+      "plans_dir": "计划目录",
+      "traces_dir": "trace 目录",
+      "hook_settings_path": "hook 设置文件路径",
+      "hook_manager_config_path": "hook 管理器配置路径",
+      "hook_payload_log_path": "hook 载荷日志路径",
+      "transcript_projects_dir": "会话记录项目目录"
+    }
   },
   "settings_rule_triggers": {
     "title": "规则触发",

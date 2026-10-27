@@ -6,6 +6,7 @@
 // list needs an address, and a modal has none.
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../utils/enumLabel.js'
 import { useRoute, useRouter } from 'vue-router'
 import { closeRun, slotsFull, useRunSlots } from '../composables/useRunSlots.js'
 import api from '../api'
@@ -46,7 +47,8 @@ import { usePipelineLive } from '../composables/usePipelineEvents'
 import { useFlash } from '../composables/useFlash'
 import { taskTitle } from '../utils/taskTitle.js'
 
-const { t, te } = useI18n()
+const i18n = useI18n()
+const { t, te } = i18n
 const router = useRouter()
 const route = useRoute()
 const { byId, ensure: ensureProjects } = useProjects()
@@ -335,7 +337,7 @@ onMounted(() => { ensureProjects(); load() })
           </div>
           <div class="td-fact">
             <dt>{{ t('pipeline.task_detail_view.fact.source') }}</dt>
-            <dd>{{ task.source }}</dd>
+            <dd>{{ enumLabel(i18n, 'task_source', task.source) }}</dd>
           </div>
           <div class="td-fact">
             <dt>{{ t('pipeline.task_detail_view.fact.created') }}</dt>

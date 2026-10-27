@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { translateOr } from '../i18n'
 import api from '../api'
 import Card from './Card.vue'
 import Badge from './Badge.vue'
@@ -13,7 +14,8 @@ import { useFlash } from '../composables/useFlash'
 // sibling-section pattern (SettingsRuleTriggers / SettingsBlock). Self-contained:
 // owns its own state and load/save against /api/settings/providers, and loads
 // lazily on mount (the parent renders it only when its tab is active).
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const { flash } = useFlash()
 
 const providers = ref([])
@@ -171,7 +173,7 @@ onMounted(loadProviders)
     <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{{ t('shell.settings_providers.path_overrides') }}</h4>
     <div class="space-y-3 mb-6">
       <div v-for="field in providerPathFields" :key="field">
-        <label class="block text-xs text-gray-600 mb-1">{{ field.replace(/_/g, ' ') }}</label>
+        <label class="block text-xs text-gray-600 mb-1">{{ translateOr(i18n, `shell.settings_providers.path_field.${field}`, field.replace(/_/g, ' ')) }}</label>
         <input
           type="text"
           v-model="selectedProviderConfig.path_overrides[field]"

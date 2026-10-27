@@ -11,6 +11,7 @@
 // numbers its images from 1, the same scope a posted comment resolves in.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import api from '../../api'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
@@ -28,7 +29,8 @@ const props = defineProps({
   project: { type: Number, default: null },
   feature: { type: Number, default: null },
 })
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const threads = ref([])
 const draft = ref('')
@@ -143,7 +145,7 @@ onMounted(load)
         <header class="tc-thread-head">
           <Badge
             :color="thread.resolution_state === 'resolved' ? 'green' : 'gray'"
-            :label="thread.resolution_state"
+            :label="enumLabel(i18n, 'resolution_state', thread.resolution_state)"
           />
           <Button
             v-if="canWrite"

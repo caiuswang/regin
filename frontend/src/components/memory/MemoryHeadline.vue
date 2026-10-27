@@ -7,6 +7,7 @@
 // popover opens instantly.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import CopyId from '../ui/CopyId.vue'
@@ -18,7 +19,8 @@ const props = defineProps({
   memory: { type: Object, required: true },
 })
 const emit = defineEmits(['select'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 // A readable handle for a memory: its title, else a body-derived snippet
 // (the taxonomy payload sends `snippet`; full memory objects carry `body`),
@@ -81,7 +83,7 @@ async function loadBody() {
       <span
         class="shrink-0 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
         :class="kindCls(memory.kind)"
-      >{{ memory.kind }}</span>
+      >{{ enumLabel(i18n, 'memory_kind', memory.kind) }}</span>
       <span class="flex-1 min-w-0 truncate text-sm" :class="memory.title ? 'text-fg' : 'text-fg-faint'">{{ headline(memory) }}</span>
     </Button>
 
@@ -122,7 +124,7 @@ async function loadBody() {
         <p v-else-if="error" class="text-sm text-danger">{{ error }}</p>
         <template v-else-if="body">
           <div class="flex items-center gap-2 mb-1.5">
-            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded" :class="kindCls(body.kind)">{{ body.kind }}</span>
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded" :class="kindCls(body.kind)">{{ enumLabel(i18n, 'memory_kind', body.kind) }}</span>
             <span v-if="body.scope" class="text-[10px] font-mono text-fg-subtle truncate">{{ body.scope }}</span>
           </div>
           <div class="flex items-center gap-1 mb-1.5">

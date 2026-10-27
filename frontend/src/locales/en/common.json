@@ -155,5 +155,105 @@
   "toggle": {
     "on": "On",
     "off": "Off"
+  },
+  "enum": {
+    "severity": {
+      "error": "error",
+      "warn": "warn",
+      "info": "info"
+    },
+    "run_status": {
+      "idea": "idea",
+      "armed": "armed",
+      "queued": "queued",
+      "starting": "starting",
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "exited": "exited",
+      "cancelled": "cancelled",
+      "stopped": "stopped"
+    },
+    "task_source": {
+      "cli": "cli",
+      "defect": "defect",
+      "feature": "feature",
+      "spec": "spec",
+      "web": "web",
+      "capture": "capture",
+      "linear": "linear",
+      "api": "api"
+    },
+    "notification_status": {
+      "completed": "completed",
+      "failed": "failed",
+      "killed": "killed",
+      "stopped": "stopped"
+    },
+    "command_kind": {
+      "command": "command",
+      "skill": "skill",
+      "workflow": "workflow",
+      "plugin": "plugin",
+      "builtin": "builtin"
+    },
+    "risk": {
+      "destructive": "destructive"
+    },
+    "memory_kind": {
+      "lesson": "lesson",
+      "fact": "fact",
+      "gotcha": "gotcha",
+      "procedure": "procedure",
+      "preference": "preference",
+      "digest": "digest"
+    },
+    "memory_status": {
+      "active": "active",
+      "proposed": "proposed",
+      "retired": "retired"
+    },
+    "memory_tier": {
+      "episodic": "episodic",
+      "working": "working"
+    },
+    "proposal_state": {
+      "draft": "draft",
+      "proposed": "proposed",
+      "pending_ratification": "pending_ratification",
+      "ratified": "ratified",
+      "approved": "approved",
+      "rejected": "rejected",
+      "superseded": "superseded",
+      "queued": "queued",
+      "running": "running",
+      "completed": "completed",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "review_status": {
+      "pending": "pending",
+      "accepted": "accepted",
+      "merged": "merged",
+      "ignored": "ignored",
+      "failed": "failed",
+      "running": "running",
+      "signaled": "signaled"
+    },
+    "resolution_state": {
+      "open": "open",
+      "addressed": "addressed",
+      "dismissed": "dismissed"
+    },
+    "ref_tier": {
+      "primary": "primary",
+      "reference": "reference"
+    },
+    "topic_status": {
+      "active": "active",
+      "draft": "draft",
+      "deprecated": "deprecated",
+      "archived": "archived"
+    }
   }
 }

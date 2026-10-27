@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../utils/enumLabel.js'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -15,7 +16,8 @@ import { useConfirm } from '../composables/useConfirm'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const { flash } = useFlash()
 const { confirm } = useConfirm()
 const data = ref(null)
@@ -137,9 +139,9 @@ async function deleteRule() {
         </dd>
         <dt>{{ t('guidance.rule_detail_view.severity') }}</dt>
         <dd>
-          <Badge v-if="data.rule.severity === 'error'" color="red" :label="data.rule.severity" />
-          <Badge v-else-if="data.rule.severity === 'warn'" color="yellow" :label="data.rule.severity" />
-          <span v-else class="text-slate-500">{{ data.rule.severity }}</span>
+          <Badge v-if="data.rule.severity === 'error'" color="red" :label="enumLabel(i18n, 'severity', data.rule.severity)" />
+          <Badge v-else-if="data.rule.severity === 'warn'" color="yellow" :label="enumLabel(i18n, 'severity', data.rule.severity)" />
+          <span v-else class="text-slate-500">{{ enumLabel(i18n, 'severity', data.rule.severity) }}</span>
         </dd>
         <dt>{{ t('guidance.rule_detail_view.triggers') }}</dt>
         <dd>

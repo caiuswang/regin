@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
@@ -14,7 +15,8 @@ const props = defineProps({
   sort: { type: String, default: 'recent' },
 })
 const emit = defineEmits(['select', 'bulk'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 // Under a recall-ranked sort the count IS the ordering key, so surface it on
 // every row; otherwise it's incidental and shown only when non-zero (a fresh
@@ -136,8 +138,8 @@ function runBulk(action) {
           expanded ? 'items-start' : 'items-center',
         ]"
       >
-        <span class="absolute inset-y-0 left-0 w-1" :class="kindBar(m.kind)" :title="m.kind"></span>
-        <span class="sr-only">{{ m.kind }}</span>
+        <span class="absolute inset-y-0 left-0 w-1" :class="kindBar(m.kind)" :title="enumLabel(i18n, 'memory_kind', m.kind)"></span>
+        <span class="sr-only">{{ enumLabel(i18n, 'memory_kind', m.kind) }}</span>
         <Checkbox
           :model-value="checked.has(m.id)"
           :class="expanded ? 'mt-1' : ''"
@@ -154,11 +156,11 @@ function runBulk(action) {
               v-if="m.kind !== 'lesson'"
               class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0"
               :class="kindCls(m.kind)"
-            >{{ m.kind }}</span>
+            >{{ enumLabel(i18n, 'memory_kind', m.kind) }}</span>
             <span
               v-if="m.status !== 'active'"
               class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0"
-            >{{ m.status }}</span>
+            >{{ enumLabel(i18n, 'memory_status', m.status) }}</span>
             <span
               class="flex-1 min-w-0 truncate text-sm"
               :class="m.title ? 'font-medium text-slate-800' : 'text-slate-500'"

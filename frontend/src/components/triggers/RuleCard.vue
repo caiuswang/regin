@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../../utils/enumLabel.js'
 import RuleSpark from './RuleSpark.vue'
 import RuleDrawer from './RuleDrawer.vue'
 
@@ -10,7 +11,8 @@ const props = defineProps({
   range: { type: String, default: '7d' },
 })
 const emit = defineEmits(['toggle', 'suppression-changed'])
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 
 const STATUS_COLORS = { noisy: 'yellow', active: 'green', dead: 'gray' }
 const statusBadge = computed(() => {
@@ -50,7 +52,7 @@ function onToggle() { emit('toggle') }
     >
       <span class="rule-card__caret" aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
       <code class="rule-card__id">{{ rule.rule_id }}</code>
-      <span v-if="rule.severity" :class="`badge badge-${rule.severity === 'error' ? 'red' : rule.severity === 'warn' ? 'yellow' : 'blue'}`">{{ rule.severity }}</span>
+      <span v-if="rule.severity" :class="`badge badge-${rule.severity === 'error' ? 'red' : rule.severity === 'warn' ? 'yellow' : 'blue'}`">{{ enumLabel(i18n, 'severity', rule.severity) }}</span>
       <span v-if="rule.source" class="badge badge-gray">{{ rule.source }}</span>
       <router-link
         v-if="rule.experiment_id"

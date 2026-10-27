@@ -1839,7 +1839,13 @@
     },
     "none_declared": "none declared",
     "charged_elsewhere": "charged elsewhere",
-    "no_usage": "no usage"
+    "no_usage": "no usage",
+    "gap_label": {
+      "no_usage_captured": "no-usage-captured",
+      "model_unpriced": "model-unpriced",
+      "zero_duration": "zero-duration",
+      "traceless_runs": "traceless-runs"
+    }
   },
   "use_notification_center": {
     "no_session": "no session",

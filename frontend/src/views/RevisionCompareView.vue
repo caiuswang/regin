@@ -9,6 +9,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { enumLabel } from '../utils/enumLabel.js'
 import api from '../api'
 import Badge from '../components/Badge.vue'
 import Button from '../components/ui/Button.vue'
@@ -17,7 +18,8 @@ import WikiContentDiff from '../components/topics/WikiContentDiff.vue'
 import TopicComparisonCard from '../components/topics/TopicComparisonCard.vue'
 import { AGO_DATED, fmtAgo } from '../utils/time.js'
 
-const { t } = useI18n()
+const i18n = useI18n()
+const { t } = i18n
 const route = useRoute()
 const router = useRouter()
 
@@ -150,7 +152,7 @@ onMounted(loadAll)
         <p class="page-subtitle">
           <code class="revcompare__id">{{ proposalId || '—' }}</code>
           <template v-if="run">
-            <Badge :color="stateColor(run.state)" :label="run.state || 'completed'" />
+            <Badge :color="stateColor(run.state)" :label="enumLabel(i18n, 'proposal_state', run.state || 'completed')" />
             <span v-if="run.provider" class="revcompare__dim">{{ run.provider }}<span v-if="run.agent"> · {{ run.agent }}</span></span>
           </template>
         </p>
