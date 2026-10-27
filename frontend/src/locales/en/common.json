@@ -1,0 +1,32 @@
+{
+  "actions": {
+    "delete": "Delete",
+    "refresh": "Refresh",
+    "add": "Add",
+    "remove": "Remove",
+    "copy": "Copy"
+  },
+  "status": {
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "confirm": {
+    "title": "Confirm",
+    "message": "Are you sure?"
+  },
+  "errors": {
+    "session_expired": "Session expired. Please log in again.",
+    "server_error": "Server error ({status})",
+    "login_failed": "Login failed",
+    "registration_failed": "Registration failed",
+    "failed_to_save": "Failed to save",
+    "locale_load_failed": "Couldn't load that language."
+  },
+  "items": "no items | one item | {n} items",
+  "locale": {
+    "label": "Language"
+  }
+}

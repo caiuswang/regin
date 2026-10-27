@@ -1,9 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import NavIcon from './NavIcon.vue'
 import SidebarNav from './SidebarNav.vue'
 import SidebarPreview from './SidebarPreview.vue'
 import Button from './ui/Button.vue'
+import LocaleSwitcher from './LocaleSwitcher.vue'
 import { useTheme } from '../composables/useTheme'
 import { useSidebarCollapsed } from '../composables/useSidebarCollapsed'
 
@@ -16,6 +18,7 @@ const props = defineProps({
 
 const emit = defineEmits(['navigate', 'open-palette', 'logout'])
 
+const { t } = useI18n()
 const { theme, toggleTheme } = useTheme()
 const { collapsed, toggleCollapsed } = useSidebarCollapsed()
 
@@ -25,9 +28,9 @@ const { collapsed, toggleCollapsed } = useSidebarCollapsed()
 const preview = ref(null)
 watch(collapsed, () => { preview.value = null })
 
-const themeLabel = computed(() => (theme.value === 'dark' ? 'Light mode' : 'Dark mode'))
+const themeLabel = computed(() => (theme.value === 'dark' ? t('shell.theme.light_mode') : t('shell.theme.dark_mode')))
 const themeAction = computed(() =>
-  theme.value === 'dark' ? 'Switch to light theme' : 'Switch to dark theme')
+  theme.value === 'dark' ? t('shell.theme.switch_to_light') : t('shell.theme.switch_to_dark'))
 
 const userInitials = computed(() => {
   if (!props.user) return ''
@@ -52,7 +55,7 @@ function linkName(link) {
       <router-link
         to="/"
         class="sb-brand-mark no-underline focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="regin — Pipeline"
+        :aria-label="t('shell.sidebar.brand_home')"
       >r</router-link>
       <div v-if="!collapsed" class="min-w-0 flex-1">
         <router-link to="/" class="sb-brand-name no-underline focus-visible:outline-2 focus-visible:outline-blue-500">regin</router-link>
@@ -63,8 +66,8 @@ function linkName(link) {
         variant="ghost"
         size="icon"
         class="sb-rail-toggle sb-focus focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="Collapse sidebar"
-        title="Collapse sidebar (\)"
+        :aria-label="t('shell.sidebar.collapse')"
+        :title="t('shell.sidebar.collapse_hint')"
         @click="toggleCollapsed"
       >
         <NavIcon name="panel-collapse" :size="15" />
@@ -75,8 +78,8 @@ function linkName(link) {
         variant="ghost"
         size="icon"
         class="sb-rail-toggle sb-rail-toggle-wide sb-focus focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="Expand sidebar"
-        title="Expand sidebar (\)"
+        :aria-label="t('shell.sidebar.expand')"
+        :title="t('shell.sidebar.expand_hint')"
         @click="toggleCollapsed"
       >
         <NavIcon name="panel-expand" :size="15" />
@@ -89,13 +92,13 @@ function linkName(link) {
         variant="ghost"
         size="md"
         class="sb-search sb-focus focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="Open quick search"
-        title="Quick search (⌘K)"
+        :aria-label="t('shell.sidebar.open_quick_search')"
+        :title="t('shell.sidebar.quick_search_hint')"
         @click="emit('open-palette')"
       >
         <NavIcon name="search" :size="17" />
         <template v-if="!collapsed">
-          <span class="sb-search-label">Quick search</span>
+          <span class="sb-search-label">{{ t('shell.layout.quick_search') }}</span>
           <kbd class="sb-search-kbd">⌘K</kbd>
         </template>
       </Button>
@@ -122,12 +125,13 @@ function linkName(link) {
         <NavIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
         <span v-if="!collapsed">{{ themeLabel }}</span>
       </Button>
+      <LocaleSwitcher class="sb-locale" :compact="collapsed" />
       <div v-if="user" class="sb-user">
         <router-link
           v-if="collapsed"
           to="/account"
           class="sb-user-avatar sb-user-avatar-link no-underline focus-visible:outline-2 focus-visible:outline-blue-500"
-          :aria-label="`Account — ${user.display_name || user.username}`"
+          :aria-label="t('shell.sidebar.account', { name: user.display_name || user.username })"
           :title="user.display_name || user.username"
         >{{ userInitials }}</router-link>
         <template v-else>
@@ -139,7 +143,7 @@ function linkName(link) {
             variant="ghost"
             size="icon"
             class="sb-user-logout sb-focus focus-visible:outline-2 focus-visible:outline-blue-500"
-            aria-label="Sign out"
+            :aria-label="t('shell.sidebar.sign_out')"
             @click="emit('logout')"
           >
             <NavIcon name="logout" :size="16" />
@@ -345,6 +349,9 @@ function linkName(link) {
 }
 
 .is-collapsed .sb-theme-toggle { padding: 0.5rem 0; justify-content: center; }
+
+.sb-locale { margin: 0 0 0.5rem 0.625rem; }
+.is-collapsed .sb-locale { margin: 0 auto 0.5rem; display: flex; width: fit-content; }
 
 .sb-theme-toggle:hover { background: var(--color-slate-100); color: var(--color-slate-900); }
 

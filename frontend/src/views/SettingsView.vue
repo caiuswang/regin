@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
@@ -14,11 +15,13 @@ import SettingsProviders from '../components/SettingsProviders.vue'
 import SettingsApiKeys from '../components/SettingsApiKeys.vue'
 import GradeAspectsConfig from '../components/GradeAspectsConfig.vue'
 import NotificationPrefsCard from '../components/notifications/NotificationPrefsCard.vue'
+import LocaleSwitcher from '../components/LocaleSwitcher.vue'
 import { useFlash } from '../composables/useFlash'
 import { useFeatures } from '../composables/useFeatures'
 import { useConfirm } from '../composables/useConfirm'
 import { useTabRoute } from '../composables/useTabRoute'
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const { refresh: refreshFeatures } = useFeatures()
 const { confirm } = useConfirm()
@@ -53,32 +56,32 @@ const blocks = ref({})
 
 const BLOCK_META = {
   'agent-memory': {
-    title: 'Agent Memory',
-    description: 'How sessions are distilled into memories, how recall ranks them, and when stale ones are retired. Saved to the shared agent_memory config; applies on the next memory operation (no restart).',
+    title: 'shell.settings.blocks.agent_memory.title',
+    description: 'shell.settings.blocks.agent_memory.description',
   },
   'agent-messages': {
-    title: 'Agent Messages',
-    description: 'The send_to_user → human channel. The webhook pushes high-severity messages (ntfy / Slack / phone) and is off until a URL is set. Stored machine-local, since the URL can carry a secret token.',
+    title: 'shell.settings.blocks.agent_messages.title',
+    description: 'shell.settings.blocks.agent_messages.description',
   },
   'agent-bridge': {
-    title: 'Agent Bridge',
-    description: 'The two channels INTO a live session regin only observes. Message steering is the guarded one behind the /live composer — sanitized text, one allowlisted key, rate-limited. The pane terminal is not guarded at all: it is a real shell on the trace page, off by default and admin-only on top of the switch. Stored machine-local, since the block holds the bridge token and a git-tracked terminal switch would hand everyone who pulls a shell.',
+    title: 'shell.settings.blocks.agent_bridge.title',
+    description: 'shell.settings.blocks.agent_bridge.description',
   },
   'agent-sdk': {
-    title: 'Agent SDK',
-    description: 'Sessions regin launches and owns through the Claude Agent SDK — a strictly larger capability than the rest of regin, which only observes sessions you drive. Off until enabled; stored machine-local, since the CLI path is machine-specific and a shared enable would arm process-spawning for everyone who pulls.',
+    title: 'shell.settings.blocks.agent_sdk.title',
+    description: 'shell.settings.blocks.agent_sdk.description',
   },
   'tasks': {
-    title: 'Task Capture',
-    description: 'POST /api/tasks/capture — the one route authenticated by an API key instead of your login, so an idea can be filed from a phone or a third-party tool. A captured task always lands as an idea and can carry no execution parameter, so the worst a leaked capture key can do is add backlog rows. Off until enabled; stored machine-local, since a git-tracked switch would arm the route for everyone who pulls.',
+    title: 'shell.settings.blocks.tasks.title',
+    description: 'shell.settings.blocks.tasks.description',
   },
   'task-integrations': {
-    title: 'Task Integrations',
-    description: "Link a task to the issue tracker your team already runs, and read that issue's state, assignee and labels on the task. Each platform is an adapter in lib/tasks/integrations, so the second one is additive; Linear is the first. Reads only — regin never writes back — and a link's snapshot refreshes when you ask, never on a timer. Stored machine-local, since the block holds a third-party API key.",
+    title: 'shell.settings.blocks.task_integrations.title',
+    description: 'shell.settings.blocks.task_integrations.description',
   },
   'topic-evolution': {
-    title: 'Topic Evolution',
-    description: 'Code-driven co-evolution of the topic graph and agent memory: follow git renames, flag content drift, propose wiki refreshes, cascade staleness onto linked memories, and expire stale proposals. Everything is off until enabled; saved to the shared topic_evolution config (no restart).',
+    title: 'shell.settings.blocks.topic_evolution.title',
+    description: 'shell.settings.blocks.topic_evolution.description',
   },
 }
 
@@ -95,12 +98,13 @@ const triggerResetting = ref(false)
 // /api/triggers/stats.older_than (7, 30, 90, 365).
 const triggerResetPolicy = ref(0)
 const TRIGGER_RESET_OPTIONS = [
-  { value: 7,   label: 'Older than 7 days' },
-  { value: 30,  label: 'Older than 30 days' },
-  { value: 90,  label: 'Older than 90 days' },
-  { value: 365, label: 'Older than 1 year' },
-  { value: 0,   label: 'All time' },
+  { value: 7,   label: 'shell.settings.reset_options.older_7_days' },
+  { value: 30,  label: 'shell.settings.reset_options.older_30_days' },
+  { value: 90,  label: 'shell.settings.reset_options.older_90_days' },
+  { value: 365, label: 'shell.settings.reset_options.older_1_year' },
+  { value: 0,   label: 'shell.settings.reset_options.all_time' },
 ]
+const triggerResetOptions = computed(() => TRIGGER_RESET_OPTIONS.map(o => ({ ...o, label: t(o.label) })))
 
 async function loadTriggerSettings() {
   const [thresh, stats] = await Promise.all([
@@ -120,11 +124,11 @@ async function saveTriggerThresholds() {
       triggerThresholdsForm.value,
     )
     if (!res.ok) {
-      flash(res.errors ? res.errors.join('; ') : 'Failed to save', 'error')
+      flash(res.errors ? res.errors.join('; ') : t('common.errors.failed_to_save'), 'error')
       return
     }
     triggerThresholds.value = res.thresholds
-    flash('Thresholds saved.')
+    flash(t('shell.settings.flash.thresholds_saved'))
     // Re-fetch the rule list to surface drift in the inline preview.
     const list = await api.get('/triggers/rules')
     triggerPreview.value = list.kpis
@@ -159,10 +163,10 @@ async function saveBlock(name) {
   try {
     const res = await api.put(`/settings/${name}`, b.form)
     if (!res.ok) {
-      flash(res.errors ? res.errors.join('; ') : (res.error || 'Failed to save'), 'error')
+      flash(res.errors ? res.errors.join('; ') : (res.error || t('common.errors.failed_to_save')), 'error')
       return
     }
-    flash(res.msg || 'Saved')
+    flash(res.msg || t('common.status.saved'))
     await loadBlock(name)
   } finally {
     b.saving = false
@@ -179,20 +183,20 @@ const triggerResetCount = computed(() => {
   return triggerStats.value.older_than?.[p] ?? 0
 })
 
-const triggerResetLabel = computed(() => (
+const triggerResetLabel = computed(() => t(
   TRIGGER_RESET_OPTIONS.find(o => o.value === triggerResetPolicy.value)?.label
-  || 'All time'
+  || 'shell.settings.reset_options.all_time',
 ))
 
 async function resetTriggerLog() {
   const policy = triggerResetPolicy.value
   const n = triggerResetCount.value
   const scope = policy === 0
-    ? 'every row in rule_triggers'
-    : `rule_triggers older than ${policy} day${policy === 1 ? '' : 's'}`
+    ? t('shell.settings.reset_confirm.scope_all')
+    : t('shell.settings.reset_confirm.scope_older', policy)
   const ok = await confirm(
-    'Reset trigger log',
-    `Delete ${scope}? This removes ${n.toLocaleString()} event(s) and cannot be undone.`,
+    t('shell.settings.reset_confirm.title'),
+    t('shell.settings.reset_confirm.message', { scope, count: n.toLocaleString() }),
     true,
   )
   if (!ok) return
@@ -201,7 +205,7 @@ async function resetTriggerLog() {
     const body = policy > 0 ? { older_than_days: policy } : {}
     const res = await api.post('/triggers/reset', body)
     if (!res.ok) {
-      flash(res.msg || res.error || 'Failed to reset', 'error')
+      flash(res.msg || res.error || t('shell.settings.flash.reset_log_failed'), 'error')
       return
     }
     flash(res.msg)
@@ -242,7 +246,7 @@ async function toggleHandler(name) {
   handlerLoading.value[key] = true
   const result = await api.post(`/hooks/handlers/${name}/toggle?provider=${encodeURIComponent(providerId)}`)
   if (!result.ok) {
-    flash(result.msg || 'Toggle failed', 'error')
+    flash(result.msg || t('shell.settings.flash.toggle_failed'), 'error')
     handlerLoading.value[key] = false
     return
   }
@@ -259,7 +263,7 @@ async function setHandlerPriority({ name, priority }) {
     { priority },
   )
   if (!result.ok) {
-    flash(result.msg || 'Priority update failed', 'error')
+    flash(result.msg || t('shell.settings.flash.priority_failed'), 'error')
   } else {
     flash(result.msg)
   }
@@ -277,7 +281,7 @@ async function resetHandlerPriority(name) {
     `/hooks/handlers/${name}/reset-priority?provider=${encodeURIComponent(providerId)}`,
   )
   if (!result.ok) {
-    flash(result.msg || 'Reset failed', 'error')
+    flash(result.msg || t('shell.settings.flash.reset_failed'), 'error')
     return
   }
   flash(result.msg)
@@ -310,8 +314,8 @@ const enabledHandlerCount = computed(() => handlers.value.filter(h => h.enabled)
 
 async function save() {
   const result = await api.post('/settings', formData.value)
-  if (!result.ok) { flash(result.msg || 'Failed to save settings', 'error'); return }
-  flash(result.msg || 'Saved')
+  if (!result.ok) { flash(result.msg || t('shell.settings.flash.save_settings_failed'), 'error'); return }
+  flash(result.msg || t('common.status.saved'))
   await refreshFeatures()
 }
 
@@ -343,7 +347,7 @@ watch([activeSection, selectedProvider], ([section]) => {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">Loading settings…</div>
+  <div v-if="loading" class="empty-state">{{ t('shell.settings.loading') }}</div>
   <div v-else>
     <!-- Sticky page header: pins the title to the top of `.content-scroll`
          so it stays visible while scrolling a long section. Negative margins
@@ -353,16 +357,16 @@ watch([activeSection, selectedProvider], ([section]) => {
          flash banner (z-sticky/30) so a "Saved" response still reads on top. -->
     <header class="page-header sticky -top-4 lg:-top-6 z-20 bg-white -mx-4 -mt-4 px-4 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6 pb-3 border-b border-slate-200 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.06)]">
       <div class="page-header-text">
-        <div class="page-eyebrow">System</div>
-        <h1 class="page-title">Settings</h1>
-        <p class="page-subtitle">Team and machine-local configuration, hook handlers, and installers.</p>
+        <div class="page-eyebrow">{{ t('shell.settings.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('shell.settings.title') }}</h1>
+        <p class="page-subtitle">{{ t('shell.settings.subtitle') }}</p>
       </div>
     </header>
   <div class="sv-layout">
 
     <!-- Sidebar -->
     <aside class="sv-sidebar">
-      <div class="sv-sidebar-heading">Settings</div>
+      <div class="sv-sidebar-heading">{{ t('shell.settings.title') }}</div>
       <nav class="sv-nav">
         <button
           type="button"
@@ -370,7 +374,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'config' }"
           @click="activeSection = 'config'"
         >
-          Configuration
+          {{ t('shell.settings.nav.config') }}
         </button>
 
         <button
@@ -379,7 +383,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'providers' }"
           @click="activeSection = 'providers'"
         >
-          Providers
+          {{ t('shell.settings.nav.providers') }}
         </button>
 
         <button
@@ -388,7 +392,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'hooks' }"
           @click="activeSection = 'hooks'"
         >
-          <span class="flex-1 text-left">Hook Handlers</span>
+          <span class="flex-1 text-left">{{ t('shell.settings.nav.hooks') }}</span>
           <span v-if="enabledHandlerCount" class="sv-pill">{{ enabledHandlerCount }}</span>
         </button>
 
@@ -398,7 +402,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'install' }"
           @click="activeSection = 'install'"
         >
-          Hook Installers
+          {{ t('shell.settings.nav.install') }}
         </button>
 
         <button
@@ -407,7 +411,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'triggers' }"
           @click="onSelectTriggers"
         >
-          Rule Triggers
+          {{ t('shell.settings.nav.triggers') }}
         </button>
 
         <!-- One entry per BLOCK_META key: each is a generic settings block
@@ -421,7 +425,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === key }"
           @click="onSelectBlock(key)"
         >
-          {{ BLOCK_META[key].title }}
+          {{ t(BLOCK_META[key].title) }}
         </button>
 
         <button
@@ -430,7 +434,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'grading' }"
           @click="activeSection = 'grading'"
         >
-          Grading
+          {{ t('shell.settings.nav.grading') }}
         </button>
 
         <!-- Minting a credential that authenticates without a login is an
@@ -445,7 +449,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           data-testid="settings-nav-api-keys"
           @click="activeSection = 'api-keys'"
         >
-          API keys
+          {{ t('shell.settings.nav.api_keys') }}
         </button>
 
         <button
@@ -454,7 +458,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :class="{ active: activeSection === 'debug' }"
           @click="activeSection = 'debug'"
         >
-          Payload Debugger
+          {{ t('shell.settings.nav.debug') }}
         </button>
       </nav>
     </aside>
@@ -465,16 +469,23 @@ watch([activeSection, selectedProvider], ([section]) => {
       <!-- Configuration -->
       <template v-if="activeSection === 'config'">
         <div class="sv-section-header">
-          <h2 class="sv-section-title">Configuration</h2>
-          <p class="sv-section-desc">Manage team and machine-local settings. Team settings are versioned with git; local settings are machine-specific overrides.</p>
+          <h2 class="sv-section-title">{{ t('shell.settings.nav.config') }}</h2>
+          <p class="sv-section-desc">{{ t('shell.settings.config.desc') }}</p>
+        </div>
+
+        <div class="sv-group mb-6" data-testid="settings-appearance">
+          <div class="sv-group-label">{{ t('shell.settings.appearance_title') }}</div>
+          <Card>
+            <LocaleSwitcher />
+          </Card>
         </div>
 
         <div class="sv-group">
-          <div class="sv-group-label">Team Settings</div>
-          <p class="sv-group-meta">Shared across the team via git.</p>
+          <div class="sv-group-label">{{ t('shell.settings.config.team_label') }}</div>
+          <p class="sv-group-meta">{{ t('shell.settings.config.team_meta') }}</p>
           <Card :no-padding="true">
             <table class="tbl">
-              <thead><tr><th>Setting</th><th>Value</th><th>Default</th></tr></thead>
+              <thead><tr><th>{{ t('shell.settings.config.col_setting') }}</th><th>{{ t('shell.settings.config.col_value') }}</th><th>{{ t('shell.settings.config.col_default') }}</th></tr></thead>
               <tbody>
                 <tr v-for="s in settings.filter(s => s.scope === 'shared')" :key="s.key">
                   <td>
@@ -489,7 +500,7 @@ watch([activeSection, selectedProvider], ([section]) => {
                   </td>
                   <td class="text-xs text-gray-400">
                     <code class="text-xs">{{ s.is_list ? s.default.join(', ') : s.default }}</code>
-                    <Badge v-if="s.overridden" color="blue" label="overridden" class="ml-1" />
+                    <Badge v-if="s.overridden" color="blue" :label="t('shell.settings.config.overridden')" class="ml-1" />
                   </td>
                 </tr>
               </tbody>
@@ -498,11 +509,11 @@ watch([activeSection, selectedProvider], ([section]) => {
         </div>
 
         <div class="sv-group mt-6">
-          <div class="sv-group-label">Local Settings</div>
-          <p class="sv-group-meta">Machine-specific paths. Not shared with the team.</p>
+          <div class="sv-group-label">{{ t('shell.settings.config.local_label') }}</div>
+          <p class="sv-group-meta">{{ t('shell.settings.config.local_meta') }}</p>
           <Card :no-padding="true">
             <table class="tbl">
-              <thead><tr><th>Setting</th><th>Value</th><th>Default</th></tr></thead>
+              <thead><tr><th>{{ t('shell.settings.config.col_setting') }}</th><th>{{ t('shell.settings.config.col_value') }}</th><th>{{ t('shell.settings.config.col_default') }}</th></tr></thead>
               <tbody>
                 <tr v-for="s in settings.filter(s => s.scope === 'local')" :key="s.key">
                   <td>
@@ -517,7 +528,7 @@ watch([activeSection, selectedProvider], ([section]) => {
                   </td>
                   <td class="text-xs text-gray-400">
                     <code class="text-xs">{{ s.is_list ? s.default.join(', ') : s.default }}</code>
-                    <Badge v-if="s.overridden" color="blue" label="overridden" class="ml-1" />
+                    <Badge v-if="s.overridden" color="blue" :label="t('shell.settings.config.overridden')" class="ml-1" />
                   </td>
                 </tr>
               </tbody>
@@ -526,7 +537,7 @@ watch([activeSection, selectedProvider], ([section]) => {
         </div>
 
         <div class="mt-5 flex items-center gap-3">
-          <Button variant="primary" @click="save">Save settings</Button>
+          <Button variant="primary" @click="save">{{ t('shell.settings.config.save') }}</Button>
         </div>
       </template>
 
@@ -554,7 +565,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           :preview="triggerPreview"
           :stats="triggerStats"
           v-model:reset-policy="triggerResetPolicy"
-          :reset-options="TRIGGER_RESET_OPTIONS"
+          :reset-options="triggerResetOptions"
           :resetting="triggerResetting"
           :reset-count="triggerResetCount"
           :reset-label="triggerResetLabel"
@@ -566,8 +577,9 @@ watch([activeSection, selectedProvider], ([section]) => {
       <!-- Nested settings blocks (Agent Memory, Agent Messages) -->
       <template v-else-if="BLOCK_META[activeSection]">
         <SettingsBlock
-          :title="BLOCK_META[activeSection].title"
-          :description="BLOCK_META[activeSection].description"
+          :block="activeSection"
+          :title="t(BLOCK_META[activeSection].title)"
+          :description="t(BLOCK_META[activeSection].description)"
           :fields="blocks[activeSection]?.fields || []"
           :form="blocks[activeSection]?.form || null"
           :saving="blocks[activeSection]?.saving || false"
@@ -581,7 +593,7 @@ watch([activeSection, selectedProvider], ([section]) => {
       <template v-else-if="activeSection === 'hooks'">
         <div class="sv-section-header">
           <div class="flex items-start justify-between gap-3">
-            <h2 class="sv-section-title">Hook Handlers</h2>
+            <h2 class="sv-section-title">{{ t('shell.settings.nav.hooks') }}</h2>
             <!-- Diagram toggle lives in the section header as a view
                  switcher, intentionally separate from the per-provider
                  tab row below. Diagram contents *are* provider-aware
@@ -595,10 +607,10 @@ watch([activeSection, selectedProvider], ([section]) => {
               @click="showDiagram = !showDiagram"
             >
               <span aria-hidden="true">⊞</span>
-              {{ showDiagram ? 'Hide diagram' : 'Show diagram' }}
+              {{ showDiagram ? t('shell.settings.hooks.hide_diagram') : t('shell.settings.hooks.show_diagram') }}
             </button>
           </div>
-          <p class="sv-section-desc">Enable or disable individual handlers per provider. Handlers are only active once hook_manager is installed for that provider.</p>
+          <p class="sv-section-desc">{{ t('shell.settings.hooks.desc') }}</p>
         </div>
 
         <div class="flex flex-wrap gap-2 mb-4">
@@ -629,33 +641,33 @@ watch([activeSection, selectedProvider], ([section]) => {
         <Card v-if="configPath" class="mb-4">
           <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
-              <h3 class="text-sm font-semibold text-gray-800">Persistence</h3>
+              <h3 class="text-sm font-semibold text-gray-800">{{ t('shell.settings.hooks.persistence_title') }}</h3>
               <div class="text-xs text-gray-500 mt-0.5 break-all"><code>{{ configPath }}</code></div>
-              <p class="text-xs text-gray-500 mt-2 leading-snug">
-                Handler enable/disable flags and priority overrides for the selected provider are stored in this JSON file. Edits made here take effect on the next hook fire — each event invokes a fresh <code>python -m hook_manager</code> subprocess, so no server restart is needed.
-              </p>
+              <i18n-t keypath="shell.settings.hooks.persistence_body" tag="p" scope="global" class="text-xs text-gray-500 mt-2 leading-snug">
+                <template #code><code>python -m hook_manager</code></template>
+              </i18n-t>
             </div>
             <Badge color="gray" label="JSON" />
           </div>
         </Card>
 
         <p v-if="!handlers.some(h => h.wired)" class="text-sm text-amber-700 mb-4">
-          Hook manager is not installed for {{ hookProviders.find(p => p.id === selectedProvider)?.name || selectedProvider }} right now, so these handlers are configured defaults only.
+          {{ t('shell.settings.hooks.not_installed', { provider: hookProviders.find(p => p.id === selectedProvider)?.name || selectedProvider }) }}
         </p>
 
         <Card :no-padding="true">
           <table class="tbl">
-            <thead><tr><th>Handler</th><th>Events</th><th>Kind</th><th class="text-right">Status</th></tr></thead>
+            <thead><tr><th>{{ t('shell.settings.hooks.col_handler') }}</th><th>{{ t('shell.settings.hooks.col_events') }}</th><th>{{ t('shell.settings.hooks.col_kind') }}</th><th class="text-right">{{ t('shell.settings.hooks.col_status') }}</th></tr></thead>
             <tbody>
               <tr v-for="h in handlers" :key="h.name">
                 <td>
                   <div class="font-medium text-gray-900">{{ h.label }}</div>
                   <div v-if="h.summary" class="text-xs text-gray-500 mt-0.5">{{ h.summary }}</div>
-                  <div class="text-xs text-gray-400 mt-1"><code>{{ h.name }}</code> · priority {{ h.priority }}</div>
+                  <div class="text-xs text-gray-400 mt-1"><code>{{ h.name }}</code> {{ t('shell.settings.hooks.priority', { priority: h.priority }) }}</div>
                 </td>
                 <td class="text-xs text-gray-600">
                   <div>{{ h.events.join(', ') }}</div>
-                  <div v-if="h.wired_events?.length" class="text-gray-500 mt-0.5">installed on: {{ h.wired_events.join(', ') }}</div>
+                  <div v-if="h.wired_events?.length" class="text-gray-500 mt-0.5">{{ t('shell.settings.hooks.installed_on', { events: h.wired_events.join(', ') }) }}</div>
                   <div v-if="h.match_hint" class="text-gray-400 mt-0.5">{{ h.match_hint }}</div>
                 </td>
                 <td>
@@ -667,8 +679,8 @@ watch([activeSection, selectedProvider], ([section]) => {
                       :model-value="h.enabled"
                       :loading="handlerLoading[`${selectedProvider}:${h.name}`]"
                       :disabled="!h.wired"
-                      on-label="Enabled"
-                      :off-label="h.wired ? 'Disabled' : 'Not wired'"
+                      :on-label="t('common.status.enabled')"
+                      :off-label="h.wired ? t('common.status.disabled') : t('shell.settings.hooks.not_wired')"
                       @change="toggleHandler(h.name)"
                     />
                   </div>
@@ -687,26 +699,26 @@ watch([activeSection, selectedProvider], ([section]) => {
       <!-- Payload Debugger -->
       <template v-else-if="activeSection === 'debug'">
         <div class="sv-section-header">
-          <h2 class="sv-section-title">Payload Debugger</h2>
-          <p class="sv-section-desc">Inspect raw hook payloads for the selected provider. Useful when building new hooks.</p>
+          <h2 class="sv-section-title">{{ t('shell.settings.nav.debug') }}</h2>
+          <p class="sv-section-desc">{{ t('shell.settings.debug.desc') }}</p>
         </div>
 
         <div class="flex items-center gap-3 mb-4">
-          <Button variant="secondary" size="sm" @click="fetchDebugPayloads">Refresh payloads</Button>
-          <span v-if="debugPayloadsLoading" class="text-xs text-gray-400">loading…</span>
-          <span v-else-if="debugPayloads.length" class="text-xs text-gray-400">{{ debugPayloads.length }} entries</span>
+          <Button variant="secondary" size="sm" @click="fetchDebugPayloads">{{ t('shell.settings.debug.refresh') }}</Button>
+          <span v-if="debugPayloadsLoading" class="text-xs text-gray-400">{{ t('shell.settings.debug.loading') }}</span>
+          <span v-else-if="debugPayloads.length" class="text-xs text-gray-400">{{ t('shell.settings.debug.entries', { count: debugPayloads.length }) }}</span>
         </div>
 
         <div v-if="debugPayloads.length" class="space-y-2">
           <Card v-for="entry in debugPayloads.slice().reverse()" :key="entry.received_at" class="text-xs">
             <div class="flex items-center gap-2 mb-1">
-              <Badge :color="entry.payload?.hook_event_name === 'UserPromptSubmit' ? 'purple' : 'blue'" :label="entry.payload?.hook_event_name || 'Unknown'" />
+              <Badge :color="entry.payload?.hook_event_name === 'UserPromptSubmit' ? 'purple' : 'blue'" :label="entry.payload?.hook_event_name || t('shell.settings.debug.unknown')" />
               <span class="text-gray-400">{{ new Date(entry.received_at).toLocaleString() }}</span>
             </div>
             <pre class="bg-gray-50 p-2 rounded overflow-x-auto text-[11px]"><code>{{ JSON.stringify(entry.payload, null, 2) }}</code></pre>
           </Card>
         </div>
-        <div v-else class="text-sm text-slate-400">No payloads logged yet. Install the debug hook and trigger some Claude Code events.</div>
+        <div v-else class="text-sm text-slate-400">{{ t('shell.settings.debug.empty') }}</div>
       </template>
 
     </div>

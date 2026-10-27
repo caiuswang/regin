@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Card from './Card.vue'
 import Badge from './Badge.vue'
@@ -14,20 +15,21 @@ const props = defineProps({
   reload: { type: Function, required: true },
 })
 
+const { t } = useI18n()
 const { flash } = useFlash()
 const hooksLoading = ref({})
 
 const hookDefinitions = [
   {
     key: 'hook_manager',
-    title: 'Hook Manager',
-    subtitle: 'Recommended',
+    titleKey: 'shell.settings_hook_installers.hook_manager.title',
+    subtitleKey: 'shell.settings_hook_installers.hook_manager.subtitle',
     description: 'Installs the unified hook dispatcher for this provider. This is what makes the handler toggles above active.',
   },
   {
     key: 'debug',
-    title: 'Debug Hook',
-    subtitle: 'Optional payload logger',
+    titleKey: 'shell.settings_hook_installers.debug.title',
+    subtitleKey: 'shell.settings_hook_installers.debug.subtitle',
     description: 'Logs raw hook payloads for this provider. It does <strong>not</strong> enable the handler toggles above.',
   },
 ]
@@ -38,7 +40,7 @@ async function run(providerId, name, action) {
   try {
     const result = await api.post(`/hooks/${name}/${action}?provider=${encodeURIComponent(providerId)}`)
     if (!result.ok) {
-      flash(result.msg || 'Hook operation failed', 'error')
+      flash(result.msg || t('shell.settings_hook_installers.op_failed'), 'error')
       return
     }
     flash(result.msg)
@@ -62,13 +64,15 @@ function refreshHook(providerId, name) {
 
 <template>
   <div class="sv-section-header">
-    <h2 class="sv-section-title">Hook Installers</h2>
-    <p class="sv-section-desc">
-      Install Hook Manager separately for each provider. The debug hook is optional and only logs raw payloads.
-      A card marked <em>Needs repair</em> is routed to a command regin no longer writes — <strong>Refresh</strong> rewrites it
-      (the CLI equivalent is <code>regin hooks repair</code>). One marked <em>Other checkout</em> is routed to a different
-      regin directory — <strong>Adopt</strong> takes it over (<code>regin hooks adopt</code>).
-    </p>
+    <h2 class="sv-section-title">{{ t('shell.settings_hook_installers.title') }}</h2>
+    <i18n-t keypath="shell.settings_hook_installers.desc" tag="p" class="sv-section-desc" scope="global">
+      <template #needs_repair><em>{{ t('shell.settings_hook_installers.needs_repair') }}</em></template>
+      <template #refresh><strong>{{ t('common.actions.refresh') }}</strong></template>
+      <template #repair_cmd><code>regin hooks repair</code></template>
+      <template #other_checkout><em>{{ t('shell.settings_hook_installers.other_checkout') }}</em></template>
+      <template #adopt><strong>{{ t('shell.settings_hook_installers.adopt') }}</strong></template>
+      <template #adopt_cmd><code>regin hooks adopt</code></template>
+    </i18n-t>
   </div>
 
   <div class="space-y-4">
@@ -80,15 +84,15 @@ function refreshHook(providerId, name) {
         </div>
         <Badge
           :color="provider.hooks_supported ? 'green' : 'gray'"
-          :label="provider.hooks_supported ? 'hooks supported' : 'not supported'"
+          :label="provider.hooks_supported ? t('shell.settings_hook_installers.hooks_supported') : t('shell.settings_hook_installers.not_supported')"
         />
       </div>
       <div class="space-y-3">
         <HookCard
           v-for="h in hookDefinitions"
           :key="`${provider.id}:${h.key}`"
-          :title="h.title"
-          :subtitle="h.subtitle"
+          :title="t(h.titleKey)"
+          :subtitle="t(h.subtitleKey)"
           :description="h.description"
           :installed="provider[h.key]?.installed ?? null"
           :loading="hooksLoading[`${provider.id}:${h.key}`]"

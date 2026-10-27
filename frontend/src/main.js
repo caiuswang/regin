@@ -4,6 +4,7 @@ import router from './router'
 import './assets/style.css'
 import PrimeVue from 'primevue/config'
 import Aura from '@primeuix/themes/aura'
+import { i18n, initLocale } from './i18n'
 
 const app = createApp(App)
 
@@ -16,6 +17,10 @@ if (import.meta.env.DEV) {
   dev.installDevTools(app)
 }
 
+// Before mount, so the first paint is already in the resolved locale.
+await initLocale()
+
+app.use(i18n)
 app.use(router)
 app.use(PrimeVue, {
   theme: {

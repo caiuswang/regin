@@ -1,3 +1,8 @@
+import { i18n } from './i18n'
+
+// Outside any component setup, so the global composer is the only t() there is.
+const t = (...args) => i18n.global.t(...args)
+
 const TOKEN_KEY = 'regin_auth_token'
 const USER_KEY = 'regin_auth_user'
 
@@ -64,7 +69,7 @@ async function requestError(res) {
     const parsed = JSON.parse(text)
     msg = parsed.error || parsed.msg || text
   } catch { /* a non-JSON body is already its own message */ }
-  const err = new Error(msg || `Server error (${res.status})`)
+  const err = new Error(msg || t('common.errors.server_error', { status: res.status }))
   err.status = res.status
   return err
 }
@@ -75,7 +80,7 @@ async function get(path) {
   })
   if (res.status === 401) {
     handleUnauthorized()
-    throw new Error('Session expired. Please log in again.')
+    throw new Error(t('common.errors.session_expired'))
   }
   if (!res.ok) throw await requestError(res)
   return res.json()
@@ -90,7 +95,7 @@ async function getBlobUrl(path) {
   const res = await fetch(`/api${path}`, { headers: authHeaders() })
   if (res.status === 401) {
     handleUnauthorized()
-    throw new Error('Session expired. Please log in again.')
+    throw new Error(t('common.errors.session_expired'))
   }
   if (!res.ok) throw await requestError(res)
   return URL.createObjectURL(await res.blob())
@@ -100,7 +105,7 @@ async function getText(path) {
   const res = await fetch(`/api${path}`, { headers: authHeaders() })
   if (res.status === 401) {
     handleUnauthorized()
-    throw new Error('Session expired. Please log in again.')
+    throw new Error(t('common.errors.session_expired'))
   }
   if (!res.ok) throw await requestError(res)
   return res.text()
@@ -134,7 +139,7 @@ async function _mutate(method, path, body, options = {}) {
   })
   if (res.status === 401) {
     handleUnauthorized()
-    return { ok: false, msg: 'Session expired. Please log in again.' }
+    return { ok: false, msg: t('common.errors.session_expired') }
   }
   if (!res.ok) {
     const text = await res.text()
@@ -153,7 +158,7 @@ async function _mutate(method, path, body, options = {}) {
       // cannot render them as anything the operator can click.
       body = parsed
     } catch { msg = text }
-    return { ok: false, msg: msg || errors?.join('; ') || `Server error (${res.status})`,
+    return { ok: false, msg: msg || errors?.join('; ') || t('common.errors.server_error', { status: res.status }),
              detail, errors, body, status: res.status }
   }
   return res.json()
@@ -167,7 +172,7 @@ async function login(username, password) {
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    return { ok: false, msg: data.error || 'Login failed' }
+    return { ok: false, msg: data.error || t('common.errors.login_failed') }
   }
   const data = await res.json()
   setToken(data.token)
@@ -187,7 +192,7 @@ async function register(username, displayName, password, email, role) {
     body: JSON.stringify({ username, display_name: displayName, password, email, role }),
   })
   const data = await res.json()
-  if (!res.ok) return { ok: false, msg: data.error || 'Registration failed' }
+  if (!res.ok) return { ok: false, msg: data.error || t('common.errors.registration_failed') }
   return { ok: true, ...data }
 }
 

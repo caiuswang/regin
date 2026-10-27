@@ -1,9 +1,10 @@
 import { reactive } from 'vue'
+import { i18n } from '../i18n'
 
 const dialog = reactive({
   visible: false,
-  title: 'Confirm',
-  message: 'Are you sure?',
+  title: '',
+  message: '',
   danger: false,
   links: [],
   resolve: null,
@@ -14,8 +15,8 @@ const dialog = reactive({
 function confirm(title, message, danger = false, { links = [] } = {}) {
   return new Promise((resolve) => {
     dialog.visible = true
-    dialog.title = title || 'Confirm'
-    dialog.message = message || 'Are you sure?'
+    dialog.title = title || i18n.global.t('common.confirm.title')
+    dialog.message = message || i18n.global.t('common.confirm.message')
     dialog.danger = danger
     dialog.links = links
     dialog.resolve = resolve

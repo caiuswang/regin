@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "prebuild": "npm run i18n:check",
     "build": "vite build",
     "preview": "vite preview",
     "test:unit": "node --test 'tests/unit/*.test.mjs'"
@@ -43,9 +45,11 @@
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.2.2",
     "vue": "^3.5.32",
+    "vue-i18n": "^11.4.16",
     "vue-router": "^5.0.4"
   },
   "devDependencies": {
+    "@intlify/unplugin-vue-i18n": "^11.2.7",
     "@playwright/test": "^1.59.1",
     "@vitejs/plugin-vue": "^6.0.5",
     "vite": "^8.0.4"

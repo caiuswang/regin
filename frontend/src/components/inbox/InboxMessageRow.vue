@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { inboxTypeMeta } from '../../constants/inboxTypes'
 
@@ -20,6 +21,7 @@ function onKeydown(evt) {
   emit('navigate', { el: evt.currentTarget, step })
 }
 
+const { t } = useI18n()
 const typeMeta = computed(() => inboxTypeMeta(props.message.msg_type))
 const isUnread = computed(() => !props.message.read_at)
 
@@ -66,7 +68,7 @@ const timeLabel = computed(() => {
 
     <span class="inbox-row-head">
       <span v-if="isUnread" class="inbox-row-dot" title="Unread"></span>
-      <span class="inbox-pill" :class="typeMeta.pill">{{ typeMeta.label }}</span>
+      <span class="inbox-pill" :class="typeMeta.pill">{{ t(typeMeta.labelKey) }}</span>
       <span class="inbox-row-title">{{ message.title || preview || 'Untitled message' }}</span>
       <span class="inbox-row-time">{{ timeLabel }}</span>
     </span>

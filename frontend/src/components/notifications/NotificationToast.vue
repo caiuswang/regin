@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { inboxTypeMeta } from '../../constants/inboxTypes'
 import { useNotificationPrefs } from '../../composables/useNotificationPrefs'
@@ -11,6 +12,7 @@ const emit = defineEmits(['open', 'mark-read', 'dismiss'])
 
 const { prefs } = useNotificationPrefs()
 
+const { t } = useI18n()
 const meta = computed(() => inboxTypeMeta(props.message.msg_type))
 const time = computed(() => {
   const stamp = props.message.created_at
@@ -27,7 +29,7 @@ const time = computed(() => {
     <span class="toast-rail" :class="meta.dot" aria-hidden="true" />
     <div class="toast-body">
       <div class="flex items-center gap-2">
-        <span class="inbox-pill" :class="meta.pill">{{ meta.label }}</span>
+        <span class="inbox-pill" :class="meta.pill">{{ t(meta.labelKey) }}</span>
         <span class="toast-time">{{ time }}</span>
         <Button
           variant="ghost"

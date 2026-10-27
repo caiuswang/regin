@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { translateOr } from '../i18n'
 import Card from './Card.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import Button from './ui/Button.vue'
@@ -12,7 +14,10 @@ import ListInput from './ListInput.vue'
 // Setting | Value table — the same table-in-card pattern the Configuration
 // and Hook Handlers tabs use.
 const props = defineProps({
-  title: { type: String, default: 'Settings' },
+  // The API block name (`agent-memory`, `tasks`, …): the stable half of each
+  // field's translation key, the field's own `key` being the other.
+  block: { type: String, default: '' },
+  title: { type: String, default: '' },
   description: { type: String, default: '' },
   fields: { type: Array, default: () => [] },
   form: { type: Object, default: null },
@@ -21,6 +26,19 @@ const props = defineProps({
 })
 
 defineEmits(['save'])
+
+const i18n = useI18n()
+const { t } = i18n
+
+// Server-sent chrome: translated by stable key, the server's text otherwise.
+const blockKey = computed(() => props.block.replace(/-/g, '_'))
+function fieldLabel(f) {
+  return translateOr(i18n, `shell.settings_fields.${blockKey.value}.${f.key}`, f.label)
+}
+function groupLabel(name) {
+  const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+  return translateOr(i18n, `shell.settings_groups.${slug}`, name)
+}
 
 // One card per `group`, preserving first-seen order of the field list.
 const groups = computed(() => {
@@ -40,7 +58,7 @@ const groups = computed(() => {
     <p class="sv-section-desc">{{ description }}</p>
   </div>
 
-  <div v-if="!form" class="text-sm text-gray-500">Loading…</div>
+  <div v-if="!form" class="text-sm text-gray-500">{{ t('common.status.loading') }}</div>
   <template v-else>
     <div
       v-for="w in warnings"
@@ -57,19 +75,22 @@ const groups = computed(() => {
       class="sv-group"
       :class="{ 'mt-6': i > 0 }"
     >
-      <div class="sv-group-label">{{ g.name }}</div>
+      <div class="sv-group-label">{{ groupLabel(g.name) }}</div>
       <Card :no-padding="true">
         <table class="tbl">
           <thead>
-            <tr><th>Setting</th><th class="text-right">Value</th></tr>
+            <tr><th>{{ t('shell.settings_block.setting') }}</th><th class="text-right">{{ t('shell.settings_block.value') }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="f in g.fields" :key="f.key">
               <td>
-                <div class="font-medium text-gray-900">{{ f.label }}</div>
+                <div class="font-medium text-gray-900">{{ fieldLabel(f) }}</div>
                 <div class="text-xs text-gray-500 mt-0.5 leading-snug">{{ f.description }}</div>
                 <div class="text-xs text-gray-400 mt-1">
-                  <code>{{ f.key }}</code> · default <code>{{ String(f.default) }}</code>
+                  <i18n-t keypath="shell.settings_block.key_default" tag="span" scope="global">
+                    <template #key><code>{{ f.key }}</code></template>
+                    <template #default_value><code>{{ String(f.default) }}</code></template>
+                  </i18n-t>
                 </div>
               </td>
               <td class="text-right align-top whitespace-nowrap">
@@ -99,7 +120,7 @@ const groups = computed(() => {
                     v-model="form[f.key]"
                     :placeholder="f.placeholder || '/command'"
                     :entry-label="`${f.key} entry`"
-                    :add-label="f.add_label || '+ Add command'"
+                    :add-label="f.add_label || t('shell.settings_block.add_command')"
                   />
                 </div>
                 <input
@@ -125,7 +146,7 @@ const groups = computed(() => {
         :disabled="saving"
         @click="$emit('save')"
       >
-        {{ saving ? 'Saving…' : 'Save settings' }}
+        {{ saving ? t('common.status.saving') : t('shell.settings_block.save') }}
       </Button>
     </div>
   </template>
