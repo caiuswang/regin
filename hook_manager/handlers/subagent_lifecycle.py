@@ -71,8 +71,10 @@ def handle_stop(payload: HookPayload) -> HookResponse | None:
     # (lib.trace.workflow_ingest reads their transcripts from disk). Mirroring
     # their turns here too would duplicate the whole run into the launching
     # conversation, so keep only the lightweight start/stop markers and skip the
-    # response replay (see HookPayload.is_workflow_subagent).
-    if not payload.is_workflow_subagent:
+    # response replay (see HookPayload.is_workflow_subagent). A provider whose
+    # subagent stream is re-nested by its own reconciler gets it from there:
+    # this replay reads the Claude transcript shape only.
+    if not payload.is_workflow_subagent and not _needs_parent_scoped_reconcile(payload):
         try:
             _emit_subagent_responses(payload)
         except Exception:
@@ -251,10 +253,16 @@ def _subagent_capture(transcript_path, agent_id) -> tuple[bool, int | None]:
     `read_cap` is the per-turn byte cap passed to the parser (None = no cap)."""
     import os
 
-    from lib.settings import settings  # type: ignore
     if not (isinstance(transcript_path, str) and transcript_path
             and os.path.isfile(transcript_path) and agent_id):
         return False, None
+    return subagent_response_capture()
+
+
+def subagent_response_capture() -> tuple[bool, int | None]:
+    """`(capture enabled, per-turn read cap)` from the response-capture
+    settings, shared by every subagent transcript reader."""
+    from lib.settings import settings  # type: ignore
     if not bool(getattr(settings, 'capture_assistant_response', True)):
         return False, None
     mb = int(getattr(settings, 'assistant_response_max_bytes', 50_000) or 0)
@@ -361,11 +369,19 @@ def _emit_subagent_prompt(trace_id, transcript_path, agent_id, *,
     this has to run on every poll; without the cache every poll would re-post
     every prompt already sent. None posts all — the one-shot read at
     SubagentStop."""
-    from hook_manager.handlers.turn_trace.cache import _mark_seen  # type: ignore
     if not _readable_transcript(transcript_path, agent_id):
         return
+    post_subagent_prompts(trace_id, agent_id, _user_prompts(transcript_path),
+                          seen=seen)
+
+
+def post_subagent_prompts(trace_id, agent_id, prompts, *, seen=None) -> None:
+    """Post `prompts` — `(text, timestamp, entry_uuid)`, oldest first — as the
+    subagent's agent_id-tagged prompt spans. Format-neutral: each transcript
+    reader supplies its own list."""
+    from hook_manager.handlers.turn_trace.cache import _mark_seen  # type: ignore
     posted = []
-    for index, (text, ts, uuid) in enumerate(_user_prompts(transcript_path)):
+    for index, (text, ts, uuid) in enumerate(prompts):
         span_id = _prompt_span_id(agent_id, index, uuid)
         if span_id is None or (seen is not None and uuid in seen):
             continue

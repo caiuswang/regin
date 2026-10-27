@@ -156,8 +156,9 @@ class CodeBuddyFamilyProvider(AgentProvider):
 
     def find_session_transcript(self, session_id: str) -> str | None:
         """`<projects>/<slug>/<session_id>.jsonl`. The sibling
-        `<slug>/<session_id>/` directory holds only tool-result overflow
-        files, so the one-level glob never descends into it."""
+        `<slug>/<session_id>/` directory holds tool-result overflow files and
+        the subagents' own transcripts; the one-level glob never descends
+        into it."""
         if not session_id:
             return None
         pattern = str(self.transcript_projects_dir() / "*" / f"{session_id}.jsonl")
@@ -165,8 +166,26 @@ class CodeBuddyFamilyProvider(AgentProvider):
         return max(matches, key=os.path.getmtime) if matches else None
 
     def resolve_transcript_path(self, payload) -> str | None:
-        return (super().resolve_transcript_path(payload)
-                or self.find_session_transcript(payload.session_id))
+        """The session's own transcript. A subagent's hooks carry the parent's
+        `session_id` but the SUBAGENT's file as `transcript_path`; ingesting
+        that as the parent's would post the subagent's prompt and turns as the
+        main conversation's. The subagent's stream goes through
+        `reconcile_subagents` instead."""
+        path = super().resolve_transcript_path(payload)
+        if path and Path(path).parent.name != "subagents":
+            return path
+        return self.find_session_transcript(payload.session_id)
+
+    def reconcile_subagents(self, session_id: str, *, live: bool = False) -> None:
+        try:
+            from hook_manager.handlers.turn_trace.cache import _load_seen
+            from lib.trace.codebuddy_subagents import reconcile_codebuddy_subagents
+            reconcile_codebuddy_subagents(self, session_id, seen=_load_seen(session_id))
+        except Exception:
+            from lib.activity_log import get_activity_logger
+            get_activity_logger("trace_ingest").error(
+                "codebuddy_subagent_reconcile_failed", session_id=session_id,
+                exc_info=True)
 
     def parse_transcript(self, transcript_path: str, *, max_text_bytes: int | None = None):
         from lib.trace.codebuddy_transcript import read_usage_codebuddy

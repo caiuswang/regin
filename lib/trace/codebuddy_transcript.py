@@ -11,7 +11,10 @@ Each line is a typed record:
 * ``function_call``  — ``callId``, ``name``, ``arguments`` (JSON string).
 * ``function_call_result`` — ``callId``, ``output``, ``status``.
 * ``ai-title``       — the session's generated title.
-* ``session-meta`` / ``file-history-snapshot`` / anything else — ignored.
+* ``session-meta`` / ``file-history-snapshot`` / ``summary`` / anything else — ignored.
+
+A compaction appends its summary and a "Please continue" nudge as user
+messages flagged ``providerData.isCompactInternal``; they open no turn.
 
 One model inference is one ``providerData.messageId``: its reasoning, text and
 parallel function_calls all share it, and at most one of those records carries
@@ -24,7 +27,10 @@ records written in the same millisecond — hence the hash. Records without an
 ``id`` produce no span.
 
 The ``<slug>/<sessionId>/tool-results/`` overflow files are never read: the
-result text kept inline in the transcript is what the span carries.
+result text kept inline in the transcript is what the span carries. A
+subagent writes its own file of the same format under
+``<slug>/<sessionId>/subagents/agent-<id>.jsonl``; `lib.trace.codebuddy_subagents`
+reads those.
 """
 
 from __future__ import annotations
@@ -100,6 +106,20 @@ def prompt_text(content: object) -> str:
     body = raw[start + len(_USER_QUERY_OPEN):]
     end = body.find(_USER_QUERY_CLOSE)
     return (body if end < 0 else body[:end]).strip()
+
+
+def _is_compaction_internal(provider_data: dict) -> bool:
+    """A compaction writes its summary and a "Please continue…" nudge as user
+    messages of the request already running; nobody typed either."""
+    return bool(provider_data.get('isCompactInternal') or provider_data.get('isSummary'))
+
+
+def _opens_turn(provider_data: dict) -> bool:
+    """Whether a user message is something the user asked. The engine also
+    writes its own nudges as user messages (an error-recovery reminder carries
+    ``startsNewUserRequest: false``); older engines never write the flag."""
+    return (provider_data.get('startsNewUserRequest') is not False
+            and not _is_compaction_internal(provider_data))
 
 
 def _detail_sum(details: object, key: str) -> int:
@@ -206,7 +226,7 @@ class _Scan:
 
     def _on_user(self, rec: dict) -> None:
         pd = rec.get('providerData') if isinstance(rec.get('providerData'), dict) else {}
-        if pd.get('startsNewUserRequest') is False:
+        if not _opens_turn(pd):
             return
         rid = _str(rec.get('id'))
         self.current_turn_key = _str(pd.get('conversationRequestId')) or rid
@@ -405,6 +425,48 @@ def _iter_records(path: str):
                 continue
             if isinstance(rec, dict):
                 yield rec
+
+
+def user_prompts(path: str) -> list[tuple[str, str | None, str | None]]:
+    """`(text, timestamp, record id)` for every user turn in the file, oldest
+    first — the shape `subagent_lifecycle.post_subagent_prompts` takes."""
+    out: list[tuple[str, str | None, str | None]] = []
+    try:
+        for rec in _iter_records(path):
+            if rec.get('type') != 'message' or rec.get('role') != 'user':
+                continue
+            pd = rec.get('providerData') if isinstance(rec.get('providerData'), dict) else {}
+            if not _opens_turn(pd):
+                continue
+            text = prompt_text(rec.get('content'))
+            if text:
+                out.append((text, _iso(rec.get('timestamp')), _str(rec.get('id'))))
+    except OSError:
+        return out
+    return out
+
+
+_LAUNCH_TOOLS = ('Agent', 'Task')
+
+
+def launch_calls(path: str) -> list[tuple[str, str, str | None]]:
+    """`(callId, prompt, description)` for every subagent launch the session
+    made, in the order it made them. The prompt is normalised the way
+    `user_prompts` reads the subagent's first turn, so the two compare equal."""
+    out: list[tuple[str, str, str | None]] = []
+    try:
+        for rec in _iter_records(path):
+            if rec.get('type') != 'function_call' or rec.get('name') not in _LAUNCH_TOOLS:
+                continue
+            call_id = _str(rec.get('callId'))
+            args = _parse_args(rec.get('arguments')) or {}
+            prompt = args.get('prompt')
+            text = prompt_text(prompt) if isinstance(prompt, str) else ''
+            if call_id and text:
+                out.append((call_id, text, _str(args.get('description'))))
+    except OSError:
+        return out
+    return out
 
 
 def transcript_session_id(path: str) -> str:
