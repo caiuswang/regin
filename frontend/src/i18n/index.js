@@ -56,7 +56,8 @@ export async function setLocale(next) {
   if (!isSupportedLocale(next)) throw new Error(`unsupported locale ${next}`)
   await loadLocaleMessages(next)
   activate(next)
-  localStorage.setItem(STORAGE_KEY, next)
+  // Storage can refuse (private mode, quota); the switch itself already took.
+  try { localStorage.setItem(STORAGE_KEY, next) } catch { /* not persisted */ }
 }
 
 // Startup resolution. A browser-detected locale is applied but NOT stored: the
