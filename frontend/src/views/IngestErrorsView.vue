@@ -5,6 +5,7 @@ import api from '../api'
 import Card from '../components/Card.vue'
 import Badge from '../components/Badge.vue'
 import Button from '../components/ui/Button.vue'
+import { fmtLocalDateTime } from '../utils/time.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,7 +43,7 @@ function clearFilters() {
 function fmtDate(iso) {
   if (!iso) return '-'
   try {
-    return new Date(iso).toLocaleString()
+    return fmtLocalDateTime(iso, 'long', iso)
   } catch {
     return iso
   }

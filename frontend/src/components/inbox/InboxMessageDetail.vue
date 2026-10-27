@@ -7,6 +7,7 @@ import InboxDecisionPanel from './InboxDecisionPanel.vue'
 import { inboxTypeMeta } from '../../constants/inboxTypes'
 import { decisionOwnsBody } from '../../utils/inboxDecision'
 import { useCopy } from '../../composables/useCopy.js'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   message: { type: Object, default: null },
@@ -55,9 +56,7 @@ const decisionPanelOwnsBody = computed(
 
 const timeLabel = computed(() => {
   if (!props.message?.created_at) return ''
-  return new Date(props.message.created_at).toLocaleString([], {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
+  return fmtLocalDateTime(props.message.created_at, 'stamp')
 })
 </script>
 

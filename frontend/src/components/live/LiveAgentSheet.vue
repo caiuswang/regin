@@ -15,7 +15,7 @@
 import { computed, ref, watch, onUnmounted } from 'vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
-import { fmtDuration, fmtElapsedSeconds } from '../../utils/traceFormatters.js'
+import { fmtDuration, fmtElapsedSeconds } from '../../utils/time.js'
 import { agentStatusLabel } from '../../utils/liveRows.js'
 import { agentElapsedSeconds } from '../../composables/useAgentElapsed.js'
 

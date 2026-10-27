@@ -6,7 +6,7 @@ import Icon from '../ui/Icon.vue'
 import ClampedText from '../ui/ClampedText.vue'
 import MarkdownContent from '../MarkdownContent.vue'
 import { useCopy } from '../../composables/useCopy.js'
-import { fmtLocalDateTime } from '../../utils/traceFormatters'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   thread: { type: Object, required: true },

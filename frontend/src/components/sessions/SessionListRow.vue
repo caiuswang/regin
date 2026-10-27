@@ -6,10 +6,11 @@
 // (SessionsView) and both the header and every row read it.
 import { computed } from 'vue'
 import { shortTraceId } from '../../utils/traceFormatters.js'
-import { fmtRelativeAge, sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
+import { sessionLivenessWithClock, serverAgeMs } from '../../utils/sessionActivity.js'
+import { AGO_SESSION, fmtAge, fmtDuration } from '../../utils/time.js'
 import { phaseLabel, statusOfRow, statusLabel as labelOf } from '../../utils/sessionStatus.js'
 import {
-  activityMoreLabel, activityMoreTitle, fmtDuration, otherRepoTitle,
+  activityMoreLabel, activityMoreTitle, otherRepoTitle,
   featureLine, featureListTitle, featureMoreLabel, primaryRepo, rowTitle,
   rowTitleFull, shortTestName, timeTitle, totalMs,
 } from '../../utils/sessionRowFormat.js'
@@ -165,18 +166,18 @@ const statusTitle = computed(() => {
     </div>
 
     <div class="srow__cell srow__elapsed">
-      {{ fmtDuration(totalMs(s)) }}
+      {{ fmtDuration(totalMs(s), 'units') }}
       <template v-if="s.active_work_ms != null">
         <span class="srow__slash">/</span>
         <span
           class="srow__work"
-          :title="`agent work time${s.active_pct != null ? ` (${s.active_pct}%)` : ''}, idle ${fmtDuration(s.idle_ms)} excluded`"
-        >{{ fmtDuration(s.active_work_ms) }}</span>
+          :title="`agent work time${s.active_pct != null ? ` (${s.active_pct}%)` : ''}, idle ${fmtDuration(s.idle_ms, 'units')} excluded`"
+        >{{ fmtDuration(s.active_work_ms, 'units') }}</span>
       </template>
     </div>
 
     <div class="srow__cell srow__seen" :title="timeTitle(s)">
-      {{ fmtRelativeAge(serverAgeMs(s.last_seen, clock)) }}
+      {{ fmtAge(serverAgeMs(s.last_seen, clock), AGO_SESSION) }}
     </div>
 
     <div class="srow__actions">

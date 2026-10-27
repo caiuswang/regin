@@ -1,6 +1,6 @@
 // Shared readings for the Pipeline shell's Overview and Features tabs.
 
-import { localDay, parseUtc } from './time.js'
+import { fmtAgo, localDay } from './time.js'
 
 //: The four live stages in track order, and the tone each one wears in a bar,
 //: a legend dot and a stage label. Abandoned is never drawn.
@@ -73,20 +73,6 @@ export function stageParts(bar) {
   return STAGES.map(key => ({ key, n: Number(bar?.[key] || 0), tone: STAGE_TONE[key] }))
 }
 
-/** "2h", "1d", "just now" — the Active column's compact age. */
-export function ago(iso, now = Date.now()) {
-  const at = parseUtc(iso)
-  if (!at) return '—'
-  const min = Math.floor((now - at.getTime()) / 60000)
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min}m`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h`
-  const day = Math.floor(hr / 24)
-  if (day < 60) return `${day}d`
-  return `${Math.floor(day / 30)}mo`
-}
-
 /** "Sep 25" — a defect's opened date on a triage card. */
 export function monthDay(iso) {
   return localDay(iso)
@@ -126,9 +112,8 @@ export function runningMeta(row) {
 
 /** "active 2h ago" — a project row's activity line. */
 export function projectActivity(row) {
-  const active = row.last_activity ? ago(row.last_activity) : null
-  if (!active || active === '—') return 'no activity yet'
-  return active === 'just now' ? 'active just now' : `active ${active} ago`
+  const active = fmtAgo(row.last_activity, { style: 'narrow' })
+  return active ? `active ${active}` : 'no activity yet'
 }
 
 /** "3 escaped · 4 open defects" — what asks for a look; '' when nothing does. */

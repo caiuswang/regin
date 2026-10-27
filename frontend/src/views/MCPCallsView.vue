@@ -8,6 +8,9 @@ import Checkbox from '../components/ui/Checkbox.vue'
 import { useCursor } from '../composables/useCursor'
 import { useStickyHeader } from '../composables/useStickyHeader'
 import { shortTraceId } from '../utils/traceFormatters.js'
+import { fmtDuration, fmtLocalDateTime } from '../utils/time.js'
+
+const MCP_CALL = { empty: '-', zeroEmpty: false, largest: 'second', decimals: () => 2 }
 
 const TEST_TOGGLE_KEY = 'regin_mcpcalls_show_tests'
 const route = useRoute()
@@ -53,14 +56,7 @@ function clearFilters() {
 
 function fmtDate(iso) {
   if (!iso) return '-'
-  const d = new Date(iso)
-  return d.toLocaleString()
-}
-
-function fmtDuration(ms) {
-  if (ms == null) return '-'
-  if (ms < 1000) return `${ms}ms`
-  return `${(ms / 1000).toFixed(2)}s`
+  return fmtLocalDateTime(iso, 'long', '-')
 }
 
 function shortTestName(nodeid) {
@@ -179,7 +175,7 @@ function shortTestName(nodeid) {
               <span v-if="r.session_id" class="text-blue-600 hover:underline cursor-pointer" @click="filterBy('session', r.session_id)"><code class="text-xs">{{ shortTraceId(r.session_id) }}</code></span>
               <span v-else class="text-gray-300">-</span>
             </td>
-            <td class="text-right text-gray-500 text-xs">{{ fmtDuration(r.duration_ms) }}</td>
+            <td class="text-right text-gray-500 text-xs">{{ fmtDuration(r.duration_ms, MCP_CALL) }}</td>
             <td class="max-w-xs"><code class="text-xs text-gray-500 block truncate" :title="r.tool_input_keys">{{ r.tool_input_keys }}</code></td>
           </tr>
         </tbody>
@@ -194,7 +190,7 @@ function shortTestName(nodeid) {
             <span class="ml-auto text-gray-400 text-xs">{{ fmtDate(r.called_at) }}</span>
           </div>
           <div class="text-xs text-gray-500 flex flex-wrap gap-x-3">
-            <span>{{ fmtDuration(r.duration_ms) }}</span>
+            <span>{{ fmtDuration(r.duration_ms, MCP_CALL) }}</span>
             <span v-if="r.session_id" class="text-blue-600 hover:underline cursor-pointer" @click="filterBy('session', r.session_id)">session <code>{{ shortTraceId(r.session_id) }}</code></span>
           </div>
           <code v-if="r.tool_input_keys" class="block mt-1 text-xs text-gray-500 break-all">{{ r.tool_input_keys }}</code>

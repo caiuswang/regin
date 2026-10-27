@@ -6,6 +6,7 @@
 // which anchors each <li> by `msg-<span_id>`).
 import MarkdownContent from './MarkdownContent.vue'
 import CopyButton from './conversation/cards/CopyButton.vue'
+import { fmtLocalDateTime } from '../utils/time.js'
 
 defineProps({
   // send_to_user rows, or null before the first fetch (distinguishes
@@ -78,7 +79,7 @@ function messageTypeClass(t) {
             >{{ m.msg_type }}</span>
             <span v-if="m.title" class="min-w-0 max-w-full truncate text-xs font-semibold text-slate-800" :title="m.title">{{ m.title }}</span>
             <span class="shrink-0 text-[11px] font-mono text-slate-500">
-              {{ new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}
+              {{ fmtLocalDateTime(m.created_at, 'seconds') }}
             </span>
             <CopyButton
               v-if="m.body"

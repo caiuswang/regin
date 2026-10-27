@@ -8,7 +8,8 @@ import SkillRoiTable from '../components/SkillRoiTable.vue'
 import CursorControls from '../components/CursorControls.vue'
 import Button from '../components/ui/Button.vue'
 import Checkbox from '../components/ui/Checkbox.vue'
-import { fmtAgo, shortTraceId } from '../utils/traceFormatters'
+import { AGO_DATED, fmtAgo, fmtLocalDateTime } from '../utils/time.js'
+import { shortTraceId } from '../utils/traceFormatters.js'
 import { useFlash } from '../composables/useFlash'
 import { useConfirm } from '../composables/useConfirm'
 import { useCursor } from '../composables/useCursor'
@@ -78,8 +79,7 @@ async function resetReads() {
 
 function fmtDate(iso) {
   if (!iso) return '-'
-  const d = new Date(iso)
-  return d.toLocaleString()
+  return fmtLocalDateTime(iso, 'long', '-')
 }
 
 function shortTestName(nodeid) {
@@ -175,7 +175,7 @@ function shortTestName(nodeid) {
                 <span v-else class="text-gray-300 text-xs">-</span>
               </td>
               <td class="text-gray-400 text-xs whitespace-nowrap">
-                <span class="sm:hidden">{{ fmtAgo(s.last_seen) }}</span>
+                <span class="sm:hidden">{{ fmtAgo(s.last_seen, AGO_DATED) }}</span>
                 <span class="hidden sm:inline">{{ fmtDate(s.last_seen) }}</span>
               </td>
             </tr>

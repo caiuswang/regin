@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch, nextTick, onUnmounted, ref } from 'vue'
-import { fmtTime, fmtDuration, fmtTokens, fmtCost, fmtModel, truncate } from '../../utils/traceFormatters.js'
+import { fmtDuration } from '../../utils/time.js'
+import { fmtTime, fmtTokens, fmtCost, fmtModel, truncate } from '../../utils/traceFormatters.js'
 import { useStickyMaxHeight } from '../../composables/useStickyMaxHeight.js'
 import { useConversationRail } from '../../composables/useConversationRail.js'
 import Button from '../ui/Button.vue'

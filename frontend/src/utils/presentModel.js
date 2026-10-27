@@ -6,10 +6,11 @@
 // visibleAttributeKeys): the reader adds formatting, never a second opinion
 // about what a span is.
 import {
-  spanLabel, fmtDuration, fmtTokens, fmtCost, categoryOf, diffFileName, diffOpLabel,
+  spanLabel, fmtTokens, fmtCost, categoryOf, diffFileName, diffOpLabel,
   askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote, truncate,
   askModeLabel, askModeMark, askOptMark,
 } from './traceFormatters.js'
+import { fmtDuration } from './time.js'
 import { barColor } from './spanColors.js'
 import { visibleAttributeKeys, isSendToUserSpan, mcpCallFor } from './spanAttributes.js'
 import { spanBody } from './spanBody.js'

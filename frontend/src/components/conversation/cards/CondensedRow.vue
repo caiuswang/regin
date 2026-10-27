@@ -1,8 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import {
-  denyBadgeLabel, fmtDuration, mcpParts, rowParts, toolRowTextClass,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { denyBadgeLabel, mcpParts, rowParts, toolRowTextClass } from '../../../utils/traceFormatters.js'
 import { condensedBody } from '../dispatch.js'
 import { plainText } from '../../../utils/plainText.js'
 

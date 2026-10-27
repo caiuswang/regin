@@ -20,8 +20,9 @@ import { useFlash } from '../composables/useFlash'
 import { useFeatures } from '../composables/useFeatures'
 import { useConfirm } from '../composables/useConfirm'
 import { useTabRoute } from '../composables/useTabRoute'
+import { fmtLocalDateTime } from '../utils/time.js'
 
-const { t } = useI18n()
+const { t, n: fmtNumber } = useI18n()
 const { flash } = useFlash()
 const { refresh: refreshFeatures } = useFeatures()
 const { confirm } = useConfirm()
@@ -196,7 +197,7 @@ async function resetTriggerLog() {
     : t('shell.settings.reset_confirm.scope_older', policy)
   const ok = await confirm(
     t('shell.settings.reset_confirm.title'),
-    t('shell.settings.reset_confirm.message', { scope, count: n.toLocaleString() }),
+    t('shell.settings.reset_confirm.message', { scope, count: fmtNumber(n) }),
     true,
   )
   if (!ok) return
@@ -713,7 +714,7 @@ watch([activeSection, selectedProvider], ([section]) => {
           <Card v-for="entry in debugPayloads.slice().reverse()" :key="entry.received_at" class="text-xs">
             <div class="flex items-center gap-2 mb-1">
               <Badge :color="entry.payload?.hook_event_name === 'UserPromptSubmit' ? 'purple' : 'blue'" :label="entry.payload?.hook_event_name || t('shell.settings.debug.unknown')" />
-              <span class="text-gray-400">{{ new Date(entry.received_at).toLocaleString() }}</span>
+              <span class="text-gray-400">{{ fmtLocalDateTime(entry.received_at) }}</span>
             </div>
             <pre class="bg-gray-50 p-2 rounded overflow-x-auto text-[11px]"><code>{{ JSON.stringify(entry.payload, null, 2) }}</code></pre>
           </Card>

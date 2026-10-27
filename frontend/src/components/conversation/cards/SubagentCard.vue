@@ -1,9 +1,7 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
-import {
-  fmtModel, fmtTokens, fmtDuration, fmtCost, fullLabel,
-  subagentSegment, agentRosterEntryFor,
-} from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fmtModel, fmtTokens, fmtCost, fullLabel, subagentSegment, agentRosterEntryFor } from '../../../utils/traceFormatters.js'
 import { AGENT_PROMPT_PREVIEW_CHARS } from '../../../composables/useAgentLaunchMerge.js'
 import { useAgentElapsed } from '../../../composables/useAgentElapsed.js'
 import { agentStatusLabel, humanMain } from '../../../utils/liveRows.js'

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { fmtDuration, isEmptyThinkingSpan } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { isEmptyThinkingSpan } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
 import ProseClamp from '../../present/ProseClamp.vue'
 

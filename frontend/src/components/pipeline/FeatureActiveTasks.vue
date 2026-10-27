@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue'
 import api from '../../api'
 import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
 import PlGlyph from './PlGlyph.vue'
-import { ago } from '../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
 import { slicesLink, tasksLink } from '../../utils/featureLinks'
 import { taskTitle } from '../../utils/taskTitle.js'
 
@@ -59,7 +59,7 @@ function glyph(t) {
 }
 
 function label(t) {
-  if (t.status === 'running') return t.live?.started_at ? `running · ${ago(t.live.started_at)}` : 'running'
+  if (t.status === 'running') return t.live?.started_at ? `running · ${fmtAgo(t.live.started_at, AGO_COMPACT)}` : 'running'
   if (t.waits_on) return `${t.status} · waits #${t.waits_on.id}`
   return t.status
 }

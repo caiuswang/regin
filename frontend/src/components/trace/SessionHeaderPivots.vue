@@ -14,6 +14,7 @@ import { ref, computed } from 'vue'
 import { fmtTokens } from '../../utils/traceFormatters.js'
 import { badgeScopeOf, badgeTasks, countTasks, taskAgentSections } from '../../utils/taskScope.js'
 import Icon from '../ui/Icon.vue'
+import { fmtDate, fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   session: { type: Object, required: true },
@@ -31,11 +32,7 @@ const tasksExpanded = ref(false)
 function fmtTime(iso) {
   if (!iso) return '-'
   const d = new Date(iso)
-  return d.toLocaleTimeString() + '.' + String(d.getMilliseconds()).padStart(3, '0')
-}
-function fmtDate(iso) {
-  if (!iso) return '-'
-  return new Date(iso).toLocaleString()
+  return fmtDate(d, 'seconds', { empty: '-' }) + '.' + String(d.getMilliseconds()).padStart(3, '0')
 }
 
 // Pre-compaction high-water mark. The headline ctx% is the *live* peak
@@ -225,7 +222,7 @@ const hasAny = computed(() => Boolean(
           :title="p.plan_filename"
         >{{ p.plan_filename }}</router-link>
         <span class="shrink-0 font-mono text-[11px] text-fg-faint">
-          {{ fmtDate(p.started_at) }}<span v-if="p.ended_at"> – {{ fmtDate(p.ended_at) }}</span>
+          {{ fmtLocalDateTime(p.started_at, 'long', '-') }}<span v-if="p.ended_at"> – {{ fmtLocalDateTime(p.ended_at, 'long', '-') }}</span>
         </span>
       </li>
     </ul>

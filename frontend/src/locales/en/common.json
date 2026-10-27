@@ -28,5 +28,18 @@
   "items": "no items | one item | {n} items",
   "locale": {
     "label": "Language"
+  },
+  "time": {
+    "just_now": "just now",
+    "ago": "{span} ago",
+    "unit": {
+      "millisecond": "{n}ms",
+      "second": "{n}s",
+      "minute": "{n}m",
+      "hour": "{n}h",
+      "day": "{n}d",
+      "month": "{n}mo",
+      "year": "{n}y"
+    }
   }
 }

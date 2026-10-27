@@ -11,7 +11,8 @@ import Button from '../ui/Button.vue'
 import RunSlotList from '../tasks/RunSlotList.vue'
 import TaskRefusal from '../tasks/TaskRefusal.vue'
 import { finishedHolders } from '../../composables/useRunSlots.js'
-import { ago, runningMeta, runningSub } from '../../utils/pipelineFormat'
+import { AGO_COMPACT, fmtAgo } from '../../utils/time.js'
+import { runningMeta, runningSub } from '../../utils/pipelineFormat.js'
 import { useTaskVerbs } from '../../composables/useTaskVerbs.js'
 import { taskTitle } from '../../utils/taskTitle.js'
 
@@ -60,7 +61,7 @@ function watchTo(row) {
           <span class="rnw-sub">{{ runningSub(row) }}</span>
         </router-link>
         <span class="rnw-facts">
-          <span v-if="row.live" class="rnw-live" data-pl-part="live"><i class="rnw-dot" aria-hidden="true" />live · {{ ago(row.live?.started_at) }}</span>
+          <span v-if="row.live" class="rnw-live" data-pl-part="live"><i class="rnw-dot" aria-hidden="true" />live · {{ fmtAgo(row.live?.started_at, AGO_COMPACT) }}</span>
           <span class="rnw-meta">{{ runningMeta(row) }}</span>
         </span>
         <router-link

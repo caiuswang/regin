@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
+import { fmtLocalDateTime } from '../../utils/time.js'
 
 const props = defineProps({
   memories: { type: Array, default: () => [] },
@@ -54,9 +55,7 @@ function kindBar(kind) {
 
 function timeLabel(iso) {
   if (!iso) return ''
-  return new Date(iso).toLocaleString([], {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
+  return fmtLocalDateTime(iso, 'stamp')
 }
 
 function snippet(body) {

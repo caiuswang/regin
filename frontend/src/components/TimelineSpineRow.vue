@@ -5,7 +5,8 @@
 // to a dashed-amber banner instead of a full row. Presentational only — it
 // takes a raw span + display flags and emits select / toggle back to the spine.
 import { computed } from 'vue'
-import { spanLabel, fmtDuration, fmtTokens, fmtCost, mcpParts } from '../utils/traceFormatters.js'
+import { fmtDuration } from '../utils/time.js'
+import { spanLabel, fmtTokens, fmtCost, mcpParts } from '../utils/traceFormatters.js'
 import { barColor } from '../utils/spanColors.js'
 import { isAskSpan, runStateOf } from '../utils/liveRows.js'
 import SpanRunningTag from './SpanRunningTag.vue'

@@ -14,7 +14,7 @@ import { useRoute } from 'vue-router'
 import Button from './ui/Button.vue'
 import { useSessionSwitcher } from '../composables/useSessionSwitcher.js'
 import {
-  elapsedLabel, hotkeyFor, rowName, stateMeta, tokensLabel,
+  hotkeyFor, rowName, sessionElapsedText, stateMeta, tokensLabel,
 } from '../utils/sessionSwitcher.js'
 
 const route = useRoute()
@@ -31,6 +31,7 @@ const visible = computed(() => !!traceId.value && switcher.rows.value.length > 0
 
 const attached = computed(() =>
   switcher.rows.value.find(r => r.trace_id === traceId.value) || null)
+
 
 const cells = computed(() => switcher.rows.value.map((row, i) => ({
   row,
@@ -84,7 +85,7 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty(RAIL_H))
       <span class="rail-attached-name">{{ rowName(attached) }}</span>
       <span class="rail-attached-meta">
         {{ attached.repo || '—' }} · turn #{{ attached.turn ?? 0 }} ·
-        {{ elapsedLabel(attached, switcher.clock.value) }} · {{ tokensLabel(attached) }}
+        {{ sessionElapsedText(attached, switcher.clock.value) }} · {{ tokensLabel(attached) }}
       </span>
     </div>
 

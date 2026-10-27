@@ -1,5 +1,5 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { fmtElapsedSeconds } from '../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../utils/time.js'
 import { parseLocalIso } from '../utils/sessionActivity.js'
 
 // The one elapsed formula every agent surface shares, anchored to the

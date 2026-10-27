@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { fmtDuration, rowParts } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { rowParts } from '../../../utils/traceFormatters.js'
 
 // ToolSearch: collapsed row matches the generic inline look; expanded panel
 // surfaces query, loaded_tools, max_results and the search-universe size.

@@ -4,7 +4,7 @@
 import Button from '../../../../components/ui/Button.vue'
 import ProjectsFirstRun from '../../../../components/projects/ProjectsFirstRun.vue'
 import PixelSprite from '../PixelSprite.vue'
-import { ago } from '../../../../utils/pipelineFormat'
+import { fmtAgo } from '../../../../utils/time.js'
 
 defineProps({
   panel: { type: Object, required: true },
@@ -16,9 +16,7 @@ const to = (path, id, extra = {}) => ({ path, query: { project: String(id), ...e
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function seen(row) {
-  const at = row.last_activity ? ago(row.last_activity) : '—'
-  if (at === '—') return 'no activity'
-  return at === 'just now' ? at : `${at} ago`
+  return row.last_activity ? fmtAgo(row.last_activity, { style: 'narrow' }) || 'no activity' : 'no activity'
 }
 </script>
 

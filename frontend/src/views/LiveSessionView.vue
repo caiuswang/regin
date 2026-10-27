@@ -30,7 +30,8 @@ import { useLiveAgents } from '../composables/useLiveAgents.js'
 import { useLiveScope } from '../composables/useLiveScope.js'
 import { useQueuedPrompts } from '../composables/useQueuedPrompts.js'
 import { useSuccessorFollow } from '../composables/useSuccessorFollow'
-import { fmtClock, fmtDuration, fmtModel, terminalSpanLabel } from '../utils/traceFormatters.js'
+import { DURATION, fmtDuration } from '../utils/time.js'
+import { fmtClock, fmtModel, terminalSpanLabel } from '../utils/traceFormatters.js'
 import { phaseLabel } from '../utils/sessionStatus.js'
 import { parseLocalIso } from '../utils/sessionActivity.js'
 import {
@@ -159,15 +160,13 @@ const headerStatus = computed(() => {
   if (stale.value) return PHASE_STATUS['inactive-stale']
   return PHASE_STATUS.working
 })
-const elapsedLabel = computed(() => {
+// "14m", "1h05m": the header's whole-minute session length.
+const SESSION_LENGTH = { ...DURATION.coarse, sep: '', pad: true, round: true }
+const runLengthLabel = computed(() => {
   const t0 = parseLocalIso(meta.value.started_at)?.getTime() ?? NaN
   const t1 = parseLocalIso(meta.value.last_seen)?.getTime() ?? NaN
   if (!Number.isFinite(t0) || !Number.isFinite(t1)) return ''
-  const mins = Math.max(0, Math.round((t1 - t0) / 60000))
-  const dur = mins >= 60
-    ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m`
-    : `${mins}m`
-  return `${dur} · ${fmtClock(meta.value.last_seen)}`
+  return `${fmtDuration(Math.max(0, t1 - t0), SESSION_LENGTH)} · ${fmtClock(meta.value.last_seen)}`
 })
 
 // ── Header tasks chip + agents button ──
@@ -564,7 +563,7 @@ onUnmounted(() => {
           ></span>
           <span class="live-hd-status">{{ headerStatus.label }}</span>
           <span class="live-hd-elapsed">
-            <template v-if="elapsedLabel">· {{ elapsedLabel }}</template>
+            <template v-if="runLengthLabel">· {{ runLengthLabel }}</template>
             <template v-if="ended && meta.ended_reason"> · {{ meta.ended_reason }}</template>
           </span>
           <span

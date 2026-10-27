@@ -4,6 +4,7 @@
 // disagree about what a row *says*.
 import { parseLocalIso } from './sessionActivity.js'
 import { taskTitle } from './taskTitle.js'
+import { fmtLocalDateTime } from './time.js'
 
 export function titlePreview(title, cap = 70) {
   if (!title) return ''
@@ -52,29 +53,7 @@ export function shortTestName(nodeid) {
 }
 
 export function fmtDate(iso) {
-  const d = parseLocalIso(iso)
-  return d ? d.toLocaleString() : '-'
-}
-
-const DURATION_UNITS = [
-  { ms: 86400000, label: 'd' },
-  { ms: 3600000, label: 'h' },
-  { ms: 60000, label: 'm' },
-  { ms: 1000, label: 's' },
-]
-
-export function fmtDuration(ms) {
-  if (!ms) return '-'
-  if (ms < 1000) return `${ms}ms`
-  const parts = DURATION_UNITS.map((u, i) => ({
-    label: u.label,
-    value: i === 0 ? Math.floor(ms / u.ms) : Math.floor(ms / u.ms) % (i === 1 ? 24 : 60),
-  }))
-  const start = parts.findIndex(p => p.value > 0)
-  if (start === -1) return '-'
-  let end = parts.length - 1
-  while (end > start && parts[end].value === 0) end--
-  return parts.slice(start, end + 1).map(p => `${p.value}${p.label}`).join('')
+  return fmtLocalDateTime(iso) || '-'
 }
 
 export function totalMs(s) {

@@ -11,6 +11,7 @@ import { fmtTokens } from '../utils/traceFormatters.js'
 import { barColor, toolBadgeColor } from '../utils/spanColors.js'
 import Card from './Card.vue'
 import Button from './ui/Button.vue'
+import { fmtDuration, fmtLocalDateTime } from '../utils/time.js'
 
 const props = defineProps({
   turns: { type: Array, default: null },
@@ -35,26 +36,6 @@ function fmtLocalClock(iso) {
   const ss = String(d.getSeconds()).padStart(2, '0')
   return `${hh}:${mm}:${ss}`
 }
-function fmtDuration(ms) {
-  if (!ms) return '-'
-  if (ms < 1000) return `${ms}ms`
-  const seconds = Math.floor(ms / 1000) % 60
-  const minutes = Math.floor(ms / 60000) % 60
-  const hours = Math.floor(ms / 3600000) % 24
-  const days = Math.floor(ms / 86400000)
-  const units = [
-    { value: days, label: 'd' },
-    { value: hours, label: 'h' },
-    { value: minutes, label: 'm' },
-    { value: seconds, label: 's' },
-  ]
-  const start = units.findIndex(u => u.value > 0)
-  if (start === -1) return '-'
-  let end = units.length - 1
-  while (end > start && units[end].value === 0) end--
-  return units.slice(start, end + 1).map(u => `${u.value}${u.label}`).join('')
-}
-
 // Fresh (newly-billed) input this turn = input + cache_creation; cache_read
 // replays are ~10% price and dominate context_used, so they're excluded here.
 function turnFreshInTokens(turn) {
@@ -132,10 +113,10 @@ function turnCtxClass(pct) {
         <div class="flex items-center gap-2 text-[11px] font-mono leading-tight">
           <span class="text-gray-400 w-6 text-right shrink-0">#{{ t.turn_index }}</span>
           <span class="text-gray-600 shrink-0"
-                :title="new Date(t.timestamp).toLocaleString()">{{ fmtLocalClock(t.timestamp) }}</span>
+                :title="fmtLocalDateTime(t.timestamp)">{{ fmtLocalClock(t.timestamp) }}</span>
           <span class="text-gray-400 shrink-0 w-10 text-right"
                 :title="'time since the previous turn — counts tool-use round-trips'">
-            {{ t.duration_ms != null ? fmtDuration(t.duration_ms) : '—' }}
+            {{ t.duration_ms != null ? fmtDuration(t.duration_ms, 'units') : '—' }}
           </span>
           <span class="relative h-1.5 flex-1 bg-gray-100 rounded-sm overflow-hidden min-w-[2rem]"
                 :title="'fresh input + output this turn (bar scaled to session max)'">

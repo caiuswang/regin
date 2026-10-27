@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { fmtAgo } from '../utils/traceFormatters'
+import { AGO_DATED, fmtAgo } from '../utils/time.js'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -83,7 +83,7 @@ function sourceParts(row) {
           <span v-else class="text-gray-300">-</span>
         </td>
         <td class="hidden lg:table-cell text-gray-400 text-xs whitespace-nowrap">
-          {{ fmtAgo(r.last_seen) }}
+          {{ fmtAgo(r.last_seen, AGO_DATED) }}
         </td>
       </tr>
     </tbody>

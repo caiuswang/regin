@@ -24,10 +24,8 @@ import LiveComposer from './LiveComposer.vue'
 import LiveScreenStatus from './LiveScreenStatus.vue'
 import LiveStopControl from './LiveStopControl.vue'
 import LiveCancelControl from './LiveCancelControl.vue'
-import {
-  fmtClock, fmtElapsedSeconds, terminalSpanLabel, terminalSpanDetail,
-  toolDisplayName,
-} from '../../utils/traceFormatters.js'
+import { fmtElapsedSeconds } from '../../utils/time.js'
+import { fmtClock, terminalSpanLabel, terminalSpanDetail, toolDisplayName } from '../../utils/traceFormatters.js'
 import {
   stripMarkdown, findLastSpan, agentStatusLabel, isAskSpan, isHeldToolSpan,
 } from '../../utils/liveRows.js'

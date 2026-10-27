@@ -1,5 +1,6 @@
 <script setup>
-import { fmtDuration, fullLabel } from '../../../utils/traceFormatters.js'
+import { fmtDuration } from '../../../utils/time.js'
+import { fullLabel } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
 
 // Local command (`!ls` bang/bash or `/clear` slash): one-liner showing the

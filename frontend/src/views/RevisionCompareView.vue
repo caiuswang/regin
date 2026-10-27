@@ -14,7 +14,7 @@ import Button from '../components/ui/Button.vue'
 import Select from '../components/ui/Select.vue'
 import WikiContentDiff from '../components/topics/WikiContentDiff.vue'
 import TopicComparisonCard from '../components/topics/TopicComparisonCard.vue'
-import { fmtAgo } from '../utils/traceFormatters'
+import { AGO_DATED, fmtAgo } from '../utils/time.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -58,7 +58,7 @@ function stateColor(state) {
 
 function revMeta(rev) {
   if (!rev) return ''
-  const age = fmtAgo(rev.created_at)
+  const age = fmtAgo(rev.created_at, AGO_DATED)
   return `r${rev.revision_number} · ${rev.kind}${age ? ' · ' + age : ''}`
 }
 
