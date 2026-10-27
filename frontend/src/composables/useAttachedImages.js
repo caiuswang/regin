@@ -26,6 +26,7 @@
 import { onUnmounted, ref } from 'vue'
 import api from '../api'
 import { imageFilesFrom, toBase64 } from '../utils/imageFiles'
+import { formatter } from '../i18n/active.js'
 
 export function useAttachedImages(resource = 'tasks') {
   const items = ref([])
@@ -58,7 +59,9 @@ export function useAttachedImages(resource = 'tasks') {
   function entry(url, { idx = null, name = '', pending = false, file = null }) {
     seq += 1
     return { key: `i${seq}`, idx, url, pending, file,
-             name: name || (idx ? `image ${idx}` : 'pasted image') }
+             name: name || (idx
+               ? formatter().t('pipeline.use_attached_images.image_n', { idx })
+               : formatter().t('pipeline.use_attached_images.pasted_image')) }
   }
 
   /** Point the composable at a saved row, or at nothing for a composer. */
@@ -81,7 +84,7 @@ export function useAttachedImages(resource = 'tasks') {
     const data_b64 = await toBase64(file)
     const res = await api.post(`/${resource}/${ownerId}/images`,
                                wantIdx ? { data_b64, idx: wantIdx } : { data_b64 })
-    if (res.ok === false) throw new Error(res.msg || 'could not attach the image')
+    if (res.ok === false) throw new Error(res.msg || formatter().t('pipeline.use_attached_images.attach_failed'))
     return res.image
   }
 
@@ -119,7 +122,7 @@ export function useAttachedImages(resource = 'tasks') {
     } catch (e) {
       // Partial success is kept: the images already uploaded are on the task,
       // and dropping their thumbnails would hide rows that really exist.
-      error.value = e?.message || 'could not attach the image'
+      error.value = e?.message || formatter().t('pipeline.use_attached_images.attach_failed')
     } finally {
       busy.value = false
     }
@@ -133,7 +136,7 @@ export function useAttachedImages(resource = 'tasks') {
     }
     const res = await api.del(`/${resource}/${ownerId}/images/${item.idx}`)
     if (res.ok === false) {
-      error.value = res.msg || 'could not remove this image'
+      error.value = res.msg || formatter().t('pipeline.use_attached_images.remove_failed')
       return false
     }
     drop(item)
@@ -166,7 +169,7 @@ export function useAttachedImages(resource = 'tasks') {
       }
       return true
     } catch (e) {
-      error.value = e?.message || 'the idea was saved, but an image was not'
+      error.value = e?.message || formatter().t('pipeline.use_attached_images.saved_without_image')
       return false
     } finally {
       busy.value = false

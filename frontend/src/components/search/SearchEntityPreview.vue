@@ -4,6 +4,7 @@
 // stack, the picked relation, what ↵ does) is owned by the palette, because
 // every key that drives it is trapped there.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import SearchEntityList from './SearchEntityList.vue'
 import SearchEntitySession from './SearchEntitySession.vue'
@@ -16,13 +17,12 @@ const props = defineProps({
   copied: { type: Boolean, default: false },
 })
 const emit = defineEmits(['follow', 'pop-to', 'act', 'go', 'retry'])
+const { t } = useI18n()
 
 const node = computed(() => props.stack[props.stack.length - 1])
 const data = computed(() => node.value.data)
 const row = computed(() => data.value?.row || null)
 const pivoted = computed(() => props.stack.length > 1)
-
-const KIND_LABEL = { feature: 'Feature', task: 'Task', defect: 'Defect', session: 'Session' }
 
 const REL_GLYPH = {
   'Belongs to': '↑', 'Also in': '↑', 'Runs task': '↑', 'Reported in': '←', 'Fixed by': '↓',
@@ -30,15 +30,17 @@ const REL_GLYPH = {
 
 function featureMeta(d) {
   const p = d.progress || {}
-  const defects = `${p.open_defects ?? 0} open ${p.open_defects === 1 ? 'defect' : 'defects'}`
-  return `${p.done ?? 0}/${p.tasks ?? 0} done · ${defects}`
+  const n = p.open_defects ?? 0
+  return t('misc.search_entity_preview.feature_meta', { done: p.done ?? 0, tasks: p.tasks ?? 0, n }, n)
 }
 
 function sessionMeta(s, clock) {
   if (!s) return ''
   const parts = []
-  if (s.turn != null) parts.push(`t${s.turn}`)
-  if (s.context_pct != null) parts.push(`ctx ${Math.round(s.context_pct)}%`)
+  if (s.turn != null) parts.push(t('misc.search_entity_preview.turn', { n: s.turn }))
+  if (s.context_pct != null) {
+    parts.push(t('misc.search_entity_preview.context', { pct: Math.round(s.context_pct) }))
+  }
   if (s.last_seen) parts.push(sessionAge(s.last_seen, clock))
   return parts.join(' · ')
 }
@@ -83,8 +85,8 @@ function follow(key) {
 <template>
   <div class="search-preview entity-preview" :data-kind="node.kind" :data-ref="node.ref">
     <div class="ent-head">
-      <nav v-if="pivoted" class="ent-crumbs" aria-label="Walked">
-        <span class="ent-crumbs-label">Walked</span>
+      <nav v-if="pivoted" class="ent-crumbs" :aria-label="t('misc.search_entity_preview.walked')">
+        <span class="ent-crumbs-label">{{ t('misc.search_entity_preview.walked') }}</span>
         <template v-for="(c, i) in crumbs" :key="c.key">
           <span v-if="i" class="ent-crumb-sep" aria-hidden="true">›</span>
           <Button
@@ -99,7 +101,7 @@ function follow(key) {
       </nav>
 
       <div class="ent-kind">
-        <span class="ent-kind-label">{{ KIND_LABEL[node.kind] }}</span>
+        <span class="ent-kind-label">{{ t(`misc.search_entity_preview.kind.${node.kind}`) }}</span>
         <span class="ent-ref">{{ node.ref }}</span>
         <span v-if="row" class="ent-status" :data-bucket="row.status?.bucket">
           <i aria-hidden="true" />{{ row.status?.word }}
@@ -133,10 +135,10 @@ function follow(key) {
     </div>
 
     <div class="ent-body content-scroll">
-      <p v-if="node.status === 'loading'" class="ent-note">Loading {{ node.ref }}…</p>
+      <p v-if="node.status === 'loading'" class="ent-note">{{ t('misc.search_entity_preview.loading', { ref: node.ref }) }}</p>
       <div v-else-if="node.status === 'failed'" class="ent-note">
-        Couldn't load {{ node.ref }} ·
-        <Button variant="link" size="sm" @click="$emit('retry')">retry</Button>
+        {{ t('misc.search_entity_preview.failed', { ref: node.ref }) }}
+        <Button variant="link" size="sm" @click="$emit('retry')">{{ t('misc.search_entity_preview.retry') }}</Button>
       </div>
       <template v-else>
         <SearchEntitySession v-if="node.kind === 'session'" :node="node" @go="h => $emit('go', h)" />
@@ -149,17 +151,17 @@ function follow(key) {
           @follow="follow"
         />
         <p v-if="body" class="ent-text">{{ body }}</p>
-        <section v-if="data.missing_check" aria-label="Missing check">
-          <h3 class="ent-kicker">Missing check</h3>
+        <section v-if="data.missing_check" :aria-label="t('misc.search_entity_preview.missing_check')">
+          <h3 class="ent-kicker">{{ t('misc.search_entity_preview.missing_check') }}</h3>
           <p class="ent-text">{{ data.missing_check }}</p>
         </section>
       </template>
     </div>
 
     <p v-if="pivoted" class="ent-pivot-note" data-testid="pivot-note">
-      ↵ acts on {{ pickedRef }} · not the highlighted row
+      {{ t('misc.search_entity_preview.pivot_note', { ref: pickedRef }) }}
     </p>
-    <div v-if="actions" class="ent-actions" role="group" aria-label="Actions">
+    <div v-if="actions" class="ent-actions" role="group" :aria-label="t('misc.search_entity_preview.actions')">
       <Button variant="primary" size="sm" data-action="primary" @click="$emit('act', 'primary')">
         {{ actions.primary.label }}<kbd>↵</kbd>
       </Button>
@@ -172,7 +174,7 @@ function follow(key) {
         {{ actions.secondary.label }}<kbd>⌘↵</kbd>
       </Button>
       <Button size="sm" data-action="copy" @click="$emit('act', 'copy')">
-        {{ copied ? 'Copied' : actions.copy.label }}
+        {{ copied ? t('common.status.copied') : actions.copy.label }}
       </Button>
     </div>
   </div>

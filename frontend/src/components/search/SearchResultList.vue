@@ -4,6 +4,7 @@
 // to — plus the notes for a query too short, an answer that is empty, and
 // one that could not be asked at all.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import SearchListAction from './SearchListAction.vue'
 import SearchResultSection from './SearchResultSection.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   heldLabel: { type: String, default: '' },
 })
 defineEmits(['select', 'open', 'activate', 'retry', 'retry-all', 'leave-drill', 'widen'])
+const { t } = useI18n()
 
 const label = kind => KIND_META[kind]?.label || kind
 
@@ -39,8 +41,8 @@ const peak = computed(() =>
 // window of the session off as the whole of it.
 function retryText(group) {
   if (!group.failed) return ''
-  if (group.kind === 'span' && group.rows.length) return 'showing loaded spans only · retry'
-  return `couldn't reach the ${label(group.kind).toLowerCase()} index · retry`
+  if (group.kind === 'span' && group.rows.length) return t('misc.search_result_list.retry_spans')
+  return t('misc.search_result_list.retry_kind', { kind: label(group.kind).toLowerCase() })
 }
 
 const showOffline = computed(() => props.offline && !props.groups.some(g => g.rows.length))
@@ -48,8 +50,8 @@ const showOffline = computed(() => props.offline && !props.groups.some(g => g.ro
 const missBody = computed(() => {
   const a = props.address
   return a.text.length
-    ? `Nothing has that id. Text that mentions “${a.needle}”:`
-    : `Nothing has that id. No text mentions “${a.needle}” either.`
+    ? t('misc.search_result_list.miss_text', { needle: a.needle })
+    : t('misc.search_result_list.miss_none', { needle: a.needle })
 })
 
 const drillPending = computed(() => props.drill
@@ -63,37 +65,36 @@ const drillPending = computed(() => props.drill
          beside a populated rail reads as a failed load rather than as a
          waiting one. -->
     <p v-if="held && !groups.length && !drill" class="await-query">
-      Type {{ MIN_QUERY_CHARS }} characters to search{{ heldLabel ? ` ${heldLabel}` : '' }}.
+      {{ heldLabel
+        ? t('misc.search_result_list.held_kind', { n: MIN_QUERY_CHARS, kind: heldLabel })
+        : t('misc.search_result_list.held', { n: MIN_QUERY_CHARS }) }}
     </p>
 
     <div v-if="showOffline" class="list-note" data-testid="search-offline">
-      <p class="list-note-title">Can't reach regin</p>
+      <p class="list-note-title">{{ t('misc.search_result_list.offline_title') }}</p>
       <p class="list-note-body">
-        Every index request failed, so nothing was searched. Check the
-        connection; the query is kept.
+        {{ t('misc.search_result_list.offline_body') }}
       </p>
-      <Button size="sm" class="list-note-action" @click="$emit('retry-all')">Retry</Button>
+      <Button size="sm" class="list-note-action" @click="$emit('retry-all')">{{ t('common.actions.retry') }}</Button>
     </div>
 
     <!-- Narrowing to one session is a filter the reader chose, so an empty
          result under it is a dead end unless widening is offered right here
          rather than as another guess at where the control lives. -->
     <div v-if="noMatches" class="no-matches">
-      <p class="no-matches-title">No matches for “{{ query }}”</p>
+      <p class="no-matches-title">{{ t('misc.search_result_list.no_matches', { query }) }}</p>
       <p v-if="canWiden" class="no-matches-body">
-        Nothing in this session matches. Span bodies, diffs, shell output and
-        prose are all indexed, so the term may simply live elsewhere.
+        {{ t('misc.search_result_list.no_matches_session') }}
       </p>
       <p v-else class="no-matches-body">
-        Features, tasks, defects, every session's prompts, wiki patterns and
-        touched files were all searched.
+        {{ t('misc.search_result_list.no_matches_global') }}
       </p>
       <Button
         v-if="canWiden"
         size="sm"
         class="no-matches-widen"
         @click="$emit('widen')"
-      >Search every session</Button>
+      >{{ t('misc.search_result_list.widen') }}</Button>
     </div>
 
     <template v-if="drill">
@@ -101,7 +102,7 @@ const drillPending = computed(() => props.drill
         <Button size="sm" class="drill-back" @click="$emit('leave-drill')">{{ drill.back }}</Button>
         <span class="drill-label">{{ drill.label }}</span>
         <span class="drill-count">{{ drill.total }}</span>
-        <span v-if="drill.query" class="drill-query">matching “{{ drill.query }}”</span>
+        <span v-if="drill.query" class="drill-query">{{ t('misc.search_result_list.matching', { query: drill.query }) }}</span>
       </header>
       <SearchResultSection
         :kind="drill.kind"
@@ -121,7 +122,9 @@ const drillPending = computed(() => props.drill
           @activate="$emit('activate', $event)"
         />
         <p v-else-if="drill.done" class="drill-end">
-          {{ drill.total ? `end of list · all ${drill.total} shown` : 'Nothing of this kind matches.' }}
+          {{ drill.total
+            ? t('misc.search_result_list.drill_end', { n: drill.total })
+            : t('misc.search_result_list.drill_empty') }}
         </p>
       </SearchResultSection>
     </template>
@@ -137,11 +140,11 @@ const drillPending = computed(() => props.drill
     />
 
     <template v-else-if="address">
-      <div v-if="address.status === 'pending'" class="shimmer-note">resolving…</div>
+      <div v-if="address.status === 'pending'" class="shimmer-note">{{ t('misc.search_result_list.resolving') }}</div>
       <div v-else-if="address.status === 'failed'" class="list-note">
-        <p class="list-note-title">Can't reach regin</p>
-        <p class="list-note-body">The reference could not be resolved; the query is kept.</p>
-        <Button size="sm" class="list-note-action" @click="$emit('retry-all')">Retry</Button>
+        <p class="list-note-title">{{ t('misc.search_result_list.offline_title') }}</p>
+        <p class="list-note-body">{{ t('misc.search_result_list.unresolved') }}</p>
+        <Button size="sm" class="list-note-action" @click="$emit('retry-all')">{{ t('common.actions.retry') }}</Button>
       </div>
       <div v-if="address.miss" class="list-note is-miss" data-testid="address-miss">
         <p class="list-note-title">{{ address.miss }}</p>
@@ -149,9 +152,11 @@ const drillPending = computed(() => props.drill
       </div>
       <SearchResultSection
         v-if="address.hits.length"
-        :label="address.number ? `Id ${address.needle} resolves to` : 'Resolves to'"
+        :label="address.number
+          ? t('misc.search_result_list.id_resolves', { needle: address.needle })
+          : t('misc.search_result_list.resolves')"
         :count="String(address.hits.length)"
-        :aside="address.number ? 'one row per kind' : ''"
+        :aside="address.number ? t('misc.search_result_list.per_kind') : ''"
         :rows="address.hits"
         :active-id="activeId"
         :query="query"
@@ -194,7 +199,7 @@ const drillPending = computed(() => props.drill
         @retry="$emit('retry', $event)"
       >
         <p v-if="group.kind === 'span' && group.total > group.rows.length" class="group-overflow">
-          +{{ group.total - group.rows.length }} more in the trace
+          {{ t('misc.search_result_list.more_in_trace', { n: group.total - group.rows.length }) }}
         </p>
       </SearchResultSection>
     </template>

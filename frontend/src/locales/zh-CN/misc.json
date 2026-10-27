@@ -1,0 +1,1822 @@
+{
+  "declare_feature_dialog": {
+    "title": "声明此会话构建的功能",
+    "description": "regin 已知的全部功能。选出此会话构建的那一个。",
+    "placeholder": "搜索功能标题，然后选择一行",
+    "no_stage": "无阶段",
+    "already_declared": "已声明",
+    "empty": "没有匹配项。请先声明该功能，再将此会话归属到它。",
+    "primary_title": "设为此会话的主功能。",
+    "primary_body": "默认关闭。开启后，此会话的全部成本（即上方显示的数字）将转移到你选中的功能上。",
+    "already_declares": "此会话已声明 {ids}。允许再次声明，但之后 `regin defects blame {'@'}session` 将拒绝猜测缺陷来自其中哪一个。",
+    "declaring": "声明中…",
+    "declare": "声明"
+  },
+  "declare_session_dialog": {
+    "title": "声明一个构建了 {id} 的会话",
+    "description": "仅限规范对话 —— 运行 id 会折叠到它所驱动的对话上，因此你选中的就是最终存储的。",
+    "placeholder_search": "搜索标题，或粘贴追踪 id",
+    "placeholder_paste": "粘贴追踪 id",
+    "admin_only": "会话列表仅管理员可见，请粘贴 id。在 regin 确认存在该会话之前，不会进行任何声明。",
+    "no_usage": "无用量",
+    "primary_title": "设为此会话的主功能。",
+    "primary_body": "默认关闭。开启后，此会话的全部成本将转移到 {id} 上，并降级当前持有它的功能。",
+    "declaring": "声明中…",
+    "declare": "声明"
+  },
+  "audit_view": {
+    "eyebrow": "可观测性",
+    "title": "审计日志",
+    "subtitle": "通过 Web 仪表盘执行的变更操作。只读。",
+    "loading": "正在加载审计日志…",
+    "empty": "暂无审计记录。",
+    "col_time": "时间",
+    "col_user": "用户",
+    "col_action": "操作",
+    "col_target": "目标",
+    "col_detail": "详情"
+  },
+  "ingest_errors_view": {
+    "loading": "正在加载摄取错误…",
+    "intro": "钩子插件重试循环记录的失败（{path}）。{dropped} 条在重试耗尽后被丢弃，{retried} 条重试后已恢复。",
+    "filter": "筛选",
+    "all": "全部",
+    "dropped": "已丢弃",
+    "retried": "已重试",
+    "endpoint_filter": "端点 = {endpoint}",
+    "clear_endpoint_aria": "清除端点筛选",
+    "by_endpoint": "按端点",
+    "col_endpoint": "端点",
+    "col_errors": "错误数",
+    "no_errors": "未记录任何错误。",
+    "by_error_type": "按错误类型",
+    "col_error_type": "错误类型",
+    "col_count": "次数",
+    "recent_entries": "最近条目",
+    "col_when": "时间",
+    "col_attempt": "尝试",
+    "col_status": "状态",
+    "col_message": "消息",
+    "status_dropped": "已丢弃",
+    "status_retried": "已重试",
+    "attempt": "第 {attempt}/{max} 次尝试",
+    "showing": "显示 {shown} / {total} 条",
+    "show_more": "显示更多",
+    "empty": "未记录摄取错误 —— 所有钩子均已顺利写入。"
+  },
+  "payload_log_view": {
+    "eyebrow": "诊断",
+    "title": "载荷日志",
+    "subtitle": "regin 从 Claude Code 捕获的原始钩子载荷。可用于查看每个事件实际传递的内容。",
+    "diag_on": "诊断已开启",
+    "diag_off": "诊断已关闭",
+    "off_badge": "关闭",
+    "off_banner": "诊断已关闭 —— 新的载荷不会被记录。下方条目为历史数据。",
+    "agent_aria": "智能体",
+    "file_size": "文件大小",
+    "entries_shown": "显示条目",
+    "file": "文件",
+    "no_log": "暂无载荷日志 —— 开启诊断且收到钩子事件后开始记录。",
+    "event": "事件",
+    "tool": "工具",
+    "limit": "条数上限",
+    "tool_placeholder": "精确名称…",
+    "all_events": "全部",
+    "entries": "{n} 条",
+    "no_match": "没有符合当前筛选条件的条目。",
+    "empty": "载荷日志为空。开启诊断并触发任意钩子即可开始捕获。",
+    "col_time": "时间",
+    "col_event": "事件",
+    "col_tool": "工具",
+    "col_session": "会话",
+    "unit_mb": "MB"
+  },
+  "schema_drift_view": {
+    "eyebrow": "诊断",
+    "title": "模式漂移",
+    "subtitle": "实时载荷中出现、但已发布模式中没有的字段 —— 工具调用和钩子事件均适用。批准后即可将其加入本地覆盖层。",
+    "diag_on": "诊断已开启",
+    "diag_off": "诊断已关闭",
+    "off_badge": "关闭",
+    "off_banner": "诊断已关闭 —— 不会再记录新的漂移。下方各行为历史数据。",
+    "kind_aria": "对象类型",
+    "agent_aria": "智能体",
+    "kind": {
+      "tool": "工具",
+      "hook_event": "钩子"
+    },
+    "state_chip": {
+      "all": "全部",
+      "drift": "有漂移",
+      "clean": "无漂移",
+      "overlaid": "已覆盖"
+    },
+    "state": {
+      "clean": "无漂移",
+      "drift": "有漂移",
+      "overlaid": "已覆盖"
+    },
+    "all_agents": "全部智能体",
+    "kpi_schemas": "模式",
+    "kpi_clean": "无漂移",
+    "kpi_drift": "有漂移",
+    "kpi_overlaid": "已覆盖",
+    "kpi_pending": "待处理发现",
+    "pending_badge": "待处理",
+    "search_event": "搜索事件名称…",
+    "search_tool": "搜索工具名称…",
+    "schema_count": "{n} 个模式",
+    "state_label": "状态：",
+    "no_match": "没有匹配的模式。",
+    "col_schema": "模式",
+    "col_agent": "智能体",
+    "col_state": "状态",
+    "col_pending": "待处理",
+    "col_ratified": "已批准",
+    "col_overlay": "覆盖层",
+    "col_last_drift": "最近漂移",
+    "yes": "是",
+    "discard_title": "丢弃这条发现？",
+    "discard_body": "{field} —— 再次出现时会重新列出。"
+  },
+  "schema_expansion_panel": {
+    "tab_schema": "模式",
+    "tab_diff": "差异 {n}",
+    "tab_findings": "发现",
+    "tab_findings_n": "发现 {n}",
+    "kind": {
+      "unknown_field": "未知字段",
+      "missing_required": "缺少必填项",
+      "type_mismatch": "类型不匹配",
+      "enum_violation": "枚举值不符",
+      "unknown_tool": "未知工具",
+      "unknown_event": "未知事件"
+    },
+    "loading_schema": "正在加载模式…",
+    "baseline": "基线",
+    "overlay": "覆盖层",
+    "not_yet": "尚未创建",
+    "overlay_active": "覆盖层已生效",
+    "loading_diff": "正在加载差异…",
+    "diff_help": "预览批准此模式所有待处理 unknown_field 之后的覆盖层（{n} 处变更）。",
+    "no_change": "无文本变更 —— 模式已涵盖所有待处理字段。",
+    "loading_findings": "正在加载发现…",
+    "no_findings": "没有待处理的漂移发现 —— 此模式与迄今所有实时载荷一致。",
+    "col_field": "字段",
+    "col_kind": "类型",
+    "col_sample": "样例",
+    "col_version": "版本",
+    "col_count": "次数",
+    "col_actions": "操作",
+    "ratify_title": "将此字段加入本地覆盖层",
+    "ratify": "批准",
+    "ignore": "忽略",
+    "discard": "丢弃",
+    "loading_detail": "正在加载详情…"
+  },
+  "drift_detail_grid": {
+    "schema": "模式",
+    "baseline": "基线",
+    "overlay": "覆盖层",
+    "not_yet": "尚未创建",
+    "current_slice": "当前模式（切片）",
+    "ratify_would_add": "批准后将新增",
+    "raw_payload": "原始载荷",
+    "not_in_log": "不在 {path} 中（已被轮转）。"
+  },
+  "hook_card": {
+    "another_checkout": "另一个检出目录",
+    "foreign_more": "{head}（另有 {extra} 个）",
+    "state_other_checkout": "其他检出目录",
+    "state_not_installed": "未安装",
+    "state_needs_repair": "需要修复",
+    "state_installed": "已安装",
+    "checking": "检查中...",
+    "events_routed": "已路由 {n} 个事件",
+    "show_commands": "显示命令",
+    "hide_commands": "隐藏命令",
+    "foreign_note": "{preview} 运行自 {where} —— {adopt} 会将其接管。{install} 会在旁边添加当前检出目录，之后两者都会触发。",
+    "stale_note": "已安装的命令与 regin 当前写入的不一致。刷新即可重写。",
+    "adopt": "接管",
+    "install": "安装",
+    "not_routed": "未路由",
+    "stale": "已过期"
+  },
+  "hook_lifecycle_diagram": {
+    "node": {
+      "session_start": "会话开始",
+      "session_end": "会话结束",
+      "setup": "Setup（需主动启用）",
+      "notification": "Notification（异步）"
+    },
+    "all_disabled": "全部已禁用",
+    "no_handlers": "无处理器",
+    "close_panel": "关闭面板",
+    "none_registered": "此事件没有注册处理器。",
+    "priority_help": "优先级数值越小，在链中越早执行。修改数字可调整顺序；按 Enter 或点击别处即可保存。",
+    "also_fires_on": "同时在以下事件触发：{events}",
+    "multi_event": "多事件",
+    "priority": "优先级",
+    "default_priority": "· 默认 {n}",
+    "reset": "重置",
+    "on": "开",
+    "off": "关",
+    "not_wired": "未接线"
+  },
+  "feature_branch": {
+    "save_failed": "分支未能保存",
+    "send_failed": "分支未能发送 —— {error}",
+    "integration_branch": "集成分支",
+    "none": "无",
+    "run_branches": "{n} 个运行分支",
+    "git_unreadable": "无法读取 git：{error}",
+    "integration": "集成",
+    "exists": "存在",
+    "missing": "缺失",
+    "merged": "已合并",
+    "not_merged": "未合并",
+    "runs_empty": "此功能没有任何运行是在工作树分支上启动的。",
+    "from": "基于 {base}",
+    "task_run": "#{task} · 运行 {run}",
+    "no_worktree": "无工作树"
+  },
+  "feature_defects": {
+    "batched": "{ids} 将由任务 #{task} 修复。",
+    "title_task": "此任务修复的缺陷",
+    "title": "缺陷",
+    "report_aria": "针对 {title} 报告缺陷",
+    "report": "报告缺陷",
+    "create_batch": "创建一个修复任务（{n}）",
+    "empty_task": "此任务不是任何缺陷的修复。",
+    "empty": "没有缺陷归咎于此功能。",
+    "select": "选择缺陷 #{id} 加入同一个修复任务",
+    "blocking": "阻塞中",
+    "truncated": "显示 {total} 条中的 {count} 条 —— {link}查看其余部分。",
+    "full_list": "打开完整列表",
+    "all_link": "归咎于 {title} 的全部缺陷 →"
+  },
+  "design_system_view": {
+    "title": "设计系统",
+    "intro": "统一的基础组件。切换应用主题以检查深色模式。",
+    "h_button_variants": "按钮 — 变体",
+    "h_button_sizes": "按钮 — 尺寸",
+    "size": "尺寸 {s}",
+    "settings_aria": "设置",
+    "h_button_states": "按钮 — 状态",
+    "disabled": "已禁用",
+    "working": "处理中…",
+    "click_to_load": "点击加载",
+    "rendered_as": "渲染为 {tag}",
+    "h_form_controls": "表单控件",
+    "input": "输入框",
+    "select_block": "下拉选择（block）",
+    "input_disabled": "输入框（禁用）",
+    "input_error": "输入框（错误）",
+    "textarea": "多行文本框",
+    "type_placeholder": "输入…",
+    "pick_one": "请选择…",
+    "locked_value": "已锁定",
+    "bad_value": "无效值",
+    "checkbox": "复选框",
+    "on": "开",
+    "off": "关",
+    "select_note": "默认情况下，{select} 会收缩到最宽选项的宽度（以容器为上限），因此不会在工具栏中被拉得很宽 — 只有需要填满表单列时才加 {block}。下面两个位于同一宽行中：",
+    "default_content_width": "默认（按内容宽度）",
+    "block_fills": "block — 填满容器",
+    "h_overlays": "浮层",
+    "open_dialog": "打开对话框",
+    "dialog_title": "统一对话框",
+    "dialog_desc": "焦点锁定、禁止滚动，按 Esc 或点击外部即可关闭 — 全部来自 Reka。",
+    "dialog_body": "Tab 键在内部循环；背后的页面无法滚动或获得焦点。",
+    "confirm": "确认",
+    "tooltip_content": "一个真正可访问的提示框",
+    "hover_tooltip": "悬停查看提示",
+    "open_popover": "打开弹出框",
+    "popover_content": "弹出框内容。",
+    "got_it": "知道了",
+    "more_actions_aria": "更多操作",
+    "duplicate": "复制副本",
+    "menu_picked": "已选菜单：{action}",
+    "h_tabs": "标签页",
+    "active": "当前：{value}",
+    "h_badge": "徽章 — 语义颜色（唯一来源）",
+    "select_opt": {
+      "alpha": "甲",
+      "beta": "乙",
+      "gamma": "丙"
+    },
+    "radio_opt": {
+      "skip": "跳过",
+      "overwrite": "覆盖",
+      "rename": "重命名"
+    },
+    "tab": {
+      "schema": "Schema",
+      "diff": "差异",
+      "findings": "发现",
+      "templates": "模板",
+      "grader": "评分提示词"
+    },
+    "badge": {
+      "ratified": "已批准",
+      "pending": "待定",
+      "rejected": "已拒绝",
+      "proposed": "已提议",
+      "built_in": "内置",
+      "draft": "草稿"
+    }
+  },
+  "triggers_raw_view": {
+    "loading": "正在加载触发记录…",
+    "subtitle": "{matches} 的行表示该规则在 PostToolUse 钩子中触发过。",
+    "matches_gt_zero": "matches > 0",
+    "filter": "筛选",
+    "all": "全部",
+    "triggered_only": "仅已触发",
+    "rule_eq": "规则 = {rule}",
+    "session_eq": "会话 = {session}…",
+    "clear_rule_filter_aria": "清除规则筛选",
+    "clear_session_filter_aria": "清除会话筛选",
+    "reset_filtered": "重置筛选结果",
+    "reset_all": "全部重置",
+    "reset_title": "重置触发记录",
+    "reset_message": "删除当前筛选出的追踪行（{scope}）？此操作无法撤销。",
+    "scope_all": "全部",
+    "reset_failed": "重置失败",
+    "sessions": "会话",
+    "recent_n": "最近 {n} 个",
+    "col": {
+      "session": "会话",
+      "checks": "检查",
+      "fired": "触发",
+      "rules": "规则",
+      "files": "文件",
+      "plan": "计划",
+      "last": "最近",
+      "rule": "规则",
+      "last_seen": "最近出现",
+      "when": "时间",
+      "matches": "匹配",
+      "severity": "严重级别",
+      "file": "文件",
+      "repo": "仓库"
+    },
+    "unknown": "未知",
+    "no_sessions": "暂无会话。",
+    "per_rule_summary": "按规则汇总",
+    "no_trace_logs": "暂无追踪日志。",
+    "recent_events": "最近事件",
+    "no_events_match": "没有符合当前筛选的事件。"
+  },
+  "triggers_view": {
+    "loading": "正在加载规则触发…",
+    "search_placeholder": "🔎 搜索 rule_id…",
+    "range": "时间范围",
+    "range_all": "全部",
+    "sort": "排序",
+    "raw_link": "原始事件日志 →",
+    "noise_marks_title": "在此时间范围内至少有一个被用户标记为噪声的事件的规则",
+    "with_noise_marks": "🔇 有噪声标记",
+    "status": {
+      "all": "全部",
+      "active": "活跃",
+      "noisy": "噪声多",
+      "dead": "失效"
+    },
+    "status_hint": {
+      "all": "所有规则，不论分类",
+      "active": "至少触发过一次，但低于噪声阈值",
+      "noisy": "触发率高且 ≥ 最少触发次数 — 这是分类，不是用户标记",
+      "dead": "检查次数足够但范围内触发 0 次 — 考虑缩小范围或移除"
+    },
+    "sort_opt": {
+      "rate": "触发率",
+      "fires": "触发次数",
+      "last_seen": "最近出现",
+      "rule_id": "规则 ID"
+    },
+    "kpi": {
+      "configured": "已配置规则",
+      "active": "窗口内活跃",
+      "noisy": "噪声多",
+      "dead": "失效",
+      "noisy_hint": "（≥{rate}% 且 ≥{fires} 次触发）",
+      "dead_hint": "（≥{checks} 次检查，0 次触发）"
+    },
+    "empty_filtered": "没有符合当前筛选的规则。",
+    "empty_no_engines": "没有任何规则引擎索引了规则。",
+    "configure_in": "请在 {link} 中配置一个，然后运行 {cmd} 验证发现结果。",
+    "settings_rule_engines": "设置 → 规则引擎",
+    "empty_window_quiet": "最近 {range} 内没有规则触发。",
+    "window_quiet_hint": "智能体表现良好 — 或者这些规则不适用于最近的编辑。可用上方工具栏扩大时间范围。",
+    "empty_none": "暂无规则触发记录。"
+  },
+  "rule_card": {
+    "status": {
+      "noisy": "噪声多",
+      "active": "活跃",
+      "dead": "失效"
+    },
+    "experiment": "实验 #{id}",
+    "trigger_rate": "触发率",
+    "counts": "{fires} 次触发 / {checks} 次检查",
+    "suppressed_title": "{n} 个被标记为噪声的事件未计入上方指标。",
+    "suppressed": "· 已抑制 {n} 个",
+    "never_fired": "↑ 在 {checks} 次检查中从未触发 —",
+    "open_rule_editor": "打开规则编辑器 →",
+    "top": "最多："
+  },
+  "rule_drawer": {
+    "aria": "规则详情",
+    "loading": "正在加载详情…",
+    "load_failed": "加载失败",
+    "guide_heading": "向智能体展示的指引",
+    "no_guide": "没有记录指引文本。",
+    "top_files": "主要文件",
+    "top_sessions": "主要会话",
+    "col": {
+      "file": "文件",
+      "checks": "检查",
+      "fires": "触发",
+      "last": "最近",
+      "session": "会话",
+      "when": "时间",
+      "matches": "匹配"
+    },
+    "no_file_activity": "该范围内没有文件活动。",
+    "unknown": "未知",
+    "no_session_activity": "该范围内没有会话活动。",
+    "recent_matched": "最近匹配的事件",
+    "click_hint": "点击 → 跳转到对话视图中的对应跨度",
+    "mark_noise_aria": "标记为噪声",
+    "no_reason": "未填写原因",
+    "noise_by": "噪声 · {user}",
+    "no_events": "该范围内没有事件。",
+    "edit_rule": "编辑规则 →",
+    "view_raw": "查看原始事件"
+  },
+  "suppress_button": {
+    "unmark": "取消噪声标记",
+    "mark": "标记为噪声",
+    "reason_aria": "标记为噪声 — 原因",
+    "why_placeholder": "原因？（可选）",
+    "save_enter": "保存（Enter）",
+    "cancel_esc": "取消（Esc）"
+  },
+  "rule_spark": {
+    "aria": "趋势：{values}"
+  },
+  "grade_aspects_config": {
+    "load_failed": "加载评分设置失败",
+    "name_taken": "维度名称已被占用或无效",
+    "save_failed": "保存失败",
+    "saved": "评分设置已保存",
+    "title": "评分设置",
+    "sub": "评审考量的维度 · 默认评审提供方",
+    "default_provider": "默认评审提供方",
+    "first_configured": "第一个已配置的智能体",
+    "no_agents": "尚未配置评审智能体 — 请在设置的 {key} 中添加一个。",
+    "eval_aspects": "评估维度",
+    "eval_hint": "启用的维度会写入深度评审的提示词。内置维度对应基础评分轴，可以开关但不能移除。",
+    "built_in": "内置",
+    "desc_placeholder": "评审应检查的内容",
+    "builtin_cant_remove": "内置维度不能移除",
+    "remove_aspect": "移除维度",
+    "new_name_placeholder": "新维度名称（例如 测试覆盖率）",
+    "what_it_checks": "检查内容",
+    "save_settings": "保存评分设置"
+  },
+  "overview_view": {
+    "no_project": "没有项目 #{scope} —— 该 ID 下没有任何内容。",
+    "read_failed": "无法读取概览 —— {error}",
+    "show_all": "显示全部项目",
+    "stale": "正在显示上次成功读取的数据 —— {error}"
+  },
+  "repos_view": {
+    "loading": "正在加载仓库…",
+    "eyebrow": "资料库",
+    "title": "仓库",
+    "registered": "已登记 {n} 个仓库。",
+    "subtitle": "按绝对文件系统路径添加仓库；移除只会删除登记条目，不会触碰源码目录。",
+    "add_project": "添加项目",
+    "col_repo": "仓库",
+    "col_path": "路径",
+    "col_branch": "分支",
+    "col_patterns": "模式",
+    "empty": "尚未登记任何仓库。点击{action}按路径登记一个。",
+    "flash_workspace_created": "已创建工作区 {name}",
+    "flash_added": "已添加 {name}",
+    "confirm_title": "移除仓库",
+    "confirm_body": "要从登记表中移除“{name}”吗？\n\n磁盘上的源码目录不会受影响。",
+    "remove_failed": "移除失败",
+    "removed": "已移除"
+  },
+  "repo_detail_view": {
+    "loading": "正在加载仓库…",
+    "breadcrumb_repos": "仓库",
+    "eyebrow": "仓库",
+    "topics": "主题",
+    "branches": "分支",
+    "col_branch": "分支",
+    "col_tracked": "已跟踪",
+    "yes": "是",
+    "no": "否",
+    "patterns": "模式（{n}）",
+    "col_title": "标题",
+    "col_category": "类别",
+    "rule_bundles": "规则包（{n}）",
+    "col_bundle": "规则包",
+    "col_languages": "语言",
+    "col_code": "代码",
+    "col_status": "状态",
+    "trust_trusted": "已信任",
+    "trust_code_changed": "代码已变更",
+    "trust_not_trusted": "未信任",
+    "trust": "信任",
+    "untrust": "取消信任",
+    "no_bundles": "该仓库未附带规则包。可在 {path} 添加一个，让其约定与代码放在一起。",
+    "approved_wiki": "已批准的 Wiki（{n}）",
+    "col_topic": "主题",
+    "unindexed": "磁盘上有 {n} 个已批准的主题，但尚未建立索引。打开{topics}并点击{reindex}（需要嵌入组件：{command}）。",
+    "reindex": "重建 Wiki 索引",
+    "no_wiki": "还没有已批准的 Wiki 页面。"
+  },
+  "files_view": {
+    "tree_aria": "文件",
+    "empty": "未选择文件。可从文件引用、追踪或搜索中打开一个。"
+  },
+  "revision_compare_view": {
+    "eyebrow": "对比修订",
+    "proposal": "提案",
+    "latest_option": "{label}（最新）",
+    "back": "← 返回提案",
+    "no_proposal": "未选择提案 —— 请打开一个提案并选择“对比修订”。",
+    "loading": "正在加载修订…",
+    "too_few": "该提案只有 {n} 个修订 —— 至少需要两个才能对比。",
+    "base": "基准",
+    "base_aria": "基准修订",
+    "compare": "对比",
+    "compare_aria": "对比修订"
+  },
+  "file_actions": {
+    "toolbar_aria": "文件操作",
+    "rev_aria": "修订",
+    "worktree": "工作树",
+    "view_mode_aria": "查看模式",
+    "rendered": "渲染",
+    "source": "源码",
+    "changes_vs_head": "与 HEAD 的差异",
+    "diff_layout_aria": "差异布局",
+    "side_by_side": "并排",
+    "inline": "行内",
+    "on_disk": "磁盘上的当前版本",
+    "copy_path": "复制路径",
+    "copy_content": "复制内容",
+    "copy_link": "复制链接",
+    "open_vscode": "在 VS Code 中打开",
+    "action_failed": "操作失败。"
+  },
+  "file_binary_card": {
+    "name": "名称",
+    "size": "大小",
+    "type": "类型",
+    "too_large": "该文件过大，无法预览。",
+    "binary": "该文件为二进制文件，无法预览。",
+    "download_failed": "下载失败。"
+  },
+  "file_code_view": {
+    "loading": "正在加载编辑器…"
+  },
+  "file_csv_view": {
+    "truncated": "仅显示 {total} 行中的前 {cap} 行。"
+  },
+  "file_diff_view": {
+    "loading": "正在加载差异…"
+  },
+  "file_html_view": {
+    "scripts_running": "脚本正在隔离的框架中运行。",
+    "run_scripts": "运行脚本"
+  },
+  "file_media_view": {
+    "fit": "适应"
+  },
+  "file_notebook_view": {
+    "cell_output": "单元格输出",
+    "not_nbformat": "不是 nbformat 4 格式的笔记本。",
+    "load_failed": "无法加载该笔记本。"
+  },
+  "file_path_link": {
+    "open": "打开 {path}"
+  },
+  "file_preview_drawer": {
+    "close_aria": "关闭文件预览",
+    "aria": "文件预览",
+    "open_page": "打开页面"
+  },
+  "file_viewer": {
+    "denied": "你无权访问该文件，或该文件位于其根目录之外。",
+    "missing": "该文件不存在。",
+    "failed": "无法读取该文件。",
+    "no_file": "未选择文件。",
+    "load_failed": "无法加载该文件。"
+  },
+  "use_projects": {
+    "no_project": "无项目"
+  },
+  "use_tasks": {
+    "title_required": "标题为必填项。",
+    "title_too_long": "标题不能超过 {max} 个字符 —— 当前为 {n} 个。",
+    "server_refused": "服务器拒绝了这个想法。",
+    "update_failed": "无法更新该任务",
+    "bulk_update_failed": "无法更新这些任务",
+    "schedule_failed": "无法为这些任务排期",
+    "delete_failed": "无法删除该任务",
+    "deleted": "任务已删除",
+    "bulk_delete_failed": "无法删除这些任务",
+    "updated": "已更新 {changed} 个",
+    "updated_partial": "已更新 {changed} 个，{rejected} 个未能更新",
+    "scheduled": "已排期 {applied} 个",
+    "scheduled_partial": "已排期 {applied} 个，{refused} 个未能排期",
+    "bulk_deleted": "已删除 {deleted} 个",
+    "bulk_deleted_partial": "已删除 {deleted} 个，{rejected} 个未能删除"
+  },
+  "span_detail_panel": {
+    "prompt": "提示词",
+    "chars": "{n} 个字符",
+    "collapse": "折叠",
+    "show_full_prompt": "显示完整提示词",
+    "response": "回复",
+    "truncated_title": "文本受 trace.assistant_response_max_bytes 限制（已存储 {n} 个字符）",
+    "truncated": "已截断",
+    "rule_check": "规则检查",
+    "engine_title": "引擎：{engine}，语言：{language}",
+    "violations": "⚠ {n} 处违规",
+    "no_applicable_title": "没有规则适用于此文件（检查通过）",
+    "no_applicable": "通过 · 无适用规则",
+    "out_of_scope_title": "所有已配置规则均不在适用范围内（检查通过）",
+    "out_of_scope": "通过 · 不在范围内",
+    "ok": "通过",
+    "applicable_of": "已配置 {total} 条，适用 {applicable} 条",
+    "match_count_title": "{n} 处匹配",
+    "no_matches": "无匹配",
+    "no_reason_given": "未提供原因",
+    "noise": "噪声 · {user}",
+    "guide_title": "指南：{path}",
+    "agents": "{n} 个智能体",
+    "phases": "{n} 个阶段",
+    "tokens": "{tokens} token",
+    "view_workflow_title": "打开此工作流运行所捕获的追踪",
+    "view_workflow": "⚙ 查看工作流运行 →",
+    "questions_answers": "问题与回答",
+    "chat_instead": "改为对话",
+    "denied": "已拒绝",
+    "preview": "预览",
+    "note": "备注：{note}",
+    "denied_injected_title": "用户拒绝工具调用时，智能体运行框架（Claude Code）注入的模板文本，并非用户撰写。",
+    "denied_injected": "已拒绝（智能体注入的提示词）",
+    "injected_title": "工具调用被拒绝或中断时，智能体运行框架注入的模板文本，并非用户撰写。旁边的徽标说明是哪一种。",
+    "injected": "智能体注入的提示词",
+    "agent_message": "智能体消息",
+    "view_in_messages_title": "在“消息”标签页中打开此消息，以 Markdown 渲染",
+    "view_in_messages": "在消息中查看 →",
+    "attributes": "属性",
+    "empty": "选择一个跨度以查看详情。"
+  },
+  "span_detail_header": {
+    "title": "跨度详情",
+    "mcp": "MCP",
+    "duration": "时长",
+    "started": "开始于",
+    "tokens": "Token（输入 / 输出）",
+    "cost": "成本",
+    "source": "来源",
+    "span_id": "跨度 ID",
+    "window": "时间窗口"
+  },
+  "span_running_tag": {
+    "label": {
+      "running": "运行中",
+      "waiting": "等待你处理",
+      "queued": "排队中"
+    },
+    "folded_label": {
+      "running": "内部运行中",
+      "waiting": "内部等待中",
+      "queued": "内部排队中"
+    },
+    "title": {
+      "running": "此步骤尚未返回结果 — 智能体仍在处理",
+      "waiting": "智能体停在此处，需等你回答后才能继续",
+      "queued": "智能体已请求此调用，但运行框架尚未启动它"
+    },
+    "folded_title": {
+      "running": "此折叠子树中仍有内容在运行 — 展开即可查看",
+      "waiting": "此折叠子树中有内容在等你处理 — 展开即可查看",
+      "queued": "此折叠子树中有内容排在一个运行中的调用之后"
+    }
+  },
+  "timeline_spine_row": {
+    "tokens": "{tokens} token",
+    "collapse": "折叠",
+    "expand": "展开",
+    "collapse_children": "折叠子项",
+    "expand_children": "展开 {n} 个子项",
+    "pill": {
+      "failed": "失败",
+      "blocked": "已阻止",
+      "violations": "违规",
+      "rewind": "回退",
+      "mcp": "MCP",
+      "question": "问题",
+      "subagent": "子智能体"
+    }
+  },
+  "present_bash_edits": {
+    "title": "文件变更",
+    "dropped": "捕获时丢弃了 {n} B",
+    "no_diff": "未提供差异",
+    "unavailable": "差异不可用",
+    "more_files": "另有 {n} 个文件"
+  },
+  "present_button": {
+    "aria": "打开完整内容",
+    "title": "打开完整内容（P）"
+  },
+  "present_content": {
+    "denied": "已拒绝",
+    "no_reason": "未记录原因。",
+    "dropped_capture": "捕获时丢弃了 {n} B",
+    "request": "请求",
+    "response": "响应",
+    "dropped": "丢弃了 {n} B",
+    "questions_answers": "问题与回答",
+    "preview": "预览",
+    "note": "备注：{note}",
+    "denied_injected_title": "用户拒绝工具调用时，智能体运行框架注入的模板文本，并非用户撰写。",
+    "denied_injected": "已拒绝（智能体注入的提示词）",
+    "diff": "差异",
+    "rule_check": "规则检查",
+    "violated": "{n} 条违规",
+    "applicable": "{n} 条适用",
+    "applicable_of": "{total} 条中 {n} 条适用",
+    "encrypted": "推理内容以加密形式返回 — API 只发送了签名。",
+    "encrypted_walk": "这些 token 真实存在且已计费；但文本从未被捕获，因此无可显示的内容。",
+    "no_body": "此跨度没有正文 — 仅有元数据。",
+    "walk_skips": "↑↓ 会跳过此类跨度 — 关闭下方的“仅含内容”即可逐个浏览。",
+    "walk_all": "↑↓ 会逐个浏览此类跨度。"
+  },
+  "present_prose": {
+    "image": "图片 #{n}"
+  },
+  "prose_clamp": {
+    "read_full": "阅读完整回复",
+    "words": "{n} 词"
+  },
+  "span_present_reader": {
+    "comfortable_aria": "使用舒适宽度",
+    "wide_aria": "使用加宽宽度",
+    "comfortable_title": "舒适宽度",
+    "wide_title": "加宽宽度",
+    "reply_aria": "就此跨度回复",
+    "reply_title": "就此跨度回复（c）",
+    "reply": "回复",
+    "view_aria": "查看此次 Read 捕获的内容",
+    "view_title": "在文件查看器中查看",
+    "view": "查看",
+    "copy_aria": "复制跨度内容",
+    "close_aria": "关闭阅读视图",
+    "close_title": "关闭（Esc）",
+    "attributes": "属性",
+    "reply_context": "关于 {name}",
+    "placeholder": "就此跨度提问，或发送下一条指令…",
+    "prev_aria": "上一个跨度：{label}",
+    "start_aria": "追踪开头",
+    "start": "追踪开头",
+    "next_aria": "下一个跨度：{label}",
+    "end_aria": "追踪末尾",
+    "end": "追踪末尾",
+    "off_list": "不在列表中 · {n} 个可读",
+    "filter_on_title": "仅含正文的跨度；↑↓ 跳过其余跨度",
+    "filter_off_title": "↑↓ 逐个浏览追踪中的每个跨度",
+    "content_only": "仅含内容",
+    "skipped": "· 已跳过 {n} 个",
+    "legend_span": "↑↓ 跨度",
+    "legend_reply": "C 回复",
+    "legend_close": "esc 关闭"
+  },
+  "present_model": {
+    "chat_instead": "改为对话",
+    "denied": "已拒绝",
+    "rule_check": "规则检查",
+    "copy_note": "备注：{note}",
+    "copy_other": "[x]（其他）{text}",
+    "copy_denied": "已拒绝：{reason}",
+    "copy_denied_kind": "已拒绝（{label}）：{reason}",
+    "blocks": "{n} 个块",
+    "signature": "{n} B 签名",
+    "tokens": "{tokens} token",
+    "chip": {
+      "duration": "时长",
+      "tokens": "token",
+      "cost": "成本",
+      "status": "状态",
+      "file": "文件"
+    },
+    "kind": {
+      "prompt": "提示词",
+      "assistant": "助手",
+      "thinking": "思考",
+      "advisor": "顾问",
+      "edit": "编辑",
+      "tool": "工具",
+      "skill": "技能",
+      "rule": "规则",
+      "subagent": "子智能体",
+      "workflow": "工作流",
+      "memory": "记忆",
+      "harness": "运行框架",
+      "plan": "计划",
+      "task": "任务",
+      "hook": "钩子",
+      "other": "其他"
+    }
+  },
+  "feature_evidence": {
+    "none_declared": "未声明",
+    "none_declared_body": "没有任何会话被声明为构建此功能。这并不等于 {zero} —— 而是 regin 没有可以累加的内容。归属只能声明，从不推断。",
+    "shared": "共享",
+    "task": "任务 #{id}",
+    "round": "第 {n} 轮",
+    "no_usage": "无用量",
+    "charged_elsewhere": "计入别处",
+    "undeclare_aria": "从此功能取消声明 {id}",
+    "undeclare": "取消声明 {id}",
+    "not_counted": "未计入"
+  },
+  "editor_bubble": {
+    "aria": "选区格式",
+    "item": {
+      "bold": "加粗",
+      "italic": "斜体",
+      "strike": "删除线",
+      "code": "行内代码",
+      "link": "链接",
+      "reference": "引用"
+    }
+  },
+  "editor_toolbar": {
+    "aria": "格式",
+    "mark": {
+      "bold": "加粗",
+      "italic": "斜体",
+      "heading": "标题",
+      "bullet_list": "无序列表",
+      "numbered_list": "有序列表",
+      "checkbox": "复选框",
+      "code_block": "代码块"
+    },
+    "link": "链接",
+    "link_url": "链接地址",
+    "url_placeholder": "https://",
+    "insert_table": "插入表格",
+    "table": {
+      "row_after": "插入行",
+      "column_after": "插入列",
+      "row_delete": "删除行",
+      "column_delete": "删除列",
+      "table_delete": "删除表格"
+    }
+  },
+  "markdown_editor": {
+    "collapse": "收起",
+    "collapse_title": "收起（Esc）",
+    "expand": "展开",
+    "expand_title": "展开（⌘⇧F）",
+    "mode_aria": "编辑器模式",
+    "mode": {
+      "rich": "富文本",
+      "source": "源码"
+    }
+  },
+  "outline": {
+    "title": "大纲",
+    "empty": "暂无标题",
+    "untitled": "无标题"
+  },
+  "shortcuts_popover": {
+    "title": "快捷键",
+    "action": {
+      "marks": "加粗 / 斜体 / 删除线 / 行内代码",
+      "link": "链接",
+      "heading": "标题 1–4",
+      "lists": "无序列表 / 有序列表 / 清单",
+      "quote_code": "引用 / 代码块",
+      "line_break": "换行",
+      "save": "保存",
+      "focus": "开启/关闭专注模式",
+      "slash_ref": "斜杠菜单 / 引用"
+    }
+  },
+  "slash_menu": {
+    "aria": "插入块",
+    "empty": "没有匹配的块",
+    "group": {
+      "text": "文本",
+      "lists": "列表",
+      "blocks": "块",
+      "insert": "插入"
+    },
+    "item": {
+      "h1": "标题 1",
+      "h2": "标题 2",
+      "h3": "标题 3",
+      "h4": "标题 4",
+      "bullet": "无序列表",
+      "numbered": "有序列表",
+      "checklist": "清单",
+      "quote": "引用",
+      "divider": "分割线",
+      "code": "代码块",
+      "diagram": "图表",
+      "table": "表格",
+      "image": "图片",
+      "reference": "引用"
+    }
+  },
+  "rich_code_block": {
+    "language_aria": "代码块语言"
+  },
+  "rich_image": {
+    "missing": "（image:{idx} — 附件已不存在）"
+  },
+  "rich_opaque": {
+    "source_aria": "块源码",
+    "edit_hint": "双击编辑源码"
+  },
+  "copy_id": {
+    "copied": "已复制{label}",
+    "copy": "复制{label}：{value}"
+  },
+  "kebab_menu": {
+    "more_actions": "更多操作"
+  },
+  "list_input": {
+    "placeholder": "输入路径...",
+    "entry": "路径条目",
+    "add": "+ 添加路径",
+    "remove": "移除{label}"
+  },
+  "use_copy": {
+    "copy_failed": "复制失败"
+  },
+  "feature_figures": {
+    "cost": "成本",
+    "upper_bound": "上限",
+    "none_declared": "未声明",
+    "no_session_declared": "未声明会话 —— 不是 {'$'}0.00",
+    "attributed": "{n} 个已归属",
+    "recalled": "{n} 个已召回",
+    "shared": "{n} 个共享",
+    "work_time": "工作时长",
+    "work_sub": "活跃跨度时间，按整个会话计",
+    "sessions": "会话",
+    "declared": "已声明",
+    "none": "无",
+    "sessions_sub": "仅声明，从不推断",
+    "defects": "缺陷",
+    "local": "本地",
+    "defects_sub": "{n} 个逃逸 —— 发布后才被归咎",
+    "at_most": "至多",
+    "coverage": "占 regin 全部记录的覆盖率",
+    "coverage_nums": "{sessions} / {all_sessions} 个会话（{sessions_pct}）· {usd} / {all_usd}（{usd_pct}）"
+  },
+  "defect_forms": {
+    "positive_id": {
+      "defect": "缺陷 id 必须是正整数。",
+      "task": "任务 id 必须是正整数。"
+    },
+    "attribute": {
+      "invalid": "请选择导致此问题的功能。",
+      "hint": "其工作导致了这个 bug 的功能。",
+      "done": "#{id} 已归属。"
+    },
+    "close": {
+      "placeholder": "本可以发现此问题的测试",
+      "invalid": "请写出本可以发现此问题的检查。",
+      "hint": "写出本可以发现它的测试——然后把它写出来。",
+      "done": "#{id} 已关闭。"
+    },
+    "decline": {
+      "label": "拒绝",
+      "placeholder": "原因——可选",
+      "hint": "不是缺陷。用“恢复”可将其放回。",
+      "done": "#{id} 已拒绝。"
+    },
+    "merge": {
+      "done": "#{id} 已合并到保留项。"
+    },
+    "fix_item": {
+      "label": "关联",
+      "placeholder": "或输入任务 id，例如 142",
+      "hint": "一个任务可以修复多个缺陷：其标题和规格会更新，列出所有关联到它的缺陷。",
+      "done": "#{id} 已关联到修复任务。"
+    }
+  },
+  "defect_actions": {
+    "verb": {
+      "reattribute": "重新归属",
+      "attribute": "归属",
+      "reopen": "重新打开",
+      "restore": "恢复",
+      "unsnooze": "取消暂缓",
+      "snooze": "暂缓",
+      "decline": "拒绝…",
+      "move_task": "移到另一个任务…",
+      "link_task": "关联到任务…",
+      "unlink_task": "取消关联任务",
+      "merge": "合并到…",
+      "attach": "附加图片…"
+    },
+    "done": {
+      "restored": "#{id} 已恢复到队列。",
+      "unsnoozed": "#{id} 已回到分诊队列。",
+      "snoozed": "#{id} 已暂缓，直到有相关改动。",
+      "merged": "#{id} 已合并到 #{into}。",
+      "fix_created": "#{id} 将由任务 #{task} 修复。",
+      "fix_reopened": "已为 #{id} 重新打开任务 #{task}。",
+      "unlinked": "#{id} 已取消与任务的关联。",
+      "reopened": "#{id} 已在第 {round} 轮重新打开。",
+      "images_attached": "#{id}：已附加 {n} 张图片。"
+    },
+    "auto": {
+      "fix_refused": "已归属，但修复任务被拒绝——{why}",
+      "plain": "AI 已将 #{id} 归属到 {feature}。",
+      "plain_reason": "AI 已将 #{id} 归属到 {feature}——{reason}",
+      "filed": "AI 已将 #{id} 归属到 {feature}，并创建了任务 #{task}。",
+      "filed_reason": "AI 已将 #{id} 归属到 {feature}，并创建了任务 #{task}——{reason}"
+    },
+    "feature_fallback": "功能 #{id}",
+    "unlink_confirm": "取消缺陷 #{id} 与任务 #{task} 的关联？任务本身会保留。",
+    "reopen_confirm": "重新打开缺陷 #{id}？这会记录修复未能奏效，并将其推进到第 {round} 轮——该轮数会永久记在其功能上。",
+    "more_aria": "缺陷 #{id} 的更多操作",
+    "reopen_fix_task": "重新打开修复任务",
+    "create_fix_task": "创建修复任务",
+    "attribute_first": "先将其归属到某个功能，才能创建修复任务。",
+    "attributing": "归属中…",
+    "auto_attribute_fix": "让 AI 归属并创建任务",
+    "feature_label": "导致此问题的功能",
+    "reattribute_id": "重新归属 #{id}",
+    "attribute_id": "归属 #{id}",
+    "auto_pick": "找不到？让 AI 选择",
+    "offer": "已关闭。{check} 仍需编写——要创建任务吗？",
+    "offer_unattributed": "未归属——智能体会先为其选择功能。",
+    "not_now": "暂不",
+    "created": "已创建 {task} 来修复 #{id}——列在 {feature} 的任务下。",
+    "created_task": "任务 #{id}"
+  },
+  "defect_fix_cell": {
+    "drift": "修复已完成 · 仍未关闭",
+    "none": "无修复任务",
+    "gone_title": "任务 #{id} 已不存在",
+    "gone": "修复任务已删除"
+  },
+  "defect_images": {
+    "open_aria": "查看 {name} 原图",
+    "description": "随缺陷 #{id} 一同报告。"
+  },
+  "defect_merge_picker": {
+    "same_feature": "同一功能",
+    "matches": "匹配项",
+    "other_open": "其他未关闭缺陷",
+    "explain": "同一个 bug 报告了两次？选择要保留的报告——#{id} 会并入其中并被删除。若是两个不同的 bug 应由同一任务修复，请改用 {link}。",
+    "search_label": "查找要保留的缺陷",
+    "search_placeholder": "要保留的缺陷——搜索其症状",
+    "none": "没有其他匹配的未关闭缺陷。",
+    "more": "还有 {n} 个——继续输入以缩小范围",
+    "keep": "保留 {ref}",
+    "consequence": "#{id} 将被删除；其可疑路径、截图和修复任务会移至 #{keeper}，后者保留自己的描述和轮次。",
+    "confirm": "删除 #{id}，保留 #{keeper}"
+  },
+  "defect_row": {
+    "unattributed": "未归属",
+    "held": {
+      "snoozed": "已暂缓",
+      "declined": "已拒绝"
+    },
+    "status": {
+      "open": "未关闭",
+      "closed": "已关闭"
+    },
+    "hide_aria": "隐藏缺陷 #{id} 的详情和操作",
+    "show_aria": "显示缺陷 #{id} 的详情和操作",
+    "suspect_paths": "可疑路径",
+    "missing_check": "缺失的检查",
+    "declined_because": "拒绝原因",
+    "fix_state": "修复状态",
+    "blamed_against": "归咎依据"
+  },
+  "defect_symptom": {
+    "unsaved_removed": "#{id}：已移除未保存的图片。",
+    "edited": "#{id} 已编辑。",
+    "field_label": "缺陷 #{id} 的症状",
+    "hint": "⌘↵ 保存 · Esc 取消 · 粘贴截图即可附加",
+    "click_to_edit": "点击编辑",
+    "edit_aria": "编辑缺陷 #{id} 的症状"
+  },
+  "defect_symptom_text": {
+    "image_alt": "图片 {idx}",
+    "detached": "(image:{idx}——已不再附加)"
+  },
+  "defect_task_picker": {
+    "placeholder": "此功能的某个任务",
+    "aria": "修复缺陷 #{id} 的任务",
+    "none": "此功能没有可选的未完成任务——请输入 id。"
+  },
+  "new_defect_dialog": {
+    "no_project": "无项目",
+    "refused": "报告被拒绝",
+    "title": "新建缺陷",
+    "description": "出了什么问题。如果不知道是哪个功能导致的，请将功能留空——报告会进入分诊。",
+    "kicker": "野生 bug · 进入分诊",
+    "symptom": "症状",
+    "symptom_aria": "缺陷症状 Markdown",
+    "symptom_placeholder": "你看到了什么，在哪里",
+    "feature": "功能",
+    "feature_optional": "(可选——留空则进入分诊)",
+    "project": "项目：{name}",
+    "project_note": "(该功能所属)",
+    "paths": "可疑路径",
+    "paths_note": "(每行一个)",
+    "paths_placeholder": "frontend/src/views/…",
+    "images": "图片",
+    "optional": "(可选)",
+    "report": "报告"
+  },
+  "feature_follows_chips": {
+    "follows": "承接 #{id}"
+  },
+  "feature_graph_preview": {
+    "showing": "显示 {total} 个中的 {count} 个",
+    "tasks": "{n} 个任务",
+    "title": "任务图",
+    "open": "打开完整图"
+  },
+  "feature_images": {
+    "title": "图片",
+    "sub": "随此功能派生的每次运行一同交付，排在切片自身携带的内容之前",
+    "empty": "无。规格里写着“与设计稿一致”却没有附上设计稿，智能体就无从对照。"
+  },
+  "feature_project_picker": {
+    "no_project": "无项目",
+    "save_failed": "项目未能更改",
+    "label": "项目",
+    "aria": "功能所属项目",
+    "unknown": "#{id} 不是已注册的仓库",
+    "unknown_unread": "#{id} 不是已注册的仓库 —— 无法读取列表"
+  },
+  "search_docs": {
+    "lookup": {
+      "short_title": "继续输入会话 ID",
+      "short_body": "会话 ID 需要至少 {min} 个字符才能解析 —— “#{prefix}” 可能对应多个会话。再输入 {left} 个字符，或改为搜索提示词文本。",
+      "none": "没有以 {prefix} 开头的会话 ID。"
+    },
+    "kind": {
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷",
+      "span": "本会话 · 跨度",
+      "pattern": "模式与 Wiki",
+      "session": "会话",
+      "file": "文件与差异"
+    },
+    "scope": {
+      "session": "本会话",
+      "global": "全部"
+    },
+    "facet": {
+      "all": "全部",
+      "span": "跨度",
+      "pattern": "模式",
+      "session": "会话",
+      "file": "文件",
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷"
+    },
+    "count": {
+      "span": "{n} 个跨度",
+      "pattern": "{n} 个模式",
+      "session": "{n} 个会话",
+      "file": "{n} 个文件",
+      "feature": "{n} 个功能",
+      "task": "{n} 个任务",
+      "defect": "{n} 个缺陷",
+      "result": "{n} 个结果"
+    }
+  },
+  "use_full_text_search": {
+    "list": {
+      "needs_me": "待我处理",
+      "active_now": "正在进行",
+      "active_features": "进行中的功能"
+    },
+    "list_count": {
+      "needs_me": "{n} 个等待中",
+      "active_now": "{n} 个进行中",
+      "active_features": "{n} 个功能"
+    },
+    "back_home": "← 首页",
+    "back_kinds": "← 全部类型",
+    "text_group": "{kind} · 文本",
+    "count": {
+      "this_session": "本会话",
+      "waiting": "{n} 个等你处理",
+      "nothing_waiting": "没有等待项",
+      "everything": "全部已索引内容",
+      "resolving": "解析中…",
+      "offline": "离线",
+      "none_resolved": "未解析到结果",
+      "kinds_loading": "{n} 个类型加载中",
+      "kinds_failed": "{n} 个类型失败"
+    },
+    "scope_notice": "当前没有打开的会话，因此无法搜索“本会话”。打开一个追踪即可限定到它。"
+  },
+  "use_palette_home": {
+    "needs_me": {
+      "more": "显示全部 {n} 个等待项 →",
+      "aside": "会话优先 · 等待最久的优先",
+      "calm": "没有等你处理的事项。进行中的工作在下方。"
+    },
+    "active_now": {
+      "more": "显示全部 {n} 个进行中 →",
+      "aside": "运行中的任务归入其会话"
+    },
+    "active_features": {
+      "more": "显示全部 {n} 个功能 →"
+    },
+    "sessions": {
+      "more": "显示全部 {n} 个会话 →",
+      "aside": "未包含上方已显示的最新会话"
+    },
+    "chain": "本会话的链路"
+  },
+  "use_entity_walk": {
+    "primary": {
+      "session": "接入",
+      "task": "打开任务",
+      "feature": "打开台账",
+      "defect": "打开缺陷"
+    },
+    "new_tab": "新标签页",
+    "its_tasks": "其任务",
+    "latest_run": "最近一次运行",
+    "reporter": "报告来源",
+    "copy_id": "复制 ID"
+  },
+  "use_ref_mentions": {
+    "kind": {
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷",
+      "session": "会话",
+      "file": "文件",
+      "memory": "记忆"
+    },
+    "kind_count": "{kind} · {n}",
+    "this_feature": "本功能",
+    "recent": "最近",
+    "search_one_kind": "只搜索一种类型",
+    "searching": "搜索中…",
+    "failed": "搜索失败 —— 继续输入以重试",
+    "no_matches": "没有匹配“{query}”的结果",
+    "kind_plural": {
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷",
+      "session": "会话",
+      "file": "文件",
+      "memory": "记忆"
+    },
+    "kind_lower": {
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷",
+      "session": "会话",
+      "file": "文件",
+      "memory": "记忆"
+    }
+  },
+  "feature_related": {
+    "group": {
+      "follows": "承接",
+      "followed_by": "后续",
+      "related": "相关"
+    },
+    "kind": {
+      "follows": "本功能承接",
+      "followed_by": "后续为",
+      "related": "相关于"
+    },
+    "refused": "该链接被拒绝",
+    "send_failed": "链接未能发送 —— {error}",
+    "title": "相关",
+    "sub": "此阶段前后的阶段，以及与它并列的功能",
+    "empty": "没有相关功能。",
+    "remove_aria": "移除指向 #{id} 的链接",
+    "kind_aria": "链接类型",
+    "query_placeholder": "功能 id 或标题",
+    "query_aria": "查找要链接的功能",
+    "find": "查找",
+    "no_match": "没有匹配的功能。"
+  },
+  "feature_section_nav": {
+    "aria": "此功能的各个部分"
+  },
+  "feature_slices": {
+    "refused": {
+      "tail": "尾部行被拒绝",
+      "transcribe": "转录被拒绝"
+    },
+    "title": "切片",
+    "sub": "规格中的切片表 —— 先转录为任务，再启动它们",
+    "coverage": "已覆盖 {covered}/{total} 个场景",
+    "adding": "添加中…",
+    "add_tail": "添加尾部行",
+    "transcribing": "转录中…",
+    "transcribe": "转录",
+    "arm": "启动 {n} 个",
+    "empty": "规格中还没有切片表。",
+    "col": {
+      "slice": "切片",
+      "tests": "测试",
+      "after": "依赖",
+      "base": "基线",
+      "task": "任务"
+    },
+    "tests": "{n} 个测试",
+    "not_transcribed": "未转录",
+    "fixes": "修复 #{id}"
+  },
+  "feature_spec": {
+    "the_tracker": "追踪器",
+    "save_failed": "无法保存规格",
+    "attach_failed": "无法附加图片",
+    "title": "规格",
+    "sub": "此功能声明要交付的内容",
+    "edit_in": "在 {tracker} 中编辑 →",
+    "read_only": "只读 —— 请在 {tracker} 中编辑",
+    "input_aria": "功能规格 Markdown",
+    "hint": "Markdown。{hint} 可在此粘贴或拖入图片。编辑不会追加事件。",
+    "tracked_hint": "{tracker} issue 的正文。在阶段栏点击刷新可重新拉取。",
+    "empty": "声明时没有规格。没有规格，验收清单就无从核对。"
+  },
+  "feature_stage_line": {
+    "rounds": "{n} 轮",
+    "open": "{n} 个未解决",
+    "escaped": "{n} 个逃逸",
+    "live": "实时",
+    "as_of": "截至 {time}",
+    "asking": "正在询问追踪器…",
+    "refresh_aria": "从追踪器刷新 {ref}",
+    "refreshing": "刷新中",
+    "refresh": "刷新阶段",
+    "ship_aria": "声明 {title} 已发布",
+    "shipping": "发布中…",
+    "ship": "发布",
+    "reopen_aria": "重新打开 {title}",
+    "reopening": "重新打开中…",
+    "reopen": "重新打开",
+    "abandon_aria": "放弃 {title}",
+    "abandoning": "放弃中…",
+    "abandon": "放弃",
+    "failed": "追踪器无法应答 —— {error}。旁边的阶段保持不变。本页其他数字均为本地数据，不受影响。",
+    "failed_as_of": "追踪器无法应答 —— {error}。旁边的阶段保持不变，仍截至 {time}。本页其他数字均为本地数据，不受影响。"
+  },
+  "blocker_actions": {
+    "approve_plan": "批准计划",
+    "allow": "允许",
+    "reject_plan": "拒绝计划",
+    "deny": "拒绝",
+    "send_failed": "发送失败",
+    "sure": "{label}——确定吗？",
+    "open_live": "打开实时会话 →",
+    "not_delivered": "未送达——{detail}。智能体仍处于暂停状态；请打开实时会话在那里回答。"
+  },
+  "blocker_head": {
+    "position": "第 {n} / {total} 个决定",
+    "default_title": "智能体已暂停 · 等待你的决定",
+    "pill": "阻塞项",
+    "waiting": "已等待 {span}",
+    "pager_aria": "等待中的决定",
+    "prev_aria": "上一个决定",
+    "next_aria": "下一个决定"
+  },
+  "blocker_banner": {
+    "strip": "{n} 个决定等待中",
+    "mobile_meta": "{waiting} · 第 {n} / {total} 个决定",
+    "strip_meta": "智能体已暂停 · {span}",
+    "answer": "回答",
+    "answer_expand": "回答 ⤢",
+    "fold": "收起",
+    "dismiss": "忽略 ×",
+    "agent_paused": "智能体已暂停"
+  },
+  "blocker_answer": {
+    "step": "第 {n} / {total} 个问题",
+    "remaining": "还有 {n} 个待回答",
+    "all_answered": "已全部回答",
+    "options_aria": "问题 {n} 的回答选项",
+    "recommended": "推荐",
+    "preview": "预览",
+    "type_own": "自行输入",
+    "free_placeholder": "输入你自己的回答…",
+    "free_aria": "输入你自己的回答",
+    "not_answered": "尚未回答",
+    "prev": "← 上一个",
+    "next": "下一个 →"
+  },
+  "blocker_popout": {
+    "send_answers": "发送 {n} 个回答 → 恢复智能体",
+    "send_decision": "发送决定 → 恢复智能体",
+    "grabber_aria": "收起到提示条——会话保持暂停",
+    "title": "需要你做决定",
+    "close_aria": "关闭且不回答",
+    "rule": "收起会将其保留在提示条中，直到你重新打开 · 忽略会永久移除此决定 · Esc 关闭且不回答。无论哪种方式，会话都保持暂停并被标记。"
+  },
+  "notification_prefs_card": {
+    "os_label": {
+      "unsupported": "此浏览器不支持",
+      "denied": "权限被拒绝",
+      "on": "开",
+      "off": "关",
+      "enable": "启用浏览器通知"
+    },
+    "os_status": {
+      "unsupported": "此浏览器没有 Notification API——仅限应用内提示。",
+      "denied": "已拒绝。请在浏览器的网站设置中重置；应用内横幅仍能确保阻塞项被看到。",
+      "ask": "仅在你点击时询问一次。阻塞项即使在标签页处于前台时也会推送；toast 仅在标签页隐藏时推送；仅计数的从不推送。iOS Safari 需要将页面添加到主屏幕。",
+      "granted": "已为此浏览器授权。"
+    },
+    "title": "此设备上的通知",
+    "desc": "新消息在这里如何打扰你。保存在此浏览器中，而非服务器——不会改变你的智能体发送的内容。",
+    "tier": "第 {n} 级 · {label}",
+    "show_toasts": "显示 toast",
+    "show_toasts_blurb": "关闭后，第 2 级消息只会静默计入徽标。第 1 级始终显示——在你回答之前智能体会一直停着。",
+    "auto_popout": "自动打开阻塞项",
+    "auto_popout_blurb": "开启后，新到的第 1 级决定会立即打开弹出窗口，而无需等待点击。默认关闭：弹窗会抢占焦点。在收件箱或实时页面上不会弹出，因为队列已在屏幕上。",
+    "max_toasts": "屏幕上的 toast 数",
+    "max_toasts_blurb": "{min}–{max}。其余的会收进收件箱徽标，而不是堆叠显示。",
+    "duration": "Toast 时长",
+    "duration_blurb": "秒数（{min}–{max}），之后收进徽标。无论哪种方式都保持未读。",
+    "os": "系统通知"
+  },
+  "notification_toast": {
+    "dismiss_aria": "关闭通知",
+    "open_trace": "在追踪中打开",
+    "mark_read": "标为已读",
+    "stays": "停留 {n} 秒 · 之后计入徽标"
+  },
+  "inbox_decision_panel": {
+    "plan_aria": "计划等待审阅",
+    "decision_aria": "等待你的决定",
+    "plan_title": "有一个计划等待你审阅",
+    "decision_title": "等待你的决定——智能体已暂停",
+    "review_live": "在实时页面审阅",
+    "answer_live": "在实时页面回答",
+    "note": "你一回答，智能体就会在提问的会话中恢复运行。"
+  },
+  "inbox_message_detail": {
+    "empty": "选择一条消息在此阅读。",
+    "back_aria": "返回消息列表",
+    "back": "收件箱",
+    "unread": "未读",
+    "mark_read": "标为已读",
+    "open_trace": "在追踪中打开",
+    "untitled": "无标题消息",
+    "copied_path": "已复制路径",
+    "copy_path": "复制路径：{path}"
+  },
+  "inbox_message_row": {
+    "unread": "未读",
+    "untitled": "无标题消息",
+    "needs_decision": "需要决定"
+  },
+  "use_discard_guard": {
+    "title": "放弃更改？",
+    "message": "你对此文本的编辑尚未保存。"
+  },
+  "feature_step_dialog": {
+    "step": "步骤",
+    "refused": "该步骤被拒绝",
+    "description": "此功能的「{label}」步骤。请在其任务页面启动并运行。",
+    "stage_prompt": "阶段提示词",
+    "no_prompt": "此阶段没有自己的提示词。",
+    "instructions": "说明",
+    "optional": "（可选）",
+    "placeholder_spec": "规格必须明确的内容",
+    "placeholder_build": "构建必须遵守的内容",
+    "input_aria": "步骤说明 Markdown",
+    "creating": "创建中…"
+  },
+  "feature_tasks": {
+    "title": "任务",
+    "sub": "此功能的各个步骤 —— 请在各自页面上启动并运行",
+    "open_list": "在任务中打开",
+    "graph": "图",
+    "new_task": "任务",
+    "stages_error": "无法读取项目的阶段 —— {error}",
+    "empty": "此功能下没有任务。它仍可被发布和归咎 —— 只是没有可供智能体运行的内容。",
+    "waits_on": "等待 #{id}",
+    "fixes": "修复 #{id}",
+    "runs": "{n} 次运行"
+  },
+  "feature_task_sessions": {
+    "summary": "{n} 个会话 · {cost}",
+    "no_usage": "无用量",
+    "charged_elsewhere": "计入别处",
+    "show_aria": "显示任务 #{id} 的 {summary}",
+    "hide_aria": "隐藏任务 #{id} 的 {summary}"
+  },
+  "feature_title": {
+    "refused": "重命名被拒绝",
+    "aria": "功能标题",
+    "rename": "重命名"
+  },
+  "new_feature_dialog": {
+    "description_adopt": "该 issue 保留自己的标题和键。regin 只拉取一次，此后轮次、成本和缺陷都在这里统计。",
+    "description_declare": "要交付什么。规格是简短的文字 —— 不写文件路径，因为此时写路径就等于规定了一个尚不存在的实现。",
+    "refused": "该功能被拒绝",
+    "adopt_issue": "采纳追踪器 issue",
+    "title_declare": "声明功能",
+    "kicker": "新层级 · 进入规格阶段",
+    "modes_aria": "此功能的创建方式",
+    "declare_new": "新声明",
+    "issue_ref": "Issue 引用",
+    "issue_ref_placeholder": "CAI-274，或完整的 issue URL",
+    "provider": "提供方",
+    "provider_placeholder": "留空则由引用决定",
+    "follows": "承接 {target}",
+    "follows_clear_aria": "不链接到 #{id}",
+    "title": "标题",
+    "title_placeholder": "要交付的内容",
+    "spec": "规格",
+    "spec_aria": "功能规格 Markdown",
+    "spec_placeholder": "意图、非目标，以及验收项 —— 以测试名的形式书写",
+    "project": "项目",
+    "images": "图片",
+    "optional": "（可选）",
+    "discard": "丢弃草稿",
+    "adopt": "采纳",
+    "declare": "声明"
+  },
+  "slice_arm_sheet": {
+    "refused": "启动被拒绝",
+    "title": "启动 {n} 个切片",
+    "description": "每一行预填其切片表中的提议。切片只有在其依赖完成后才会开始。",
+    "loading": "正在读取启动选项…",
+    "cwd": "工作目录（所有切片）",
+    "cwd_aria": "工作目录",
+    "provider": "智能体（所有切片）",
+    "provider_aria": "智能体提供方",
+    "auto_close": "自动关闭 —— 智能体报告完成后结束会话",
+    "branch_aria": "{n} 分支",
+    "branch": "分支",
+    "base_aria": "{n} 基线",
+    "base": "基线",
+    "skill_aria": "{n} 技能",
+    "skill": "技能",
+    "arming": "启动中…",
+    "arm": "启动 {n} 个"
+  },
+  "full_text_search": {
+    "keep_typing": "继续输入",
+    "matches": "{n} 个匹配",
+    "legend": {
+      "move": "移动",
+      "address": "按 ID 定位",
+      "attach": "接入",
+      "search": "搜索",
+      "next_kind": "下一类型",
+      "open": "打开",
+      "secondary": "次要操作",
+      "pick_relation": "选择关联",
+      "follow": "跳转",
+      "back_to": "返回 {ref}",
+      "walk_hits": "逐个查看命中",
+      "hit_list": "命中列表",
+      "new_idea": "新想法"
+    },
+    "scope_hint": {
+      "every": "正在搜索所有会话",
+      "this": "正在搜索本会话",
+      "matching": "此处有 {n} 个匹配的跨度"
+    },
+    "placeholder": {
+      "switcher": "筛选会话，或输入 #id 直接跳转…",
+      "session": "搜索本会话的跨度和文件…",
+      "global": "搜索功能、任务、会话… 或 F146 / T419 / #id"
+    },
+    "dialog_aria": "全文搜索",
+    "filter_aria": "筛选会话",
+    "search_aria": "搜索",
+    "clear_aria": "清空查询",
+    "esc": "esc",
+    "sessions_aria": "会话",
+    "resolving_id": "正在解析该 ID…",
+    "results_aria": "搜索结果",
+    "back_results": "← 结果",
+    "roster_aria": "会话名册快捷键",
+    "close_roster": "关闭名册",
+    "no_matches": "无匹配"
+  },
+  "search_facet_rail": {
+    "scope": "范围",
+    "scope_aria": "搜索范围",
+    "scope_disabled": "打开一个会话追踪以在其中搜索",
+    "kind_matches": "类型 · 匹配数",
+    "kind": "类型",
+    "recent": "最近搜索"
+  },
+  "search_entity_list": {
+    "empty": {
+      "tasks": "还没有任务",
+      "open_defects": "没有未关闭的缺陷",
+      "recent_sessions": "还没有会话",
+      "runs": "还没有运行记录",
+      "fixes": "未修复任何缺陷",
+      "reported": "此处没有报告的缺陷"
+    },
+    "empty_other": "没有{noun}",
+    "all": "全部 {n} 项{noun} →"
+  },
+  "search_entity_preview": {
+    "kind": {
+      "feature": "功能",
+      "task": "任务",
+      "defect": "缺陷",
+      "session": "会话"
+    },
+    "feature_meta": "已完成 {done}/{tasks} · {n} 个未关闭缺陷",
+    "turn": "第 {n} 轮",
+    "context": "上下文 {pct}%",
+    "walked": "已浏览",
+    "loading": "正在加载 {ref}…",
+    "failed": "无法加载 {ref} ·",
+    "retry": "重试",
+    "missing_check": "缺失的检查",
+    "pivot_note": "↵ 作用于 {ref} · 而非高亮的行",
+    "actions": "操作"
+  },
+  "search_entity_session": {
+    "latest_prompts": "最新提示词",
+    "no_prompts": "还没有提示词",
+    "tail": "最近活动"
+  },
+  "search_file_preview": {
+    "open_file": "打开文件",
+    "at_line": "第 {n} 行"
+  },
+  "search_hit_list": {
+    "title_only": "该词匹配的是此结果的标题而非正文 —— 没有可列出的行。",
+    "first_lines": "前 {n} 行 ·",
+    "opens_at_line": "在所选行打开该结果"
+  },
+  "search_home": {
+    "inside_title": "正在 #{id} 内搜索",
+    "inside_body": "输入以搜索本会话的跨度 —— 提示词、思考、差异、Shell 输出 —— 以及它涉及的文件。",
+    "failed_chain": "无法加载本会话的链路",
+    "failed_desk": "无法加载你的工作台",
+    "no_record": "regin 还没有该会话的记录。"
+  },
+  "search_line_preview": {
+    "elided_above": "⋯ 命中处上方还有 {n} 行",
+    "no_lines": "此结果没有可预览的行。",
+    "truncated": "⋯ 已截断"
+  },
+  "search_list_action": {
+    "show_all": "显示全部 {count} →",
+    "retry": "无法加载下一页 · 重试",
+    "load_more": "再加载 {n} 项 · 剩余 {left} 项"
+  },
+  "search_palette_row": {
+    "here": "当前"
+  },
+  "search_span_preview": {
+    "loading": "正在加载跨度…"
+  },
+  "search_waiting_card": {
+    "asking": "在向你提问",
+    "approval": "请求批准",
+    "aria": "等待你处理",
+    "note": "此处只读。↵ 接入；请在追踪中回复。"
+  },
+  "session_switcher_list": {
+    "empty": "还没有会话。启动一个后会显示在这里。",
+    "loading": "正在读取会话名册…"
+  },
+  "session_switcher_preview": {
+    "title": "会话名册",
+    "body": "regin 最近追踪过的每个会话，以及它此刻正在做什么。移动选择即可预览；{key} 接入。"
+  },
+  "search_preview": {
+    "title_match": "标题匹配",
+    "preview": "预览",
+    "matches": "{n} 个匹配",
+    "lines": "{n} 行",
+    "open": {
+      "span": "在追踪中打开跨度",
+      "pattern": "打开模式",
+      "session": "打开会话",
+      "file": "在追踪中打开编辑"
+    },
+    "hit_list": "命中列表",
+    "read": "阅读",
+    "walk_hits": "逐个查看命中",
+    "prev_hit": "上一个命中",
+    "next_hit": "下一个命中",
+    "explainer_title": "全文搜索",
+    "explainer_body": "一个面板回答两个问题。{session} 搜索本会话的跨度 —— 正文、思考、差异、Shell 输出和规则检查 —— 以及它涉及的文件；{everywhere} 搜索 Wiki 页面、其他所有会话以及任何地方涉及的文件。",
+    "legend": {
+      "move": "在结果之间移动",
+      "open": "打开高亮的结果",
+      "walk": "在单个结果内逐个查看命中",
+      "list": "列出所有命中，而非阅读",
+      "cycle": "切换类型",
+      "close": "关闭，并保留查询"
+    }
+  },
+  "search_result_list": {
+    "retry_spans": "仅显示已加载的跨度 · 重试",
+    "retry_kind": "无法连接{kind}索引 · 重试",
+    "miss_text": "没有该 ID 的条目。提及“{needle}”的文本：",
+    "miss_none": "没有该 ID 的条目，也没有文本提及“{needle}”。",
+    "held": "输入 {n} 个字符开始搜索。",
+    "held_kind": "输入 {n} 个字符开始搜索{kind}。",
+    "offline_title": "无法连接 regin",
+    "offline_body": "所有索引请求都失败了，因此没有执行任何搜索。请检查连接；查询已保留。",
+    "no_matches": "没有匹配“{query}”的结果",
+    "no_matches_session": "本会话中没有匹配项。跨度正文、差异、Shell 输出和正文均已索引，该词可能在别处。",
+    "no_matches_global": "已搜索功能、任务、缺陷、每个会话的提示词、Wiki 模式和涉及的文件。",
+    "widen": "搜索所有会话",
+    "matching": "匹配“{query}”",
+    "drill_end": "列表结束 · 已显示全部 {n} 项",
+    "drill_empty": "没有此类型的匹配项。",
+    "resolving": "解析中…",
+    "unresolved": "无法解析该引用；查询已保留。",
+    "id_resolves": "ID {needle} 解析为",
+    "resolves": "解析为",
+    "per_kind": "每种类型一行",
+    "more_in_trace": "追踪中还有 {n} 项"
+  },
+  "ref_backlinks": {
+    "title": "被引用于",
+    "more": "还有 {n} 项"
+  },
+  "ref_chip": {
+    "missing": "{target} —— 未找到",
+    "restricted": "会话 —— 仅管理员可见",
+    "gone": "{text} —— 不在仓库中"
+  },
+  "ref_menu": {
+    "aria": "引用",
+    "search_only": "仅搜索{kinds}"
+  },
+  "ref_preview": {
+    "loading": "正在加载预览…",
+    "unavailable": "预览不可用",
+    "not_found": "未找到",
+    "restricted": "会话仅对管理员可见",
+    "no_body": "这个{kind}还没有正文",
+    "highlight": "高亮一行以预览",
+    "search_only": "仅搜索{kinds} —— 等同于输入",
+    "truncated": "… 打开以阅读其余内容"
+  },
+  "ledger_format": {
+    "gap_blurb": {
+      "no_usage_captured": "用量记录从未被摄取的会话 —— 其成本是从数字中缺失，而非为零",
+      "model_unpriced": "所用模型在价格表中没有条目的会话",
+      "zero_duration": "没有可测量的有效工作的会话",
+      "traceless_runs": "没有可供归属的追踪的流水线运行"
+    },
+    "none_declared": "未声明",
+    "charged_elsewhere": "计入他处",
+    "no_usage": "无用量"
+  },
+  "use_notification_center": {
+    "no_session": "无会话",
+    "send_failed": "发送失败"
+  },
+  "use_os_notifications": {
+    "title_paused": "{type} · 智能体已暂停",
+    "title_message": "{type} · 新消息",
+    "sent_blocker": "已发送 —— 阻塞项总会推送。",
+    "sent_hidden": "已发送 —— 标签页处于隐藏状态。",
+    "blocked": "被浏览器拦截：{error}"
+  },
+  "plain_text": {
+    "reading_meta": "{words} 词 · 约 {minutes} 分钟"
+  },
+  "image_files": {
+    "read_failed": "无法读取图片"
+  }
+}

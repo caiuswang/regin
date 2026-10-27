@@ -16,11 +16,18 @@ import { visibleAttributeKeys, isSendToUserSpan, mcpCallFor } from './spanAttrib
 import { spanBody } from './spanBody.js'
 import { isAskSpan } from './liveRows.js'
 import { plainText, readingMeta } from './plainText.js'
+import { formatter } from '../i18n/active.js'
+
+const ft = (...args) => formatter().t(...args)
 
 // Which attribute carries this span's readable body now lives in
 // `utils/spanBody.js`, shared with Focus's condensed row and the fold-promotion
 // probe: three private copies of that table had drifted apart.
 const proseFor = spanBody
+
+function denyKindLabel(a) {
+  return a.deny_kind === 'chat' ? ft('misc.present_model.chat_instead') : ft('misc.present_model.denied')
+}
 
 // An AskUserQuestion round-trip. `questions`/`answers` are on the rail's
 // ASK_HIDDEN_KEYS, so a span that renders no Q&A block here shows its payload
@@ -32,7 +39,7 @@ function askFor(span) {
   if (!questions.length) return null
   return {
     denied: !!a.denied,
-    denyLabel: a.denied ? (a.deny_kind === 'chat' ? 'chat instead' : 'denied') : '',
+    denyLabel: a.denied ? denyKindLabel(a) : '',
     // The harness injects this text when the user denies a call; it is not
     // user prose, and the feed card labels it as such.
     denialReason: a.denied ? (a.denial_reason || '') : '',
@@ -65,7 +72,7 @@ function denyFor(span) {
   const a = span.attributes || {}
   if (!a.denied || isAskSpan(span)) return null
   return {
-    label: a.deny_kind === 'chat' ? 'chat instead' : 'denied',
+    label: denyKindLabel(a),
     reason: a.denial_reason || '',
     droppedBytes: a.denial_reason_truncated_bytes || 0,
   }
@@ -100,11 +107,11 @@ function askCopyText(ask) {
     for (const opt of q.options) {
       lines.push(`${opt.chosen ? '[x]' : '[ ]'} ${opt.label}${opt.description ? ` — ${opt.description}` : ''}`)
     }
-    if (q.freeText) lines.push(`[x] (other) ${q.freeText}`)
-    if (q.note) lines.push(`Note: ${q.note}`)
+    if (q.freeText) lines.push(ft('misc.present_model.copy_other', { text: q.freeText }))
+    if (q.note) lines.push(ft('misc.present_model.copy_note', { note: q.note }))
     lines.push('')
   }
-  if (ask.denialReason) lines.push(`Denied: ${ask.denialReason}`)
+  if (ask.denialReason) lines.push(ft('misc.present_model.copy_denied', { reason: ask.denialReason }))
   return lines.join('\n').trim()
 }
 
@@ -197,14 +204,14 @@ function chipsFor(span) {
     ? `${span.input_tokens ? fmtTokens(span.input_tokens) : '0'} / ${span.output_tokens ? fmtTokens(span.output_tokens) : '0'}`
     : ''
   return [
-    { k: 'duration', v: fmtDuration(span.duration_ms) || '' },
-    { k: 'tokens', v: tokens },
-    { k: 'cost', v: span.cost_usd ? fmtCost(span.cost_usd) : '' },
+    { k: ft('misc.present_model.chip.duration'), v: fmtDuration(span.duration_ms) || '' },
+    { k: ft('misc.present_model.chip.tokens'), v: tokens },
+    { k: ft('misc.present_model.chip.cost'), v: span.cost_usd ? fmtCost(span.cost_usd) : '' },
     // Only a real failure earns a chip. `UNSET` is what an ordinary span
     // carries, so surfacing it fills the vitals line with a word that means
     // "nothing happened".
-    { k: 'status', v: span.status_code === 'ERROR' ? 'ERROR' : '' },
-    { k: 'file', v: a.file_path ? a.file_path.split('/').pop() : '' },
+    { k: ft('misc.present_model.chip.status'), v: span.status_code === 'ERROR' ? 'ERROR' : '' },
+    { k: ft('misc.present_model.chip.file'), v: a.file_path ? a.file_path.split('/').pop() : '' },
     // Blank vitals are DROPPED, not rendered as "—": an em-dash column is
     // chrome that says nothing, and the header has three of them.
   ].filter(c => c.v)
@@ -258,12 +265,20 @@ const KIND_BY_PREFIX = [
   ['subagent.', 'subagent'], ['workflow.', 'workflow'], ['memory.', 'memory'],
   ['harness.', 'harness'], ['plan.', 'plan'], ['task.', 'task'], ['hook.', 'hook'],
 ]
-function kindLabelFor(span) {
+// A name's bare namespace has no label of its own: it is shown as the
+// identifier it is.
+const KIND_KEYS = new Set(['prompt', 'assistant', 'thinking', 'advisor', 'edit', 'tool',
+  'skill', 'rule', 'other', ...KIND_BY_PREFIX.map(([, kind]) => kind)])
+function kindFor(span) {
   const category = categoryOf(span)
   if (category !== 'other') return category
   const name = span.name || ''
   const hit = KIND_BY_PREFIX.find(([prefix]) => name.startsWith(prefix))
   return hit ? hit[1] : (name.split('.')[0] || 'other')
+}
+function kindLabelFor(span) {
+  const kind = kindFor(span)
+  return KIND_KEYS.has(kind) ? ft(`misc.present_model.kind.${kind}`) : kind
 }
 
 // The header is a fixed band above a `flex: 1` document. Two lines of 20px
@@ -354,14 +369,14 @@ export function presentFor(span, ctx = {}) {
     copyText: [
       prose.text,
       ask ? askCopyText(ask) : '',
-      deny ? `Denied (${deny.label}): ${deny.reason}` : '',
+      deny ? ft('misc.present_model.copy_denied_kind', { label: deny.label, reason: deny.reason }) : '',
       a.diff,
       bashEdits ? bashEdits.files.map(f => `${f.op} (${f.filePath})\n${f.diff}`).join('\n\n') : '',
       term.cmd ? `$ ${term.cmd}` : '',
       [a.stdout, a.stderr].filter(Boolean).join('\n'),
       mcp ? [mcp.input && `→ ${mcp.input}`, mcp.result && `← ${mcp.result}`].filter(Boolean).join('\n\n') : '',
       rules ? [
-        `${rules.status || 'rule check'}${rules.file ? ` · ${rules.file}` : ''}`,
+        `${rules.status || ft('misc.present_model.rule_check')}${rules.file ? ` · ${rules.file}` : ''}`,
         ...rules.items.map(r => `${r.mark} ${r.id}${r.summary ? ` — ${r.summary}` : ''}`),
       ].join('\n') : '',
       children.length ? children.map(c => `· ${spanLabel(c)}`).join('\n') : '',
@@ -416,9 +431,9 @@ export function presentFor(span, ctx = {}) {
     // "metadata only" contradicts the very panel beside it.
     encrypted: hasEncryptedThinking(span),
     encryptedNote: [
-      a.thinking_blocks ? `${a.thinking_blocks} block${a.thinking_blocks === 1 ? '' : 's'}` : '',
-      a.thinking_signature_bytes ? `${a.thinking_signature_bytes} B signature` : '',
-      span.output_tokens ? `${fmtTokens(span.output_tokens)} tokens` : '',
+      a.thinking_blocks ? ft('misc.present_model.blocks', { n: a.thinking_blocks }, a.thinking_blocks) : '',
+      a.thinking_signature_bytes ? ft('misc.present_model.signature', { n: a.thinking_signature_bytes }) : '',
+      span.output_tokens ? ft('misc.present_model.tokens', { tokens: fmtTokens(span.output_tokens) }) : '',
     ].filter(Boolean).join(' · '),
     plainProse: plainText(prose.text),
   }

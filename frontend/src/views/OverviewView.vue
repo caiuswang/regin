@@ -5,6 +5,7 @@
 // shell's scope.
 import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Button from '../components/ui/Button.vue'
 import PlSlot from '../components/pipeline/PlSlot.vue'
@@ -22,6 +23,7 @@ import { useTaskShortcuts } from '../composables/useTaskShortcuts'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { usePipelineLive } from '../composables/usePipelineEvents'
 
+const { t } = useI18n()
 const route = useRoute()
 const isCurrentTab = usePipelineTabActive()
 const { setScope } = usePipelineScope()
@@ -109,15 +111,15 @@ onActivated(() => { if (arrived) load(); arrived = true })
     </Teleport>
 
     <div v-if="error && !data" class="ov-error" role="alert" data-testid="overview-error">
-      <p v-if="missing">No project #{{ scope }} — nothing is filed under that id.</p>
-      <p v-else>The overview could not be read — {{ error }}</p>
-      <Button v-if="missing" size="sm" @click="setScope(SCOPE_ALL)">Show all projects</Button>
-      <Button v-else size="sm" @click="load">Retry</Button>
+      <p v-if="missing">{{ t('misc.overview_view.no_project', { scope }) }}</p>
+      <p v-else>{{ t('misc.overview_view.read_failed', { error }) }}</p>
+      <Button v-if="missing" size="sm" @click="setScope(SCOPE_ALL)">{{ t('misc.overview_view.show_all') }}</Button>
+      <Button v-else size="sm" @click="load">{{ t('common.actions.retry') }}</Button>
     </div>
-    <p v-else-if="!data" class="ov-loading">Loading…</p>
+    <p v-else-if="!data" class="ov-loading">{{ t('common.status.loading') }}</p>
 
     <template v-else>
-      <p v-if="error" class="ov-stale" role="status">Showing the last good read — {{ error }}</p>
+      <p v-if="error" class="ov-stale" role="status">{{ t('misc.overview_view.stale', { error }) }}</p>
       <PlSlot name="OverviewLoop" :loop="data.loop" :ready="data.run_next.ready" :compact="!isMdUp" :scope="scopeQuery(scope)" />
 
       <PlSlot

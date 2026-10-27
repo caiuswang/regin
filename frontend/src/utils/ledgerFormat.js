@@ -16,20 +16,16 @@ export const STAGE_COLOR = {
   abandoned: 'slate',
 }
 
-export const GAP_BLURB = {
-  no_usage_captured: 'sessions whose usage rows were never ingested — their cost is missing from the figure, not zero',
-  model_unpriced: 'sessions on a model with no entry in the price table',
-  zero_duration: 'sessions with no measurable active work',
-  traceless_runs: 'pipeline runs with no trace to attribute',
-}
+const GAP_NAMES = ['no_usage_captured', 'model_unpriced', 'zero_duration', 'traceless_runs']
+
+export const GAP_BLURB = Object.defineProperties({}, Object.fromEntries(GAP_NAMES.map(name => [name, {
+  enumerable: true,
+  get() { return formatter().t(`misc.ledger_format.gap_blurb.${name}`) },
+}])))
 
 export function money(value) {
-  if (value === null || value === undefined) return 'none declared'
+  if (value === null || value === undefined) return formatter().t('misc.ledger_format.none_declared')
   return formatter().n(Number(value), 'usd')
-}
-
-export function plural(count, noun) {
-  return count === 1 ? `${count} ${noun}` : `${count} ${noun}s`
 }
 
 export function percent(part, whole) {
@@ -84,9 +80,10 @@ export function sessionsByTask(rows) {
 // cost is counted under its primary feature, so it adds nothing here.
 export function costSum(rows) {
   const own = (rows || []).filter(r => r.is_primary !== false)
-  if (!own.length) return rows?.length ? 'charged elsewhere' : 'no usage'
+  const { t } = formatter()
+  if (!own.length) return t(rows?.length ? 'misc.ledger_format.charged_elsewhere' : 'misc.ledger_format.no_usage')
   const known = own.filter(r => r.cost_usd !== null && r.cost_usd !== undefined)
-  if (!known.length) return 'no usage'
+  if (!known.length) return t('misc.ledger_format.no_usage')
   const total = money(known.reduce((n, r) => n + r.cost_usd, 0))
   return known.length < own.length ? `≥ ${total}` : total
 }

@@ -11,6 +11,7 @@
 // so both keep delegating to BlockerActions rather than growing a second path.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import BlockerActions from './BlockerActions.vue'
 import BlockerAnswer from './BlockerAnswer.vue'
@@ -20,6 +21,7 @@ import { useSheetDrag } from '../../composables/useSheetDrag'
 import { askQuestions, isAnswered, answerPayload } from '../../utils/blockerAsk'
 
 const router = useRouter()
+const { t } = useI18n()
 const {
   blocker, blockerCount, blockerPos, blockerWaitedFor, blockerAnswers,
   nextBlocker, prevBlocker, closePopout, foldBlocker,
@@ -38,7 +40,7 @@ const isMobile = computed(() => !isMdUp.value)
 const drag = useSheetDrag(foldBlocker)
 
 const paged = computed(() => blockerCount.value > 1)
-const position = computed(() => `Decision ${blockerPos.value + 1} of ${blockerCount.value}`)
+const position = computed(() => t('misc.blocker_head.position', { n: blockerPos.value + 1, total: blockerCount.value }))
 const canAnswer = computed(() => blocker.value?.answerable === 'question')
 const sending = computed(() => phase.value === 'sending')
 const question = computed(() => blocker.value?.question || blocker.value?.title || '')
@@ -49,7 +51,7 @@ const context = computed(() => blocker.value?.header || '')
 const agent = computed(
   () => blocker.value?.tool_name || blocker.value?.requested_permission || '')
 const meta = computed(() => [
-  blocker.value?.session_title, agent.value, `waiting ${blockerWaitedFor.value}`,
+  blocker.value?.session_title, agent.value, t('misc.blocker_head.waiting', { span: blockerWaitedFor.value }),
 ].filter(Boolean).join(' · '))
 
 const questions = computed(() => askQuestions(blocker.value))
@@ -59,8 +61,8 @@ const stepped = computed(() => questions.value.length > 1)
 const allAnswered = computed(
   () => questions.value.every((_, at) => isAnswered(blockerAnswers.value[at])))
 const sendLabel = computed(() => (stepped.value
-  ? `Send ${questions.value.length} answers → resume agent`
-  : 'Send decision → resume agent'))
+  ? t('misc.blocker_popout.send_answers', { n: questions.value.length })
+  : t('misc.blocker_popout.send_decision')))
 function openLive() {
   const traceId = blocker.value?.trace_id
   router.push(traceId ? `/live/${encodeURIComponent(traceId)}` : '/live')
@@ -97,7 +99,7 @@ async function send() {
   // stay up and say why rather than close on a promise it cannot keep.
   if (res.delivered) return
   phase.value = 'failed'
-  detail.value = res.detail || 'send failed'
+  detail.value = res.detail || t('misc.blocker_actions.send_failed')
 }
 
 // The pager swaps the card under a mounted pop-out, so anything describing the
@@ -170,7 +172,7 @@ onUnmounted(() => {
         variant="ghost"
         size="sm"
         class="blocker-grabber"
-        aria-label="Fold into the strip — the session stays paused"
+        :aria-label="t('misc.blocker_popout.grabber_aria')"
         @click="drag.handleClick"
         @pointerdown="drag.dragStart"
         @pointermove="drag.dragMove"
@@ -185,16 +187,16 @@ onUnmounted(() => {
           <span class="blocker-dot blocker-dot-pulse" />
         </span>
         <div class="blocker-popout-headings">
-          <div id="blocker-popout-heading" class="blocker-popout-title">Decision required</div>
+          <div id="blocker-popout-heading" class="blocker-popout-title">{{ t('misc.blocker_popout.title') }}</div>
           <div class="blocker-popout-meta" :title="meta">{{ meta }}</div>
         </div>
 
-        <div v-if="paged" class="blocker-pager" role="group" aria-label="Waiting decisions">
+        <div v-if="paged" class="blocker-pager" role="group" :aria-label="t('misc.blocker_head.pager_aria')">
           <Button
             size="sm"
             variant="ghost"
             class="blocker-pager-btn"
-            aria-label="Previous decision"
+            :aria-label="t('misc.blocker_head.prev_aria')"
             @click="prevBlocker"
           >‹</Button>
           <span class="blocker-pager-label" aria-live="polite">{{ position }}</span>
@@ -202,7 +204,7 @@ onUnmounted(() => {
             size="sm"
             variant="ghost"
             class="blocker-pager-btn"
-            aria-label="Next decision"
+            :aria-label="t('misc.blocker_head.next_aria')"
             @click="nextBlocker"
           >›</Button>
         </div>
@@ -211,7 +213,7 @@ onUnmounted(() => {
           size="sm"
           variant="ghost"
           class="blocker-popout-close"
-          aria-label="Close without answering"
+          :aria-label="t('misc.blocker_popout.close_aria')"
           @click="closePopout"
         >&times;</Button>
       </div>
@@ -245,8 +247,7 @@ onUnmounted(() => {
         <BlockerActions v-if="!canAnswer" :key="cardId" :row="blocker" :show-live="false" />
 
         <p v-if="phase === 'failed'" class="blocker-popout-failed" role="status">
-          Not delivered — {{ detail }}. The agent is still paused; open the live
-          session to answer there.
+          {{ t('misc.blocker_actions.not_delivered', { detail }) }}
         </p>
       </div>
 
@@ -258,10 +259,10 @@ onUnmounted(() => {
           :disabled="!allAnswered || sending"
           @click="send"
         >
-          {{ sending ? 'Sending…' : sendLabel }}
+          {{ sending ? t('common.status.sending') : sendLabel }}
         </Button>
         <Button size="sm" variant="ghost" class="blocker-later" @click="foldBlocker">
-          Fold
+          {{ t('misc.blocker_banner.fold') }}
         </Button>
         <Button
           v-if="blocker?.id"
@@ -270,17 +271,15 @@ onUnmounted(() => {
           class="blocker-dismiss"
           @click="dismissBlocker(blocker)"
         >
-          Dismiss &times;
+          {{ t('misc.blocker_banner.dismiss') }}
         </Button>
         <Button size="sm" variant="ghost" class="blocker-popout-live" @click="openLive">
-          Open live session →
+          {{ t('misc.blocker_actions.open_live') }}
         </Button>
       </div>
 
       <p class="blocker-popout-rule">
-        Fold keeps it in the strip until you reopen it · Dismiss removes this
-        decision for good · Esc closes without answering. The session stays
-        paused and flagged either way.
+        {{ t('misc.blocker_popout.rule') }}
       </p>
     </div>
   </div>

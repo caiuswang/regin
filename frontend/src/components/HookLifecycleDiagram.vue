@@ -1,6 +1,7 @@
 <script setup>
 import '@vue-flow/core/dist/style.css'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { VueFlow } from '@vue-flow/core'
 import Badge from './Badge.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['toggle-handler', 'set-priority', 'reset-priority'])
+const { t } = useI18n()
 
 // --- Static graph definition ---
 
@@ -26,11 +28,24 @@ const SIDE_X = 20
 const W_MAIN = 200
 const W_SIDE = 160
 
+// Most node labels are hook event identifiers and stay verbatim; only these
+// prose labels are translated (at render time, via nodeLabel).
+const NODE_LABEL_KEYS = {
+  'session-start': 'misc.hook_lifecycle_diagram.node.session_start',
+  'session-end': 'misc.hook_lifecycle_diagram.node.session_end',
+  setup: 'misc.hook_lifecycle_diagram.node.setup',
+  notification: 'misc.hook_lifecycle_diagram.node.notification',
+}
+
 function mainNode(id, label, events, y, isSpecial = null) {
-  return { id, type: 'lifecycle', position: { x: MAIN_X, y }, style: { width: `${W_MAIN}px` }, data: { label, events, isSide: false, isSpecial } }
+  return { id, type: 'lifecycle', position: { x: MAIN_X, y }, style: { width: `${W_MAIN}px` }, data: { label, labelKey: NODE_LABEL_KEYS[id], events, isSide: false, isSpecial } }
 }
 function sideNode(id, label, events, y) {
-  return { id, type: 'lifecycle', position: { x: SIDE_X, y }, style: { width: `${W_SIDE}px` }, data: { label, events, isSide: true, isSpecial: null } }
+  return { id, type: 'lifecycle', position: { x: SIDE_X, y }, style: { width: `${W_SIDE}px` }, data: { label, labelKey: NODE_LABEL_KEYS[id], events, isSide: true, isSpecial: null } }
+}
+
+function nodeLabel(data) {
+  return data.labelKey ? t(data.labelKey) : data.label
 }
 
 const LIFECYCLE_NODES = [
@@ -175,6 +190,11 @@ const selectedHandlers = computed(() => {
   return merged
 })
 
+function alsoFiresOn(h) {
+  const others = h.events.filter(e => !selectedNode.value.data.events.includes(e)).join(', ') || h.events.join(', ')
+  return t('misc.hook_lifecycle_diagram.also_fires_on', { events: others })
+}
+
 function onNodeClick({ node }) {
   selectedNode.value = selectedNode.value?.id === node.id ? null : node
 }
@@ -240,7 +260,7 @@ function nodeStyle(data) {
             :class="[data.isSide ? 'text-xs' : 'text-sm font-medium']"
             :style="[nodeStyle(data), data.isSide ? { borderStyle: 'dashed' } : {}]"
           >
-            <div :class="data.isSide ? 'text-gray-500' : 'text-gray-800'">{{ data.label }}</div>
+            <div :class="data.isSide ? 'text-gray-500' : 'text-gray-800'">{{ nodeLabel(data) }}</div>
             <div v-if="data.totalCount > 0 && !data.isSide" class="flex flex-wrap gap-1 mt-1.5">
               <span
                 v-for="kind in data.kinds"
@@ -253,9 +273,9 @@ function nodeStyle(data) {
                   'bg-purple-100 text-purple-700': kind === 'notify',
                 }"
               >{{ kind }}</span>
-              <span v-if="data.enabledCount === 0" class="text-[10px] text-gray-400">all disabled</span>
+              <span v-if="data.enabledCount === 0" class="text-[10px] text-gray-400">{{ t('misc.hook_lifecycle_diagram.all_disabled') }}</span>
             </div>
-            <div v-else-if="data.totalCount === 0 && !data.isSide" class="text-[10px] text-gray-300 mt-0.5">no handlers</div>
+            <div v-else-if="data.totalCount === 0 && !data.isSide" class="text-[10px] text-gray-300 mt-0.5">{{ t('misc.hook_lifecycle_diagram.no_handlers') }}</div>
           </div>
         </template>
       </VueFlow>
@@ -268,19 +288,19 @@ function nodeStyle(data) {
         class="flex-none w-72 border-l border-gray-200 bg-white flex flex-col"
       >
         <div class="flex items-center justify-between px-3 py-2 border-b border-gray-100 bg-gray-50 flex-none">
-          <span class="text-xs font-semibold text-gray-700">{{ selectedNode.data.label }}</span>
+          <span class="text-xs font-semibold text-gray-700">{{ nodeLabel(selectedNode.data) }}</span>
           <Button
             variant="ghost"
             size="icon"
             class="h-auto w-auto p-0 text-gray-400 hover:bg-transparent hover:text-gray-600 text-base leading-none"
-            aria-label="Close panel"
+            :aria-label="t('misc.hook_lifecycle_diagram.close_panel')"
             @click="selectedNode = null"
           >×</Button>
         </div>
         <div class="flex-1 overflow-y-auto p-3 space-y-1">
-          <div v-if="!selectedHandlers.length" class="text-xs text-gray-400">No handlers registered for this event.</div>
+          <div v-if="!selectedHandlers.length" class="text-xs text-gray-400">{{ t('misc.hook_lifecycle_diagram.none_registered') }}</div>
           <p v-else class="text-[10px] text-gray-400 mb-1.5 leading-snug">
-            Lower priority runs earlier in the chain. Edit the number to change order; press Enter or click away to save.
+            {{ t('misc.hook_lifecycle_diagram.priority_help') }}
           </p>
           <div
             v-for="h in selectedHandlers"
@@ -302,12 +322,12 @@ function nodeStyle(data) {
                 <span
                   v-if="h.events.length > 1"
                   class="text-[10px] text-amber-700 bg-amber-50 px-1 rounded"
-                  :title="`Also fires on: ${h.events.filter(e => !selectedNode.data.events.includes(e)).join(', ') || h.events.join(', ')}`"
-                >multi-event</span>
+                  :title="alsoFiresOn(h)"
+                >{{ t('misc.hook_lifecycle_diagram.multi_event') }}</span>
               </div>
               <div class="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <label class="flex items-center gap-1">
-                  priority
+                  {{ t('misc.hook_lifecycle_diagram.priority') }}
                   <input
                     type="number"
                     min="0"
@@ -319,22 +339,22 @@ function nodeStyle(data) {
                     @keydown.enter.prevent="onPriorityChange(h, $event); $event.target.blur()"
                   />
                 </label>
-                <span v-if="h.priority_overridden" class="text-gray-400">· default {{ h.default_priority }}</span>
+                <span v-if="h.priority_overridden" class="text-gray-400">{{ t('misc.hook_lifecycle_diagram.default_priority', { n: h.default_priority }) }}</span>
                 <Button
                   v-if="h.priority_overridden"
                   variant="link"
                   size="sm"
                   class="text-blue-600 hover:text-blue-800 underline"
                   @click="emit('reset-priority', h.name)"
-                >reset</Button>
+                >{{ t('misc.hook_lifecycle_diagram.reset') }}</Button>
               </div>
             </div>
             <ToggleSwitch
               :model-value="h.enabled"
               :loading="!!handlerLoading[`${selectedProvider}:${h.name}`]"
               :disabled="!h.wired"
-              on-label="on"
-              :off-label="h.wired ? 'off' : 'not wired'"
+              :on-label="t('misc.hook_lifecycle_diagram.on')"
+              :off-label="h.wired ? t('misc.hook_lifecycle_diagram.off') : t('misc.hook_lifecycle_diagram.not_wired')"
               @change="emit('toggle-handler', h.name)"
             />
           </div>

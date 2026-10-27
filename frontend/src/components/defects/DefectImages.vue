@@ -14,6 +14,7 @@
 // as `items`, so the strip and the inline pictures are one fetch and agree on
 // what is attached.
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import { useAttachedImages } from '../../composables/useAttachedImages.js'
@@ -24,6 +25,7 @@ const props = defineProps({
 })
 
 const own = useAttachedImages('defects')
+const { t } = useI18n()
 const items = computed(() => props.items ?? own.items.value)
 const zoomed = ref(null)
 
@@ -41,7 +43,7 @@ watch([() => props.defect.id, () => props.defect.images?.length], bindOwn)
       :key="img.key"
       variant="ghost"
       class="di-cell"
-      :aria-label="`Open ${img.name} full size`"
+      :aria-label="t('misc.defect_images.open_aria', { name: img.name })"
       data-testid="defect-image-thumb"
       @click="zoomed = img"
     >
@@ -52,7 +54,7 @@ watch([() => props.defect.id, () => props.defect.images?.length], bindOwn)
       v-if="zoomed"
       :open="true"
       :title="zoomed.name"
-      :description="`Reported with defect #${defect.id}.`"
+      :description="t('misc.defect_images.description', { id: defect.id })"
       data-testid="defect-image-lightbox"
       @update:open="v => !v && (zoomed = null)"
     >

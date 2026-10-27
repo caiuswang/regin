@@ -3,6 +3,7 @@
 // prose → diff → bash edits → shell → rules → children. Nothing is behind a
 // tab or a disclosure; a single keystroke showing everything is the whole
 // point.
+import { useI18n } from 'vue-i18n'
 import PresentProse from './PresentProse.vue'
 import PresentBashEdits from './PresentBashEdits.vue'
 import DiffBlock from '../DiffBlock.vue'
@@ -32,6 +33,8 @@ defineProps({
   highlight: { type: String, default: '' },
 })
 defineEmits(['open-child'])
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -63,25 +66,25 @@ defineEmits(['open-child'])
          NOWHERE and the reader said "metadata only" beside a rail showing it. -->
     <div v-if="vm.hasDeny" class="present-deny">
       <div class="present-block-label">
-        Denied<span class="present-deny-kind">{{ vm.deny.label }}</span>
+        {{ t('misc.present_content.denied') }}<span class="present-deny-kind">{{ vm.deny.label }}</span>
       </div>
       <p v-if="vm.deny.reason" class="present-deny-reason">{{ vm.deny.reason }}</p>
-      <p v-else class="present-deny-reason is-empty">No reason was recorded.</p>
+      <p v-else class="present-deny-reason is-empty">{{ t('misc.present_content.no_reason') }}</p>
       <p v-if="vm.deny.droppedBytes" class="present-deny-dropped">
-        {{ vm.deny.droppedBytes }} B dropped at capture
+        {{ t('misc.present_content.dropped_capture', { n: vm.deny.droppedBytes }) }}
       </p>
     </div>
 
     <div v-if="vm.hasMcp" class="present-mcp">
       <div v-if="vm.mcp.input" class="present-mcp-part">
         <div class="present-block-label">
-          Request<span v-if="vm.mcp.inputDropped" class="present-mcp-dropped">{{ vm.mcp.inputDropped }} B dropped</span>
+          {{ t('misc.present_content.request') }}<span v-if="vm.mcp.inputDropped" class="present-mcp-dropped">{{ t('misc.present_content.dropped', { n: vm.mcp.inputDropped }) }}</span>
         </div>
         <pre class="present-verbatim">{{ vm.mcp.input }}</pre>
       </div>
       <div v-if="vm.mcp.result" class="present-mcp-part">
         <div class="present-block-label">
-          Response<span v-if="vm.mcp.resultDropped" class="present-mcp-dropped">{{ vm.mcp.resultDropped }} B dropped</span>
+          {{ t('misc.present_content.response') }}<span v-if="vm.mcp.resultDropped" class="present-mcp-dropped">{{ t('misc.present_content.dropped', { n: vm.mcp.resultDropped }) }}</span>
         </div>
         <pre class="present-verbatim">{{ vm.mcp.result }}</pre>
       </div>
@@ -92,7 +95,7 @@ defineEmits(['open-child'])
          slate/amber, because the reader also renders in the dark theme. -->
     <div v-if="vm.hasAsk" class="present-ask">
       <div class="present-block-label">
-        Questions &amp; answers
+        {{ t('misc.present_content.questions_answers') }}
         <span v-if="vm.ask.denied" class="present-ask-deny">{{ vm.ask.denyLabel }}</span>
       </div>
       <div
@@ -120,7 +123,7 @@ defineEmits(['open-child'])
               <span class="present-ask-label">{{ opt.label }}</span>
               <span v-if="opt.description" class="present-ask-desc">{{ opt.description }}</span>
               <details v-if="opt.preview" class="present-ask-preview">
-                <summary>Preview</summary>
+                <summary>{{ t('misc.present_content.preview') }}</summary>
                 <pre>{{ opt.preview }}</pre>
               </details>
             </span>
@@ -130,13 +133,13 @@ defineEmits(['open-child'])
             <span class="present-ask-opt-body">{{ q.freeText }}</span>
           </li>
         </ul>
-        <div v-if="q.note" class="present-ask-note">Note: {{ q.note }}</div>
+        <div v-if="q.note" class="present-ask-note">{{ t('misc.present_content.note', { note: q.note }) }}</div>
       </div>
       <div v-if="vm.ask.denialReason" class="present-ask-denial">
         <div
           class="present-ask-denial-label"
-          title="Templated text the agent harness injects when the user denies a tool call — not user prose."
-        >Denied (agent injected prompt)</div>
+          :title="t('misc.present_content.denied_injected_title')"
+        >{{ t('misc.present_content.denied_injected') }}</div>
         {{ vm.ask.denialReason }}
       </div>
     </div>
@@ -146,7 +149,7 @@ defineEmits(['open-child'])
          equally dark well. -->
     <div v-if="vm.hasDiff" class="present-diff code-surface">
       <div class="present-diff-head">
-        <span class="present-diff-file">{{ vm.diffFile || 'diff' }}</span>
+        <span class="present-diff-file">{{ vm.diffFile || t('misc.present_content.diff') }}</span>
         <span v-if="vm.diffOp" class="present-diff-op">{{ vm.diffOp }}</span>
         <span v-if="vm.diffAdd != null" class="present-diff-add">+{{ vm.diffAdd }}</span>
         <span v-if="vm.diffDel != null" class="present-diff-del">−{{ vm.diffDel }}</span>
@@ -171,14 +174,15 @@ defineEmits(['open-child'])
 
     <div v-if="vm.hasRules" class="present-rules-block">
       <div class="present-block-label">
-        Rule check<span v-if="vm.rules.file" class="present-rule-file">{{ vm.rules.file }}</span>
+        {{ t('misc.present_content.rule_check') }}<span v-if="vm.rules.file" class="present-rule-file">{{ vm.rules.file }}</span>
       </div>
       <p class="present-rule-verdict">
         <span :class="vm.rules.violating ? 'is-bad' : 'is-ok'">
-          {{ vm.rules.violating }} violated
+          {{ t('misc.present_content.violated', { n: vm.rules.violating }) }}
         </span>
-        · {{ vm.rules.applicable }} applicable<template v-if="vm.rules.total"> of {{ vm.rules.total }}</template>
-        <template v-if="vm.rules.status"> · {{ vm.rules.status }}</template>
+        · {{ vm.rules.total
+          ? t('misc.present_content.applicable_of', { n: vm.rules.applicable, total: vm.rules.total })
+          : t('misc.present_content.applicable', { n: vm.rules.applicable }) }}<template v-if="vm.rules.status"> · {{ vm.rules.status }}</template>
       </p>
       <ul v-if="vm.rules.items.length" class="present-rules">
         <li v-for="rule in vm.rules.items" :key="rule.id" class="present-rule">
@@ -210,15 +214,15 @@ defineEmits(['open-child'])
 
     <div v-if="vm.empty" class="present-empty">
       <template v-if="vm.encrypted">
-        <p class="present-empty-line">Reasoning returned encrypted — the API sent only a signature.</p>
+        <p class="present-empty-line">{{ t('misc.present_content.encrypted') }}</p>
         <p v-if="vm.encryptedNote" class="present-empty-meta">{{ vm.encryptedNote }}</p>
-        <p class="present-empty-walk">The tokens are real and billed; the text was never captured, so there is nothing to render.</p>
+        <p class="present-empty-walk">{{ t('misc.present_content.encrypted_walk') }}</p>
       </template>
       <template v-else>
-        <p class="present-empty-line">This span carries no body — metadata only.</p>
+        <p class="present-empty-line">{{ t('misc.present_content.no_body') }}</p>
         <p class="present-empty-walk">{{ onlyBody
-          ? '↑↓ skips spans like this — turn off “content only” below to walk them.'
-          : '↑↓ walks spans like this.' }}</p>
+          ? t('misc.present_content.walk_skips')
+          : t('misc.present_content.walk_all') }}</p>
       </template>
     </div>
   </div>

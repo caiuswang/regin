@@ -10,6 +10,7 @@
 // never polled.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Card from '../Card.vue'
 import RefChip from './RefChip.vue'
@@ -29,6 +30,7 @@ const props = defineProps({
   testid: { type: String, default: 'ref-backlinks' },
 })
 
+const { t } = useI18n()
 const router = useRouter()
 const fetched = ref([])
 let seq = 0
@@ -69,13 +71,13 @@ function onClick(event) {
     :data-testid="testid"
   >
     <component :is="compact ? 'span' : 'h2'" :class="compact ? 'rb-label' : 'card-header rb-title'">
-      Referenced by
+      {{ t('misc.ref_backlinks.title') }}
     </component>
     <ul class="rb-list" @click="onClick">
       <li v-for="item in shown" :key="item.ref" class="rb-item">
         <RefChip :target="item.ref" :item="item" />
       </li>
-      <li v-if="hidden" class="rb-more" :data-testid="`${testid}-more`">+{{ hidden }} more</li>
+      <li v-if="hidden" class="rb-more" :data-testid="`${testid}-more`">{{ t('misc.ref_backlinks.more', { n: hidden }) }}</li>
     </ul>
   </component>
 </template>

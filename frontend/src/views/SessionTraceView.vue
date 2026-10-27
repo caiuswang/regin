@@ -764,7 +764,7 @@ const presentTurnLabel = computed(() => {
   if (!id) return ''
   const idx = readerTree.promptGroups.value.findIndex(g =>
     g.prompt.span_id === id || g.descendants.some(d => d.span.span_id === id))
-  return idx >= 0 ? `turn #${idx + 1}` : ''
+  return idx >= 0 ? t('sessions.session_trace_view.turn_label', { n: idx + 1 }) : ''
 })
 
 // One bundle rather than ten binds, matching `feedProps` / `spanDetailProps`:

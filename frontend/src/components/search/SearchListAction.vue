@@ -4,21 +4,23 @@
 // option in the listbox, so ↓ lands on it and ↵ does it — overflow is never
 // a dead end the keyboard cannot cross.
 import { computed } from 'vue'
-import { DRILL_PAGE, kindNoun, rowDomId } from '../../utils/searchDocs.js'
+import { useI18n } from 'vue-i18n'
+import { DRILL_PAGE, kindCount, rowDomId } from '../../utils/searchDocs.js'
 
 const props = defineProps({
   entry: { type: Object, required: true },
   active: { type: Boolean, default: false },
 })
 defineEmits(['activate'])
+const { t } = useI18n()
 
 const label = computed(() => {
   const e = props.entry
   if (e.label) return e.label
-  if (e.type === 'more') return `Show all ${e.total} ${kindNoun(e.kind, e.total)} →`
-  if (e.type === 'retry') return "Couldn't load the next page · retry"
-  if (e.loading) return 'Loading…'
-  return `Load ${Math.min(DRILL_PAGE, e.left)} more · ${e.left} left`
+  if (e.type === 'more') return t('misc.search_list_action.show_all', { count: kindCount(e.kind, e.total) })
+  if (e.type === 'retry') return t('misc.search_list_action.retry')
+  if (e.loading) return t('common.status.loading')
+  return t('misc.search_list_action.load_more', { n: Math.min(DRILL_PAGE, e.left), left: e.left })
 })
 </script>
 

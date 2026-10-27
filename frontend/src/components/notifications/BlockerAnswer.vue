@@ -14,6 +14,7 @@
 // swaps the card under a mounted pop-out, and a local draft would carry one
 // agent's picks onto another's question.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Textarea from '../ui/Textarea.vue'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
@@ -26,6 +27,7 @@ const props = defineProps({
 })
 
 const { blockerAnswers, setBlockerAnswer } = useNotificationCenter()
+const { t } = useI18n()
 
 const questions = computed(() => askQuestions(props.row))
 const total = computed(() => questions.value.length)
@@ -123,9 +125,9 @@ function moveChoice(delta) {
 <template>
   <div class="blocker-answer">
     <div v-if="stepped" class="blocker-step" data-testid="blocker-step">
-      Question {{ at + 1 }} of {{ total }}
-      <span v-if="remaining" class="blocker-step-left">{{ remaining }} still to answer</span>
-      <span v-else class="blocker-step-done">all answered</span>
+      {{ t('misc.blocker_answer.step', { n: at + 1, total }) }}
+      <span v-if="remaining" class="blocker-step-left">{{ t('misc.blocker_answer.remaining', { n: remaining }) }}</span>
+      <span v-else class="blocker-step-done">{{ t('misc.blocker_answer.all_answered') }}</span>
     </div>
 
     <div class="blocker-popout-question">{{ question.question }}</div>
@@ -139,7 +141,7 @@ function moveChoice(delta) {
       ref="groupEl"
       class="blocker-popout-options"
       :role="multiSelect ? 'group' : 'radiogroup'"
-      :aria-label="`Answer options for question ${at + 1}`"
+      :aria-label="t('misc.blocker_answer.options_aria', { n: at + 1 })"
     >
       <div v-for="option in options" :key="option.at" class="blocker-optwrap">
         <Button
@@ -168,7 +170,7 @@ function moveChoice(delta) {
           <span class="blocker-popout-option-text">
             <span class="blocker-popout-option-label">
               {{ option.label }}
-              <span v-if="option.rec" class="blocker-popout-rec">Recommended</span>
+              <span v-if="option.rec" class="blocker-popout-rec">{{ t('misc.blocker_answer.recommended') }}</span>
             </span>
             <span v-if="option.description" class="blocker-popout-option-desc">
               {{ option.description }}
@@ -179,7 +181,7 @@ function moveChoice(delta) {
              cannot see is what made the operator leave for /live, which has
              shown this since LiveQaAnswer. -->
         <details v-if="option.preview" class="blocker-preview" data-testid="blocker-preview">
-          <summary>Preview</summary>
+          <summary>{{ t('misc.blocker_answer.preview') }}</summary>
           <pre>{{ option.preview }}</pre>
         </details>
       </div>
@@ -204,7 +206,7 @@ function moveChoice(delta) {
       >
         <span class="blocker-popout-radio" aria-hidden="true" />
         <span class="blocker-popout-option-text">
-          <span class="blocker-popout-option-label">Type your own</span>
+          <span class="blocker-popout-option-label">{{ t('misc.blocker_answer.type_own') }}</span>
         </span>
       </Button>
     </div>
@@ -213,8 +215,8 @@ function moveChoice(delta) {
       v-if="typing"
       v-model="draft"
       :rows="2"
-      placeholder="Type your own answer…"
-      aria-label="Type your own answer"
+      :placeholder="t('misc.blocker_answer.free_placeholder')"
+      :aria-label="t('misc.blocker_answer.free_aria')"
       :disabled="disabled"
       data-testid="blocker-free-input"
     />
@@ -235,7 +237,7 @@ function moveChoice(delta) {
         >
           <span class="blocker-summary-n">{{ index + 1 }}</span>
           <span class="blocker-summary-txt">
-            {{ answerSummary(each, blockerAnswers[index]) || 'not answered yet' }}
+            {{ answerSummary(each, blockerAnswers[index]) || t('misc.blocker_answer.not_answered') }}
           </span>
         </Button>
       </div>
@@ -247,14 +249,14 @@ function moveChoice(delta) {
           :disabled="disabled || at === 0"
           data-testid="blocker-prev"
           @click="step(-1)"
-        >← Previous</Button>
+        >{{ t('misc.blocker_answer.prev') }}</Button>
         <Button
           variant="ghost"
           size="sm"
           :disabled="disabled || at >= total - 1 || !answeredHere"
           data-testid="blocker-next"
           @click="step(1)"
-        >Next →</Button>
+        >{{ t('misc.blocker_answer.next') }}</Button>
       </div>
     </template>
   </div>

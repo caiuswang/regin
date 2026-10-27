@@ -1,11 +1,14 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { computed, ref, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 
 const props = defineProps({
   items: { type: Array, required: true },
-  ariaLabel: { type: String, default: 'More actions' },
+  ariaLabel: { type: String, default: '' },
 })
+const { t } = useI18n()
+const triggerLabel = computed(() => props.ariaLabel || t('misc.kebab_menu.more_actions'))
 
 const open = ref(false)
 const rootEl = ref(null)
@@ -46,7 +49,7 @@ onBeforeUnmount(() => {
       variant="ghost"
       size="icon"
       class="kebab-trigger"
-      :aria-label="ariaLabel"
+      :aria-label="triggerLabel"
       :aria-expanded="open"
       :aria-haspopup="true"
       @click="toggle">

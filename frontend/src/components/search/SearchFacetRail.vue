@@ -6,7 +6,10 @@
 // one pane, and the kind chips still went off the right edge whenever a
 // scope offered four of them. Vertically they cost width once and scale with
 // the kind list instead of with the viewport.
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
+
+const { t } = useI18n()
 
 defineProps({
   scopes: { type: Array, default: () => [] },
@@ -20,8 +23,8 @@ defineEmits(['scope', 'facet', 'recent'])
 
 <template>
   <div class="facet-rail">
-    <p class="rail-label">Scope</p>
-    <div class="scope-group" role="group" aria-label="Search scope">
+    <p class="rail-label">{{ t('misc.search_facet_rail.scope') }}</p>
+    <div class="scope-group" role="group" :aria-label="t('misc.search_facet_rail.scope_aria')">
       <button
         v-for="s in scopes"
         :key="s.value"
@@ -30,12 +33,12 @@ defineEmits(['scope', 'facet', 'recent'])
         :class="{ 'is-active': s.active }"
         :aria-pressed="s.active"
         :disabled="s.disabled"
-        :title="s.disabled ? 'Open a session trace to search inside it' : undefined"
+        :title="s.disabled ? t('misc.search_facet_rail.scope_disabled') : undefined"
         @click="$emit('scope', s.value)"
       >{{ s.label }}</button>
     </div>
 
-    <p class="rail-label">{{ counted ? 'Kind · matches' : 'Kind' }}</p>
+    <p class="rail-label">{{ counted ? t('misc.search_facet_rail.kind_matches') : t('misc.search_facet_rail.kind') }}</p>
     <!-- A kind that answered 0 is disabled rather than hidden: the chip still
          says that kind was searched, and ⇥ skips it. -->
     <button
@@ -50,12 +53,12 @@ defineEmits(['scope', 'facet', 'recent'])
       @click="$emit('facet', f.label)"
     >
       <Icon class="facet-glyph" :name="f.icon" :size="14" />
-      <span class="facet-label">{{ f.label }}</span>
+      <span class="facet-label">{{ f.title }}</span>
       <span class="facet-count">{{ f.count }}</span>
     </button>
 
     <template v-if="recents.length">
-      <p class="rail-label is-spaced">Recent searches</p>
+      <p class="rail-label is-spaced">{{ t('misc.search_facet_rail.recent') }}</p>
       <button
         v-for="term in recents"
         :key="term"

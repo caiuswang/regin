@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { FocusScope } from 'reka-ui'
 import SearchFacetRail from './SearchFacetRail.vue'
 import SearchResultList from './SearchResultList.vue'
@@ -15,9 +16,11 @@ import { trackWalkOrigin, useEntityWalk } from '../../composables/useEntityWalk.
 import { useCopy } from '../../composables/useCopy.js'
 import { openFilePreview } from '../../composables/useFilePreview.js'
 import {
-  MIN_ID_CHARS, NARROW_MAX_PX, SCOPES, caretAtEnd, hitLines, lookupNote, railFacet, rowDomId,
+  MIN_ID_CHARS, NARROW_MAX_PX, SCOPES, caretAtEnd, facetTitle, hitLines, kindCount, lookupNote,
+  railFacet, rowDomId,
 } from '../../utils/searchDocs.js'
 
+const { t } = useI18n()
 const router = useRouter()
 const search = useFullTextSearch()
 const capture = useQuickCapture()
@@ -100,9 +103,9 @@ function selectSwitcher(row) {
 
 const switcherCount = computed(() => {
   const n = switcherRows.value.length
-  if (!lookupMode.value) return `${n} ${n === 1 ? 'session' : 'sessions'}`
-  if (search.idPrefix.value.length < MIN_ID_CHARS) return 'keep typing'
-  return n === 1 ? '1 match' : `${n} matches`
+  if (!lookupMode.value) return kindCount('session', n)
+  if (search.idPrefix.value.length < MIN_ID_CHARS) return t('misc.full_text_search.keep_typing')
+  return t('misc.full_text_search.matches', { n }, n)
 })
 
 const activeDescendant = computed(() => {
@@ -168,27 +171,35 @@ function togglePreviewMode() {
 }
 
 const ROSTER_LEGEND = [
-  { key: '↑↓', label: 'move' },
-  { key: '#', label: 'address' },
-  { key: '↵', label: 'attach' },
-  { key: '⌘K', label: 'search' },
+  { key: '↑↓', labelKey: 'misc.full_text_search.legend.move' },
+  { key: '#', labelKey: 'misc.full_text_search.legend.address' },
+  { key: '↵', labelKey: 'misc.full_text_search.legend.attach' },
+  { key: '⌘K', labelKey: 'misc.full_text_search.legend.search' },
 ]
 
+const legend = (keys, name) => ({ keys, label: t(`misc.full_text_search.legend.${name}`) })
+
+function walkLegend() {
+  const out = [
+    legend(['⌘', '↵'], 'secondary'),
+    legend(['⌥', '↑↓'], 'pick_relation'),
+    legend(['⌥', '→'], 'follow'),
+  ]
+  const prev = walk.stack.value[walk.stack.value.length - 2]
+  if (prev) out.push({ keys: ['⌥', '←'], label: t('misc.full_text_search.legend.back_to', { ref: prev.ref }) })
+  return out
+}
+
 const railLegend = computed(() => {
-  const out = [{ keys: ['↑', '↓'], label: 'move' }]
-  if (!lookupMode.value) out.push({ keys: ['⇥'], label: 'next kind' })
-  out.push({ keys: ['↵'], label: switcherMode.value ? 'attach' : 'open' })
-  if (walking.value) {
-    out.push({ keys: ['⌘', '↵'], label: 'secondary' })
-    out.push({ keys: ['⌥', '↑↓'], label: 'pick relation' })
-    out.push({ keys: ['⌥', '→'], label: 'follow' })
-    const prev = walk.stack.value[walk.stack.value.length - 2]
-    if (prev) out.push({ keys: ['⌥', '←'], label: `back to ${prev.ref}` })
-  } else if (previewHits.value.length) {
-    out.push({ keys: ['⌥', '↑↓'], label: 'walk hits' })
-    out.push({ keys: ['⌥', 'L'], label: 'hit list' })
+  const out = [legend(['↑', '↓'], 'move')]
+  if (!lookupMode.value) out.push(legend(['⇥'], 'next_kind'))
+  out.push(legend(['↵'], switcherMode.value ? 'attach' : 'open'))
+  if (walking.value) out.push(...walkLegend())
+  else if (previewHits.value.length) {
+    out.push(legend(['⌥', '↑↓'], 'walk_hits'))
+    out.push(legend(['⌥', 'L'], 'hit_list'))
   }
-  out.push({ keys: ['⌃', 'I'], label: 'new idea' })
+  out.push(legend(['⌃', 'I'], 'new_idea'))
   return out
 })
 
@@ -225,18 +236,24 @@ const resultCount = search.headerCount
 // about the session — "0 spans in this session" inside a 900-span trace is
 // simply false. It only means anything once there is a query to match.
 const scopeHint = computed(() => {
-  if (search.activeScope.value !== 'session') return 'searching every session'
-  if (search.held.value) return 'searching this session'
+  if (search.activeScope.value !== 'session') return t('misc.full_text_search.scope_hint.every')
+  if (search.held.value) return t('misc.full_text_search.scope_hint.this')
   const n = search.counts.value.span ?? 0
-  return `${n} matching ${n === 1 ? 'span' : 'spans'} here`
+  return t('misc.full_text_search.scope_hint.matching', { n }, n)
 })
 
 const canWiden = computed(() =>
   search.activeScope.value === 'session' && search.sessionAvailable.value)
 
-const placeholder = computed(() => (search.activeScope.value === 'session'
-  ? 'Search this session’s spans and files…'
-  : 'Search features, tasks, sessions… or F146 / T419 / #id'))
+const placeholder = computed(() => {
+  if (switcherMode.value) return t('misc.full_text_search.placeholder.switcher')
+  return search.activeScope.value === 'session'
+    ? t('misc.full_text_search.placeholder.session')
+    : t('misc.full_text_search.placeholder.global')
+})
+
+const heldLabel = computed(() =>
+  (search.activeFacet.value === 'All' ? '' : facetTitle(search.activeFacet.value)))
 
 const noMatches = search.noMatches
 
@@ -507,7 +524,7 @@ function widen() {
           class="search-panel"
           role="dialog"
           aria-modal="true"
-          aria-label="Full-text search"
+          :aria-label="t('misc.full_text_search.dialog_aria')"
           :data-search-palette="search.open.value ? '' : undefined"
           @keydown="onKeydown"
         >
@@ -521,11 +538,9 @@ function widen() {
               aria-expanded="true"
               aria-controls="search-listbox"
               :aria-activedescendant="activeDescendant"
-              :aria-label="switcherMode ? 'Filter sessions' : 'Search'"
+              :aria-label="switcherMode ? t('misc.full_text_search.filter_aria') : t('misc.full_text_search.search_aria')"
               class="query-input"
-              :placeholder="switcherMode
-                ? 'Filter sessions, or #id to jump straight to one…'
-                : placeholder"
+              :placeholder="placeholder"
               spellcheck="false"
               autocomplete="off"
               @input="search.setQuery($event.target.value)"
@@ -535,7 +550,7 @@ function widen() {
               v-if="search.trimmed.value"
               type="button"
               class="query-clear focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Clear query"
+              :aria-label="t('misc.full_text_search.clear_aria')"
               @click="clearQuery"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -544,14 +559,14 @@ function widen() {
               type="button"
               class="query-esc focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               @click="search.closePalette()"
-            >esc</button>
+            >{{ t('misc.full_text_search.esc') }}</button>
           </div>
           <p
             v-if="search.scopeNotice.value"
             class="scope-notice"
             role="status"
             data-testid="scope-notice"
-          >{{ search.scopeNotice.value }}</p>
+          >{{ t(search.scopeNotice.value) }}</p>
 
           <div
             class="search-panes"
@@ -573,7 +588,7 @@ function widen() {
               v-if="switcherMode"
               id="search-listbox"
               role="listbox"
-              aria-label="Sessions"
+              :aria-label="t('misc.full_text_search.sessions_aria')"
               :rows="switcherRows"
               :active-id="switcherId"
               :attached-id="attachedId"
@@ -583,7 +598,7 @@ function widen() {
               :empty-text="switcherEmpty.body"
               :empty-title="switcherEmpty.title"
               :walked="walk.pivoted.value"
-              :loading-text="lookupMode ? 'resolving that id…' : undefined"
+              :loading-text="lookupMode ? t('misc.full_text_search.resolving_id') : undefined"
               @select="selectSwitcher"
               @attach="attach"
             />
@@ -591,7 +606,7 @@ function widen() {
               v-else
               id="search-listbox"
               role="listbox"
-              aria-label="Search results"
+              :aria-label="t('misc.full_text_search.results_aria')"
               :groups="search.groups.value"
               :drill="search.drillView.value"
               :address="search.addressView.value"
@@ -601,7 +616,7 @@ function widen() {
               :no-matches="noMatches"
               :offline="search.offline.value"
               :held="search.held.value && !search.homeView.value"
-              :held-label="search.activeFacet.value === 'All' ? '' : search.activeFacet.value"
+              :held-label="heldLabel"
               :can-widen="canWiden"
               @select="select"
               @open="openRow"
@@ -616,7 +631,7 @@ function widen() {
                 type="button"
                 class="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 @click="sheetOpen = false"
-              >← results</button>
+              >{{ t('misc.full_text_search.back_results') }}</button>
             </div>
             <SessionSwitcherPreview
               v-if="switcherMode"
@@ -653,16 +668,16 @@ function widen() {
             />
           </div>
 
-          <footer v-if="rosterMode" class="roster-foot" aria-label="Roster keys">
-            <span v-for="hint in ROSTER_LEGEND" :key="hint.label" class="roster-hint">
-              <kbd>{{ hint.key }}</kbd>{{ hint.label }}
+          <footer v-if="rosterMode" class="roster-foot" :aria-label="t('misc.full_text_search.roster_aria')">
+            <span v-for="hint in ROSTER_LEGEND" :key="hint.key" class="roster-hint">
+              <kbd>{{ hint.key }}</kbd>{{ t(hint.labelKey) }}
             </span>
-            <span class="roster-hint is-end"><kbd>esc</kbd>close roster</span>
+            <span class="roster-hint is-end"><kbd>esc</kbd>{{ t('misc.full_text_search.close_roster') }}</span>
           </footer>
 
           <p class="sr-only" role="status" aria-live="polite">
             <template v-if="switcherMode">{{ switcherCount }}</template>
-            <template v-else>{{ noMatches ? 'No matches' : resultCount }}</template>
+            <template v-else>{{ noMatches ? t('misc.full_text_search.no_matches') : resultCount }}</template>
           </p>
         </FocusScope>
       </div>

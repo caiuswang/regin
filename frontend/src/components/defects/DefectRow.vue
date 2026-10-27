@@ -10,6 +10,7 @@
 // defect, so nothing persists it.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import DefectActions from './DefectActions.vue'
@@ -41,6 +42,8 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const route = useRoute()
+const { t, te } = useI18n()
+const statusLabel = s => (te(`misc.defect_row.status.${s}`) ? t(`misc.defect_row.status.${s}`) : s)
 const open = ref(!props.collapsible)
 const head = ref(null)
 const anchor = computed(() => `defect-${props.defect.id}`)
@@ -121,7 +124,7 @@ async function collapse() {
              `triage_state`: a snoozed report that woke still carries the old
              state but is back in the queue, offering the queue's verbs. -->
         <span v-if="heldOut" class="ledger-tag" data-pl-part="tag" data-pl-dashed=""
-              :data-testid="`defect-triage-${defect.id}`">{{ defect.queue_position }}</span>
+              :data-testid="`defect-triage-${defect.id}`">{{ t(`misc.defect_row.held.${defect.queue_position}`) }}</span>
         <span class="line" data-pl-part="symptom-line" :title="defect.symptom"
               :data-testid="`defect-line-${defect.id}`">{{ firstLine }}</span>
       </span>
@@ -131,13 +134,13 @@ async function collapse() {
                      :title="defect.feature_title || undefined">
           {{ defect.feature_title || `#${defect.feature_id}` }}
         </router-link>
-        <span v-else class="unblamed" data-pl-part="state" data-tone="warning">unattributed</span>
+        <span v-else class="unblamed" data-pl-part="state" data-tone="warning">{{ t('misc.defect_row.unattributed') }}</span>
       </span>
       <span class="cell" data-cell="status">
         <span class="ledger-tag"
               :class="defect.status === 'open' ? 'ledger-tag-amber' : 'ledger-tag-green'"
               data-pl-part="tag" :data-tone="defect.status === 'open' ? 'warn' : 'ship'"
-        >{{ defect.status }}</span>
+        >{{ statusLabel(defect.status) }}</span>
       </span>
       <span class="cell" data-cell="fix">
         <DefectFixCell :defect="defect" :item="fixItem" />
@@ -151,7 +154,7 @@ async function collapse() {
           size="icon"
           class="toggle"
           :aria-expanded="open"
-          :aria-label="`${open ? 'Hide' : 'Show'} details and actions for defect #${defect.id}`"
+          :aria-label="t(open ? 'misc.defect_row.hide_aria' : 'misc.defect_row.show_aria', { id: defect.id })"
           :data-testid="`defect-toggle-${defect.id}`"
           data-pl-part="key"
           @click="toggle"
@@ -172,26 +175,26 @@ async function collapse() {
 
       <dl class="facts" data-pl-part="facts">
         <template v-if="defect.suspect_paths.length">
-          <dt>suspect paths</dt>
+          <dt>{{ t('misc.defect_row.suspect_paths') }}</dt>
           <dd class="mono">{{ defect.suspect_paths.join(' · ') }}</dd>
         </template>
         <template v-if="defect.missing_check">
-          <dt>missing check</dt>
+          <dt>{{ t('misc.defect_row.missing_check') }}</dt>
           <dd>{{ defect.missing_check }}</dd>
         </template>
         <template v-if="defect.triage_reason">
-          <dt>declined because</dt>
+          <dt>{{ t('misc.defect_row.declined_because') }}</dt>
           <dd>{{ defect.triage_reason }}</dd>
         </template>
         <template v-if="defect.fix_state">
-          <dt>fix state</dt>
+          <dt>{{ t('misc.defect_row.fix_state') }}</dt>
           <dd class="mono">{{ defect.fix_state }}</dd>
         </template>
         <!-- The event blame was assigned against. An escape is `shipped` — one
              comparison against an immutable row, so there is no "we never
              looked" reading to render as a gap. -->
         <template v-if="defect.blamed_event_kind">
-          <dt>blamed against</dt>
+          <dt>{{ t('misc.defect_row.blamed_against') }}</dt>
           <dd class="mono">{{ defect.blamed_event_kind }}</dd>
         </template>
       </dl>

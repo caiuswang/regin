@@ -8,6 +8,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import api from '../api'
 import Badge from '../components/Badge.vue'
 import Button from '../components/ui/Button.vue'
@@ -16,6 +17,7 @@ import WikiContentDiff from '../components/topics/WikiContentDiff.vue'
 import TopicComparisonCard from '../components/topics/TopicComparisonCard.vue'
 import { AGO_DATED, fmtAgo } from '../utils/time.js'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -31,12 +33,15 @@ const rightProposal = ref(null)
 const loading = ref(true)
 const error = ref('')
 
-const proposalTitle = computed(() => run.value?.title || run.value?.topic_request || proposalId.value || 'Proposal')
+const proposalTitle = computed(() => run.value?.title || run.value?.topic_request || proposalId.value || t('misc.revision_compare_view.proposal'))
 const revisionOptions = computed(() =>
-  revisions.value.map((r) => ({
-    value: r.id,
-    label: `r${r.revision_number} · ${r.kind}${r.is_latest ? ' (latest)' : ''}`,
-  })),
+  revisions.value.map((r) => {
+    const label = `r${r.revision_number} · ${r.kind}`
+    return {
+      value: r.id,
+      label: r.is_latest ? t('misc.revision_compare_view.latest_option', { label }) : label,
+    }
+  }),
 )
 const hasEnough = computed(() => revisions.value.length >= 2)
 const leftRev = computed(() => revisions.value.find((r) => r.id === leftId.value) || null)
@@ -140,7 +145,7 @@ onMounted(loadAll)
   <div class="space-y-5">
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Compare revisions</div>
+        <div class="page-eyebrow">{{ t('misc.revision_compare_view.eyebrow') }}</div>
         <h1 class="page-title">{{ proposalTitle }}</h1>
         <p class="page-subtitle">
           <code class="revcompare__id">{{ proposalId || '—' }}</code>
@@ -151,32 +156,32 @@ onMounted(loadAll)
         </p>
       </div>
       <div class="page-actions">
-        <Button variant="secondary" @click="backToProposal">← Back to proposal</Button>
+        <Button variant="secondary" @click="backToProposal">{{ t('misc.revision_compare_view.back') }}</Button>
       </div>
     </header>
 
     <p v-if="error" class="revcompare__notice revcompare__notice--error" data-testid="revcompare-error">{{ error }}</p>
 
     <p v-else-if="!proposalId" class="revcompare__notice" data-testid="revcompare-no-proposal">
-      No proposal selected — open a proposal and choose “Compare revisions”.
+      {{ t('misc.revision_compare_view.no_proposal') }}
     </p>
 
-    <p v-else-if="loading" class="revcompare__notice">Loading revisions…</p>
+    <p v-else-if="loading" class="revcompare__notice">{{ t('misc.revision_compare_view.loading') }}</p>
 
     <p v-else-if="!hasEnough" class="revcompare__notice" data-testid="revcompare-too-few">
-      This proposal has {{ revisions.length }} revision{{ revisions.length === 1 ? '' : 's' }} — at least two are needed to compare.
+      {{ t('misc.revision_compare_view.too_few', { n: revisions.length }, revisions.length) }}
     </p>
 
     <template v-else>
       <div class="card revcompare__pickers">
         <div class="revcompare__picker">
-          <label class="revcompare__picker-label">Base</label>
+          <label class="revcompare__picker-label">{{ t('misc.revision_compare_view.base') }}</label>
           <!-- the select emits its value as a string; coerce so int
                revision-id comparisons (labels, defaulting) stay type-correct -->
           <Select
             :model-value="leftId"
             :options="revisionOptions"
-            aria-label="Base revision"
+            :aria-label="t('misc.revision_compare_view.base_aria')"
             data-testid="revcompare-left"
             @update:model-value="leftId = Number($event)"
           />
@@ -184,11 +189,11 @@ onMounted(loadAll)
         </div>
         <span class="revcompare__arrow" aria-hidden="true">→</span>
         <div class="revcompare__picker">
-          <label class="revcompare__picker-label">Compare</label>
+          <label class="revcompare__picker-label">{{ t('misc.revision_compare_view.compare') }}</label>
           <Select
             :model-value="rightId"
             :options="revisionOptions"
-            aria-label="Compare revision"
+            :aria-label="t('misc.revision_compare_view.compare_aria')"
             data-testid="revcompare-right"
             @update:model-value="rightId = Number($event)"
           />

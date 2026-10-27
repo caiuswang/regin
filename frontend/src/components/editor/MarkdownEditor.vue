@@ -37,6 +37,7 @@
 // page's to decide), otherwise an Outline button in the head once there are
 // enough headings to need one. The text never runs under the rail.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import EditorToolbar from './EditorToolbar.vue'
 import Icon from '../ui/Icon.vue'
@@ -73,11 +74,13 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'attach-error'])
 
+const { t } = useI18n()
+
 const RichEditor = defineAsyncComponent(() => import('./RichEditor.vue'))
 
 const MODES = [
-  { id: 'rich', label: 'Rich', icon: 'eye' },
-  { id: 'source', label: 'Source', icon: 'code' },
+  { id: 'rich', icon: 'eye' },
+  { id: 'source', icon: 'code' },
 ]
 // The first editor's split and preview both showed the rendering; it is what
 // the rich face now edits.
@@ -235,10 +238,10 @@ function listeners(all) {
         <span class="me-title" data-testid="editor-focus-title">{{ title }}</span>
         <Button
           variant="ghost" size="sm" data-testid="editor-collapse"
-          title="Collapse (Esc)" @click="setLayout('inline')"
+          :title="t('misc.markdown_editor.collapse_title')" @click="setLayout('inline')"
         >
           <Icon name="minimize-2" :size="13" />
-          <span>Collapse</span>
+          <span>{{ t('misc.markdown_editor.collapse') }}</span>
         </Button>
       </div>
       <div class="me-bar">
@@ -253,7 +256,7 @@ function listeners(all) {
             :entries="headings" :element-for="headingAt" :edge="headEdge" :edge-key="headHeight"
             @pick="pickHeading"
           />
-          <div v-if="!verbatim" class="me-modes" role="group" aria-label="Editor mode">
+          <div v-if="!verbatim" class="me-modes" role="group" :aria-label="t('misc.markdown_editor.mode_aria')">
             <Button
               v-for="m in MODES" :key="m.id"
               variant="ghost" size="sm"
@@ -263,14 +266,14 @@ function listeners(all) {
               @click="choose(m.id)"
             >
               <Icon :name="m.icon" :size="13" />
-              <span>{{ m.label }}</span>
+              <span>{{ t(`misc.markdown_editor.mode.${m.id}`) }}</span>
             </Button>
           </div>
           <ShortcutsPopover v-if="!verbatim" @closed="refocusFace" />
           <Button
             v-if="!verbatim && expandable && layout === 'inline'"
             variant="ghost" size="sm" data-testid="editor-expand"
-            aria-label="Expand" title="Expand (⌘⇧F)" @click="setLayout('focus')"
+            :aria-label="t('misc.markdown_editor.expand')" :title="t('misc.markdown_editor.expand_title')" @click="setLayout('focus')"
           >
             <Icon name="maximize-2" :size="13" />
           </Button>

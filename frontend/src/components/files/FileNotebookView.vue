@@ -5,6 +5,7 @@
 // by Monaco, which loads here only (I4). Outputs: text, PNG/JPEG, and HTML in
 // a sandboxed frame that never runs scripts.
 import { onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useTheme } from '../../composables/useTheme'
 import FileMarkdownView from './FileMarkdownView.vue'
@@ -18,6 +19,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed', 'navigate'])
 
+const { t } = useI18n()
 const cells = shallowRef(null)
 const error = ref('')
 const { theme } = useTheme()
@@ -73,14 +75,14 @@ async function colorize(list) {
 onMounted(async () => {
   try {
     const nb = JSON.parse(await api.getText(rawUrl(props.source)))
-    if (nb?.nbformat !== 4 || !Array.isArray(nb.cells)) throw new Error('Not an nbformat 4 notebook.')
+    if (nb?.nbformat !== 4 || !Array.isArray(nb.cells)) throw new Error(t('misc.file_notebook_view.not_nbformat'))
     const md = nb.metadata || {}
     const lang = md.language_info?.name || md.kernelspec?.language || 'plaintext'
     const list = nb.cells.map((c) => cellView(c, lang))
     await colorize(list)
     cells.value = list
   } catch (err) {
-    error.value = err.message || 'The notebook could not be loaded.'
+    error.value = err.message || t('misc.file_notebook_view.load_failed')
     emit('failed', error.value)
   }
 })
@@ -91,7 +93,7 @@ watch(theme, (t) => monacoApi?.editor.setTheme(monacoTheme(t)))
 <template>
   <div class="fnb" data-testid="file-notebook-view">
     <p v-if="error" class="fnb-note fnb-error" role="alert">{{ error }}</p>
-    <p v-else-if="!cells" class="fnb-note" role="status">Loading…</p>
+    <p v-else-if="!cells" class="fnb-note" role="status">{{ t('common.status.loading') }}</p>
     <ol v-else class="fnb-cells">
       <li v-for="(cell, i) in cells" :key="i" class="fnb-cell" :data-cell="cell.kind">
         <FileMarkdownView v-if="cell.kind === 'markdown'" :meta="meta" :source="source" :text="cell.text"
@@ -106,9 +108,9 @@ watch(theme, (t) => monacoApi?.editor.setTheme(monacoTheme(t)))
           </div>
           <div v-for="(out, j) in cell.outputs" :key="j" class="fnb-out" :data-output="out.kind">
             <pre v-if="out.kind === 'text'" class="fnb-pre" :class="{ 'fnb-err': out.error }">{{ out.text }}</pre>
-            <img v-else-if="out.kind === 'image'" :src="out.src" alt="Cell output" class="fnb-img"
+            <img v-else-if="out.kind === 'image'" :src="out.src" :alt="t('misc.file_notebook_view.cell_output')" class="fnb-img"
                  data-testid="file-notebook-image">
-            <iframe v-else-if="out.kind === 'html'" sandbox="" :srcdoc="out.html" title="Cell output"
+            <iframe v-else-if="out.kind === 'html'" sandbox="" :srcdoc="out.html" :title="t('misc.file_notebook_view.cell_output')"
                     referrerpolicy="no-referrer" class="fnb-frame" />
           </div>
         </template>

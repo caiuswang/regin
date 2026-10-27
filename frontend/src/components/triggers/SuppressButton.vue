@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 
@@ -21,6 +22,7 @@ const props = defineProps({
   enabled: { type: Boolean, default: true },
 })
 const emit = defineEmits(['changed'])
+const { t } = useI18n()
 
 const editing = ref(false)
 const reason = ref('')
@@ -76,8 +78,8 @@ async function unsuppress() {
       size="sm"
       class="suppress-btn"
       :disabled="busy"
-      :title="'Un-mark as noise'"
-      aria-label="Un-mark as noise"
+      :title="t('misc.suppress_button.unmark')"
+      :aria-label="t('misc.suppress_button.unmark')"
       @click.stop="unsuppress"
     >↺</Button>
 
@@ -90,8 +92,8 @@ async function unsuppress() {
       size="sm"
       class="suppress-btn"
       :disabled="busy"
-      title="Mark as noise"
-      aria-label="Mark as noise"
+      :title="t('misc.suppress_button.mark')"
+      :aria-label="t('misc.suppress_button.mark')"
       @click.stop="startEditing"
     >🔇</Button>
 
@@ -102,7 +104,7 @@ async function unsuppress() {
       v-if="editing"
       class="suppress-btn__pop"
       role="dialog"
-      aria-label="Mark as noise — reason"
+      :aria-label="t('misc.suppress_button.reason_aria')"
       @click.stop
     >
       <input
@@ -110,7 +112,7 @@ async function unsuppress() {
         v-model="reason"
         type="text"
         class="suppress-btn__input focus-visible:outline-2 focus-visible:outline-blue-500"
-        placeholder="why? (optional)"
+        :placeholder="t('misc.suppress_button.why_placeholder')"
         maxlength="200"
         @keydown.enter.prevent="submitSuppress"
         @keydown.esc.prevent="cancelEditing"
@@ -120,16 +122,16 @@ async function unsuppress() {
         size="sm"
         class="suppress-btn__save"
         :disabled="busy"
-        :title="busy ? 'Saving…' : 'Save (Enter)'"
+        :title="busy ? t('common.status.saving') : t('misc.suppress_button.save_enter')"
         @click.stop="submitSuppress"
-      >Save</Button>
+      >{{ t('common.actions.save') }}</Button>
       <Button
         variant="ghost"
         size="sm"
         class="suppress-btn"
         :disabled="busy"
-        title="Cancel (Esc)"
-        aria-label="Cancel"
+        :title="t('misc.suppress_button.cancel_esc')"
+        :aria-label="t('common.actions.cancel')"
         @click.stop="cancelEditing"
       >×</Button>
     </span>

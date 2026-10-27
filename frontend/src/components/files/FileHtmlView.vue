@@ -5,6 +5,7 @@
 // running script cannot reach regin's DOM, storage or token. The viewer
 // remounts this view on every source change, which resets the toggle.
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import { rawUrl } from './source'
@@ -16,6 +17,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed'])
 
+const { t } = useI18n()
 const text = ref(null)
 const error = ref('')
 const scripts = ref(false)
@@ -24,7 +26,7 @@ onMounted(async () => {
   try {
     text.value = await api.getText(rawUrl(props.source))
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
   }
 })
@@ -33,13 +35,13 @@ onMounted(async () => {
 <template>
   <div class="fhv" data-testid="file-html-view" :data-scripts="scripts ? 'on' : 'off'">
     <p v-if="error" class="fhv-note fhv-error" role="alert">{{ error }}</p>
-    <p v-else-if="text == null" class="fhv-note" role="status">Loading…</p>
+    <p v-else-if="text == null" class="fhv-note" role="status">{{ t('common.status.loading') }}</p>
     <template v-else>
       <div class="fhv-bar">
-        <span v-if="scripts" class="fhv-warn">Scripts are running in an isolated frame.</span>
+        <span v-if="scripts" class="fhv-warn">{{ t('misc.file_html_view.scripts_running') }}</span>
         <Button size="sm" :variant="scripts ? 'primary' : 'secondary'" data-testid="file-html-scripts"
                 :aria-pressed="scripts ? 'true' : 'false'" @click="scripts = !scripts">
-          Run scripts
+          {{ t('misc.file_html_view.run_scripts') }}
         </Button>
       </div>
       <!-- A sandbox change applies only on the frame's next navigation; the key reloads it. -->

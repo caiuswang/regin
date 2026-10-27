@@ -5,19 +5,25 @@
 //
 // The panel has nothing focusable in it, so Reka leaves the focus where it
 // was; it is moved in by hand, or Esc would go to the face rather than here.
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Popover from '../ui/Popover.vue'
 import { SHORTCUTS, isMac, shortcutLabel } from '../../editor/shortcuts.js'
 
 const emit = defineEmits(['closed'])
+const { t } = useI18n()
 
 const open = ref(false)
 const panel = ref(null)
 watch(open, (isOpen) => { if (isOpen) nextTick(() => panel.value?.focus()) })
 const mac = isMac()
-const rows = SHORTCUTS.map((row) => ({ action: row.action, keys: shortcutLabel(row, mac) }))
+const rows = computed(() => SHORTCUTS.map((row) => ({
+  id: row.id,
+  action: t(`misc.shortcuts_popover.action.${row.id}`),
+  keys: shortcutLabel(row, mac),
+})))
 
 function onClosed(event) {
   event.preventDefault()
@@ -30,16 +36,16 @@ function onClosed(event) {
     <template #trigger>
       <Button
         variant="ghost" size="sm" data-testid="editor-shortcuts"
-        aria-label="Shortcuts" title="Shortcuts" @mousedown.prevent
+        :aria-label="t('misc.shortcuts_popover.title')" :title="t('misc.shortcuts_popover.title')" @mousedown.prevent
       >
         <Icon name="keyboard" :size="13" />
       </Button>
     </template>
     <div ref="panel" tabindex="-1" class="es-panel">
       <table class="es-table" data-testid="editor-shortcuts-list">
-        <caption class="es-caption">Shortcuts</caption>
+        <caption class="es-caption">{{ t('misc.shortcuts_popover.title') }}</caption>
         <tbody>
-          <tr v-for="row in rows" :key="row.action">
+          <tr v-for="row in rows" :key="row.id">
             <th scope="row" class="es-action">{{ row.action }}</th>
             <td class="es-keys"><kbd>{{ row.keys }}</kbd></td>
           </tr>

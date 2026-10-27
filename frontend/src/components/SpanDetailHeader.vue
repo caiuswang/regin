@@ -6,6 +6,7 @@
 // window) are preserved as a demoted meta block below the hero grid so nothing
 // is lost. Presentational; the per-kind detail blocks stay in SpanDetailPanel.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtDate, fmtDuration } from '../utils/time.js'
 import { spanLabel, fmtTokens, fmtCost, mcpParts } from '../utils/traceFormatters.js'
 import { barColor } from '../utils/spanColors.js'
@@ -15,6 +16,8 @@ const props = defineProps({
   // Trace start in epoch ms, for the t+m:ss "Started" readout.
   traceStart: { type: Number, default: 0 },
 })
+
+const { t } = useI18n()
 
 const label = computed(() => spanLabel(props.span))
 const dotColor = computed(() => barColor(props.span.name || ''))
@@ -40,7 +43,7 @@ function fmtClock(iso) {
 <template>
   <div>
     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-      <h2 class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Span details</h2>
+      <h2 class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ t('misc.span_detail_header.title') }}</h2>
       <span class="h-2 w-2 rounded-full" :class="dotColor" aria-hidden="true"></span>
     </div>
 
@@ -49,40 +52,40 @@ function fmtClock(iso) {
       <span
         v-if="mcpParts(span.name)"
         class="rounded bg-cyan-100 px-1 py-px text-[9px] font-semibold uppercase tracking-wider text-cyan-800"
-      >MCP</span>
+      >{{ t('misc.span_detail_header.mcp') }}</span>
       <span class="break-all">{{ span.name }}</span>
     </div>
 
     <div class="mt-3.5 grid grid-cols-2 gap-2">
       <div class="rounded-lg border border-slate-100 px-2.5 py-2">
-        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Duration</div>
+        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">{{ t('misc.span_detail_header.duration') }}</div>
         <div class="mt-0.5 font-mono text-[15px] font-semibold text-slate-900">{{ durTxt }}</div>
       </div>
       <div class="rounded-lg border border-slate-100 px-2.5 py-2">
-        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Started</div>
+        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">{{ t('misc.span_detail_header.started') }}</div>
         <div class="mt-0.5 font-mono text-[15px] font-semibold text-slate-900">{{ startedTxt }}</div>
       </div>
       <div class="rounded-lg border border-slate-100 px-2.5 py-2">
-        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Tokens (in / out)</div>
+        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">{{ t('misc.span_detail_header.tokens') }}</div>
         <div class="mt-0.5 font-mono text-[14px] font-semibold text-slate-900">{{ inTxt }} / {{ outTxt }}</div>
       </div>
       <div class="rounded-lg border border-slate-100 px-2.5 py-2">
-        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Cost</div>
+        <div class="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">{{ t('misc.span_detail_header.cost') }}</div>
         <div class="mt-0.5 font-mono text-[14px] font-semibold text-emerald-700">{{ costTxt }}</div>
       </div>
     </div>
 
     <dl class="mt-3 space-y-1 text-[11px]">
       <div class="flex gap-2">
-        <dt class="w-16 shrink-0 text-slate-400">Source</dt>
+        <dt class="w-16 shrink-0 text-slate-400">{{ t('misc.span_detail_header.source') }}</dt>
         <dd class="min-w-0 font-mono text-slate-600">{{ span.source || 'hook' }} · {{ span.kind || '—' }} · {{ span.status_code || 'OK' }}</dd>
       </div>
       <div class="flex gap-2">
-        <dt class="w-16 shrink-0 text-slate-400">Span ID</dt>
+        <dt class="w-16 shrink-0 text-slate-400">{{ t('misc.span_detail_header.span_id') }}</dt>
         <dd class="min-w-0 break-all font-mono text-slate-600">{{ span.span_id }}</dd>
       </div>
       <div class="flex gap-2">
-        <dt class="w-16 shrink-0 text-slate-400">Window</dt>
+        <dt class="w-16 shrink-0 text-slate-400">{{ t('misc.span_detail_header.window') }}</dt>
         <dd class="min-w-0 break-all font-mono text-slate-600">{{ fmtClock(span.start_time) }} → {{ fmtClock(span.end_time || span.start_time) }}</dd>
       </div>
     </dl>

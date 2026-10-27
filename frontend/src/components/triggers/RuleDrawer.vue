@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import SuppressButton from './SuppressButton.vue'
 import { shortTraceId } from '../../utils/traceFormatters.js'
@@ -11,6 +12,7 @@ const props = defineProps({
   fallbackSource: { type: String, default: null },
 })
 const emit = defineEmits(['suppression-changed'])
+const { t } = useI18n()
 
 const loading = ref(false)
 const error = ref(null)
@@ -30,7 +32,7 @@ async function load() {
   try {
     detail.value = await api.get(`/triggers/rules/${encodeURIComponent(props.ruleId)}?range=${encodeURIComponent(props.range)}`)
   } catch (e) {
-    error.value = e?.message || 'Failed to load'
+    error.value = e?.message || t('misc.rule_drawer.load_failed')
   } finally {
     loading.value = false
   }
@@ -63,23 +65,23 @@ function topSessionLink(sid) {
 </script>
 
 <template>
-  <section class="rule-drawer" aria-label="Rule detail">
-    <div v-if="loading" class="rule-drawer__loading">Loading detail…</div>
+  <section class="rule-drawer" :aria-label="t('misc.rule_drawer.aria')">
+    <div v-if="loading" class="rule-drawer__loading">{{ t('misc.rule_drawer.loading') }}</div>
     <div v-else-if="error" class="rule-drawer__error">⚠ {{ error }}</div>
     <template v-else-if="detail">
       <!-- Full guide text -->
-      <h3 class="rule-drawer__heading">Guide shown to the agent</h3>
+      <h3 class="rule-drawer__heading">{{ t('misc.rule_drawer.guide_heading') }}</h3>
       <pre v-if="detail.guide" class="rule-drawer__guide">{{ detail.guide }}</pre>
-      <p v-else class="rule-drawer__empty">No guide text on record.</p>
+      <p v-else class="rule-drawer__empty">{{ t('misc.rule_drawer.no_guide') }}</p>
 
       <!-- Two-column tables: files | sessions -->
       <div class="rule-drawer__grid">
         <div>
-          <h3 class="rule-drawer__heading">Top files</h3>
+          <h3 class="rule-drawer__heading">{{ t('misc.rule_drawer.top_files') }}</h3>
           <div v-if="detail.files.length" class="overflow-x-auto">
           <table class="tbl rule-drawer__table">
             <thead>
-              <tr><th>File</th><th class="text-right">Checks</th><th class="text-right">Fires</th><th>Last</th></tr>
+              <tr><th>{{ t('misc.rule_drawer.col.file') }}</th><th class="text-right">{{ t('misc.rule_drawer.col.checks') }}</th><th class="text-right">{{ t('misc.rule_drawer.col.fires') }}</th><th>{{ t('misc.rule_drawer.col.last') }}</th></tr>
             </thead>
             <tbody>
               <tr v-for="f in detail.files.slice(0, 10)" :key="f.file_path">
@@ -94,15 +96,15 @@ function topSessionLink(sid) {
             </tbody>
           </table>
           </div>
-          <p v-else class="rule-drawer__empty">No file activity in range.</p>
+          <p v-else class="rule-drawer__empty">{{ t('misc.rule_drawer.no_file_activity') }}</p>
         </div>
 
         <div>
-          <h3 class="rule-drawer__heading">Top sessions</h3>
+          <h3 class="rule-drawer__heading">{{ t('misc.rule_drawer.top_sessions') }}</h3>
           <div v-if="detail.sessions.length" class="overflow-x-auto">
           <table class="tbl rule-drawer__table">
             <thead>
-              <tr><th>Session</th><th class="text-right">Checks</th><th class="text-right">Fires</th><th>Last</th></tr>
+              <tr><th>{{ t('misc.rule_drawer.col.session') }}</th><th class="text-right">{{ t('misc.rule_drawer.col.checks') }}</th><th class="text-right">{{ t('misc.rule_drawer.col.fires') }}</th><th>{{ t('misc.rule_drawer.col.last') }}</th></tr>
             </thead>
             <tbody>
               <tr v-for="s in detail.sessions.slice(0, 10)" :key="s.session_id || 'unknown'">
@@ -111,7 +113,7 @@ function topSessionLink(sid) {
                                class="table-link focus-visible:outline-2 focus-visible:outline-blue-500">
                     <code class="cell-code">{{ shortTraceId(s.session_id) }}…</code>
                   </router-link>
-                  <span v-else class="text-slate-400 text-xs">unknown</span>
+                  <span v-else class="text-slate-400 text-xs">{{ t('misc.rule_drawer.unknown') }}</span>
                 </td>
                 <td class="text-right font-mono text-xs">{{ s.checks }}</td>
                 <td class="text-right">
@@ -123,7 +125,7 @@ function topSessionLink(sid) {
             </tbody>
           </table>
           </div>
-          <p v-else class="rule-drawer__empty">No session activity in range.</p>
+          <p v-else class="rule-drawer__empty">{{ t('misc.rule_drawer.no_session_activity') }}</p>
         </div>
       </div>
 
@@ -132,18 +134,18 @@ function topSessionLink(sid) {
            narrows to the rows where the rule actually fired plus any
            the user has flagged as noise, so triage can happen in place. -->
       <h3 class="rule-drawer__heading">
-        Recent matched events
-        <span class="rule-drawer__heading-hint">click → jumps to the exact span in conversation view</span>
+        {{ t('misc.rule_drawer.recent_matched') }}
+        <span class="rule-drawer__heading-hint">{{ t('misc.rule_drawer.click_hint') }}</span>
       </h3>
       <div v-if="detail.events.length" class="overflow-x-auto">
       <table class="tbl rule-drawer__table">
         <thead>
           <tr>
-            <th>When</th>
-            <th>File</th>
-            <th>Session</th>
-            <th class="text-right">Matches</th>
-            <th aria-label="Mark as noise"></th>
+            <th>{{ t('misc.rule_drawer.col.when') }}</th>
+            <th>{{ t('misc.rule_drawer.col.file') }}</th>
+            <th>{{ t('misc.rule_drawer.col.session') }}</th>
+            <th class="text-right">{{ t('misc.rule_drawer.col.matches') }}</th>
+            <th :aria-label="t('misc.rule_drawer.mark_noise_aria')"></th>
           </tr>
         </thead>
         <tbody>
@@ -159,8 +161,8 @@ function topSessionLink(sid) {
               <span v-else class="text-slate-300 text-xs">-</span>
             </td>
             <td class="text-right">
-              <span v-if="ev.suppressed" class="badge badge-gray" :title="ev.suppression?.reason || 'no reason given'">
-                noise · {{ ev.suppression?.suppressed_by_username || 'unknown' }}
+              <span v-if="ev.suppressed" class="badge badge-gray" :title="ev.suppression?.reason || t('misc.rule_drawer.no_reason')">
+                {{ t('misc.rule_drawer.noise_by', { user: ev.suppression?.suppressed_by_username || t('misc.rule_drawer.unknown') }) }}
               </span>
               <span v-else-if="ev.triggered" class="badge badge-red">{{ ev.match_count }}</span>
               <span v-else class="text-slate-400 font-mono text-xs">0</span>
@@ -178,15 +180,15 @@ function topSessionLink(sid) {
         </tbody>
       </table>
       </div>
-      <p v-else class="rule-drawer__empty">No events in range.</p>
+      <p v-else class="rule-drawer__empty">{{ t('misc.rule_drawer.no_events') }}</p>
 
       <!-- Actions -->
       <div class="rule-drawer__actions">
         <router-link :to="`/rules/${encodeURIComponent(ruleId)}`" class="btn btn-primary text-xs">
-          Edit rule →
+          {{ t('misc.rule_drawer.edit_rule') }}
         </router-link>
         <router-link :to="`/trace/triggers/raw?rule=${encodeURIComponent(ruleId)}`" class="btn btn-secondary text-xs">
-          View raw events
+          {{ t('misc.rule_drawer.view_raw') }}
         </router-link>
       </div>
     </template>

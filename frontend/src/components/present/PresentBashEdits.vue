@@ -4,6 +4,7 @@
 // Its own component for the same reason the feed's BashEditDiffs is: inline,
 // the loop's heads and the two overflow lists push PresentContent's template
 // past the vue-complexity node and binding budgets.
+import { useI18n } from 'vue-i18n'
 import DiffBlock from '../DiffBlock.vue'
 import FilePathLink from '../files/FilePathLink.vue'
 
@@ -11,11 +12,13 @@ defineProps({
   // presentFor().bashEdits
   edits: { type: Object, required: true },
 })
+
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="present-bash-edits">
-    <div class="present-block-label">File changes</div>
+    <div class="present-block-label">{{ t('misc.present_bash_edits.title') }}</div>
     <div
       v-for="f in edits.files"
       :key="f.key"
@@ -28,19 +31,19 @@ defineProps({
         <span v-if="f.added" class="present-diff-add">+{{ f.added }}</span>
         <span v-if="f.removed" class="present-diff-del">−{{ f.removed }}</span>
         <span v-if="f.droppedBytes" class="present-diff-dropped">
-          {{ f.droppedBytes }} B dropped at capture
+          {{ t('misc.present_bash_edits.dropped', { n: f.droppedBytes }) }}
         </span>
       </div>
       <DiffBlock v-if="f.diff" numbered flush :diff="f.diff" :file-path="f.filePath" />
-      <p v-else class="present-bash-note">no diff supplied</p>
+      <p v-else class="present-bash-note">{{ t('misc.present_bash_edits.no_diff') }}</p>
     </div>
-    <p v-if="edits.unavailable" class="present-bash-note">diff unavailable</p>
+    <p v-if="edits.unavailable" class="present-bash-note">{{ t('misc.present_bash_edits.unavailable') }}</p>
     <ul v-if="edits.extraPaths.length" class="present-bash-paths">
       <li v-for="p in edits.extraPaths" :key="p" data-present-bash-path>
         <FilePathLink :trace-id="edits.traceId" :path="p" class="present-bash-path" />
       </li>
     </ul>
-    <p v-else-if="edits.more" class="present-bash-note">+{{ edits.more }} more files</p>
+    <p v-else-if="edits.more" class="present-bash-note">{{ t('misc.present_bash_edits.more_files', { n: edits.more }) }}</p>
   </div>
 </template>
 

@@ -34,6 +34,7 @@
 // A long spec carries its own outline, in the editor and, past a handful of
 // headings, beside Edit in the read view.
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
@@ -45,7 +46,7 @@ import { OUTLINE_MIN } from '../../editor/outline.js'
 import { useDiscardGuard } from '../../composables/useDiscardGuard'
 import { imageFilesFrom } from '../../utils/imageFiles'
 import { SPEC_ANCHOR } from '../../utils/featureLinks'
-import { IMAGE_REF_HINT, imageRefsIn, resolveImageRefs } from '../../utils/taskBodyImages'
+import { imageRefHint, imageRefsIn, resolveImageRefs } from '../../utils/taskBodyImages'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
@@ -68,9 +69,10 @@ const props = defineProps({
   title: { type: String, default: '' },
 })
 const emit = defineEmits(['saved'])
+const { t } = useI18n()
 
 const trackerLabel = computed(() => {
-  const name = props.tracker || 'the tracker'
+  const name = props.tracker || t('misc.feature_spec.the_tracker')
   return name.charAt(0).toUpperCase() + name.slice(1)
 })
 
@@ -139,7 +141,7 @@ async function save() {
   const res = await api.patch(`/features/${props.featureId}`, { body: draft.value })
   saving.value = false
   if (res?.ok === false) {
-    error.value = res.msg || 'could not save the spec'
+    error.value = res.msg || t('misc.feature_spec.save_failed')
     return
   }
   editing.value = false
@@ -161,12 +163,12 @@ async function takeImages(source, event) {
   try {
     result = await attachHere(source)
   } catch (e) {
-    error.value = e?.message || 'could not attach the image'
+    error.value = e?.message || t('misc.feature_spec.attach_failed')
     return
   }
   const taken = result?.taken || []
   area.value?.insertImages(taken, event)
-  if (result?.error || !taken.length) error.value = result?.error || 'could not attach the image'
+  if (result?.error || !taken.length) error.value = result?.error || t('misc.feature_spec.attach_failed')
 }
 
 async function onPaste(e) {
@@ -189,8 +191,8 @@ async function onDrop(e) {
   <Card :id="SPEC_ANCHOR" data-testid="feature-spec">
     <div class="fs-head">
       <div>
-        <h2 class="card-header fs-title">Spec</h2>
-        <p class="fs-sub">what this feature was declared to deliver</p>
+        <h2 class="card-header fs-title">{{ t('misc.feature_spec.title') }}</h2>
+        <p class="fs-sub">{{ t('misc.feature_spec.sub') }}</p>
       </div>
       <div class="fs-actions">
         <Outline
@@ -203,15 +205,15 @@ async function onDrop(e) {
             class="fs-tracker-link focus-visible:outline-2 focus-visible:outline-blue-500"
             :href="externalUrl" target="_blank" rel="noopener"
             data-testid="feature-spec-tracker-link"
-          >Edit in {{ trackerLabel }} →</a>
-          <span v-else class="fs-sub">read-only — edit it in {{ trackerLabel }}</span>
+          >{{ t('misc.feature_spec.edit_in', { tracker: trackerLabel }) }}</a>
+          <span v-else class="fs-sub">{{ t('misc.feature_spec.read_only', { tracker: trackerLabel }) }}</span>
         </div>
         <Button
           v-else-if="!editing && canWrite"
           variant="ghost" size="sm" data-testid="feature-spec-edit" @click="start"
         >
           <Icon name="pencil" :size="13" />
-          <span>Edit</span>
+          <span>{{ t('common.actions.edit') }}</span>
         </Button>
       </div>
     </div>
@@ -223,7 +225,7 @@ async function onDrop(e) {
         preview-testid="feature-spec-rich" :title="title" outline
         class="fs-editor"
         :rows="14" spellcheck="false"
-        aria-label="Feature spec markdown" data-testid="feature-spec-input"
+        :aria-label="t('misc.feature_spec.input_aria')" data-testid="feature-spec-input"
         @paste="onPaste"
         @dragover.prevent
         @drop="onDrop"
@@ -234,16 +236,15 @@ async function onDrop(e) {
           <Button
             variant="primary" size="sm" :disabled="saving"
             data-testid="feature-spec-save" @click="save"
-          >{{ saving ? 'Saving…' : 'Save' }}</Button>
+          >{{ saving ? t('common.status.saving') : t('common.actions.save') }}</Button>
           <Button
             variant="secondary" size="sm" :disabled="saving"
             data-testid="feature-spec-cancel" @click="cancel"
-          >Cancel</Button>
+          >{{ t('common.actions.cancel') }}</Button>
         </template>
       </MarkdownEditor>
       <p class="fs-hint">
-        Markdown. {{ IMAGE_REF_HINT }} Paste or drop an image here.
-        Editing it appends no event.
+        {{ t('misc.feature_spec.hint', { hint: imageRefHint() }) }}
       </p>
       <p v-if="error" class="fs-error" role="alert" data-testid="feature-spec-error">
         {{ error }}
@@ -252,15 +253,14 @@ async function onDrop(e) {
 
     <template v-else>
       <p v-if="tracked" class="fs-hint" data-testid="feature-spec-tracked-hint">
-        The text of the {{ trackerLabel }} issue. Refresh on the stage line pulls it again.
+        {{ t('misc.feature_spec.tracked_hint', { tracker: trackerLabel }) }}
       </p>
       <MarkdownContent
         v-if="body" ref="bodyView" class="fs-body" :markdown="rendered" refs :project="project"
         data-testid="feature-spec-body" @outline="readHeadings = $event"
       />
       <p v-else class="fs-empty" data-testid="feature-spec-empty">
-        Declared with no spec. Without one there is nothing for the acceptance
-        list to be checked against.
+        {{ t('misc.feature_spec.empty') }}
       </p>
     </template>
   </Card>

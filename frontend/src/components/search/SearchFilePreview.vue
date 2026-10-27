@@ -3,6 +3,7 @@
 // the trace renders an edit with, so the window is numbered, syntax-coloured
 // and unreflowed.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DiffBlock from '../DiffBlock.vue'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
   hitLine: { type: Number, default: 0 },
 })
 const emit = defineEmits(['open-file'])
+const { t } = useI18n()
 
 // DiffBlock consumes the first character of every line as its marker. A file
 // body carries none, so each line is declared context rather than losing a
@@ -35,7 +37,7 @@ function openFile() {
   <div class="preview-file">
     <div v-if="doc.source" class="preview-file-bar">
       <Button variant="secondary" size="sm" data-testid="search-open-file" @click="openFile">
-        <Icon name="file" :size="13" />Open file<span v-if="hitLine" class="preview-file-line">at line {{ hitLine }}</span>
+        <Icon name="file" :size="13" />{{ t('misc.search_file_preview.open_file') }}<span v-if="hitLine" class="preview-file-line">{{ t('misc.search_file_preview.at_line', { n: hitLine }) }}</span>
       </Button>
     </div>
     <div v-highlight-text="query" class="preview-diff">

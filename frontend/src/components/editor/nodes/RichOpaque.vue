@@ -7,12 +7,14 @@
 // goes back verbatim with the blank lines around it. The block's own trailing
 // line breaks are kept off the box and put back on the way out.
 import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import MarkdownContent from '../../MarkdownContent.vue'
 import Textarea from '../../ui/Textarea.vue'
 import { resolveImageRefs } from '../../../utils/taskBodyImages'
 
 const props = defineProps(nodeViewProps)
+const { t } = useI18n()
 
 const editing = ref(false)
 const text = ref('')
@@ -60,9 +62,9 @@ function holdLinks(event) {
   >
     <Textarea
       v-if="editing" ref="box" v-model="text" :rows="rows" spellcheck="false"
-      class="rich-opaque-source" aria-label="Block source" data-testid="rich-opaque-source"
+      class="rich-opaque-source" :aria-label="t('misc.rich_opaque.source_aria')" data-testid="rich-opaque-source"
       @blur="commit" @keydown.esc.prevent.stop="cancel"
     />
-    <MarkdownContent v-else class="rich-opaque-view" :markdown="rendered" title="Double-click to edit its source" />
+    <MarkdownContent v-else class="rich-opaque-view" :markdown="rendered" :title="t('misc.rich_opaque.edit_hint')" />
   </NodeViewWrapper>
 </template>

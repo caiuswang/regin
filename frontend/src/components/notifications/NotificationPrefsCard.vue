@@ -25,39 +25,33 @@ const tiers = computed(() => [1, 2, 3].map(tier => ({
 })))
 
 const osLabel = computed(() => {
-  if (!os.supported) return 'Unsupported in this browser'
-  if (os.permission.value === 'denied') return 'Permission denied'
-  if (os.permission.value === 'granted') return prefs.osEnabled ? 'On' : 'Off'
-  return 'Enable browser notifications'
+  if (!os.supported) return t('misc.notification_prefs_card.os_label.unsupported')
+  if (os.permission.value === 'denied') return t('misc.notification_prefs_card.os_label.denied')
+  if (os.permission.value === 'granted') {
+    return prefs.osEnabled ? t('misc.notification_prefs_card.os_label.on') : t('misc.notification_prefs_card.os_label.off')
+  }
+  return t('misc.notification_prefs_card.os_label.enable')
 })
 
 const osStatus = computed(() => {
-  if (!os.supported) return 'This browser has no Notification API — in-app surfaces only.'
-  if (os.permission.value === 'denied') {
-    return 'Denied. Reset it in the browser\'s site settings; the in-app banner '
-      + 'still guarantees a blocker is seen.'
-  }
-  if (os.permission.value !== 'granted') {
-    return 'Asks once, on your click. Blockers post even while the tab is in '
-      + 'front; toasts post only while it is hidden; count-only never posts. '
-      + 'iOS Safari needs the page installed to the Home Screen.'
-  }
-  return 'Granted for this browser.'
+  if (!os.supported) return t('misc.notification_prefs_card.os_status.unsupported')
+  if (os.permission.value === 'denied') return t('misc.notification_prefs_card.os_status.denied')
+  if (os.permission.value !== 'granted') return t('misc.notification_prefs_card.os_status.ask')
+  return t('misc.notification_prefs_card.os_status.granted')
 })
 </script>
 
 <template>
   <Card class="mt-4">
-    <h3 class="np-title">Notifications on this device</h3>
+    <h3 class="np-title">{{ t('misc.notification_prefs_card.title') }}</h3>
     <p class="np-desc">
-      How arriving messages interrupt you here. Stored in this browser, not on
-      the server — it does not change what your agents send.
+      {{ t('misc.notification_prefs_card.desc') }}
     </p>
 
     <table class="np-table">
       <tbody>
         <tr v-for="group in tiers" :key="group.tier">
-          <th scope="row">Tier {{ group.tier }} · {{ t(group.labelKey) }}</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.tier', { n: group.tier, label: t(group.labelKey) }) }}</th>
           <td>
             <div class="np-types">{{ group.types }}</div>
             <div class="np-blurb">{{ t(group.blurbKey) }}</div>
@@ -65,37 +59,33 @@ const osStatus = computed(() => {
         </tr>
 
         <tr>
-          <th scope="row">Show toasts</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.show_toasts') }}</th>
           <td>
             <ToggleSwitch
               :model-value="prefs.toastsEnabled"
               @update:model-value="set('toastsEnabled', $event)"
             />
             <div class="np-blurb">
-              Off leaves tier 2 counting silently into the badge. Tier 1 always
-              shows — the agent is stopped until you answer it.
+              {{ t('misc.notification_prefs_card.show_toasts_blurb') }}
             </div>
           </td>
         </tr>
 
         <tr>
-          <th scope="row">Open blockers automatically</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.auto_popout') }}</th>
           <td>
             <ToggleSwitch
               :model-value="prefs.autoPopout"
               @update:model-value="set('autoPopout', $event)"
             />
             <div class="np-blurb">
-              On, an arriving tier-1 decision opens its pop-out straight away
-              instead of waiting for a click. Off by default: the modal takes
-              focus. Never raised on Inbox or Live, where the queue is already
-              on screen.
+              {{ t('misc.notification_prefs_card.auto_popout_blurb') }}
             </div>
           </td>
         </tr>
 
         <tr>
-          <th scope="row">Toasts on screen</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.max_toasts') }}</th>
           <td>
             <Input
               class="np-input"
@@ -104,14 +94,13 @@ const osStatus = computed(() => {
               @update:model-value="set('maxToasts', $event)"
             />
             <div class="np-blurb">
-              {{ LIMITS.maxToasts[0] }}–{{ LIMITS.maxToasts[1] }}. The rest fold
-              into the Inbox badge rather than stacking.
+              {{ t('misc.notification_prefs_card.max_toasts_blurb', { min: LIMITS.maxToasts[0], max: LIMITS.maxToasts[1] }) }}
             </div>
           </td>
         </tr>
 
         <tr>
-          <th scope="row">Toast duration</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.duration') }}</th>
           <td>
             <Input
               class="np-input"
@@ -120,14 +109,13 @@ const osStatus = computed(() => {
               @update:model-value="set('toastDurationSec', $event)"
             />
             <div class="np-blurb">
-              Seconds ({{ LIMITS.toastDurationSec[0] }}–{{ LIMITS.toastDurationSec[1] }}),
-              then it folds into the badge. Still unread either way.
+              {{ t('misc.notification_prefs_card.duration_blurb', { min: LIMITS.toastDurationSec[0], max: LIMITS.toastDurationSec[1] }) }}
             </div>
           </td>
         </tr>
 
         <tr>
-          <th scope="row">OS notifications</th>
+          <th scope="row">{{ t('misc.notification_prefs_card.os') }}</th>
           <td>
             <Button
               size="sm"

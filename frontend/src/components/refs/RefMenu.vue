@@ -9,9 +9,9 @@
 // menu's own measured height, and routing it through reactive state would
 // re-render the menu to measure the menu.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import RefPreview from './RefPreview.vue'
-import { KIND_LABELS } from '../../composables/useRefMentions.js'
 import { REF_GLYPHS as GLYPHS, shortKey } from './refDisplay.js'
 
 const props = defineProps({
@@ -31,6 +31,7 @@ const props = defineProps({
   anchor: { type: Object, default: null },
 })
 defineEmits(['pick', 'hover', 'drill'])
+const { t } = useI18n()
 
 const GAP = 4
 const EDGE = 8
@@ -152,7 +153,7 @@ watch(() => props.activeIndex, () => nextTick(reveal))
         <span v-if="note.kind === 'busy' || loading" class="ref-menu-spinner" aria-hidden="true" />
         {{ note.text }}
       </p>
-      <div :id="listId" role="listbox" aria-label="References" class="ref-menu-list">
+      <div :id="listId" role="listbox" :aria-label="t('misc.ref_menu.aria')" class="ref-menu-list">
         <div
           v-for="(section, s) in sections"
           :key="section.key"
@@ -164,7 +165,7 @@ watch(() => props.activeIndex, () => nextTick(reveal))
             v-if="section.kind"
             :id="headId(section)"
             class="ref-menu-head cursor-pointer hover:text-fg"
-            :title="`Search ${KIND_LABELS[section.kind].toLowerCase()}s only`"
+            :title="t('misc.ref_menu.search_only', { kinds: t(`misc.use_ref_mentions.kind_plural.${section.kind}`) })"
             data-testid="ref-menu-head"
             @click="$emit('drill', section.kind)"
           >
@@ -209,7 +210,7 @@ watch(() => props.activeIndex, () => nextTick(reveal))
               <span v-if="foreign(row.item)" class="ref-menu-project">{{ row.item.project }}</span>
             </template>
             <template v-else>
-              <span class="ref-menu-title">{{ KIND_LABELS[row.kind] }}</span>
+              <span class="ref-menu-title">{{ t(`misc.use_ref_mentions.kind.${row.kind}`) }}</span>
               <span class="ref-menu-prefix">@{{ row.kind }}:</span>
             </template>
           </div>

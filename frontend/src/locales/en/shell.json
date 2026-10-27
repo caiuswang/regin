@@ -175,7 +175,8 @@
     "value": "Value",
     "key_default": "{key} · default {default_value}",
     "save": "Save settings",
-    "add_command": "+ Add command"
+    "add_command": "+ Add command",
+    "entry_label": "{key} entry"
   },
   "nav": {
     "groups": {
@@ -388,11 +389,14 @@
     "op_failed": "Hook operation failed",
     "hook_manager": {
       "title": "Hook Manager",
-      "subtitle": "Recommended"
+      "subtitle": "Recommended",
+      "description": "Installs the unified hook dispatcher for this provider. This is what makes the handler toggles above active."
     },
     "debug": {
       "title": "Debug Hook",
-      "subtitle": "Optional payload logger"
+      "subtitle": "Optional payload logger",
+      "description": "Logs raw hook payloads for this provider. It does {not} enable the handler toggles above.",
+      "not": "not"
     }
   },
   "settings_providers": {
@@ -514,5 +518,14 @@
       "user_created": "User created",
       "create_failed": "Failed to create user"
     }
+  },
+  "use_api_keys": {
+    "load_failed": "Could not load API keys",
+    "name_required": "A name is required.",
+    "refused": "The server refused this key.",
+    "revoke_title": "Revoke API key",
+    "revoke_message": "Revoke \"{name}\"? Anything using it stops working immediately.",
+    "revoke_failed": "Could not revoke this key",
+    "revoked": "API key revoked"
   }
 }

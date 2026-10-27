@@ -4,6 +4,7 @@
 // Always in the DOM at the host card's own faint tone, never hover-revealed:
 // a control that only exists on :hover is unreachable on touch and invisible
 // to a screen reader walking the row.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 
 defineProps({
@@ -12,6 +13,8 @@ defineProps({
   tint: { type: String, default: 'neutral' },
 })
 defineEmits(['click'])
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -20,8 +23,8 @@ defineEmits(['click'])
     size="icon"
     class="present-open h-5 w-5 p-0 rounded-md text-xs font-mono"
     :class="`tint-${tint}`"
-    aria-label="Open full content"
-    title="Open full content (P)"
+    :aria-label="t('misc.present_button.aria')"
+    :title="t('misc.present_button.title')"
     @click.stop="$emit('click')"
   >⤢</Button>
 </template>

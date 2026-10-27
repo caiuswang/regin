@@ -2,6 +2,7 @@
 // The download_only state: metadata and a Download, no content. Shared by
 // `binary` and `too_large`.
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { downloadFile } from './actions'
 import { formatBytes } from './source'
@@ -12,6 +13,7 @@ const props = defineProps({
   lines: { type: Object, default: null },
 })
 
+const { t } = useI18n()
 const busy = ref(false)
 const error = ref('')
 
@@ -21,7 +23,7 @@ async function download() {
   try {
     await downloadFile(props.source, props.meta.name)
   } catch (err) {
-    error.value = err.message || 'Download failed.'
+    error.value = err.message || t('misc.file_binary_card.download_failed')
   } finally {
     busy.value = false
   }
@@ -31,18 +33,18 @@ async function download() {
 <template>
   <div class="fbc" data-testid="file-binary-card" :data-preview="meta.preview">
     <dl class="fbc-meta">
-      <dt>Name</dt><dd data-testid="file-binary-name">{{ meta.name }}</dd>
-      <dt>Size</dt><dd data-testid="file-binary-size">{{ formatBytes(meta.size) }}</dd>
-      <dt>Type</dt><dd data-testid="file-binary-mime">{{ meta.mime }}</dd>
+      <dt>{{ t('misc.file_binary_card.name') }}</dt><dd data-testid="file-binary-name">{{ meta.name }}</dd>
+      <dt>{{ t('misc.file_binary_card.size') }}</dt><dd data-testid="file-binary-size">{{ formatBytes(meta.size) }}</dd>
+      <dt>{{ t('misc.file_binary_card.type') }}</dt><dd data-testid="file-binary-mime">{{ meta.mime }}</dd>
     </dl>
     <p class="fbc-why">
       {{ meta.preview === 'too_large'
-        ? 'This file is too large to preview.'
-        : 'This file is binary and has no preview.' }}
+        ? t('misc.file_binary_card.too_large')
+        : t('misc.file_binary_card.binary') }}
     </p>
     <div>
       <Button variant="primary" size="sm" :disabled="busy" data-testid="file-binary-download"
-              @click="download">Download</Button>
+              @click="download">{{ t('common.actions.download') }}</Button>
     </div>
     <p v-if="error" class="fbc-error" role="alert">{{ error }}</p>
   </div>

@@ -15,6 +15,7 @@
 // fill. Without it a collapsed tree node hides the only row still moving, and
 // the marker is worth least exactly when the reader cannot see the row.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { runStateOf } from '../utils/liveRows.js'
 
 const props = defineProps({
@@ -26,20 +27,13 @@ const props = defineProps({
 })
 
 const resolved = computed(() => props.state || runStateOf(props.span))
-const LABEL = { running: 'running', waiting: 'waiting on you', queued: 'queued' }
-const FOLDED_LABEL = { running: 'running inside', waiting: 'waiting inside', queued: 'queued inside' }
-const TITLE = {
-  running: 'this step has not reported back yet — the agent is still working on it',
-  waiting: 'the agent is parked on this and cannot continue until you answer',
-  queued: 'the agent asked for this call, but the harness has not started it yet',
-}
-const FOLDED_TITLE = {
-  running: 'something inside this collapsed subtree is still running — expand to see it',
-  waiting: 'something inside this collapsed subtree is waiting on you — expand to see it',
-  queued: 'something inside this collapsed subtree is queued behind a running call',
-}
-const label = computed(() => (props.folded ? FOLDED_LABEL : LABEL)[resolved.value])
-const title = computed(() => (props.folded ? FOLDED_TITLE : TITLE)[resolved.value])
+const { t } = useI18n()
+const label = computed(() => (props.folded
+  ? t(`misc.span_running_tag.folded_label.${resolved.value}`)
+  : t(`misc.span_running_tag.label.${resolved.value}`)))
+const title = computed(() => (props.folded
+  ? t(`misc.span_running_tag.folded_title.${resolved.value}`)
+  : t(`misc.span_running_tag.title.${resolved.value}`)))
 </script>
 
 <template>

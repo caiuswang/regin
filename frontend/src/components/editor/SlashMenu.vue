@@ -4,6 +4,7 @@
 // room below). Drawn like `RefMenu` and, like it, never takes focus: every
 // mousedown is prevented so the editor keeps the caret and a click only picks.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import { SLASH_GROUPS } from '../../editor/slash.js'
 
@@ -14,6 +15,7 @@ const props = defineProps({
   anchor: { type: Object, default: null },
 })
 defineEmits(['pick', 'hover'])
+const { t } = useI18n()
 
 const GAP = 4
 const EDGE = 8
@@ -67,14 +69,14 @@ watch(() => props.activeIndex, () => nextTick(reveal))
 
 <template>
   <div ref="root" class="slash-menu" data-slash-menu data-testid="slash-menu">
-    <div ref="list" class="slash-menu-list" role="listbox" aria-label="Insert block">
-      <p v-if="!items.length" class="slash-menu-note" data-testid="slash-menu-empty">No matching blocks</p>
+    <div ref="list" class="slash-menu-list" role="listbox" :aria-label="t('misc.slash_menu.aria')">
+      <p v-if="!items.length" class="slash-menu-note" data-testid="slash-menu-empty">{{ t('misc.slash_menu.empty') }}</p>
       <div
         v-for="g in groups" :key="g.group"
-        role="group" :aria-label="g.group"
+        role="group" :aria-label="t(`misc.slash_menu.group.${g.group.toLowerCase()}`)"
         :data-testid="`slash-menu-group-${g.group}`"
       >
-        <div class="slash-menu-head">{{ g.group }}</div>
+        <div class="slash-menu-head">{{ t(`misc.slash_menu.group.${g.group.toLowerCase()}`) }}</div>
         <div
           v-for="{ item, index } in g.rows" :key="item.id"
           role="option" :aria-selected="index === activeIndex"
@@ -86,7 +88,7 @@ watch(() => props.activeIndex, () => nextTick(reveal))
           @click="$emit('pick', item)"
         >
           <Icon :name="item.icon" :size="13" class="slash-menu-glyph" />
-          <span class="slash-menu-label">{{ item.label }}</span>
+          <span class="slash-menu-label">{{ t(`misc.slash_menu.item.${item.id}`) }}</span>
         </div>
       </div>
     </div>

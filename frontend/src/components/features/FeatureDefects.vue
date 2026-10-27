@@ -13,6 +13,7 @@
 // The list is the point. A report that cannot be read back on the page that
 // filed it is indistinguishable from one that was dropped.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
@@ -30,6 +31,7 @@ const props = defineProps({
 // Any write here moves the page's figures (open/total, escapes, stage) and a
 // row's write can file a task, so the page re-reads both on this.
 const emit = defineEmits(['changed', 'report'])
+const { t } = useI18n()
 
 const outcome = ref('')
 const items = ref([])
@@ -86,7 +88,7 @@ async function createBatch() {
       return
     }
     selected.value = []
-    await onRowChanged(`${ids.map(i => `#${i}`).join(', ')} will be fixed by task #${body.task_id}.`)
+    await onRowChanged(t('misc.feature_defects.batched', { ids: ids.map(i => `#${i}`).join(', '), task: body.task_id }))
   } finally {
     batching.value = false
   }
@@ -138,17 +140,17 @@ async function onRowChanged(message) {
 <template>
   <Card v-if="isFeature" :id="DEFECTS_ANCHOR" data-testid="feature-defects">
     <div class="td-head">
-      <h2 class="card-header">{{ byTask ? 'Defects this task fixes' : 'Defects' }}</h2>
+      <h2 class="card-header">{{ byTask ? t('misc.feature_defects.title_task') : t('misc.feature_defects.title') }}</h2>
       <span class="td-spacer" />
       <Button
         v-if="canWrite"
         variant="ghost" size="sm"
         data-testid="feature-report-defect"
-        :aria-label="`Report a defect against ${feature.title}`"
+        :aria-label="t('misc.feature_defects.report_aria', { title: feature.title })"
         @click="emit('report')"
       >
         <Icon name="alert-triangle" :size="12" />
-        Report defect
+        {{ t('misc.feature_defects.report') }}
       </Button>
     </div>
 
@@ -157,9 +159,9 @@ async function onRowChanged(message) {
         variant="secondary" size="sm" :disabled="batching"
         data-testid="feature-defects-batch-create"
         @click="createBatch"
-      >Create one fix task ({{ selected.length }})</Button>
+      >{{ t('misc.feature_defects.create_batch', { n: selected.length }) }}</Button>
       <Button variant="ghost" size="sm" :disabled="batching"
-              @click="clearBatch">Clear</Button>
+              @click="clearBatch">{{ t('common.actions.clear') }}</Button>
     </div>
     <p v-if="batchError" class="td-fail" role="alert"
        data-testid="feature-defects-batch-error">{{ batchError }}</p>
@@ -170,11 +172,11 @@ async function onRowChanged(message) {
 
     <!-- Only before the first read: a re-read after a row's write keeps the
          rows mounted, so the task a row just filed stays named on it. -->
-    <p v-if="loading && !items.length" class="td-note">Loading…</p>
+    <p v-if="loading && !items.length" class="td-note">{{ t('common.status.loading') }}</p>
     <p v-else-if="loadError" class="td-fail" role="alert">{{ loadError }}</p>
     <p v-else-if="!items.length" class="td-note" data-testid="feature-defects-empty">
-      {{ byTask ? 'This task is not the fix for any defect.'
-        : 'No defects are blamed on this feature.' }}
+      {{ byTask ? t('misc.feature_defects.empty_task')
+        : t('misc.feature_defects.empty') }}
     </p>
     <ul v-else class="ledger-list ledger-grid" data-testid="feature-defects-list">
       <DefectRow
@@ -193,25 +195,30 @@ async function onRowChanged(message) {
             :model-value="isSelected(defect.id)"
             :data-testid="`defect-select-${defect.id}`"
             @update:model-value="on => toggle(defect.id, on)"
-          ><span class="sr-only">Select defect #{{ defect.id }} for one fix task</span></Checkbox>
+          ><span class="sr-only">{{ t('misc.feature_defects.select', { id: defect.id }) }}</span></Checkbox>
         </template>
         <template v-if="blocking.includes(defect.id)" #flags>
           <span class="td-blocking"
-                :data-testid="`defect-blocking-${defect.id}`">blocking</span>
+                :data-testid="`defect-blocking-${defect.id}`">{{ t('misc.feature_defects.blocking') }}</span>
         </template>
       </DefectRow>
     </ul>
-    <p v-if="truncated" class="td-note" data-testid="feature-defects-truncated">
-      Showing {{ items.length }} of {{ total }} —
-      <router-link class="td-key" :to="defectListLink(feature.id)"
-                   data-testid="feature-defects-full-list">open the full list</router-link>
-      to see the rest.
-    </p>
+    <i18n-t
+      v-if="truncated" keypath="misc.feature_defects.truncated" tag="p" class="td-note" scope="global"
+      data-testid="feature-defects-truncated"
+    >
+      <template #count>{{ items.length }}</template>
+      <template #total>{{ total }}</template>
+      <template #link>
+        <router-link class="td-key" :to="defectListLink(feature.id)"
+                     data-testid="feature-defects-full-list">{{ t('misc.feature_defects.full_list') }}</router-link>
+      </template>
+    </i18n-t>
     <p v-if="byTask" class="td-note">
       <router-link
         class="td-key" :to="defectsLink(feature.id)"
         data-testid="feature-defects-all-link"
-      >Every defect blamed on {{ feature.title }} →</router-link>
+      >{{ t('misc.feature_defects.all_link', { title: feature.title }) }}</router-link>
     </p>
   </Card>
 </template>

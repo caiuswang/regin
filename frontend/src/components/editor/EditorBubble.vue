@@ -20,6 +20,7 @@
 // the press to have moved the focus into the bar. Here it never does, so that
 // blur is the focus leaving for a popover, and the bar is hidden on it.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { PluginKey } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import Button from '../ui/Button.vue'
@@ -30,6 +31,7 @@ const props = defineProps({
   editor: { type: Object, required: true },
 })
 const emit = defineEmits(['link'])
+const { t } = useI18n()
 
 const visible = ref(false)
 const pluginKey = new PluginKey('editorBubble')
@@ -88,14 +90,14 @@ defineExpose({ visible })
 <template>
   <BubbleMenu
     :editor="editor" :plugin-key="pluginKey" :should-show="shouldShow" :update-delay="0" :options="options"
-    class="editor-bubble" role="toolbar" aria-label="Selection formatting"
+    class="editor-bubble" role="toolbar" :aria-label="t('misc.editor_bubble.aria')"
     data-testid="bubble-menu" data-bubble-menu=""
   >
     <Button
       v-for="item in BUBBLE_ITEMS" :key="item.id"
       variant="ghost" size="sm" class="eb-btn"
       :class="{ 'is-active': active[item.id] }"
-      :aria-label="item.label" :title="item.label"
+      :aria-label="t(`misc.editor_bubble.item.${item.id}`)" :title="t(`misc.editor_bubble.item.${item.id}`)"
       :aria-pressed="item.mark && item.id !== 'link' ? String(!!active[item.id]) : undefined"
       :data-testid="`bubble-${item.id}`"
       @mousedown.prevent @click="press(item)"

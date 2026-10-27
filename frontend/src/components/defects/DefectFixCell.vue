@@ -6,6 +6,7 @@
 // is "gone", not "pending".
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import RefChip from '../refs/RefChip.vue'
 import { followChip } from '../../utils/refRender.js'
 
@@ -16,6 +17,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const { t } = useI18n()
 
 const tone = computed(() => {
   const d = props.defect
@@ -40,11 +42,11 @@ const chipItem = computed(() => {
       <RefChip :target="`task:${defect.fix_task_id}`" :item="chipItem" />
       <span v-if="defect.fix_drift" class="ledger-tag ledger-tag-amber"
             data-pl-part="tag" data-tone="warn"
-            :data-testid="`defect-fix-drift-${defect.id}`">fix done · still open</span>
+            :data-testid="`defect-fix-drift-${defect.id}`">{{ t('misc.defect_fix_cell.drift') }}</span>
     </template>
-    <span v-else-if="tone === 'none'" class="dfc-note">no fix task</span>
+    <span v-else-if="tone === 'none'" class="dfc-note">{{ t('misc.defect_fix_cell.none') }}</span>
     <span v-else-if="tone === 'gone'" class="dfc-note"
-          :title="`task #${defect.fix_task_id} no longer exists`">fix task gone</span>
+          :title="t('misc.defect_fix_cell.gone_title', { id: defect.fix_task_id })">{{ t('misc.defect_fix_cell.gone') }}</span>
   </span>
 </template>
 

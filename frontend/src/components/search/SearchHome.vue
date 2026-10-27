@@ -2,6 +2,7 @@
 // The empty query (R1 Home). Everywhere it is a desk — Needs me, Active now,
 // Active features, Sessions — and inside a session it is that session's
 // chain, under a note saying what typing will search instead.
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import SearchResultSection from './SearchResultSection.vue'
 
@@ -10,22 +11,22 @@ defineProps({
   activeId: { type: String, default: null },
 })
 defineEmits(['select', 'open', 'activate', 'retry'])
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="search-home" :data-home="home.chain ? 'chain' : 'desk'">
     <div v-if="home.chain" class="home-inside">
-      <p class="home-inside-title">Searching inside #{{ home.traceId.slice(0, 8) }}</p>
+      <p class="home-inside-title">{{ t('misc.search_home.inside_title', { id: home.traceId.slice(0, 8) }) }}</p>
       <p class="home-inside-body">
-        Type to search this session's spans — prompts, thinking, diffs, shell
-        output — and the files it touched.
+        {{ t('misc.search_home.inside_body') }}
       </p>
     </div>
 
-    <p v-if="home.status === 'pending'" class="home-note">Loading…</p>
+    <p v-if="home.status === 'pending'" class="home-note">{{ t('common.status.loading') }}</p>
     <div v-else-if="home.status === 'failed'" class="home-failed">
-      <p class="home-failed-title">Couldn't load {{ home.chain ? 'this session’s chain' : 'your desk' }}</p>
-      <Button size="sm" @click="$emit('retry')">Retry</Button>
+      <p class="home-failed-title">{{ t(home.chain ? 'misc.search_home.failed_chain' : 'misc.search_home.failed_desk') }}</p>
+      <Button size="sm" @click="$emit('retry')">{{ t('common.actions.retry') }}</Button>
     </div>
 
     <SearchResultSection
@@ -45,7 +46,7 @@ defineEmits(['select', 'open', 'activate', 'retry'])
     >
       <p v-if="s.calm" class="home-calm">{{ s.calm }}</p>
       <p v-else-if="home.chain && !s.rows.length" class="home-calm">
-        regin has no record of this session yet.
+        {{ t('misc.search_home.no_record') }}
       </p>
     </SearchResultSection>
   </div>

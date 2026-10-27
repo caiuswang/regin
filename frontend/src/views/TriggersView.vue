@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import RuleCard from '../components/triggers/RuleCard.vue'
 import Select from '../components/ui/Select.vue'
 import { useTriggerRules } from '../composables/useTriggerRules'
@@ -9,6 +10,7 @@ import { useBreakpoint } from '../composables/useBreakpoint'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const {
   kpis, rules, thresholds, loading, error,
@@ -23,31 +25,27 @@ function toggle(ruleId) {
   expandedId.value = expandedId.value === ruleId ? null : ruleId
 }
 
-const ranges = ['24h', '7d', '30d', 'all']
-const statuses = [
-  { value: 'all',    label: 'All',
-    hint: 'every rule, regardless of classification' },
-  { value: 'active', label: 'Active',
-    hint: 'fired at least once but below noisy threshold' },
-  { value: 'noisy',  label: 'Noisy',
-    hint: 'high trigger rate AND ≥ min fires — classification, not user-flagged' },
-  { value: 'dead',   label: 'Dead',
-    hint: 'enough checks but 0 fires in range — consider scoping or removing' },
-]
-const sorts = [
-  { value: 'rate',      label: 'Trigger rate' },
-  { value: 'fires',     label: 'Fires' },
-  { value: 'last_seen', label: 'Last seen' },
-  { value: 'rule_id',   label: 'Rule ID' },
-]
+const ranges = computed(() => [
+  '24h', '7d', '30d', { value: 'all', label: t('misc.triggers_view.range_all') },
+])
+const statuses = computed(() => ['all', 'active', 'noisy', 'dead'].map((value) => ({
+  value,
+  label: t(`misc.triggers_view.status.${value}`),
+  hint: t(`misc.triggers_view.status_hint.${value}`),
+})))
+const sorts = computed(() => ['rate', 'fires', 'last_seen', 'rule_id'].map((value) => ({
+  value, label: t(`misc.triggers_view.sort_opt.${value}`),
+})))
 
 const kpiTiles = computed(() => [
-  { key: 'configured', value: kpis.value.configured, label: 'rules configured', cls: '', hint: null },
-  { key: 'active', value: kpis.value.active, label: 'active in window', cls: 'kpi-tile--active', hint: null },
-  { key: 'noisy', value: kpis.value.noisy, label: 'noisy', cls: 'kpi-tile--noisy',
-    hint: thresholds.value ? `(≥${thresholds.value.noisy_min_rate_pct}% & ≥${thresholds.value.noisy_min_fires} fires)` : null },
-  { key: 'dead', value: kpis.value.dead, label: 'dead', cls: 'kpi-tile--dead',
-    hint: thresholds.value ? `(≥${thresholds.value.dead_min_checks} checks, 0 fires)` : null },
+  { key: 'configured', value: kpis.value.configured, label: t('misc.triggers_view.kpi.configured'), cls: '', hint: null },
+  { key: 'active', value: kpis.value.active, label: t('misc.triggers_view.kpi.active'), cls: 'kpi-tile--active', hint: null },
+  { key: 'noisy', value: kpis.value.noisy, label: t('misc.triggers_view.kpi.noisy'), cls: 'kpi-tile--noisy',
+    hint: thresholds.value ? t('misc.triggers_view.kpi.noisy_hint', {
+      rate: thresholds.value.noisy_min_rate_pct, fires: thresholds.value.noisy_min_fires,
+    }) : null },
+  { key: 'dead', value: kpis.value.dead, label: t('misc.triggers_view.kpi.dead'), cls: 'kpi-tile--dead',
+    hint: thresholds.value ? t('misc.triggers_view.kpi.dead_hint', { checks: thresholds.value.dead_min_checks }) : null },
 ])
 
 // Empty-state mode. Distinguishes the four root causes so the message
@@ -67,7 +65,7 @@ const emptyMode = computed(() => {
 </script>
 
 <template>
-  <div v-if="loading && !rules.length" class="empty-state">Loading rule triggers…</div>
+  <div v-if="loading && !rules.length" class="empty-state">{{ t('misc.triggers_view.loading') }}</div>
   <div v-else-if="error" class="empty-state text-red-700">⚠ {{ error }}</div>
   <div
     v-else
@@ -109,27 +107,27 @@ const emptyMode = computed(() => {
         <input
           type="search"
           class="trigger-toolbar__search focus-visible:outline-2 focus-visible:outline-blue-500"
-          placeholder="🔎 search rule_id…"
+          :placeholder="t('misc.triggers_view.search_placeholder')"
           :value="filters.search"
           @input="setFilter('search', $event.target.value)"
         />
         <label class="trigger-toolbar__field">
-          <span class="trigger-toolbar__field-label">Range</span>
+          <span class="trigger-toolbar__field-label">{{ t('misc.triggers_view.range') }}</span>
           <span class="inline-block w-20">
-            <Select :model-value="filters.range" :options="ranges" block aria-label="Range"
+            <Select :model-value="filters.range" :options="ranges" block :aria-label="t('misc.triggers_view.range')"
               @update:model-value="setFilter('range', $event)" />
           </span>
         </label>
         <label class="trigger-toolbar__field">
-          <span class="trigger-toolbar__field-label">Sort</span>
+          <span class="trigger-toolbar__field-label">{{ t('misc.triggers_view.sort') }}</span>
           <span class="inline-block w-32">
-            <Select :model-value="filters.sort" :options="sorts" block aria-label="Sort"
+            <Select :model-value="filters.sort" :options="sorts" block :aria-label="t('misc.triggers_view.sort')"
               @update:model-value="setFilter('sort', $event)" />
           </span>
         </label>
         <router-link to="/trace/triggers/raw"
                      class="trigger-toolbar__raw-link focus-visible:outline-2 focus-visible:outline-blue-500">
-          Raw events log →
+          {{ t('misc.triggers_view.raw_link') }}
         </router-link>
       </div>
 
@@ -151,15 +149,15 @@ const emptyMode = computed(() => {
           type="button"
           class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
           :class="{ active: filters.marks === '1' }"
-          title="Rules with at least one user-marked noise event in this range"
+          :title="t('misc.triggers_view.noise_marks_title')"
           @click="setFilter('marks', filters.marks === '1' ? null : '1')"
-        >🔇 With noise marks</button>
+        >{{ t('misc.triggers_view.with_noise_marks') }}</button>
         <button
           v-if="filters.search || filters.severity || filters.engine || filters.status !== 'all' || filters.marks"
           type="button"
           class="filter-chip filter-chip--clear focus-visible:outline-2 focus-visible:outline-blue-500"
           @click="clearFilters"
-        >Clear filters</button>
+        >{{ t('common.list_toolbar.clear_filters') }}</button>
       </div>
     </div>
 
@@ -178,15 +176,15 @@ const emptyMode = computed(() => {
         type="button"
         class="filter-chip focus-visible:outline-2 focus-visible:outline-blue-500"
         :class="{ active: filters.marks === '1' }"
-        title="Rules with at least one user-marked noise event in this range"
+        :title="t('misc.triggers_view.noise_marks_title')"
         @click="setFilter('marks', filters.marks === '1' ? null : '1')"
-      >🔇 With noise marks</button>
+      >{{ t('misc.triggers_view.with_noise_marks') }}</button>
       <button
         v-if="filters.search || filters.severity || filters.engine || filters.status !== 'all' || filters.marks"
         type="button"
         class="filter-chip filter-chip--clear focus-visible:outline-2 focus-visible:outline-blue-500"
         @click="clearFilters"
-      >Clear filters</button>
+      >{{ t('common.list_toolbar.clear_filters') }}</button>
     </div>
 
     <!-- Rule list -->
@@ -204,22 +202,25 @@ const emptyMode = computed(() => {
 
     <!-- Empty states -->
     <div v-else-if="emptyMode === 'filtered'" class="empty-state empty-state--card">
-      No rules match the current filters.
-      <button type="button" class="empty-state__link focus-visible:outline-2 focus-visible:outline-blue-500" @click="clearFilters">Clear filters</button>
+      {{ t('misc.triggers_view.empty_filtered') }}
+      <button type="button" class="empty-state__link focus-visible:outline-2 focus-visible:outline-blue-500" @click="clearFilters">{{ t('common.list_toolbar.clear_filters') }}</button>
     </div>
     <div v-else-if="emptyMode === 'no-engines-or-rules'" class="empty-state empty-state--card">
-      No rule engines have rules indexed.<br />
-      Configure one in
-      <router-link to="/settings" class="empty-state__link focus-visible:outline-2 focus-visible:outline-blue-500">Settings → Rule engines</router-link>,
-      then run <code>regin doctor</code> to verify discovery.
+      {{ t('misc.triggers_view.empty_no_engines') }}<br />
+      <i18n-t keypath="misc.triggers_view.configure_in" scope="global">
+        <template #link>
+          <router-link to="/settings" class="empty-state__link focus-visible:outline-2 focus-visible:outline-blue-500">{{
+            t('misc.triggers_view.settings_rule_engines') }}</router-link>
+        </template>
+        <template #cmd><code>regin doctor</code></template>
+      </i18n-t>
     </div>
     <div v-else-if="emptyMode === 'window-quiet'" class="empty-state empty-state--card">
-      No rule fired in the last {{ filters.range }}.<br />
-      The agent stayed clean — or the rules don't apply to recent edits.
-      Widen the range with the toolbar above.
+      {{ t('misc.triggers_view.empty_window_quiet', { range: filters.range }) }}<br />
+      {{ t('misc.triggers_view.window_quiet_hint') }}
     </div>
     <div v-else class="empty-state empty-state--card">
-      No rule triggers recorded yet.
+      {{ t('misc.triggers_view.empty_none') }}
     </div>
   </div>
 </template>

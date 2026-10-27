@@ -7,6 +7,7 @@
 // is released by its edge (`fire_if_ready`, as for a single arm), and the
 // operator starts the chain with Run on the first slice.
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
@@ -26,6 +27,7 @@ const props = defineProps({
   projectId: { type: Number, default: null },
 })
 const emit = defineEmits(['close', 'armed'])
+const { t } = useI18n()
 
 const { loading, error, cwdOptions, providerOptions, loadOptions } = useTaskArm()
 const { ensure: ensureProjects, byId } = useProjects()
@@ -87,7 +89,7 @@ async function submit() {
     { items: drafts.value.map(item) })
   saving.value = false
   if (res?.ok === false) {
-    failed.value = res.msg || 'the arm was refused'
+    failed.value = res.msg || t('misc.slice_arm_sheet.refused')
     return
   }
   armedAny = armedAny || res.armed.length > 0
@@ -104,29 +106,29 @@ function close() {
 <template>
   <Dialog
     :open="true"
-    :title="`Arm ${rows.length} slices`"
-    description="Each row opens with its slice-table proposal. A slice starts only once its dependencies are done."
+    :title="t('misc.slice_arm_sheet.title', { n: rows.length })"
+    :description="t('misc.slice_arm_sheet.description')"
     wide
     @update:open="v => !v && close()"
   >
-    <div v-if="loading" class="sa-note">reading launch options…</div>
+    <div v-if="loading" class="sa-note">{{ t('misc.slice_arm_sheet.loading') }}</div>
     <div v-else-if="error" class="sa-warn" role="alert">{{ error }}</div>
     <div v-else class="sa-body" data-testid="slice-arm-form">
-      <label class="sa-lbl" for="slice-arm-cwd">working directory (every slice)</label>
+      <label class="sa-lbl" for="slice-arm-cwd">{{ t('misc.slice_arm_sheet.cwd') }}</label>
       <Select
         id="slice-arm-cwd" v-model="cwdModel" block :options="cwdChoices"
-        aria-label="Working directory" data-testid="slice-arm-cwd"
+        :aria-label="t('misc.slice_arm_sheet.cwd_aria')" data-testid="slice-arm-cwd"
       />
       <template v-if="providerOptions.length">
-        <label class="sa-lbl" for="slice-arm-provider">agent (every slice)</label>
+        <label class="sa-lbl" for="slice-arm-provider">{{ t('misc.slice_arm_sheet.provider') }}</label>
         <Select
           id="slice-arm-provider" v-model="shared.provider" block :options="providerOptions"
-          aria-label="Agent provider" data-testid="slice-arm-provider"
+          :aria-label="t('misc.slice_arm_sheet.provider_aria')" data-testid="slice-arm-provider"
         />
       </template>
       <label class="sa-check">
         <Checkbox v-model="shared.one_shot" data-testid="slice-arm-oneshot" />
-        <span>Auto close — end the session once the agent reports done</span>
+        <span>{{ t('misc.slice_arm_sheet.auto_close') }}</span>
       </label>
       <fieldset
         v-for="d in drafts" :key="d.task_id" class="sa-row"
@@ -134,9 +136,9 @@ function close() {
       >
         <legend class="sa-legend">{{ d.n }} — {{ d.title }}</legend>
         <div class="sa-grid">
-          <Input v-model="d.branch" :aria-label="`${d.n} branch`" placeholder="branch" :data-testid="`slice-arm-branch-${d.n}`" />
-          <Input v-model="d.base" :aria-label="`${d.n} base`" placeholder="base" :data-testid="`slice-arm-base-${d.n}`" />
-          <Input v-model="d.skill" :aria-label="`${d.n} skill`" placeholder="skill" :data-testid="`slice-arm-skill-${d.n}`" />
+          <Input v-model="d.branch" :aria-label="t('misc.slice_arm_sheet.branch_aria', { n: d.n })" :placeholder="t('misc.slice_arm_sheet.branch')" :data-testid="`slice-arm-branch-${d.n}`" />
+          <Input v-model="d.base" :aria-label="t('misc.slice_arm_sheet.base_aria', { n: d.n })" :placeholder="t('misc.slice_arm_sheet.base')" :data-testid="`slice-arm-base-${d.n}`" />
+          <Input v-model="d.skill" :aria-label="t('misc.slice_arm_sheet.skill_aria', { n: d.n })" :placeholder="t('misc.slice_arm_sheet.skill')" :data-testid="`slice-arm-skill-${d.n}`" />
         </div>
         <p
           v-if="reasons[d.task_id]" class="sa-warn" role="alert"
@@ -147,11 +149,11 @@ function close() {
     </div>
 
     <template #footer>
-      <Button variant="ghost" @click="close">Cancel</Button>
+      <Button variant="ghost" @click="close">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary" :disabled="saving || loading || !!error || !drafts.length"
         data-testid="slice-arm-submit" @click="submit"
-      >{{ saving ? 'Arming…' : `Arm ${drafts.length}` }}</Button>
+      >{{ saving ? t('misc.slice_arm_sheet.arming') : t('misc.slice_arm_sheet.arm', { n: drafts.length }) }}</Button>
     </template>
   </Dialog>
   <AddProjectDialog v-model:open="addingProject" @added="projectAdded" />

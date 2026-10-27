@@ -7,6 +7,7 @@
 // Picking a language is one undo step and touches only this block's attrs,
 // so this block alone is re-serialized on Save.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import MermaidDiagram from '../../markdown/MermaidDiagram.vue'
 import Select from '../../ui/Select.vue'
@@ -14,6 +15,7 @@ import { LANGUAGES } from '../../../editor/languages.js'
 import 'highlight.js/styles/github-dark.css'
 
 const props = defineProps(nodeViewProps)
+const { t } = useI18n()
 
 const language = computed(() => props.node.attrs.language || null)
 const picked = computed(() => language.value ?? 'plain')
@@ -37,7 +39,7 @@ function pick(value) {
     <div class="rich-code-bar" contenteditable="false">
       <Select
         data-testid="code-language"
-        aria-label="Code block language"
+        :aria-label="t('misc.rich_code_block.language_aria')"
         :model-value="picked"
         :options="choices"
         @update:model-value="pick"

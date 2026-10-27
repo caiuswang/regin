@@ -66,9 +66,9 @@ const timeLabel = computed(() => {
     <span v-if="selected" class="inbox-row-rail" aria-hidden="true"></span>
 
     <span class="inbox-row-head">
-      <span v-if="isUnread" class="inbox-row-dot" title="Unread"></span>
+      <span v-if="isUnread" class="inbox-row-dot" :title="t('misc.inbox_message_row.unread')"></span>
       <span class="inbox-pill" :class="typeMeta.pill">{{ t(typeMeta.labelKey) }}</span>
-      <span class="inbox-row-title">{{ message.title || preview || 'Untitled message' }}</span>
+      <span class="inbox-row-title">{{ message.title || preview || t('misc.inbox_message_row.untitled') }}</span>
       <span class="inbox-row-time">{{ timeLabel }}</span>
     </span>
 
@@ -80,7 +80,7 @@ const timeLabel = computed(() => {
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
       ><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
       <span class="inbox-row-session">{{ message.session_title || message.trace_id }}</span>
-      <span v-if="needsDecision" class="inbox-row-needs">Needs decision</span>
+      <span v-if="needsDecision" class="inbox-row-needs">{{ t('misc.inbox_message_row.needs_decision') }}</span>
     </span>
   </Button>
 </template>

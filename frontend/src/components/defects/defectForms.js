@@ -1,44 +1,50 @@
 import api from '../../api'
+import { formatter } from '../../i18n/active.js'
+
+const t = (key, params) => formatter().t(key, params)
 
 // The fields a defect verb collects before it posts. `invalid` is the same
 // rule the server enforces, stated where the operator can still act on it.
 
 const positive = (noun) => (raw) => (/^\d+$/.test(String(raw).trim()) && Number(raw) > 0
-  ? '' : `A ${noun} id is a positive whole number.`)
+  ? '' : t(`misc.defect_forms.positive_id.${noun}`))
 
 export const FORMS = {
   attribute: {
-    invalid: raw => (raw ? '' : 'Pick the feature that caused this.'),
-    hint: 'The feature whose work caused this bug.',
+    invalid: raw => (raw ? '' : t('misc.defect_forms.attribute.invalid')),
+    get hint() { return t('misc.defect_forms.attribute.hint') },
     send: (id, raw) => api.post(`/defects/${id}/attribute`, { feature_id: Number(raw) }),
-    done: 'attributed',
+    done: id => t('misc.defect_forms.attribute.done', { id }),
   },
   close: {
-    label: 'Close', placeholder: 'the test that would have caught this',
+    get label() { return t('common.actions.close') },
+    get placeholder() { return t('misc.defect_forms.close.placeholder') },
     invalid: raw => (raw.trim()
-      ? '' : 'Name the check that would have caught this.'),
-    hint: 'Name the test that would have caught it — then write it.',
+      ? '' : t('misc.defect_forms.close.invalid')),
+    get hint() { return t('misc.defect_forms.close.hint') },
     send: (id, raw) => api.post(`/defects/${id}/close`, { missing_check: raw.trim() }),
-    done: 'closed',
+    done: id => t('misc.defect_forms.close.done', { id }),
   },
   decline: {
-    label: 'Decline', placeholder: 'why — optional',
+    get label() { return t('misc.defect_forms.decline.label') },
+    get placeholder() { return t('misc.defect_forms.decline.placeholder') },
     invalid: () => '',
-    hint: 'Not a defect. Restore puts it back.',
+    get hint() { return t('misc.defect_forms.decline.hint') },
     send: (id, raw) => api.post(`/defects/${id}/decline`, { reason: raw.trim() || null }),
-    done: 'declined',
+    done: id => t('misc.defect_forms.decline.done', { id }),
   },
   merge: {
     invalid: positive('defect'),
     send: (id, raw) => api.post(`/defects/${id}/merge`, { into: Number(raw) }),
-    done: 'folded into the keeper',
+    done: id => t('misc.defect_forms.merge.done', { id }),
   },
   'fix-item': {
-    label: 'Link', placeholder: 'or a task id, e.g. 142',
+    get label() { return t('misc.defect_forms.fix_item.label') },
+    get placeholder() { return t('misc.defect_forms.fix_item.placeholder') },
     invalid: positive('task'),
-    hint: 'One task can fix several defects: its title and spec update to list every one linked to it.',
+    get hint() { return t('misc.defect_forms.fix_item.hint') },
     send: (id, raw) => api.post(`/defects/${id}/fix-item`, { task_id: Number(raw.trim()) }),
-    done: 'linked to its fix task',
+    done: id => t('misc.defect_forms.fix_item.done', { id }),
   },
 }
 

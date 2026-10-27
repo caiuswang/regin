@@ -119,7 +119,7 @@ const groups = computed(() => {
                   <ListInput
                     v-model="form[f.key]"
                     :placeholder="f.placeholder || '/command'"
-                    :entry-label="`${f.key} entry`"
+                    :entry-label="t('shell.settings_block.entry_label', { key: f.key })"
                     :add-label="f.add_label || t('shell.settings_block.add_command')"
                   />
                 </div>

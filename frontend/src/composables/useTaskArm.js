@@ -3,15 +3,14 @@ import api from '../api'
 import {
   CUSTOM_MODEL, DEFAULT_PROVIDER, declares, deferOption, launchDeclared, useLaunchProviders,
 } from './useLaunchProviders.js'
+import { formatter } from '../i18n/active.js'
 
 export { CUSTOM_MODEL, DEFAULT_PROVIDER, declares }
 
 const LAUNCH_MODES = ['sdk', 'tmux']
-const LAUNCH_HINTS = { sdk: 'ends if the server restarts', tmux: 'survives a server restart' }
-const NON_GIT_ROOT = 'the workspace root is not a git repo, so it cannot use a worktree'
 
 export function workspaceLabel(w) {
-  return `workspace: ${w.name} (${w.repos} ${w.repos === 1 ? 'repo' : 'repos'})`
+  return formatter().t('pipeline.use_task_arm.workspace_label', { name: w.name, n: w.repos }, w.repos)
 }
 
 function samePath(a, b) {
@@ -116,7 +115,7 @@ export function useTaskArm() {
     try {
       options.value = await api.get('/agent-runs/launch-options')
     } catch (e) {
-      error.value = e?.message || 'Failed to load launch options.'
+      error.value = e?.message || formatter().t('pipeline.use_task_arm.options_failed')
     } finally {
       loading.value = false
     }
@@ -192,13 +191,14 @@ export function useTaskArm() {
   } = useLaunchProviders(options)
 
   function launchOptions(id) {
+    const { t } = formatter()
     const row = providerRow(id)
     return LAUNCH_MODES.filter(mode => launchDeclared(row, mode)).map(mode => {
       const name = row?.labels?.[mode] || (mode === 'sdk' ? 'SDK' : mode)
       return {
         value: mode === 'sdk' ? '' : mode,
-        label: mode === 'sdk' ? `${name} (default)` : name,
-        hint: LAUNCH_HINTS[mode],
+        label: mode === 'sdk' ? t('pipeline.use_task_arm.launch_default', { name }) : name,
+        hint: t(`pipeline.use_task_arm.launch_hint.${mode}`),
       }
     })
   }
@@ -209,7 +209,7 @@ export function useTaskArm() {
   // A workspace whose root is itself a registered repo is offered once, under
   // the workspace label, so the menu never lists the same directory twice.
   const cwdOptions = computed(() => [
-    { value: '', label: 'server working directory' },
+    { value: '', label: formatter().t('pipeline.use_task_arm.server_cwd') },
     ...workspaces.value.map(w => ({ value: w.root_path, label: workspaceLabel(w) })),
     ...(options.value?.cwds || [])
       .filter(p => !workspaceRoots.value.includes(p))
@@ -220,12 +220,17 @@ export function useTaskArm() {
   // anyway, but only once the operator has pressed Arm.
   function worktreeBlocked(cwd) {
     const root = workspaces.value.find(w => samePath(w.root_path, cwd))
-    return root && !root.is_git ? NON_GIT_ROOT : ''
+    return root && !root.is_git ? formatter().t('pipeline.use_task_arm.non_git_root') : ''
   }
   const modeOptions = computed(() => {
     const cfg = options.value?.default_permission_mode || 'default'
     return [
-      { value: '', label: cfg === 'default' ? 'use server setting' : `use server setting (${cfg})` },
+      {
+        value: '',
+        label: cfg === 'default'
+          ? formatter().t('pipeline.use_task_arm.use_server_setting')
+          : formatter().t('common.launch.use_server_setting_of', { configured: cfg }),
+      },
       ...(options.value?.permission_modes || []).map(m => ({ value: m, label: m })),
     ]
   })
@@ -241,7 +246,7 @@ export function useTaskArm() {
     saving.value = false
     if (result.ok === false) {
       armError.value = {
-        message: result.msg || 'The server refused these parameters.',
+        message: result.msg || formatter().t('pipeline.use_task_arm.refused'),
         field: result.body?.field || '',
       }
       return false

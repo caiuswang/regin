@@ -6,9 +6,11 @@
 // and collapsed until that feature fills it.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import FileViewer from '../components/files/FileViewer.vue'
 import { sourceFromQuery, viewFromQuery } from '../components/files/source'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const source = computed(() => sourceFromQuery(route.query))
@@ -37,7 +39,7 @@ function setAnchor(next) {
 <template>
   <div class="files-page" data-testid="files-page">
     <aside class="files-tree" data-testid="files-tree-pane" data-collapsed="true"
-           aria-label="Files" hidden />
+           :aria-label="t('misc.files_view.tree_aria')" hidden />
     <div class="files-main">
       <FileViewer
         v-if="source"
@@ -51,7 +53,7 @@ function setAnchor(next) {
         @update:anchor="setAnchor"
       />
       <p v-else class="files-empty" data-testid="files-empty">
-        No file selected. Open one from a file reference, a trace, or search.
+        {{ t('misc.files_view.empty') }}
       </p>
     </div>
   </div>

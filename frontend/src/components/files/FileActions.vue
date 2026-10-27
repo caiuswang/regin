@@ -3,6 +3,7 @@
 // anchor change is emitted for the mount to write (the /files URL, or the
 // drawer's store), and a different file is a `navigate`, like a relative link.
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import { useCopy } from '../../composables/useCopy'
@@ -21,6 +22,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['view', 'layout', 'anchor', 'navigate'])
 
+const { t } = useI18n()
 const { copyText, isCopied } = useCopy()
 const error = ref('')
 
@@ -56,7 +58,7 @@ async function run(action) {
   try {
     await action()
   } catch (err) {
-    error.value = err.message || 'The action failed.'
+    error.value = err.message || t('misc.file_actions.action_failed')
   }
 }
 
@@ -74,44 +76,45 @@ function copyLink() {
 
 const pressed = (on) => (on ? 'true' : 'false')
 const variant = (on) => (on ? 'primary' : 'secondary')
+const copyLabel = (what) => (isCopied(what) ? t('common.status.copied') : t(`misc.file_actions.copy_${what}`))
 </script>
 
 <template>
-  <div class="fa" role="toolbar" aria-label="File actions" data-testid="file-actions">
-    <div v-if="showRevSwitch" class="fa-group" role="group" aria-label="Revision">
+  <div class="fa" role="toolbar" :aria-label="t('misc.file_actions.toolbar_aria')" data-testid="file-actions">
+    <div v-if="showRevSwitch" class="fa-group" role="group" :aria-label="t('misc.file_actions.rev_aria')">
       <Button size="sm" :variant="variant(atWorktree)" :aria-pressed="pressed(atWorktree)"
-              data-testid="file-rev-worktree" @click="setRev('WORKTREE')">Worktree</Button>
+              data-testid="file-rev-worktree" @click="setRev('WORKTREE')">{{ t('misc.file_actions.worktree') }}</Button>
       <Button size="sm" :variant="variant(atHead)" :aria-pressed="pressed(atHead)"
-              data-testid="file-rev-head" @click="setRev('HEAD')">HEAD</Button>
+              data-testid="file-rev-head" @click="setRev('HEAD')">{{ 'HEAD' }}</Button>
     </div>
-    <div v-if="hasRendered && view !== 'diff'" class="fa-group" role="group" aria-label="View mode">
+    <div v-if="hasRendered && view !== 'diff'" class="fa-group" role="group" :aria-label="t('misc.file_actions.view_mode_aria')">
       <Button size="sm" :variant="variant(view !== 'source')" :aria-pressed="pressed(view !== 'source')"
-              data-testid="file-view-rendered" @click="emit('view', '')">Rendered</Button>
+              data-testid="file-view-rendered" @click="emit('view', '')">{{ t('misc.file_actions.rendered') }}</Button>
       <Button size="sm" :variant="variant(view === 'source')" :aria-pressed="pressed(view === 'source')"
-              data-testid="file-view-source" @click="emit('view', 'source')">Source</Button>
+              data-testid="file-view-source" @click="emit('view', 'source')">{{ t('misc.file_actions.source') }}</Button>
     </div>
     <Button v-if="meta.diffable" size="sm" :variant="variant(view === 'diff')"
             :aria-pressed="pressed(view === 'diff')" data-testid="file-action-diff"
-            @click="toggleDiff">Changes vs HEAD</Button>
-    <div v-if="view === 'diff'" class="fa-group" role="group" aria-label="Diff layout">
+            @click="toggleDiff">{{ t('misc.file_actions.changes_vs_head') }}</Button>
+    <div v-if="view === 'diff'" class="fa-group" role="group" :aria-label="t('misc.file_actions.diff_layout_aria')">
       <Button size="sm" :variant="variant(layout !== 'inline')" :aria-pressed="pressed(layout !== 'inline')"
-              data-testid="file-diff-side" @click="emit('layout', '')">Side by side</Button>
+              data-testid="file-diff-side" @click="emit('layout', '')">{{ t('misc.file_actions.side_by_side') }}</Button>
       <Button size="sm" :variant="variant(layout === 'inline')" :aria-pressed="pressed(layout === 'inline')"
-              data-testid="file-diff-inline" @click="emit('layout', 'inline')">Inline</Button>
+              data-testid="file-diff-inline" @click="emit('layout', 'inline')">{{ t('misc.file_actions.inline') }}</Button>
     </div>
     <Button v-if="canOnDisk" size="sm" data-testid="file-action-on-disk" @click="openOnDisk">
-      Current on disk
+      {{ t('misc.file_actions.on_disk') }}
     </Button>
     <span class="fa-sep" aria-hidden="true" />
     <Button v-if="copyPath" size="sm" variant="ghost" data-testid="file-action-copy-path"
-            @click="copyText(copyPath, 'path')">{{ isCopied('path') ? 'Copied' : 'Copy path' }}</Button>
+            @click="copyText(copyPath, 'path')">{{ copyLabel('path') }}</Button>
     <Button v-if="TEXT_BACKED.has(meta.preview)" size="sm" variant="ghost" data-testid="file-action-copy-content"
-            @click="copyContent">{{ isCopied('content') ? 'Copied' : 'Copy content' }}</Button>
+            @click="copyContent">{{ copyLabel('content') }}</Button>
     <Button size="sm" variant="ghost" data-testid="file-action-copy-link"
-            @click="copyLink">{{ isCopied('link') ? 'Copied' : 'Copy link' }}</Button>
-    <Button size="sm" variant="ghost" data-testid="file-action-download" @click="download">Download</Button>
+            @click="copyLink">{{ copyLabel('link') }}</Button>
+    <Button size="sm" variant="ghost" data-testid="file-action-download" @click="download">{{ t('common.actions.download') }}</Button>
     <Button v-if="vscode" as="a" :href="vscode" size="sm" variant="ghost"
-            data-testid="file-action-vscode">Open in VS Code</Button>
+            data-testid="file-action-vscode">{{ t('misc.file_actions.open_vscode') }}</Button>
     <p v-if="error" class="fa-error" role="alert">{{ error }}</p>
   </div>
 </template>

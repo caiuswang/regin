@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from '../MarkdownContent.vue'
 import { buttonVariants } from '../ui/Button.vue'
 import { parseDecisionBody, decisionOwnsBody } from '../../utils/inboxDecision'
@@ -18,10 +19,12 @@ const isPlan = computed(() => props.message.msg_key === 'plan-pending')
 const rendersBody = computed(() => decisionOwnsBody(props.message))
 
 const liveHref = computed(() => `/live/${props.message.trace_id}`)
+
+const { t } = useI18n()
 </script>
 
 <template>
-  <section class="inbox-decision" :aria-label="isPlan ? 'Plan awaiting review' : 'Awaiting your decision'">
+  <section class="inbox-decision" :aria-label="isPlan ? t('misc.inbox_decision_panel.plan_aria') : t('misc.inbox_decision_panel.decision_aria')">
     <header class="inbox-decision-head">
       <svg
         class="inbox-decision-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -31,7 +34,7 @@ const liveHref = computed(() => `/live/${props.message.trace_id}`)
         <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
       <span class="inbox-decision-title">
-        {{ isPlan ? 'A plan is waiting for your review' : 'Awaiting your decision — the agent is paused' }}
+        {{ isPlan ? t('misc.inbox_decision_panel.plan_title') : t('misc.inbox_decision_panel.decision_title') }}
       </span>
     </header>
 
@@ -55,11 +58,11 @@ const liveHref = computed(() => `/live/${props.message.trace_id}`)
         :class="buttonVariants({ variant: 'primary', size: 'sm' })"
         class="no-underline"
       >
-        {{ isPlan ? 'Review in live' : 'Answer in live' }}
+        {{ isPlan ? t('misc.inbox_decision_panel.review_live') : t('misc.inbox_decision_panel.answer_live') }}
         <span aria-hidden="true">→</span>
       </router-link>
       <span class="inbox-decision-note">
-        The agent resumes as soon as you answer, in the session that asked.
+        {{ t('misc.inbox_decision_panel.note') }}
       </span>
     </div>
   </section>

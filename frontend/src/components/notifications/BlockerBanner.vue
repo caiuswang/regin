@@ -10,6 +10,7 @@
 // good (server-backed — it never comes back). Neither claims the agent
 // resumed; only a delivered answer may do that.
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import BlockerHead from './BlockerHead.vue'
 import BlockerPopout from './BlockerPopout.vue'
@@ -20,19 +21,20 @@ const {
   blocker, blockerCount, blockerPos, bannerVisible, stripVisible, popoutVisible,
   blockerWaitedFor, foldBlocker, dismissBlocker, openDecision,
 } = useNotificationCenter()
+const { t } = useI18n()
 
 // Matches the shell's own `max-width: 767px` mobile branch in AppLayout.
 const { isMdUp } = useBreakpoint()
 const isMobile = computed(() => !isMdUp.value)
 
-const stripLabel = computed(() => (blockerCount.value === 1
-  ? '1 decision waiting'
-  : `${blockerCount.value} decisions waiting`))
+const stripLabel = computed(() => t('misc.blocker_banner.strip', { n: blockerCount.value }, blockerCount.value))
 
 const mobileMeta = computed(() => {
-  const waiting = `waiting ${blockerWaitedFor.value}`
+  const waiting = t('misc.blocker_head.waiting', { span: blockerWaitedFor.value })
   if (blockerCount.value < 2) return waiting
-  return `${waiting} · Decision ${blockerPos.value + 1} of ${blockerCount.value}`
+  return t('misc.blocker_banner.mobile_meta', {
+    waiting, n: blockerPos.value + 1, total: blockerCount.value,
+  })
 })
 
 // The mobile bar is `position: fixed` across the whole bottom edge, so every
@@ -77,8 +79,8 @@ function dismissCurrent() {
   <div v-if="stripVisible" class="blocker-strip" role="alert">
     <span class="blocker-dot blocker-dot-blink" aria-hidden="true" />
     <span class="blocker-strip-label">{{ stripLabel }}</span>
-    <span class="blocker-strip-meta">agent paused · {{ blockerWaitedFor }}</span>
-    <Button size="sm" variant="danger" class="ml-auto" @click="openDecision">Answer</Button>
+    <span class="blocker-strip-meta">{{ t('misc.blocker_banner.strip_meta', { span: blockerWaitedFor }) }}</span>
+    <Button size="sm" variant="danger" class="ml-auto" @click="openDecision">{{ t('misc.blocker_banner.answer') }}</Button>
   </div>
 
   <!-- Full, mobile: a slim bar pinned to the bottom of the viewport. The
@@ -92,14 +94,14 @@ function dismissCurrent() {
   >
     <span class="blocker-dot blocker-dot-blink" aria-hidden="true" />
     <span class="blocker-bar-text">
-      <span class="blocker-bar-title">{{ blocker.title || 'Agent paused' }}</span>
+      <span class="blocker-bar-title">{{ blocker.title || t('misc.blocker_banner.agent_paused') }}</span>
       <span class="blocker-bar-meta">{{ mobileMeta }}</span>
     </span>
     <Button size="sm" variant="danger" class="blocker-bar-btn" @click="openDecision">
-      Answer
+      {{ t('misc.blocker_banner.answer') }}
     </Button>
     <Button size="sm" variant="ghost" class="blocker-bar-btn blocker-later" @click="foldBlocker">
-      Fold
+      {{ t('misc.blocker_banner.fold') }}
     </Button>
   </div>
 
@@ -114,9 +116,9 @@ function dismissCurrent() {
     :inert="popoutVisible || undefined"
   >
     <BlockerHead>
-      <Button size="sm" variant="danger" @click="openDecision">Answer ⤢</Button>
+      <Button size="sm" variant="danger" @click="openDecision">{{ t('misc.blocker_banner.answer_expand') }}</Button>
       <Button size="sm" variant="ghost" class="blocker-later" @click="foldBlocker">
-        Fold
+        {{ t('misc.blocker_banner.fold') }}
       </Button>
       <!-- A card derived straight from the parked state has no inbox row to
            dismiss against — the park itself is the fact, so there is no
@@ -128,7 +130,7 @@ function dismissCurrent() {
         class="blocker-dismiss"
         @click="dismissCurrent"
       >
-        Dismiss &times;
+        {{ t('misc.blocker_banner.dismiss') }}
       </Button>
     </BlockerHead>
   </div>

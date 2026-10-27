@@ -1,8 +1,11 @@
 <script setup>
 // The earlier phases an index row follows, one chip each, each a link there.
+import { useI18n } from 'vue-i18n'
+
 defineProps({
   ids: { type: Array, default: () => [] },
 })
+const { t } = useI18n()
 </script>
 
 <template>
@@ -14,7 +17,7 @@ defineProps({
       class="ffc-chip focus-visible:outline-2 focus-visible:outline-blue-500"
       :data-testid="`feature-follows-${id}`"
       @click.stop
-    >follows #{{ id }}</router-link>
+    >{{ t('misc.feature_follows_chips.follows', { id }) }}</router-link>
   </span>
 </template>
 

@@ -7,6 +7,7 @@
 // changes state (Non-goals), so nothing in this module may post.
 import { computed, reactive, ref, watch } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 import { paletteRowOf } from '../utils/sessionSwitcher.js'
 
 export const ENTITY_KINDS = new Set(['feature', 'task', 'defect', 'session'])
@@ -105,7 +106,7 @@ function copyText(node) {
   return node.kind === 'session' ? node.id : node.ref
 }
 
-const PRIMARY_LABEL = { session: 'Attach', task: 'Open task', feature: 'Open ledger', defect: 'Open defect' }
+const say = key => formatter().t(`misc.use_entity_walk.${key}`)
 
 function runsTarget(data) {
   const runs = (data?.lists || []).find(l => l.label === 'Runs')
@@ -119,19 +120,21 @@ function reporterTarget(data) {
 
 // R6, one row per kind: ↵, ⌘↵, then Copy id. Nothing here writes.
 function secondaryOf(node) {
-  if (node.kind === 'session') return { label: 'New tab', type: 'tab', href: ROUTE.session(node.id) }
-  if (node.kind === 'feature') return { label: 'Its tasks', type: 'route', href: `/tasks?feature_id=${node.id}` }
+  if (node.kind === 'session') return { label: say('new_tab'), type: 'tab', href: ROUTE.session(node.id) }
+  if (node.kind === 'feature') {
+    return { label: say('its_tasks'), type: 'route', href: `/tasks?feature_id=${node.id}` }
+  }
   const target = node.kind === 'task' ? runsTarget(node.data) : reporterTarget(node.data)
-  return { label: node.kind === 'task' ? 'Latest run' : 'Reporter', type: 'pivot', target }
+  return { label: say(node.kind === 'task' ? 'latest_run' : 'reporter'), type: 'pivot', target }
 }
 
 export function actionsOf(node) {
   if (!node?.id) return null
   const secondary = secondaryOf(node)
   return {
-    primary: { label: PRIMARY_LABEL[node.kind], type: 'route', href: ROUTE[node.kind](node.id) },
+    primary: { label: say(`primary.${node.kind}`), type: 'route', href: ROUTE[node.kind](node.id) },
     secondary: { ...secondary, disabled: secondary.type === 'pivot' && !secondary.target },
-    copy: { label: 'Copy id', type: 'copy', text: copyText(node) },
+    copy: { label: say('copy_id'), type: 'copy', text: copyText(node) },
   }
 }
 

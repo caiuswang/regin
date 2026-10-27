@@ -10,6 +10,7 @@
 // tmux' choose-tree is the model: moving the selection previews and never
 // commits.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SearchPaletteRow from './SearchPaletteRow.vue'
 import {
   GROUP_LABEL, groupOf, paletteRowOf, rosterMeta,
@@ -25,14 +26,18 @@ const props = defineProps({
   // What an empty list MEANS depends on why it is empty: the roster having
   // nothing to offer and an address resolving to nothing are different
   // answers, and one message cannot be both.
-  emptyText: { type: String, default: 'No sessions yet. Start one and it appears here.' },
+  emptyText: { type: String, default: '' },
   emptyTitle: { type: String, default: '' },
-  loadingText: { type: String, default: 'reading the roster…' },
+  loadingText: { type: String, default: '' },
   // The preview has walked away from the cursor row: it keeps its place but
   // drops the reverse video, whose light text would sit on no fill.
   walked: { type: Boolean, default: false },
 })
 defineEmits(['select', 'attach'])
+const { t } = useI18n()
+
+const emptyLine = computed(() => props.emptyText || t('misc.session_switcher_list.empty'))
+const loadingLine = computed(() => props.loadingText || t('misc.session_switcher_list.loading'))
 
 const groupCounts = computed(() => {
   const out = {}
@@ -67,13 +72,13 @@ const decorated = computed(() => {
   <div class="search-results switcher-list content-scroll">
     <p v-if="error" class="switcher-empty">{{ error }}</p>
     <p v-else-if="loading && !decorated.length" class="switcher-empty">
-      {{ loadingText }}
+      {{ loadingLine }}
     </p>
     <div v-else-if="!decorated.length && emptyTitle" class="switcher-empty is-card">
       <p class="switcher-empty-title">{{ emptyTitle }}</p>
-      <p class="switcher-empty-body">{{ emptyText }}</p>
+      <p class="switcher-empty-body">{{ emptyLine }}</p>
     </div>
-    <p v-else-if="!decorated.length" class="switcher-empty">{{ emptyText }}</p>
+    <p v-else-if="!decorated.length" class="switcher-empty">{{ emptyLine }}</p>
 
     <template v-for="item in decorated" :key="item.id">
       <header v-if="item.first" class="group-head" :data-group="item.group">

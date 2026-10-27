@@ -1,6 +1,7 @@
 <script setup>
 // The symptom as typed, with each `![](image:N)` drawn as the picture it cites.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import RefInlineText from '../refs/RefInlineText.vue'
 import { splitImageRefs } from '../../utils/taskBodyImages'
 
@@ -16,6 +17,7 @@ const props = defineProps({
 
 const segments = computed(() => (props.items ? splitImageRefs(props.text) : []))
 const urlOf = (idx) => props.items?.find(item => item.idx === idx)?.url
+const { t } = useI18n()
 </script>
 
 <template>
@@ -24,10 +26,10 @@ const urlOf = (idx) => props.items?.find(item => item.idx === idx)?.url
       <RefInlineText v-if="seg.idx === undefined" :text="seg.text" />
       <img
         v-else-if="urlOf(seg.idx)" class="dst-img" :src="urlOf(seg.idx)"
-        :alt="seg.alt || `image ${seg.idx}`" :data-idx="seg.idx"
+        :alt="seg.alt || t('misc.defect_symptom_text.image_alt', { idx: seg.idx })" :data-idx="seg.idx"
         data-testid="defect-symptom-image"
       >
-      <em v-else class="dst-missing">{{ attached.includes(seg.idx) ? `image:${seg.idx}` : `(image:${seg.idx} — no longer attached)` }}</em>
+      <em v-else class="dst-missing">{{ attached.includes(seg.idx) ? `image:${seg.idx}` : t('misc.defect_symptom_text.detached', { idx: seg.idx }) }}</em>
     </template>
   </template>
   <RefInlineText v-else :text="text" />

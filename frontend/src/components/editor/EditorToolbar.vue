@@ -16,6 +16,7 @@
 // The buttons keep the focus in the face (`mousedown.prevent`), so the
 // selection a press acts on is the one the writer made.
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
@@ -30,14 +31,16 @@ const props = defineProps({
   editor: { type: Object, default: null },
 })
 
+const { t } = useI18n()
+
 const MARKS = [
-  { kind: 'bold', label: 'Bold', icon: 'bold' },
-  { kind: 'italic', label: 'Italic', icon: 'italic' },
-  { kind: 'heading', label: 'Heading', icon: 'heading' },
-  { kind: 'bullet_list', label: 'Bulleted list', icon: 'list' },
-  { kind: 'numbered_list', label: 'Numbered list', icon: 'list-ordered' },
-  { kind: 'checkbox', label: 'Checkbox', icon: 'list-checks' },
-  { kind: 'code_block', label: 'Code block', icon: 'code' },
+  { kind: 'bold', icon: 'bold' },
+  { kind: 'italic', icon: 'italic' },
+  { kind: 'heading', icon: 'heading' },
+  { kind: 'bullet_list', icon: 'list' },
+  { kind: 'numbered_list', icon: 'list-ordered' },
+  { kind: 'checkbox', icon: 'list-checks' },
+  { kind: 'code_block', icon: 'code' },
 ]
 
 const MAX_HEADING = 4
@@ -91,11 +94,11 @@ watch(() => props.editor, (ed, old) => {
 onBeforeUnmount(() => props.editor?.off('transaction', syncTable))
 
 const TABLE_TOOLS = [
-  { kind: 'row_after', label: 'Insert row', icon: 'row-insert', run: () => command((c) => c.addRowAndLand()) },
-  { kind: 'column_after', label: 'Insert column', icon: 'column-insert', run: () => command((c) => c.addColumnAndLand()) },
-  { kind: 'row_delete', label: 'Delete row', icon: 'row-remove', run: () => command((c) => c.deleteRow()) },
-  { kind: 'column_delete', label: 'Delete column', icon: 'column-remove', run: () => command((c) => c.deleteColumn()) },
-  { kind: 'table_delete', label: 'Delete table', icon: 'trash', run: () => command((c) => c.deleteTable()) },
+  { kind: 'row_after', icon: 'row-insert', run: () => command((c) => c.addRowAndLand()) },
+  { kind: 'column_after', icon: 'column-insert', run: () => command((c) => c.addColumnAndLand()) },
+  { kind: 'row_delete', icon: 'row-remove', run: () => command((c) => c.deleteRow()) },
+  { kind: 'column_delete', icon: 'column-remove', run: () => command((c) => c.deleteColumn()) },
+  { kind: 'table_delete', icon: 'trash', run: () => command((c) => c.deleteTable()) },
 ]
 
 function insertTable() {
@@ -172,11 +175,11 @@ defineExpose({ openLink: () => onLinkOpen(true) })
 </script>
 
 <template>
-  <div class="editor-toolbar" role="toolbar" aria-label="Formatting" data-testid="editor-toolbar">
+  <div class="editor-toolbar" role="toolbar" :aria-label="t('misc.editor_toolbar.aria')" data-testid="editor-toolbar">
     <Button
       v-for="m in MARKS" :key="m.kind"
       variant="ghost" size="sm" class="et-btn"
-      :aria-label="m.label" :title="m.label" :data-testid="`editor-tool-${m.kind}`"
+      :aria-label="t(`misc.editor_toolbar.mark.${m.kind}`)" :title="t(`misc.editor_toolbar.mark.${m.kind}`)" :data-testid="`editor-tool-${m.kind}`"
       @mousedown.prevent @click="mark(m.kind)"
     >
       <Icon :name="m.icon" :size="14" />
@@ -188,17 +191,17 @@ defineExpose({ openLink: () => onLinkOpen(true) })
       <template #trigger>
         <Button
           variant="ghost" size="sm" class="et-btn"
-          aria-label="Link" title="Link" data-testid="editor-tool-link"
+          :aria-label="t('misc.editor_toolbar.link')" :title="t('misc.editor_toolbar.link')" data-testid="editor-tool-link"
           @mousedown.prevent
         >
           <Icon name="link" :size="14" />
         </Button>
       </template>
       <form class="et-link" @submit.prevent="submitLink">
-        <label class="et-link-label" for="editor-link-url">Link URL</label>
+        <label class="et-link-label" for="editor-link-url">{{ t('misc.editor_toolbar.link_url') }}</label>
         <Input
           id="editor-link-url" ref="urlInput" v-model="url"
-          placeholder="https://" data-testid="editor-link-url"
+          :placeholder="t('misc.editor_toolbar.url_placeholder')" data-testid="editor-link-url"
         />
       </form>
     </Popover>
@@ -206,19 +209,19 @@ defineExpose({ openLink: () => onLinkOpen(true) })
       <span class="et-sep" aria-hidden="true" />
       <Button
         variant="ghost" size="sm" class="et-btn"
-        aria-label="Insert table" title="Insert table" data-testid="editor-tool-table"
+        :aria-label="t('misc.editor_toolbar.insert_table')" :title="t('misc.editor_toolbar.insert_table')" data-testid="editor-tool-table"
         @mousedown.prevent @click="insertTable"
       >
         <Icon name="table" :size="14" />
       </Button>
       <template v-if="inTable">
         <Button
-          v-for="t in TABLE_TOOLS" :key="t.kind"
+          v-for="tool in TABLE_TOOLS" :key="tool.kind"
           variant="ghost" size="sm" class="et-btn"
-          :aria-label="t.label" :title="t.label" :data-testid="`editor-tool-${t.kind}`"
-          @mousedown.prevent @click="t.run"
+          :aria-label="t(`misc.editor_toolbar.table.${tool.kind}`)" :title="t(`misc.editor_toolbar.table.${tool.kind}`)" :data-testid="`editor-tool-${tool.kind}`"
+          @mousedown.prevent @click="tool.run"
         >
-          <Icon :name="t.icon" :size="14" />
+          <Icon :name="tool.icon" :size="14" />
         </Button>
       </template>
     </template>

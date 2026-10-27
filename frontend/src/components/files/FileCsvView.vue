@@ -25,7 +25,7 @@ const header = computed(() => rows.value?.[0] || [])
 const total = computed(() => Math.max((rows.value?.length || 0) - 1, 0))
 const shown = computed(() => (rows.value ? rows.value.slice(1, ROW_CAP + 1) : []))
 const truncated = computed(() => total.value > ROW_CAP)
-const { n: fmtNumber } = useI18n()
+const { t, n: fmtNumber } = useI18n()
 const fmt = (v) => fmtNumber(v)
 
 onMounted(async () => {
@@ -33,7 +33,7 @@ onMounted(async () => {
     const text = await api.getText(rawUrl(props.source))
     rows.value = Papa.parse(text, { skipEmptyLines: true }).data
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
   }
 })
@@ -42,10 +42,10 @@ onMounted(async () => {
 <template>
   <div class="fcsv" data-testid="file-csv-view">
     <p v-if="error" class="fcsv-note fcsv-error" role="alert">{{ error }}</p>
-    <p v-else-if="!rows" class="fcsv-note" role="status">Loading…</p>
+    <p v-else-if="!rows" class="fcsv-note" role="status">{{ t('common.status.loading') }}</p>
     <template v-else>
       <p v-if="truncated" class="fcsv-notice" role="status" data-testid="file-csv-truncated">
-        Showing the first {{ fmt(ROW_CAP) }} of {{ fmt(total) }} rows.
+        {{ t('misc.file_csv_view.truncated', { cap: fmt(ROW_CAP), total: fmt(total) }) }}
       </p>
       <div class="fcsv-scroll">
         <table class="fcsv-table">

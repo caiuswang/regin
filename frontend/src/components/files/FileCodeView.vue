@@ -4,6 +4,7 @@
 // file, not the buffer: a Read span's content starts at its offset, so the
 // gutter and the `#L` anchor both count from `meta.first_line`.
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useTheme } from '../../composables/useTheme'
 import { rawUrl } from './source'
@@ -17,6 +18,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['failed', 'select'])
 
+const { t } = useI18n()
 const host = ref(null)
 const ready = ref(false)
 const error = ref('')
@@ -37,7 +39,7 @@ onMounted(async () => {
     monacoApi = mod.default
     text = body
   } catch (err) {
-    error.value = err.message || 'The file could not be loaded.'
+    error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
     return
   }
@@ -77,7 +79,7 @@ onBeforeUnmount(() => {
   <div class="fcv" data-testid="file-code-view" :data-ready="ready ? 'true' : 'false'"
        :data-language="meta.language || 'plaintext'">
     <p v-if="error" class="fcv-error" role="alert">{{ error }}</p>
-    <p v-else-if="!ready" class="fcv-note" role="status">Loading editor…</p>
+    <p v-else-if="!ready" class="fcv-note" role="status">{{ t('misc.file_code_view.loading') }}</p>
     <div ref="host" class="fcv-host" />
   </div>
 </template>

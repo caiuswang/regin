@@ -21,6 +21,7 @@
 //              shown as text and the only real action is opening /live.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { askQuestions } from '../../utils/blockerAsk'
@@ -34,6 +35,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const { t } = useI18n()
 const { answerBlocker, decideBlocker } = useNotificationCenter()
 
 const phase = ref('ready')
@@ -49,8 +51,8 @@ const canAnswer = computed(
 const canDecide = computed(() => props.row.answerable === 'decision')
 const options = computed(() => props.row.options || [])
 
-const allowLabel = computed(() => (isPlan.value ? 'Approve plan' : 'Allow'))
-const denyLabel = computed(() => (isPlan.value ? 'Reject plan' : 'Deny'))
+const allowLabel = computed(() => (isPlan.value ? t('misc.blocker_actions.approve_plan') : t('misc.blocker_actions.allow')))
+const denyLabel = computed(() => (isPlan.value ? t('misc.blocker_actions.reject_plan') : t('misc.blocker_actions.deny')))
 
 function openLive() {
   const traceId = props.row.trace_id
@@ -64,7 +66,7 @@ async function send(run) {
   const res = await run()
   if (res.delivered) return // the row is retired; this component unmounts
   phase.value = 'failed'
-  detail.value = res.detail || 'send failed'
+  detail.value = res.detail || t('misc.blocker_actions.send_failed')
   staged.value = ''
 }
 
@@ -110,13 +112,13 @@ function confirmDecision() {
       </template>
       <template v-else>
         <span class="blocker-confirm-q">
-          {{ staged === 'allow' ? allowLabel : denyLabel }} — sure?
+          {{ t('misc.blocker_actions.sure', { label: staged === 'allow' ? allowLabel : denyLabel }) }}
         </span>
         <Button size="sm" variant="primary" :disabled="sending" @click="confirmDecision">
-          {{ sending ? 'Sending…' : 'Confirm' }}
+          {{ sending ? t('common.status.sending') : t('common.actions.confirm') }}
         </Button>
         <Button size="sm" variant="ghost" :disabled="sending" @click="staged = ''">
-          Cancel
+          {{ t('common.actions.cancel') }}
         </Button>
       </template>
     </template>
@@ -138,13 +140,12 @@ function confirmDecision() {
       class="blocker-open-live"
       @click="openLive"
     >
-      Open live session →
+      {{ t('misc.blocker_actions.open_live') }}
     </Button>
   </div>
 
   <p v-if="phase === 'failed'" class="blocker-send-failed" role="status">
-    Not delivered — {{ detail }}. The agent is still paused; open the live
-    session to answer there.
+    {{ t('misc.blocker_actions.not_delivered', { detail }) }}
   </p>
 </template>
 

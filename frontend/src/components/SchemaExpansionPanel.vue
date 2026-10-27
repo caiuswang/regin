@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Badge from './Badge.vue'
 import DiffBlock from './DiffBlock.vue'
 import DriftDetailGrid from './DriftDetailGrid.vue'
@@ -19,15 +20,20 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['set-tab', 'toggle-drift', 'ratify', 'ignore', 'discard'])
+const { t } = useI18n()
 
 // Tab definitions. The Diff tab is conditional on pending drift (the
 // original `v-if="s.pending > 0"`); Schema and Findings are always shown.
 // Counts ride along as a label suffix so the segmented control keeps the
 // pending badge the old `.seg-count` pill carried.
 const tabs = computed(() => {
-  const list = [{ value: 'schema', label: 'Schema' }]
-  if (props.s.pending > 0) list.push({ value: 'diff', label: `Diff ${props.s.pending}` })
-  list.push({ value: 'findings', label: props.s.pending ? `Findings ${props.s.pending}` : 'Findings' })
+  const n = props.s.pending
+  const list = [{ value: 'schema', label: t('misc.schema_expansion_panel.tab_schema') }]
+  if (n > 0) list.push({ value: 'diff', label: t('misc.schema_expansion_panel.tab_diff', { n }) })
+  list.push({
+    value: 'findings',
+    label: n ? t('misc.schema_expansion_panel.tab_findings_n', { n }) : t('misc.schema_expansion_panel.tab_findings'),
+  })
   return list
 })
 
@@ -37,10 +43,13 @@ const activeTabModel = computed({
   set: (v) => emit('set-tab', v),
 })
 
-const KIND_LABEL = {
-  unknown_field: 'unknown field', missing_required: 'missing required',
-  type_mismatch: 'type mismatch', enum_violation: 'enum violation',
-  unknown_tool: 'unknown tool', unknown_event: 'unknown event',
+const KNOWN_KINDS = new Set([
+  'unknown_field', 'missing_required', 'type_mismatch',
+  'enum_violation', 'unknown_tool', 'unknown_event',
+])
+
+function kindLabel(kind) {
+  return KNOWN_KINDS.has(kind) ? t(`misc.schema_expansion_panel.kind.${kind}`) : kind
 }
 
 function fmtSample(s) {
@@ -60,19 +69,19 @@ function pretty(obj) {
 
     <!-- Schema tab -->
     <div v-if="activeTab === 'schema'" class="tab-panel">
-      <div v-if="!schemaDoc" class="empty-state-inline">Loading schema…</div>
+      <div v-if="!schemaDoc" class="empty-state-inline">{{ t('misc.schema_expansion_panel.loading_schema') }}</div>
       <div v-else>
         <dl class="meta-kv">
-          <dt>Baseline</dt>
+          <dt>{{ t('misc.schema_expansion_panel.baseline') }}</dt>
           <dd><code class="cell-code">{{ schemaDoc.baseline_path }}</code></dd>
-          <dt>Overlay</dt>
+          <dt>{{ t('misc.schema_expansion_panel.overlay') }}</dt>
           <dd class="meta-kv__overlay">
             <code class="cell-code">{{ schemaDoc.overlay_path }}</code>
             <Badge
               v-if="!schemaDoc.overlay_exists"
-              color="gray" label="not yet"
+              color="gray" :label="t('misc.schema_expansion_panel.not_yet')"
             />
-            <Badge v-else color="blue" label="overlay active" />
+            <Badge v-else color="blue" :label="t('misc.schema_expansion_panel.overlay_active')" />
           </dd>
         </dl>
         <pre class="code-block">{{ pretty(schemaDoc.schema) }}</pre>
@@ -81,11 +90,10 @@ function pretty(obj) {
 
     <!-- Diff tab -->
     <div v-else-if="activeTab === 'diff'" class="tab-panel">
-      <div v-if="!diff" class="empty-state-inline">Loading diff…</div>
+      <div v-if="!diff" class="empty-state-inline">{{ t('misc.schema_expansion_panel.loading_diff') }}</div>
       <div v-else>
         <p class="tab-help">
-          Preview the overlay after ratifying every pending unknown_field for this schema
-          ({{ diff.pending_count }} change<span v-if="diff.pending_count !== 1">s</span>).
+          {{ t('misc.schema_expansion_panel.diff_help', { n: diff.pending_count }, diff.pending_count) }}
         </p>
         <div v-if="diff.unified_diff" class="diff-wrap">
           <DiffBlock
@@ -94,7 +102,7 @@ function pretty(obj) {
           />
         </div>
         <p v-else class="empty-state-inline">
-          No textual change — schema already covers every pending field.
+          {{ t('misc.schema_expansion_panel.no_change') }}
         </p>
       </div>
     </div>
@@ -102,22 +110,22 @@ function pretty(obj) {
     <!-- Findings tab -->
     <div v-else class="tab-panel tab-panel--flush">
       <div v-if="!drifts" class="empty-state-inline pad">
-        Loading findings…
+        {{ t('misc.schema_expansion_panel.loading_findings') }}
       </div>
       <div v-else-if="!drifts.length" class="empty-state-inline pad">
-        No pending drift findings — this schema matches every live payload so far.
+        {{ t('misc.schema_expansion_panel.no_findings') }}
       </div>
       <div v-else class="overflow-x-auto">
       <table class="tbl findings-tbl">
         <thead>
           <tr>
             <th class="caret-col"></th>
-            <th>Field</th>
-            <th>Kind</th>
-            <th>Sample</th>
-            <th>Version</th>
-            <th class="text-right">Count</th>
-            <th class="actions-col">Actions</th>
+            <th>{{ t('misc.schema_expansion_panel.col_field') }}</th>
+            <th>{{ t('misc.schema_expansion_panel.col_kind') }}</th>
+            <th>{{ t('misc.schema_expansion_panel.col_sample') }}</th>
+            <th>{{ t('misc.schema_expansion_panel.col_version') }}</th>
+            <th class="text-right">{{ t('misc.schema_expansion_panel.col_count') }}</th>
+            <th class="actions-col">{{ t('misc.schema_expansion_panel.col_actions') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -137,7 +145,7 @@ function pretty(obj) {
               <td>
                 <Badge
                   :color="driftKindColor(r.drift_kind)"
-                  :label="KIND_LABEL[r.drift_kind] || r.drift_kind"
+                  :label="kindLabel(r.drift_kind)"
                 />
               </td>
               <td><code class="cell-code sample">{{ fmtSample(r.sample_value) }}</code></td>
@@ -149,28 +157,28 @@ function pretty(obj) {
                   variant="primary"
                   size="sm"
                   class="ml-1"
-                  title="Add this field to your local overlay"
+                  :title="t('misc.schema_expansion_panel.ratify_title')"
                   @click.stop="$emit('ratify', r)"
-                >Ratify</Button>
+                >{{ t('misc.schema_expansion_panel.ratify') }}</Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   class="ml-1"
                   @click.stop="$emit('ignore', r)"
-                >Ignore</Button>
+                >{{ t('misc.schema_expansion_panel.ignore') }}</Button>
                 <Button
                   variant="danger"
                   size="sm"
                   class="ml-1"
                   @click.stop="$emit('discard', r)"
-                >Discard</Button>
+                >{{ t('misc.schema_expansion_panel.discard') }}</Button>
               </td>
             </tr>
 
             <tr v-if="expandedDrift === r.id" class="expansion-row expansion-row--inner">
               <td colspan="7">
                 <div v-if="detailLoading[r.id]" class="empty-state-inline pad">
-                  Loading detail…
+                  {{ t('misc.schema_expansion_panel.loading_detail') }}
                 </div>
                 <DriftDetailGrid v-else-if="detailById[r.id]" :detail="detailById[r.id]" />
               </td>

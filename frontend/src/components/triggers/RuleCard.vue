@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import RuleSpark from './RuleSpark.vue'
 import RuleDrawer from './RuleDrawer.vue'
 
@@ -9,12 +10,15 @@ const props = defineProps({
   range: { type: String, default: '7d' },
 })
 const emit = defineEmits(['toggle', 'suppression-changed'])
+const { t } = useI18n()
 
-const statusBadge = computed(() => ({
-  noisy:  { color: 'yellow', label: 'noisy' },
-  active: { color: 'green',  label: 'active' },
-  dead:   { color: 'gray',   label: 'dead' },
-}[props.rule.status] || { color: 'gray', label: props.rule.status }))
+const STATUS_COLORS = { noisy: 'yellow', active: 'green', dead: 'gray' }
+const statusBadge = computed(() => {
+  const color = STATUS_COLORS[props.rule.status]
+  return color
+    ? { color, label: t(`misc.rule_card.status.${props.rule.status}`) }
+    : { color: 'gray', label: props.rule.status }
+})
 
 // CSS vars so the inline :style color follows the active theme.
 const rateColor = computed(() => ({
@@ -54,7 +58,7 @@ function onToggle() { emit('toggle') }
         class="badge badge-blue no-underline"
         @click.stop
       >
-        experiment #{{ rule.experiment_id }}
+        {{ t('misc.rule_card.experiment', { id: rule.experiment_id }) }}
       </router-link>
       <span class="flex-1" />
       <span v-if="rule.last_seen" class="rule-card__last-seen" :title="rule.last_seen">
@@ -70,14 +74,14 @@ function onToggle() { emit('toggle') }
         <span class="rule-card__rate" :style="{ color: rateColor }">
           {{ rule.trigger_rate_pct }}%
         </span>
-        <span class="rule-card__rate-label">trigger rate</span>
+        <span class="rule-card__rate-label">{{ t('misc.rule_card.trigger_rate') }}</span>
         <span class="rule-card__counts">
-          {{ rule.fires }} fires / {{ rule.checks }} checks
+          {{ t('misc.rule_card.counts', { fires: rule.fires, checks: rule.checks }) }}
         </span>
         <span v-if="rule.suppressed_count > 0"
               class="rule-card__suppressed-hint"
-              :title="`${rule.suppressed_count} event(s) flagged as noise are excluded from the metrics above.`">
-          · {{ rule.suppressed_count }} suppressed
+              :title="t('misc.rule_card.suppressed_title', { n: rule.suppressed_count })">
+          {{ t('misc.rule_card.suppressed', { n: rule.suppressed_count }) }}
         </span>
       </div>
     </div>
@@ -89,15 +93,15 @@ function onToggle() { emit('toggle') }
 
     <!-- Top files OR dead-CTA -->
     <div v-if="isDead" class="rule-card__dead-cta">
-      ↑ never fired across {{ rule.checks }} checks —
+      {{ t('misc.rule_card.never_fired', { checks: rule.checks }) }}
       <router-link
         :to="`/rules/${encodeURIComponent(rule.rule_id)}`"
         class="rule-card__cta-link"
         @click.stop
-      >open rule editor →</router-link>
+      >{{ t('misc.rule_card.open_rule_editor') }}</router-link>
     </div>
     <p v-else-if="rule.top_files && rule.top_files.length" class="rule-card__top-files">
-      top:
+      {{ t('misc.rule_card.top') }}
       <span v-for="(f, i) in rule.top_files" :key="f.name">
         <code class="rule-card__file">{{ f.name }}</code>
         <span class="rule-card__file-count">({{ f.n }})</span>

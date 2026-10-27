@@ -1,0 +1,1822 @@
+{
+  "declare_feature_dialog": {
+    "title": "Declare what this session built",
+    "description": "Every feature regin knows. Pick the one this session built.",
+    "placeholder": "search feature title, then pick a row",
+    "no_stage": "no stage",
+    "already_declared": "already declared",
+    "empty": "Nothing matches. Declare the feature first, then attribute this session to it.",
+    "primary_title": "Make this the session's primary feature.",
+    "primary_body": "Off by default. Turning it on moves this whole session's cost — the figure shown above — onto the feature you picked.",
+    "already_declares": "This session already declares {ids}. A second declaration is allowed, but `regin defects blame {'@'}session` then refuses to guess which of the two a bug came from.",
+    "declaring": "Declaring…",
+    "declare": "Declare"
+  },
+  "declare_session_dialog": {
+    "title": "Declare a session built {id}",
+    "description": "Canonical conversations only — a run id is collapsed onto the conversation it drove, so what you pick is what gets stored.",
+    "placeholder_search": "search title, or paste a trace id",
+    "placeholder_paste": "paste a trace id",
+    "admin_only": "The session list is admin-only, so paste the id. Nothing is declared until regin confirms it has that session.",
+    "no_usage": "no usage",
+    "primary_title": "Make this the session's primary feature.",
+    "primary_body": "Off by default. Turning it on moves the whole session's cost onto {id} and demotes whichever feature holds it now.",
+    "declaring": "Declaring…",
+    "declare": "Declare"
+  },
+  "audit_view": {
+    "eyebrow": "Observability",
+    "title": "Audit Log",
+    "subtitle": "Mutations performed via the web dashboard. Read-only.",
+    "loading": "Loading audit log…",
+    "empty": "No audit entries yet.",
+    "col_time": "Time",
+    "col_user": "User",
+    "col_action": "Action",
+    "col_target": "Target",
+    "col_detail": "Detail"
+  },
+  "ingest_errors_view": {
+    "loading": "Loading ingest errors…",
+    "intro": "Failures logged by the hook-plugin retry loop ({path}). {dropped} dropped after retries exhausted, {retried} retried and recovered.",
+    "filter": "Filter",
+    "all": "All",
+    "dropped": "Dropped",
+    "retried": "Retried",
+    "endpoint_filter": "endpoint = {endpoint}",
+    "clear_endpoint_aria": "Clear endpoint filter",
+    "by_endpoint": "By endpoint",
+    "col_endpoint": "Endpoint",
+    "col_errors": "Errors",
+    "no_errors": "No errors recorded.",
+    "by_error_type": "By error type",
+    "col_error_type": "Error type",
+    "col_count": "Count",
+    "recent_entries": "Recent entries",
+    "col_when": "When",
+    "col_attempt": "Attempt",
+    "col_status": "Status",
+    "col_message": "Message",
+    "status_dropped": "dropped",
+    "status_retried": "retried",
+    "attempt": "attempt {attempt}/{max}",
+    "showing": "Showing {shown} of {total} entries",
+    "show_more": "Show more",
+    "empty": "No ingest errors recorded — all hooks have landed cleanly."
+  },
+  "payload_log_view": {
+    "eyebrow": "Diagnostics",
+    "title": "Payload log",
+    "subtitle": "Raw hook payloads regin captured from Claude Code. Use this to inspect exactly what each event delivered.",
+    "diag_on": "Diagnostics on",
+    "diag_off": "Diagnostics off",
+    "off_badge": "off",
+    "off_banner": "Diagnostics is off — new payloads aren't being logged. Entries below are historical.",
+    "agent_aria": "Agent",
+    "file_size": "File size",
+    "entries_shown": "Entries shown",
+    "file": "File",
+    "no_log": "No payload log yet — fires when Diagnostics is on and a hook arrives.",
+    "event": "Event",
+    "tool": "Tool",
+    "limit": "Limit",
+    "tool_placeholder": "exact name…",
+    "all_events": "All",
+    "entries": "{n} entry | {n} entries",
+    "no_match": "No entries match the current filters.",
+    "empty": "Payload log is empty. Enable Diagnostics and trigger any hook to start capturing.",
+    "col_time": "Time",
+    "col_event": "Event",
+    "col_tool": "Tool",
+    "col_session": "Session",
+    "unit_mb": "MB"
+  },
+  "schema_drift_view": {
+    "eyebrow": "Diagnostics",
+    "title": "Schema drift",
+    "subtitle": "Live payload fields that don't appear in the published schema — for tool calls and hook events alike. Ratify to add them to your local overlay.",
+    "diag_on": "Diagnostics on",
+    "diag_off": "Diagnostics off",
+    "off_badge": "off",
+    "off_banner": "Diagnostics is off — no new drift will be recorded. Rows below are historical.",
+    "kind_aria": "Subject kind",
+    "agent_aria": "Agent",
+    "kind": {
+      "tool": "Tools",
+      "hook_event": "Hooks"
+    },
+    "state_chip": {
+      "all": "All",
+      "drift": "Has drift",
+      "clean": "Clean",
+      "overlaid": "Overlaid"
+    },
+    "state": {
+      "clean": "clean",
+      "drift": "has drift",
+      "overlaid": "overlaid"
+    },
+    "all_agents": "All agents",
+    "kpi_schemas": "Schemas",
+    "kpi_clean": "Clean",
+    "kpi_drift": "With drift",
+    "kpi_overlaid": "Overlaid",
+    "kpi_pending": "Pending findings",
+    "pending_badge": "pending",
+    "search_event": "Search event name…",
+    "search_tool": "Search tool name…",
+    "schema_count": "{n} schema | {n} schemas",
+    "state_label": "State:",
+    "no_match": "No schemas match.",
+    "col_schema": "Schema",
+    "col_agent": "Agent",
+    "col_state": "State",
+    "col_pending": "Pending",
+    "col_ratified": "Ratified",
+    "col_overlay": "Overlay",
+    "col_last_drift": "Last drift",
+    "yes": "yes",
+    "discard_title": "Discard finding?",
+    "discard_body": "{field} — will reappear if seen again."
+  },
+  "schema_expansion_panel": {
+    "tab_schema": "Schema",
+    "tab_diff": "Diff {n}",
+    "tab_findings": "Findings",
+    "tab_findings_n": "Findings {n}",
+    "kind": {
+      "unknown_field": "unknown field",
+      "missing_required": "missing required",
+      "type_mismatch": "type mismatch",
+      "enum_violation": "enum violation",
+      "unknown_tool": "unknown tool",
+      "unknown_event": "unknown event"
+    },
+    "loading_schema": "Loading schema…",
+    "baseline": "Baseline",
+    "overlay": "Overlay",
+    "not_yet": "not yet",
+    "overlay_active": "overlay active",
+    "loading_diff": "Loading diff…",
+    "diff_help": "Preview the overlay after ratifying every pending unknown_field for this schema ({n} change). | Preview the overlay after ratifying every pending unknown_field for this schema ({n} changes).",
+    "no_change": "No textual change — schema already covers every pending field.",
+    "loading_findings": "Loading findings…",
+    "no_findings": "No pending drift findings — this schema matches every live payload so far.",
+    "col_field": "Field",
+    "col_kind": "Kind",
+    "col_sample": "Sample",
+    "col_version": "Version",
+    "col_count": "Count",
+    "col_actions": "Actions",
+    "ratify_title": "Add this field to your local overlay",
+    "ratify": "Ratify",
+    "ignore": "Ignore",
+    "discard": "Discard",
+    "loading_detail": "Loading detail…"
+  },
+  "drift_detail_grid": {
+    "schema": "Schema",
+    "baseline": "Baseline",
+    "overlay": "Overlay",
+    "not_yet": "not yet",
+    "current_slice": "Current schema (slice)",
+    "ratify_would_add": "Ratify would add",
+    "raw_payload": "Raw payload",
+    "not_in_log": "Not in {path} (rotated past)."
+  },
+  "hook_card": {
+    "another_checkout": "another checkout",
+    "foreign_more": "{head} (+{extra} more)",
+    "state_other_checkout": "Other checkout",
+    "state_not_installed": "Not installed",
+    "state_needs_repair": "Needs repair",
+    "state_installed": "Installed",
+    "checking": "Checking...",
+    "events_routed": "{n} event routed | {n} events routed",
+    "show_commands": "Show commands",
+    "hide_commands": "Hide commands",
+    "foreign_note": "{preview} runs out of {where} — {adopt} takes it over. {install} adds this checkout beside it, and then both fire.",
+    "stale_note": "The installed command is not the one regin writes today. Refresh to rewrite it.",
+    "adopt": "Adopt",
+    "install": "Install",
+    "not_routed": "not routed",
+    "stale": "stale"
+  },
+  "hook_lifecycle_diagram": {
+    "node": {
+      "session_start": "Session Start",
+      "session_end": "Session End",
+      "setup": "Setup (Opt-in)",
+      "notification": "Notification (Async)"
+    },
+    "all_disabled": "all disabled",
+    "no_handlers": "no handlers",
+    "close_panel": "Close panel",
+    "none_registered": "No handlers registered for this event.",
+    "priority_help": "Lower priority runs earlier in the chain. Edit the number to change order; press Enter or click away to save.",
+    "also_fires_on": "Also fires on: {events}",
+    "multi_event": "multi-event",
+    "priority": "priority",
+    "default_priority": "· default {n}",
+    "reset": "reset",
+    "on": "on",
+    "off": "off",
+    "not_wired": "not wired"
+  },
+  "feature_branch": {
+    "save_failed": "the branch could not be saved",
+    "send_failed": "the branch could not be sent — {error}",
+    "integration_branch": "Integration branch",
+    "none": "none",
+    "run_branches": "{n} run branch | {n} run branches",
+    "git_unreadable": "git could not be read: {error}",
+    "integration": "integration",
+    "exists": "exists",
+    "missing": "missing",
+    "merged": "merged",
+    "not_merged": "not merged",
+    "runs_empty": "No run of this feature was armed on a worktree branch.",
+    "from": "from {base}",
+    "task_run": "#{task} · run {run}",
+    "no_worktree": "no worktree"
+  },
+  "feature_defects": {
+    "batched": "{ids} will be fixed by task #{task}.",
+    "title_task": "Defects this task fixes",
+    "title": "Defects",
+    "report_aria": "Report a defect against {title}",
+    "report": "Report defect",
+    "create_batch": "Create one fix task ({n})",
+    "empty_task": "This task is not the fix for any defect.",
+    "empty": "No defects are blamed on this feature.",
+    "select": "Select defect #{id} for one fix task",
+    "blocking": "blocking",
+    "truncated": "Showing {count} of {total} — {link} to see the rest.",
+    "full_list": "open the full list",
+    "all_link": "Every defect blamed on {title} →"
+  },
+  "design_system_view": {
+    "title": "Design System",
+    "intro": "Unified primitives. Toggle the app theme to verify dark mode.",
+    "h_button_variants": "Button — variants",
+    "h_button_sizes": "Button — sizes",
+    "size": "size {s}",
+    "settings_aria": "Settings",
+    "h_button_states": "Button — states",
+    "disabled": "disabled",
+    "working": "Working…",
+    "click_to_load": "Click to load",
+    "rendered_as": "rendered as {tag}",
+    "h_form_controls": "Form controls",
+    "input": "Input",
+    "select_block": "Select (block)",
+    "input_disabled": "Input (disabled)",
+    "input_error": "Input (error)",
+    "textarea": "Textarea",
+    "type_placeholder": "Type…",
+    "pick_one": "Pick one…",
+    "locked_value": "locked",
+    "bad_value": "bad value",
+    "checkbox": "Checkbox",
+    "on": "On",
+    "off": "Off",
+    "select_note": "By default {select} shrinks to its widest option (capped at the container) so it never stretches wide in a toolbar — add {block} only when it should fill a form column. Both below sit in the same wide row:",
+    "default_content_width": "Default (content-width)",
+    "block_fills": "block — fills its container",
+    "h_overlays": "Overlays",
+    "open_dialog": "Open dialog",
+    "dialog_title": "Unified dialog",
+    "dialog_desc": "Focus-trapped, scroll-locked, Escape + click-outside to close — all from Reka.",
+    "dialog_body": "Tab cycles inside; the page behind cannot scroll or be focused.",
+    "confirm": "Confirm",
+    "tooltip_content": "A real, accessible tooltip",
+    "hover_tooltip": "Hover for tooltip",
+    "open_popover": "Open popover",
+    "popover_content": "Popover content.",
+    "got_it": "Got it",
+    "more_actions_aria": "More actions",
+    "duplicate": "Duplicate",
+    "menu_picked": "menu picked: {action}",
+    "h_tabs": "Tabs",
+    "active": "active: {value}",
+    "h_badge": "Badge — semantic colors (one source of truth)",
+    "select_opt": {
+      "alpha": "Alpha",
+      "beta": "Beta",
+      "gamma": "Gamma"
+    },
+    "radio_opt": {
+      "skip": "skip",
+      "overwrite": "overwrite",
+      "rename": "rename"
+    },
+    "tab": {
+      "schema": "Schema",
+      "diff": "Diff",
+      "findings": "Findings",
+      "templates": "Templates",
+      "grader": "Grader prompts"
+    },
+    "badge": {
+      "ratified": "ratified",
+      "pending": "pending",
+      "rejected": "rejected",
+      "proposed": "proposed",
+      "built_in": "built-in",
+      "draft": "draft"
+    }
+  },
+  "triggers_raw_view": {
+    "loading": "Loading triggers…",
+    "subtitle": "Rows with {matches} mean the rule fired during a PostToolUse hook.",
+    "matches_gt_zero": "matches > 0",
+    "filter": "Filter",
+    "all": "All",
+    "triggered_only": "Triggered only",
+    "rule_eq": "rule = {rule}",
+    "session_eq": "session = {session}…",
+    "clear_rule_filter_aria": "Clear rule filter",
+    "clear_session_filter_aria": "Clear session filter",
+    "reset_filtered": "Reset filtered",
+    "reset_all": "Reset all",
+    "reset_title": "Reset triggers",
+    "reset_message": "Delete the currently-filtered trace rows ({scope})? This cannot be undone.",
+    "scope_all": "all",
+    "reset_failed": "Failed to reset",
+    "sessions": "Sessions",
+    "recent_n": "recent {n}",
+    "col": {
+      "session": "Session",
+      "checks": "Checks",
+      "fired": "Fired",
+      "rules": "Rules",
+      "files": "Files",
+      "plan": "Plan",
+      "last": "Last",
+      "rule": "Rule",
+      "last_seen": "Last seen",
+      "when": "When",
+      "matches": "Matches",
+      "severity": "Severity",
+      "file": "File",
+      "repo": "Repo"
+    },
+    "unknown": "unknown",
+    "no_sessions": "No sessions yet.",
+    "per_rule_summary": "Per-rule summary",
+    "no_trace_logs": "No trace logs yet.",
+    "recent_events": "Recent events",
+    "no_events_match": "No events match the current filter."
+  },
+  "triggers_view": {
+    "loading": "Loading rule triggers…",
+    "search_placeholder": "🔎 search rule_id…",
+    "range": "Range",
+    "range_all": "all",
+    "sort": "Sort",
+    "raw_link": "Raw events log →",
+    "noise_marks_title": "Rules with at least one user-marked noise event in this range",
+    "with_noise_marks": "🔇 With noise marks",
+    "status": {
+      "all": "All",
+      "active": "Active",
+      "noisy": "Noisy",
+      "dead": "Dead"
+    },
+    "status_hint": {
+      "all": "every rule, regardless of classification",
+      "active": "fired at least once but below noisy threshold",
+      "noisy": "high trigger rate AND ≥ min fires — classification, not user-flagged",
+      "dead": "enough checks but 0 fires in range — consider scoping or removing"
+    },
+    "sort_opt": {
+      "rate": "Trigger rate",
+      "fires": "Fires",
+      "last_seen": "Last seen",
+      "rule_id": "Rule ID"
+    },
+    "kpi": {
+      "configured": "rules configured",
+      "active": "active in window",
+      "noisy": "noisy",
+      "dead": "dead",
+      "noisy_hint": "(≥{rate}% & ≥{fires} fires)",
+      "dead_hint": "(≥{checks} checks, 0 fires)"
+    },
+    "empty_filtered": "No rules match the current filters.",
+    "empty_no_engines": "No rule engines have rules indexed.",
+    "configure_in": "Configure one in {link}, then run {cmd} to verify discovery.",
+    "settings_rule_engines": "Settings → Rule engines",
+    "empty_window_quiet": "No rule fired in the last {range}.",
+    "window_quiet_hint": "The agent stayed clean — or the rules don't apply to recent edits. Widen the range with the toolbar above.",
+    "empty_none": "No rule triggers recorded yet."
+  },
+  "rule_card": {
+    "status": {
+      "noisy": "noisy",
+      "active": "active",
+      "dead": "dead"
+    },
+    "experiment": "experiment #{id}",
+    "trigger_rate": "trigger rate",
+    "counts": "{fires} fires / {checks} checks",
+    "suppressed_title": "{n} event(s) flagged as noise are excluded from the metrics above.",
+    "suppressed": "· {n} suppressed",
+    "never_fired": "↑ never fired across {checks} checks —",
+    "open_rule_editor": "open rule editor →",
+    "top": "top:"
+  },
+  "rule_drawer": {
+    "aria": "Rule detail",
+    "loading": "Loading detail…",
+    "load_failed": "Failed to load",
+    "guide_heading": "Guide shown to the agent",
+    "no_guide": "No guide text on record.",
+    "top_files": "Top files",
+    "top_sessions": "Top sessions",
+    "col": {
+      "file": "File",
+      "checks": "Checks",
+      "fires": "Fires",
+      "last": "Last",
+      "session": "Session",
+      "when": "When",
+      "matches": "Matches"
+    },
+    "no_file_activity": "No file activity in range.",
+    "unknown": "unknown",
+    "no_session_activity": "No session activity in range.",
+    "recent_matched": "Recent matched events",
+    "click_hint": "click → jumps to the exact span in conversation view",
+    "mark_noise_aria": "Mark as noise",
+    "no_reason": "no reason given",
+    "noise_by": "noise · {user}",
+    "no_events": "No events in range.",
+    "edit_rule": "Edit rule →",
+    "view_raw": "View raw events"
+  },
+  "suppress_button": {
+    "unmark": "Un-mark as noise",
+    "mark": "Mark as noise",
+    "reason_aria": "Mark as noise — reason",
+    "why_placeholder": "why? (optional)",
+    "save_enter": "Save (Enter)",
+    "cancel_esc": "Cancel (Esc)"
+  },
+  "rule_spark": {
+    "aria": "spark: {values}"
+  },
+  "grade_aspects_config": {
+    "load_failed": "failed to load grader settings",
+    "name_taken": "aspect name is taken or invalid",
+    "save_failed": "save failed",
+    "saved": "grader settings saved",
+    "title": "Grader settings",
+    "sub": "aspects the judge weighs · default judge provider",
+    "default_provider": "Default judge provider",
+    "first_configured": "first configured agent",
+    "no_agents": "No judge agents configured — add one under {key} in settings.",
+    "eval_aspects": "Evaluation aspects",
+    "eval_hint": "Enabled aspects are woven into the deep judge's prompt. Built-in aspects mirror the grounded axes and can be toggled but not removed.",
+    "built_in": "built-in",
+    "desc_placeholder": "what the judge should check",
+    "builtin_cant_remove": "Built-in aspects cannot be removed",
+    "remove_aspect": "Remove aspect",
+    "new_name_placeholder": "new aspect name (e.g. Test coverage)",
+    "what_it_checks": "what it checks",
+    "save_settings": "Save grader settings"
+  },
+  "overview_view": {
+    "no_project": "No project #{scope} — nothing is filed under that id.",
+    "read_failed": "The overview could not be read — {error}",
+    "show_all": "Show all projects",
+    "stale": "Showing the last good read — {error}"
+  },
+  "repos_view": {
+    "loading": "Loading repos…",
+    "eyebrow": "Library",
+    "title": "Repos",
+    "registered": "{n} registered repository. | {n} registered repositories.",
+    "subtitle": "Add a repo by its absolute filesystem path; remove drops the registry entry without touching the source tree.",
+    "add_project": "Add project",
+    "col_repo": "Repo",
+    "col_path": "Path",
+    "col_branch": "Branch",
+    "col_patterns": "Patterns",
+    "empty": "No repos registered. Click {action} to register one by path.",
+    "flash_workspace_created": "Workspace {name} created",
+    "flash_added": "Added {name}",
+    "confirm_title": "Remove repo",
+    "confirm_body": "Drop \"{name}\" from the registry?\n\nThe source tree on disk is untouched.",
+    "remove_failed": "Remove failed",
+    "removed": "Removed"
+  },
+  "repo_detail_view": {
+    "loading": "Loading repo…",
+    "breadcrumb_repos": "Repos",
+    "eyebrow": "Repo",
+    "topics": "Topics",
+    "branches": "Branches",
+    "col_branch": "Branch",
+    "col_tracked": "Tracked",
+    "yes": "yes",
+    "no": "no",
+    "patterns": "Patterns ({n})",
+    "col_title": "Title",
+    "col_category": "Category",
+    "rule_bundles": "Rule bundles ({n})",
+    "col_bundle": "Bundle",
+    "col_languages": "Languages",
+    "col_code": "Code",
+    "col_status": "Status",
+    "trust_trusted": "trusted",
+    "trust_code_changed": "code changed",
+    "trust_not_trusted": "not trusted",
+    "trust": "Trust",
+    "untrust": "Untrust",
+    "no_bundles": "This repo ships no rule bundles. Add one at {path} to keep its conventions with the code.",
+    "approved_wiki": "Approved Wiki ({n})",
+    "col_topic": "Topic",
+    "unindexed": "{n} approved topic exist on disk but aren't indexed yet. Open {topics} and press {reindex} (requires the embedding stack: {command}). | {n} approved topics exist on disk but aren't indexed yet. Open {topics} and press {reindex} (requires the embedding stack: {command}).",
+    "reindex": "Re-index Wikis",
+    "no_wiki": "No approved wiki pages yet."
+  },
+  "files_view": {
+    "tree_aria": "Files",
+    "empty": "No file selected. Open one from a file reference, a trace, or search."
+  },
+  "revision_compare_view": {
+    "eyebrow": "Compare revisions",
+    "proposal": "Proposal",
+    "latest_option": "{label} (latest)",
+    "back": "← Back to proposal",
+    "no_proposal": "No proposal selected — open a proposal and choose “Compare revisions”.",
+    "loading": "Loading revisions…",
+    "too_few": "This proposal has {n} revision — at least two are needed to compare. | This proposal has {n} revisions — at least two are needed to compare.",
+    "base": "Base",
+    "base_aria": "Base revision",
+    "compare": "Compare",
+    "compare_aria": "Compare revision"
+  },
+  "file_actions": {
+    "toolbar_aria": "File actions",
+    "rev_aria": "Revision",
+    "worktree": "Worktree",
+    "view_mode_aria": "View mode",
+    "rendered": "Rendered",
+    "source": "Source",
+    "changes_vs_head": "Changes vs HEAD",
+    "diff_layout_aria": "Diff layout",
+    "side_by_side": "Side by side",
+    "inline": "Inline",
+    "on_disk": "Current on disk",
+    "copy_path": "Copy path",
+    "copy_content": "Copy content",
+    "copy_link": "Copy link",
+    "open_vscode": "Open in VS Code",
+    "action_failed": "The action failed."
+  },
+  "file_binary_card": {
+    "name": "Name",
+    "size": "Size",
+    "type": "Type",
+    "too_large": "This file is too large to preview.",
+    "binary": "This file is binary and has no preview.",
+    "download_failed": "Download failed."
+  },
+  "file_code_view": {
+    "loading": "Loading editor…"
+  },
+  "file_csv_view": {
+    "truncated": "Showing the first {cap} of {total} rows."
+  },
+  "file_diff_view": {
+    "loading": "Loading diff…"
+  },
+  "file_html_view": {
+    "scripts_running": "Scripts are running in an isolated frame.",
+    "run_scripts": "Run scripts"
+  },
+  "file_media_view": {
+    "fit": "Fit"
+  },
+  "file_notebook_view": {
+    "cell_output": "Cell output",
+    "not_nbformat": "Not an nbformat 4 notebook.",
+    "load_failed": "The notebook could not be loaded."
+  },
+  "file_path_link": {
+    "open": "Open {path}"
+  },
+  "file_preview_drawer": {
+    "close_aria": "Close file preview",
+    "aria": "File preview",
+    "open_page": "Open page"
+  },
+  "file_viewer": {
+    "denied": "You do not have access to this file, or it lies outside its root.",
+    "missing": "This file does not exist.",
+    "failed": "The file could not be read.",
+    "no_file": "No file selected.",
+    "load_failed": "The file could not be loaded."
+  },
+  "use_projects": {
+    "no_project": "No project"
+  },
+  "use_tasks": {
+    "title_required": "A title is required.",
+    "title_too_long": "Title must be {max} characters or fewer — this one is {n}.",
+    "server_refused": "The server refused this idea.",
+    "update_failed": "Could not update this task",
+    "bulk_update_failed": "Could not update these tasks",
+    "schedule_failed": "Could not schedule these tasks",
+    "delete_failed": "Could not delete this task",
+    "deleted": "Task deleted",
+    "bulk_delete_failed": "Could not delete these tasks",
+    "updated": "{changed} updated",
+    "updated_partial": "{changed} updated, {rejected} could not be",
+    "scheduled": "{applied} scheduled",
+    "scheduled_partial": "{applied} scheduled, {refused} could not be",
+    "bulk_deleted": "{deleted} deleted",
+    "bulk_deleted_partial": "{deleted} deleted, {rejected} could not be"
+  },
+  "span_detail_panel": {
+    "prompt": "Prompt",
+    "chars": "{n} chars",
+    "collapse": "Collapse",
+    "show_full_prompt": "Show full prompt",
+    "response": "Response",
+    "truncated_title": "text capped at trace.assistant_response_max_bytes ({n} chars stored)",
+    "truncated": "truncated",
+    "rule_check": "rule check",
+    "engine_title": "engine: {engine}, language: {language}",
+    "violations": "⚠ {n} violation | ⚠ {n} violations",
+    "no_applicable_title": "no rules applied to this file (check passed)",
+    "no_applicable": "ok · no applicable rules",
+    "out_of_scope_title": "all configured rules are out of scope (check passed)",
+    "out_of_scope": "ok · out of scope",
+    "ok": "ok",
+    "applicable_of": "{applicable} of {total} configured",
+    "match_count_title": "{n} match(es)",
+    "no_matches": "no matches",
+    "no_reason_given": "no reason given",
+    "noise": "noise · {user}",
+    "guide_title": "guide: {path}",
+    "agents": "{n} agent | {n} agents",
+    "phases": "{n} phase | {n} phases",
+    "tokens": "{tokens} tok",
+    "view_workflow_title": "Open the captured trace for this workflow run",
+    "view_workflow": "⚙ View workflow run →",
+    "questions_answers": "Questions & answers",
+    "chat_instead": "chat instead",
+    "denied": "denied",
+    "preview": "Preview",
+    "note": "Note: {note}",
+    "denied_injected_title": "Templated text the agent harness (Claude Code) injects when the user denies a tool call — not user prose.",
+    "denied_injected": "Denied (agent injected prompt)",
+    "injected_title": "Templated text the agent harness injects when a tool call is denied or interrupted — not user prose. The badge beside it says which.",
+    "injected": "Agent injected prompt",
+    "agent_message": "Agent message",
+    "view_in_messages_title": "Open this message in the Messages tab, rendered as markdown",
+    "view_in_messages": "View in Messages →",
+    "attributes": "Attributes",
+    "empty": "Select a span to see details."
+  },
+  "span_detail_header": {
+    "title": "Span details",
+    "mcp": "MCP",
+    "duration": "Duration",
+    "started": "Started",
+    "tokens": "Tokens (in / out)",
+    "cost": "Cost",
+    "source": "Source",
+    "span_id": "Span ID",
+    "window": "Window"
+  },
+  "span_running_tag": {
+    "label": {
+      "running": "running",
+      "waiting": "waiting on you",
+      "queued": "queued"
+    },
+    "folded_label": {
+      "running": "running inside",
+      "waiting": "waiting inside",
+      "queued": "queued inside"
+    },
+    "title": {
+      "running": "this step has not reported back yet — the agent is still working on it",
+      "waiting": "the agent is parked on this and cannot continue until you answer",
+      "queued": "the agent asked for this call, but the harness has not started it yet"
+    },
+    "folded_title": {
+      "running": "something inside this collapsed subtree is still running — expand to see it",
+      "waiting": "something inside this collapsed subtree is waiting on you — expand to see it",
+      "queued": "something inside this collapsed subtree is queued behind a running call"
+    }
+  },
+  "timeline_spine_row": {
+    "tokens": "{tokens} tok",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "collapse_children": "Collapse children",
+    "expand_children": "Expand {n} children",
+    "pill": {
+      "failed": "failed",
+      "blocked": "blocked",
+      "violations": "violations",
+      "rewind": "rewind",
+      "mcp": "MCP",
+      "question": "question",
+      "subagent": "subagent"
+    }
+  },
+  "present_bash_edits": {
+    "title": "File changes",
+    "dropped": "{n} B dropped at capture",
+    "no_diff": "no diff supplied",
+    "unavailable": "diff unavailable",
+    "more_files": "+{n} more files"
+  },
+  "present_button": {
+    "aria": "Open full content",
+    "title": "Open full content (P)"
+  },
+  "present_content": {
+    "denied": "Denied",
+    "no_reason": "No reason was recorded.",
+    "dropped_capture": "{n} B dropped at capture",
+    "request": "Request",
+    "response": "Response",
+    "dropped": "{n} B dropped",
+    "questions_answers": "Questions & answers",
+    "preview": "Preview",
+    "note": "Note: {note}",
+    "denied_injected_title": "Templated text the agent harness injects when the user denies a tool call — not user prose.",
+    "denied_injected": "Denied (agent injected prompt)",
+    "diff": "diff",
+    "rule_check": "Rule check",
+    "violated": "{n} violated",
+    "applicable": "{n} applicable",
+    "applicable_of": "{n} applicable of {total}",
+    "encrypted": "Reasoning returned encrypted — the API sent only a signature.",
+    "encrypted_walk": "The tokens are real and billed; the text was never captured, so there is nothing to render.",
+    "no_body": "This span carries no body — metadata only.",
+    "walk_skips": "↑↓ skips spans like this — turn off “content only” below to walk them.",
+    "walk_all": "↑↓ walks spans like this."
+  },
+  "present_prose": {
+    "image": "Image #{n}"
+  },
+  "prose_clamp": {
+    "read_full": "Read full response",
+    "words": "{n} words"
+  },
+  "span_present_reader": {
+    "comfortable_aria": "Use comfortable width",
+    "wide_aria": "Use wide width",
+    "comfortable_title": "Comfortable width",
+    "wide_title": "Wide width",
+    "reply_aria": "Reply about this span",
+    "reply_title": "Reply about this span (c)",
+    "reply": "Reply",
+    "view_aria": "View the content this Read captured",
+    "view_title": "View in the file viewer",
+    "view": "View",
+    "copy_aria": "Copy span content",
+    "close_aria": "Close reader",
+    "close_title": "Close (Esc)",
+    "attributes": "Attributes",
+    "reply_context": "about {name}",
+    "placeholder": "Ask about this span, or send the next instruction…",
+    "prev_aria": "Previous span: {label}",
+    "start_aria": "Start of trace",
+    "start": "start of trace",
+    "next_aria": "Next span: {label}",
+    "end_aria": "End of trace",
+    "end": "end of trace",
+    "off_list": "off-list · {n} readable",
+    "filter_on_title": "Only spans with a body; ↑↓ skips the rest",
+    "filter_off_title": "↑↓ walks every span in the trace",
+    "content_only": "content only",
+    "skipped": "· {n} skipped",
+    "legend_span": "↑↓ span",
+    "legend_reply": "C reply",
+    "legend_close": "esc close"
+  },
+  "present_model": {
+    "chat_instead": "chat instead",
+    "denied": "denied",
+    "rule_check": "rule check",
+    "copy_note": "Note: {note}",
+    "copy_other": "[x] (other) {text}",
+    "copy_denied": "Denied: {reason}",
+    "copy_denied_kind": "Denied ({label}): {reason}",
+    "blocks": "{n} block | {n} blocks",
+    "signature": "{n} B signature",
+    "tokens": "{tokens} tokens",
+    "chip": {
+      "duration": "duration",
+      "tokens": "tokens",
+      "cost": "cost",
+      "status": "status",
+      "file": "file"
+    },
+    "kind": {
+      "prompt": "prompt",
+      "assistant": "assistant",
+      "thinking": "thinking",
+      "advisor": "advisor",
+      "edit": "edit",
+      "tool": "tool",
+      "skill": "skill",
+      "rule": "rule",
+      "subagent": "subagent",
+      "workflow": "workflow",
+      "memory": "memory",
+      "harness": "harness",
+      "plan": "plan",
+      "task": "task",
+      "hook": "hook",
+      "other": "other"
+    }
+  },
+  "feature_evidence": {
+    "none_declared": "none declared",
+    "none_declared_body": "No session has been declared as building this feature. That is not {zero} — regin has nothing to add up. Attribution is declared, never inferred.",
+    "shared": "shared",
+    "task": "task #{id}",
+    "round": "round {n}",
+    "no_usage": "no usage",
+    "charged_elsewhere": "charged elsewhere",
+    "undeclare_aria": "Un-declare {id} from this feature",
+    "undeclare": "Un-declare {id}",
+    "not_counted": "not counted"
+  },
+  "editor_bubble": {
+    "aria": "Selection formatting",
+    "item": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "strike": "Strike",
+      "code": "Code",
+      "link": "Link",
+      "reference": "Reference"
+    }
+  },
+  "editor_toolbar": {
+    "aria": "Formatting",
+    "mark": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "heading": "Heading",
+      "bullet_list": "Bulleted list",
+      "numbered_list": "Numbered list",
+      "checkbox": "Checkbox",
+      "code_block": "Code block"
+    },
+    "link": "Link",
+    "link_url": "Link URL",
+    "url_placeholder": "https://",
+    "insert_table": "Insert table",
+    "table": {
+      "row_after": "Insert row",
+      "column_after": "Insert column",
+      "row_delete": "Delete row",
+      "column_delete": "Delete column",
+      "table_delete": "Delete table"
+    }
+  },
+  "markdown_editor": {
+    "collapse": "Collapse",
+    "collapse_title": "Collapse (Esc)",
+    "expand": "Expand",
+    "expand_title": "Expand (⌘⇧F)",
+    "mode_aria": "Editor mode",
+    "mode": {
+      "rich": "Rich",
+      "source": "Source"
+    }
+  },
+  "outline": {
+    "title": "Outline",
+    "empty": "No headings",
+    "untitled": "Untitled"
+  },
+  "shortcuts_popover": {
+    "title": "Shortcuts",
+    "action": {
+      "marks": "Bold / Italic / Strike / Inline code",
+      "link": "Link",
+      "heading": "Heading 1–4",
+      "lists": "Bulleted / Numbered / Checklist",
+      "quote_code": "Quote / Code block",
+      "line_break": "Line break",
+      "save": "Save",
+      "focus": "Focus mode on/off",
+      "slash_ref": "Slash menu / Reference"
+    }
+  },
+  "slash_menu": {
+    "aria": "Insert block",
+    "empty": "No matching blocks",
+    "group": {
+      "text": "Text",
+      "lists": "Lists",
+      "blocks": "Blocks",
+      "insert": "Insert"
+    },
+    "item": {
+      "h1": "Heading 1",
+      "h2": "Heading 2",
+      "h3": "Heading 3",
+      "h4": "Heading 4",
+      "bullet": "Bulleted list",
+      "numbered": "Numbered list",
+      "checklist": "Checklist",
+      "quote": "Quote",
+      "divider": "Divider",
+      "code": "Code block",
+      "diagram": "Diagram",
+      "table": "Table",
+      "image": "Image",
+      "reference": "Reference"
+    }
+  },
+  "rich_code_block": {
+    "language_aria": "Code block language"
+  },
+  "rich_image": {
+    "missing": "(image:{idx} — no longer attached)"
+  },
+  "rich_opaque": {
+    "source_aria": "Block source",
+    "edit_hint": "Double-click to edit its source"
+  },
+  "copy_id": {
+    "copied": "Copied {label}",
+    "copy": "Copy {label}: {value}"
+  },
+  "kebab_menu": {
+    "more_actions": "More actions"
+  },
+  "list_input": {
+    "placeholder": "Enter path...",
+    "entry": "Path entry",
+    "add": "+ Add path",
+    "remove": "Remove {label}"
+  },
+  "use_copy": {
+    "copy_failed": "Copy failed"
+  },
+  "feature_figures": {
+    "cost": "cost",
+    "upper_bound": "upper bound",
+    "none_declared": "none declared",
+    "no_session_declared": "no session declared — not {'$'}0.00",
+    "attributed": "{n} attributed",
+    "recalled": "{n} recalled",
+    "shared": "{n} shared",
+    "work_time": "work time",
+    "work_sub": "active span time, whole sessions",
+    "sessions": "sessions",
+    "declared": "declared",
+    "none": "none",
+    "sessions_sub": "declared, never inferred",
+    "defects": "defects",
+    "local": "local",
+    "defects_sub": "{n} escaped — blamed after a ship",
+    "at_most": "at most",
+    "coverage": "coverage of everything regin has recorded",
+    "coverage_nums": "{sessions} / {all_sessions} sessions ({sessions_pct}) · {usd} / {all_usd} ({usd_pct})"
+  },
+  "defect_forms": {
+    "positive_id": {
+      "defect": "A defect id is a positive whole number.",
+      "task": "A task id is a positive whole number."
+    },
+    "attribute": {
+      "invalid": "Pick the feature that caused this.",
+      "hint": "The feature whose work caused this bug.",
+      "done": "#{id} attributed."
+    },
+    "close": {
+      "placeholder": "the test that would have caught this",
+      "invalid": "Name the check that would have caught this.",
+      "hint": "Name the test that would have caught it — then write it.",
+      "done": "#{id} closed."
+    },
+    "decline": {
+      "label": "Decline",
+      "placeholder": "why — optional",
+      "hint": "Not a defect. Restore puts it back.",
+      "done": "#{id} declined."
+    },
+    "merge": {
+      "done": "#{id} folded into the keeper."
+    },
+    "fix_item": {
+      "label": "Link",
+      "placeholder": "or a task id, e.g. 142",
+      "hint": "One task can fix several defects: its title and spec update to list every one linked to it.",
+      "done": "#{id} linked to its fix task."
+    }
+  },
+  "defect_actions": {
+    "verb": {
+      "reattribute": "Re-attribute",
+      "attribute": "Attribute",
+      "reopen": "Reopen",
+      "restore": "Restore",
+      "unsnooze": "Unsnooze",
+      "snooze": "Snooze",
+      "decline": "Decline…",
+      "move_task": "Move to another task…",
+      "link_task": "Link to a task…",
+      "unlink_task": "Unlink task",
+      "merge": "Merge into…",
+      "attach": "Attach image…"
+    },
+    "done": {
+      "restored": "#{id} restored to the queue.",
+      "unsnoozed": "#{id} back in the triage queue.",
+      "snoozed": "#{id} snoozed until something touches it.",
+      "merged": "#{id} folded into #{into}.",
+      "fix_created": "#{id} will be fixed by task #{task}.",
+      "fix_reopened": "Task #{task} reopened for #{id}.",
+      "unlinked": "#{id} unlinked from its task.",
+      "reopened": "#{id} reopened at round {round}.",
+      "images_attached": "#{id}: {n} image attached. | #{id}: {n} images attached."
+    },
+    "auto": {
+      "fix_refused": "Attributed, but the fix task was refused — {why}",
+      "plain": "AI attributed #{id} to {feature}.",
+      "plain_reason": "AI attributed #{id} to {feature} — {reason}",
+      "filed": "AI attributed #{id} to {feature} and filed task #{task}.",
+      "filed_reason": "AI attributed #{id} to {feature} and filed task #{task} — {reason}"
+    },
+    "feature_fallback": "feature #{id}",
+    "unlink_confirm": "Unlink defect #{id} from task #{task}? The task itself is kept.",
+    "reopen_confirm": "Reopen defect #{id}? This records that the fix did not hold and takes it to round {round} — a figure its feature keeps for good.",
+    "more_aria": "More actions for defect #{id}",
+    "reopen_fix_task": "Reopen fix task",
+    "create_fix_task": "Create fix task",
+    "attribute_first": "Attribute it to a feature to create its fix task.",
+    "attributing": "Attributing…",
+    "auto_attribute_fix": "Let AI attribute & create task",
+    "feature_label": "The feature that caused this",
+    "reattribute_id": "Re-attribute #{id}",
+    "attribute_id": "Attribute #{id}",
+    "auto_pick": "Can't find it? Let AI pick",
+    "offer": "Closed. {check} still has to be written — file the task?",
+    "offer_unattributed": "Unattributed — the agent picks its feature first.",
+    "not_now": "Not now",
+    "created": "Created {task} to fix #{id} — listed under {feature}'s tasks.",
+    "created_task": "task #{id}"
+  },
+  "defect_fix_cell": {
+    "drift": "fix done · still open",
+    "none": "no fix task",
+    "gone_title": "task #{id} no longer exists",
+    "gone": "fix task gone"
+  },
+  "defect_images": {
+    "open_aria": "Open {name} full size",
+    "description": "Reported with defect #{id}."
+  },
+  "defect_merge_picker": {
+    "same_feature": "Same feature",
+    "matches": "Matches",
+    "other_open": "Other open defects",
+    "explain": "Same bug reported twice? Pick the report to keep — #{id} is folded into it and deleted. Two different bugs one task should fix: use {link} instead.",
+    "search_label": "Find the defect to keep",
+    "search_placeholder": "the defect to KEEP — search its symptom",
+    "none": "No other open defect matches.",
+    "more": "{n} more — keep typing to narrow",
+    "keep": "Keep {ref}",
+    "consequence": "#{id} is deleted; its suspect paths, screenshots and fix task move to #{keeper}, which keeps its own wording and round.",
+    "confirm": "Delete #{id}, keep #{keeper}"
+  },
+  "defect_row": {
+    "unattributed": "unattributed",
+    "held": {
+      "snoozed": "snoozed",
+      "declined": "declined"
+    },
+    "status": {
+      "open": "open",
+      "closed": "closed"
+    },
+    "hide_aria": "Hide details and actions for defect #{id}",
+    "show_aria": "Show details and actions for defect #{id}",
+    "suspect_paths": "suspect paths",
+    "missing_check": "missing check",
+    "declined_because": "declined because",
+    "fix_state": "fix state",
+    "blamed_against": "blamed against"
+  },
+  "defect_symptom": {
+    "unsaved_removed": "#{id}: unsaved image removed.",
+    "edited": "#{id} edited.",
+    "field_label": "Symptom of defect #{id}",
+    "hint": "⌘↵ to save · Esc to cancel · paste a screenshot to attach it",
+    "click_to_edit": "Click to edit",
+    "edit_aria": "Edit the symptom of defect #{id}"
+  },
+  "defect_symptom_text": {
+    "image_alt": "image {idx}",
+    "detached": "(image:{idx} — no longer attached)"
+  },
+  "defect_task_picker": {
+    "placeholder": "A task of this feature",
+    "aria": "Task to fix defect #{id}",
+    "none": "This feature has no unfinished task to pick — enter an id."
+  },
+  "new_defect_dialog": {
+    "no_project": "No project",
+    "refused": "the report was refused",
+    "title": "New defect",
+    "description": "What went wrong. Leave the feature empty when you do not know which one caused it — the report goes to triage.",
+    "kicker": "Wild bug · lands in triage",
+    "symptom": "Symptom",
+    "symptom_aria": "Defect symptom markdown",
+    "symptom_placeholder": "What you saw, and where",
+    "feature": "Feature",
+    "feature_optional": "(optional — none sends it to triage)",
+    "project": "Project: {name}",
+    "project_note": "(the feature's)",
+    "paths": "Suspect paths",
+    "paths_note": "(one per line)",
+    "paths_placeholder": "frontend/src/views/…",
+    "images": "Images",
+    "optional": "(optional)",
+    "report": "Report"
+  },
+  "feature_follows_chips": {
+    "follows": "follows #{id}"
+  },
+  "feature_graph_preview": {
+    "showing": "showing {count} of {total}",
+    "tasks": "{n} task | {n} tasks",
+    "title": "Task graph",
+    "open": "Open full graph"
+  },
+  "feature_images": {
+    "title": "Images",
+    "sub": "delivered with every run cut from this feature, ahead of whatever the slice carries itself",
+    "empty": "None. A spec that says “match the mockup” with no mockup attached leaves the agent nothing to match."
+  },
+  "feature_project_picker": {
+    "no_project": "No project",
+    "save_failed": "the project could not be changed",
+    "label": "Project",
+    "aria": "Feature project",
+    "unknown": "#{id} is not a registered repo",
+    "unknown_unread": "#{id} is not a registered repo — the list could not be read"
+  },
+  "search_docs": {
+    "lookup": {
+      "short_title": "Keep typing the session id",
+      "short_body": "Session ids resolve from {min} characters — “#{prefix}” could be several sessions. Type {left} more, or search the prompt text instead.",
+      "none": "No session id starts with {prefix}."
+    },
+    "kind": {
+      "feature": "Features",
+      "task": "Tasks",
+      "defect": "Defects",
+      "span": "This session · spans",
+      "pattern": "Patterns & wiki",
+      "session": "Sessions",
+      "file": "Files & diffs"
+    },
+    "scope": {
+      "session": "This session",
+      "global": "Everywhere"
+    },
+    "facet": {
+      "all": "All",
+      "span": "Spans",
+      "pattern": "Patterns",
+      "session": "Sessions",
+      "file": "Files",
+      "feature": "Features",
+      "task": "Tasks",
+      "defect": "Defects"
+    },
+    "count": {
+      "span": "{n} span | {n} spans",
+      "pattern": "{n} pattern | {n} patterns",
+      "session": "{n} session | {n} sessions",
+      "file": "{n} file | {n} files",
+      "feature": "{n} feature | {n} features",
+      "task": "{n} task | {n} tasks",
+      "defect": "{n} defect | {n} defects",
+      "result": "{n} result | {n} results"
+    }
+  },
+  "use_full_text_search": {
+    "list": {
+      "needs_me": "Needs me",
+      "active_now": "Active now",
+      "active_features": "Active features"
+    },
+    "list_count": {
+      "needs_me": "{n} waiting",
+      "active_now": "{n} active",
+      "active_features": "{n} features"
+    },
+    "back_home": "← Home",
+    "back_kinds": "← All kinds",
+    "text_group": "{kind} · text",
+    "count": {
+      "this_session": "this session",
+      "waiting": "{n} waiting on you",
+      "nothing_waiting": "nothing waiting",
+      "everything": "Everything indexed",
+      "resolving": "resolving…",
+      "offline": "offline",
+      "none_resolved": "0 resolved",
+      "kinds_loading": "{n} kind loading | {n} kinds loading",
+      "kinds_failed": "{n} kind failed | {n} kinds failed"
+    },
+    "scope_notice": "No session is open, so there is no “This session” to search. Open a trace to scope to it."
+  },
+  "use_palette_home": {
+    "needs_me": {
+      "more": "Show all {n} waiting →",
+      "aside": "sessions first · oldest wait first",
+      "calm": "Nothing is waiting on you. Active work is below."
+    },
+    "active_now": {
+      "more": "Show all {n} active →",
+      "aside": "running tasks fold into their session"
+    },
+    "active_features": {
+      "more": "Show all {n} features →"
+    },
+    "sessions": {
+      "more": "Show all {n} sessions →",
+      "aside": "latest not shown above"
+    },
+    "chain": "This session's chain"
+  },
+  "use_entity_walk": {
+    "primary": {
+      "session": "Attach",
+      "task": "Open task",
+      "feature": "Open ledger",
+      "defect": "Open defect"
+    },
+    "new_tab": "New tab",
+    "its_tasks": "Its tasks",
+    "latest_run": "Latest run",
+    "reporter": "Reporter",
+    "copy_id": "Copy id"
+  },
+  "use_ref_mentions": {
+    "kind": {
+      "feature": "Feature",
+      "task": "Task",
+      "defect": "Defect",
+      "session": "Session",
+      "file": "File",
+      "memory": "Memory"
+    },
+    "kind_count": "{kind} · {n}",
+    "this_feature": "This feature",
+    "recent": "Recent",
+    "search_one_kind": "Search one kind",
+    "searching": "Searching…",
+    "failed": "Search failed — keep typing to retry",
+    "no_matches": "No matches for \"{query}\"",
+    "kind_plural": {
+      "feature": "features",
+      "task": "tasks",
+      "defect": "defects",
+      "session": "sessions",
+      "file": "files",
+      "memory": "memorys"
+    },
+    "kind_lower": {
+      "feature": "feature",
+      "task": "task",
+      "defect": "defect",
+      "session": "session",
+      "file": "file",
+      "memory": "memory"
+    }
+  },
+  "feature_related": {
+    "group": {
+      "follows": "Follows",
+      "followed_by": "Followed by",
+      "related": "Related"
+    },
+    "kind": {
+      "follows": "This follows",
+      "followed_by": "Followed by",
+      "related": "Related to"
+    },
+    "refused": "that link was refused",
+    "send_failed": "the link could not be sent — {error}",
+    "title": "Related",
+    "sub": "the phases around this one, and the features it sits beside",
+    "empty": "No related features.",
+    "remove_aria": "Remove link to #{id}",
+    "kind_aria": "Kind of link",
+    "query_placeholder": "feature id or title",
+    "query_aria": "Find a feature to link",
+    "find": "Find",
+    "no_match": "No feature matches."
+  },
+  "feature_section_nav": {
+    "aria": "Sections of this feature"
+  },
+  "feature_slices": {
+    "refused": {
+      "tail": "the tail was refused",
+      "transcribe": "the transcribe was refused"
+    },
+    "title": "Slices",
+    "sub": "the spec's slice table — transcribe it into tasks, then arm them",
+    "coverage": "{covered}/{total} scenarios covered",
+    "adding": "Adding…",
+    "add_tail": "Add tail rows",
+    "transcribing": "Transcribing…",
+    "transcribe": "Transcribe",
+    "arm": "Arm {n}",
+    "empty": "No slice table in the spec yet.",
+    "col": {
+      "slice": "Slice",
+      "tests": "Tests",
+      "after": "After",
+      "base": "Base",
+      "task": "Task"
+    },
+    "tests": "{n} tests",
+    "not_transcribed": "not transcribed",
+    "fixes": "fixes #{id}"
+  },
+  "feature_spec": {
+    "the_tracker": "the tracker",
+    "save_failed": "could not save the spec",
+    "attach_failed": "could not attach the image",
+    "title": "Spec",
+    "sub": "what this feature was declared to deliver",
+    "edit_in": "Edit in {tracker} →",
+    "read_only": "read-only — edit it in {tracker}",
+    "input_aria": "Feature spec markdown",
+    "hint": "Markdown. {hint} Paste or drop an image here. Editing it appends no event.",
+    "tracked_hint": "The text of the {tracker} issue. Refresh on the stage line pulls it again.",
+    "empty": "Declared with no spec. Without one there is nothing for the acceptance list to be checked against."
+  },
+  "feature_stage_line": {
+    "rounds": "{n} rounds",
+    "open": "{n} open",
+    "escaped": "{n} escaped",
+    "live": "live",
+    "as_of": "as of {time}",
+    "asking": "asking the tracker…",
+    "refresh_aria": "Refresh {ref} from the tracker",
+    "refreshing": "Refreshing",
+    "refresh": "Refresh stage",
+    "ship_aria": "Claim {title} shipped",
+    "shipping": "Shipping…",
+    "ship": "Ship",
+    "reopen_aria": "Reopen {title}",
+    "reopening": "Reopening…",
+    "reopen": "Reopen",
+    "abandon_aria": "Abandon {title}",
+    "abandoning": "Abandoning…",
+    "abandon": "Abandon",
+    "failed": "The tracker could not answer — {error}. The stage beside it is unchanged. Every other figure on this page is local and unaffected.",
+    "failed_as_of": "The tracker could not answer — {error}. The stage beside it is unchanged, still as of {time}. Every other figure on this page is local and unaffected."
+  },
+  "blocker_actions": {
+    "approve_plan": "Approve plan",
+    "allow": "Allow",
+    "reject_plan": "Reject plan",
+    "deny": "Deny",
+    "send_failed": "send failed",
+    "sure": "{label} — sure?",
+    "open_live": "Open live session →",
+    "not_delivered": "Not delivered — {detail}. The agent is still paused; open the live session to answer there."
+  },
+  "blocker_head": {
+    "position": "Decision {n} of {total}",
+    "default_title": "Agent paused · awaiting your decision",
+    "pill": "Blocker",
+    "waiting": "waiting {span}",
+    "pager_aria": "Waiting decisions",
+    "prev_aria": "Previous decision",
+    "next_aria": "Next decision"
+  },
+  "blocker_banner": {
+    "strip": "{n} decision waiting | {n} decisions waiting",
+    "mobile_meta": "{waiting} · Decision {n} of {total}",
+    "strip_meta": "agent paused · {span}",
+    "answer": "Answer",
+    "answer_expand": "Answer ⤢",
+    "fold": "Fold",
+    "dismiss": "Dismiss ×",
+    "agent_paused": "Agent paused"
+  },
+  "blocker_answer": {
+    "step": "Question {n} of {total}",
+    "remaining": "{n} still to answer",
+    "all_answered": "all answered",
+    "options_aria": "Answer options for question {n}",
+    "recommended": "Recommended",
+    "preview": "Preview",
+    "type_own": "Type your own",
+    "free_placeholder": "Type your own answer…",
+    "free_aria": "Type your own answer",
+    "not_answered": "not answered yet",
+    "prev": "← Previous",
+    "next": "Next →"
+  },
+  "blocker_popout": {
+    "send_answers": "Send {n} answers → resume agent",
+    "send_decision": "Send decision → resume agent",
+    "grabber_aria": "Fold into the strip — the session stays paused",
+    "title": "Decision required",
+    "close_aria": "Close without answering",
+    "rule": "Fold keeps it in the strip until you reopen it · Dismiss removes this decision for good · Esc closes without answering. The session stays paused and flagged either way."
+  },
+  "notification_prefs_card": {
+    "os_label": {
+      "unsupported": "Unsupported in this browser",
+      "denied": "Permission denied",
+      "on": "On",
+      "off": "Off",
+      "enable": "Enable browser notifications"
+    },
+    "os_status": {
+      "unsupported": "This browser has no Notification API — in-app surfaces only.",
+      "denied": "Denied. Reset it in the browser's site settings; the in-app banner still guarantees a blocker is seen.",
+      "ask": "Asks once, on your click. Blockers post even while the tab is in front; toasts post only while it is hidden; count-only never posts. iOS Safari needs the page installed to the Home Screen.",
+      "granted": "Granted for this browser."
+    },
+    "title": "Notifications on this device",
+    "desc": "How arriving messages interrupt you here. Stored in this browser, not on the server — it does not change what your agents send.",
+    "tier": "Tier {n} · {label}",
+    "show_toasts": "Show toasts",
+    "show_toasts_blurb": "Off leaves tier 2 counting silently into the badge. Tier 1 always shows — the agent is stopped until you answer it.",
+    "auto_popout": "Open blockers automatically",
+    "auto_popout_blurb": "On, an arriving tier-1 decision opens its pop-out straight away instead of waiting for a click. Off by default: the modal takes focus. Never raised on Inbox or Live, where the queue is already on screen.",
+    "max_toasts": "Toasts on screen",
+    "max_toasts_blurb": "{min}–{max}. The rest fold into the Inbox badge rather than stacking.",
+    "duration": "Toast duration",
+    "duration_blurb": "Seconds ({min}–{max}), then it folds into the badge. Still unread either way.",
+    "os": "OS notifications"
+  },
+  "notification_toast": {
+    "dismiss_aria": "Dismiss notification",
+    "open_trace": "Open in trace",
+    "mark_read": "Mark read",
+    "stays": "stays {n}s · then badge"
+  },
+  "inbox_decision_panel": {
+    "plan_aria": "Plan awaiting review",
+    "decision_aria": "Awaiting your decision",
+    "plan_title": "A plan is waiting for your review",
+    "decision_title": "Awaiting your decision — the agent is paused",
+    "review_live": "Review in live",
+    "answer_live": "Answer in live",
+    "note": "The agent resumes as soon as you answer, in the session that asked."
+  },
+  "inbox_message_detail": {
+    "empty": "Select a message to read it here.",
+    "back_aria": "Back to message list",
+    "back": "Inbox",
+    "unread": "Unread",
+    "mark_read": "Mark read",
+    "open_trace": "Open in trace",
+    "untitled": "Untitled message",
+    "copied_path": "Copied path",
+    "copy_path": "Copy path: {path}"
+  },
+  "inbox_message_row": {
+    "unread": "Unread",
+    "untitled": "Untitled message",
+    "needs_decision": "Needs decision"
+  },
+  "use_discard_guard": {
+    "title": "Discard changes?",
+    "message": "Your edits to this text have not been saved."
+  },
+  "feature_step_dialog": {
+    "step": "Step",
+    "refused": "the step was refused",
+    "description": "The {label} step for this feature. Arm and run it on its task page.",
+    "stage_prompt": "Stage prompt",
+    "no_prompt": "This stage has no prompt of its own.",
+    "instructions": "Instructions",
+    "optional": "(optional)",
+    "placeholder_spec": "what the spec must settle",
+    "placeholder_build": "what the build must respect",
+    "input_aria": "Step instructions markdown",
+    "creating": "Creating…"
+  },
+  "feature_tasks": {
+    "title": "Tasks",
+    "sub": "the steps of this feature — arm and run them on their own pages",
+    "open_list": "Open in Tasks",
+    "graph": "Graph",
+    "new_task": "task",
+    "stages_error": "The project's stages could not be read — {error}",
+    "empty": "No task is placed under this feature. It can still be shipped and blamed — it simply has nothing for an agent to run.",
+    "waits_on": "waits on #{id}",
+    "fixes": "fixes #{id}",
+    "runs": "{n} runs"
+  },
+  "feature_task_sessions": {
+    "summary": "{n} session · {cost} | {n} sessions · {cost}",
+    "no_usage": "no usage",
+    "charged_elsewhere": "charged elsewhere",
+    "show_aria": "Show {summary} of task #{id}",
+    "hide_aria": "Hide {summary} of task #{id}"
+  },
+  "feature_title": {
+    "refused": "the rename was refused",
+    "aria": "Feature title",
+    "rename": "Rename"
+  },
+  "new_feature_dialog": {
+    "description_adopt": "The issue keeps its own title and its own key. regin fetches it once, and from then on the rounds, the cost and the defects are counted here.",
+    "description_declare": "What is being delivered. The spec is thin prose — no file paths, which at this point would specify an implementation that does not exist yet.",
+    "refused": "that feature was refused",
+    "adopt_issue": "Adopt a tracker issue",
+    "title_declare": "Declare a feature",
+    "kicker": "New level · lands in spec",
+    "modes_aria": "How this feature comes into being",
+    "declare_new": "Declare new",
+    "issue_ref": "Issue reference",
+    "issue_ref_placeholder": "CAI-274, or a full issue URL",
+    "provider": "Provider",
+    "provider_placeholder": "leave blank to let the reference decide",
+    "follows": "Follows {target}",
+    "follows_clear_aria": "Do not link to #{id}",
+    "title": "Title",
+    "title_placeholder": "what is being delivered",
+    "spec": "Spec",
+    "spec_aria": "Feature spec markdown",
+    "spec_placeholder": "Intent, non-goals, and the acceptance items — as test names",
+    "project": "Project",
+    "images": "Images",
+    "optional": "(optional)",
+    "discard": "Discard draft",
+    "adopt": "Adopt",
+    "declare": "Declare"
+  },
+  "slice_arm_sheet": {
+    "refused": "the arm was refused",
+    "title": "Arm {n} slices",
+    "description": "Each row opens with its slice-table proposal. A slice starts only once its dependencies are done.",
+    "loading": "reading launch options…",
+    "cwd": "working directory (every slice)",
+    "cwd_aria": "Working directory",
+    "provider": "agent (every slice)",
+    "provider_aria": "Agent provider",
+    "auto_close": "Auto close — end the session once the agent reports done",
+    "branch_aria": "{n} branch",
+    "branch": "branch",
+    "base_aria": "{n} base",
+    "base": "base",
+    "skill_aria": "{n} skill",
+    "skill": "skill",
+    "arming": "Arming…",
+    "arm": "Arm {n}"
+  },
+  "full_text_search": {
+    "keep_typing": "keep typing",
+    "matches": "{n} match | {n} matches",
+    "legend": {
+      "move": "move",
+      "address": "address",
+      "attach": "attach",
+      "search": "search",
+      "next_kind": "next kind",
+      "open": "open",
+      "secondary": "secondary",
+      "pick_relation": "pick relation",
+      "follow": "follow",
+      "back_to": "back to {ref}",
+      "walk_hits": "walk hits",
+      "hit_list": "hit list",
+      "new_idea": "new idea"
+    },
+    "scope_hint": {
+      "every": "searching every session",
+      "this": "searching this session",
+      "matching": "{n} matching span here | {n} matching spans here"
+    },
+    "placeholder": {
+      "switcher": "Filter sessions, or #id to jump straight to one…",
+      "session": "Search this session’s spans and files…",
+      "global": "Search features, tasks, sessions… or F146 / T419 / #id"
+    },
+    "dialog_aria": "Full-text search",
+    "filter_aria": "Filter sessions",
+    "search_aria": "Search",
+    "clear_aria": "Clear query",
+    "esc": "esc",
+    "sessions_aria": "Sessions",
+    "resolving_id": "resolving that id…",
+    "results_aria": "Search results",
+    "back_results": "← results",
+    "roster_aria": "Roster keys",
+    "close_roster": "close roster",
+    "no_matches": "No matches"
+  },
+  "search_facet_rail": {
+    "scope": "Scope",
+    "scope_aria": "Search scope",
+    "scope_disabled": "Open a session trace to search inside it",
+    "kind_matches": "Kind · matches",
+    "kind": "Kind",
+    "recent": "Recent searches"
+  },
+  "search_entity_list": {
+    "empty": {
+      "tasks": "No tasks yet",
+      "open_defects": "No open defects",
+      "recent_sessions": "No sessions yet",
+      "runs": "No runs yet",
+      "fixes": "Fixes no defects",
+      "reported": "No defects reported here"
+    },
+    "empty_other": "No {noun}",
+    "all": "All {n} {noun} →"
+  },
+  "search_entity_preview": {
+    "kind": {
+      "feature": "Feature",
+      "task": "Task",
+      "defect": "Defect",
+      "session": "Session"
+    },
+    "feature_meta": "{done}/{tasks} done · {n} open defect | {done}/{tasks} done · {n} open defects",
+    "turn": "t{n}",
+    "context": "ctx {pct}%",
+    "walked": "Walked",
+    "loading": "Loading {ref}…",
+    "failed": "Couldn't load {ref} ·",
+    "retry": "retry",
+    "missing_check": "Missing check",
+    "pivot_note": "↵ acts on {ref} · not the highlighted row",
+    "actions": "Actions"
+  },
+  "search_entity_session": {
+    "latest_prompts": "Latest prompts",
+    "no_prompts": "No prompts yet",
+    "tail": "Tail"
+  },
+  "search_file_preview": {
+    "open_file": "Open file",
+    "at_line": "at line {n}"
+  },
+  "search_hit_list": {
+    "title_only": "The term matches this result's title, not its body — there is nothing to list.",
+    "first_lines": "First {n} lines ·",
+    "opens_at_line": "opens the result at the selected line"
+  },
+  "search_home": {
+    "inside_title": "Searching inside #{id}",
+    "inside_body": "Type to search this session's spans — prompts, thinking, diffs, shell output — and the files it touched.",
+    "failed_chain": "Couldn't load this session’s chain",
+    "failed_desk": "Couldn't load your desk",
+    "no_record": "regin has no record of this session yet."
+  },
+  "search_line_preview": {
+    "elided_above": "⋯ {n} lines above the hit",
+    "no_lines": "No preview lines for this result.",
+    "truncated": "⋯ truncated"
+  },
+  "search_list_action": {
+    "show_all": "Show all {count} →",
+    "retry": "Couldn't load the next page · retry",
+    "load_more": "Load {n} more · {left} left"
+  },
+  "search_palette_row": {
+    "here": "HERE"
+  },
+  "search_span_preview": {
+    "loading": "Loading span…"
+  },
+  "search_waiting_card": {
+    "asking": "Asking you",
+    "approval": "Wants approval",
+    "aria": "Waiting on you",
+    "note": "Read-only here. ↵ attaches; reply in the trace."
+  },
+  "session_switcher_list": {
+    "empty": "No sessions yet. Start one and it appears here.",
+    "loading": "reading the roster…"
+  },
+  "session_switcher_preview": {
+    "title": "Session roster",
+    "body": "Every session regin has traced recently, with what it is doing right now. Moving the selection previews it; {key} attaches."
+  },
+  "search_preview": {
+    "title_match": "matched on title",
+    "preview": "preview",
+    "matches": "{n} match | {n} matches",
+    "lines": "{n} line | {n} lines",
+    "open": {
+      "span": "Open span in trace",
+      "pattern": "Open pattern",
+      "session": "Open session",
+      "file": "Open edit in trace"
+    },
+    "hit_list": "Hit list",
+    "read": "Read",
+    "walk_hits": "Walk hits",
+    "prev_hit": "Previous hit",
+    "next_hit": "Next hit",
+    "explainer_title": "Full-text search",
+    "explainer_body": "One palette over two questions. {session} reads its spans — prose, thinking, diffs, shell output and rule checks — and the files it touched; {everywhere} reads wiki pages, every other session and files touched anywhere.",
+    "legend": {
+      "move": "move between results",
+      "open": "open the highlighted result",
+      "walk": "walk the hits inside one result",
+      "list": "list every hit, instead of reading",
+      "cycle": "cycle the kind",
+      "close": "close, keeping the query"
+    }
+  },
+  "search_result_list": {
+    "retry_spans": "showing loaded spans only · retry",
+    "retry_kind": "couldn't reach the {kind} index · retry",
+    "miss_text": "Nothing has that id. Text that mentions “{needle}”:",
+    "miss_none": "Nothing has that id. No text mentions “{needle}” either.",
+    "held": "Type {n} characters to search.",
+    "held_kind": "Type {n} characters to search {kind}.",
+    "offline_title": "Can't reach regin",
+    "offline_body": "Every index request failed, so nothing was searched. Check the connection; the query is kept.",
+    "no_matches": "No matches for “{query}”",
+    "no_matches_session": "Nothing in this session matches. Span bodies, diffs, shell output and prose are all indexed, so the term may simply live elsewhere.",
+    "no_matches_global": "Features, tasks, defects, every session's prompts, wiki patterns and touched files were all searched.",
+    "widen": "Search every session",
+    "matching": "matching “{query}”",
+    "drill_end": "end of list · all {n} shown",
+    "drill_empty": "Nothing of this kind matches.",
+    "resolving": "resolving…",
+    "unresolved": "The reference could not be resolved; the query is kept.",
+    "id_resolves": "Id {needle} resolves to",
+    "resolves": "Resolves to",
+    "per_kind": "one row per kind",
+    "more_in_trace": "+{n} more in the trace"
+  },
+  "ref_backlinks": {
+    "title": "Referenced by",
+    "more": "+{n} more"
+  },
+  "ref_chip": {
+    "missing": "{target} — not found",
+    "restricted": "session — admin only",
+    "gone": "{text} — not in the repo"
+  },
+  "ref_menu": {
+    "aria": "References",
+    "search_only": "Search {kinds} only"
+  },
+  "ref_preview": {
+    "loading": "Loading preview…",
+    "unavailable": "Preview unavailable",
+    "not_found": "Not found",
+    "restricted": "Sessions are visible to admins only",
+    "no_body": "This {kind} has no body yet",
+    "highlight": "Highlight a row to preview it",
+    "search_only": "Search {kinds} only — same as typing",
+    "truncated": "… open it to read the rest"
+  },
+  "ledger_format": {
+    "gap_blurb": {
+      "no_usage_captured": "sessions whose usage rows were never ingested — their cost is missing from the figure, not zero",
+      "model_unpriced": "sessions on a model with no entry in the price table",
+      "zero_duration": "sessions with no measurable active work",
+      "traceless_runs": "pipeline runs with no trace to attribute"
+    },
+    "none_declared": "none declared",
+    "charged_elsewhere": "charged elsewhere",
+    "no_usage": "no usage"
+  },
+  "use_notification_center": {
+    "no_session": "no session",
+    "send_failed": "send failed"
+  },
+  "use_os_notifications": {
+    "title_paused": "{type} · agent paused",
+    "title_message": "{type} · new message",
+    "sent_blocker": "Sent — blockers always post.",
+    "sent_hidden": "Sent — the tab was hidden.",
+    "blocked": "Blocked by the browser: {error}"
+  },
+  "plain_text": {
+    "reading_meta": "{words} words · ~{minutes} min"
+  },
+  "image_files": {
+    "read_failed": "could not read the image"
+  }
+}

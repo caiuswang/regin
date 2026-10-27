@@ -4,6 +4,7 @@
 // reflow (diffs, shell output, file text); printing both through that one
 // renderer is what made a wiki page read as `## Symptom`.
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { hitLines, inlineSpans, proseBlocks, splitOnQuery } from '../../utils/searchDocs.js'
 
 const props = defineProps({
@@ -12,6 +13,7 @@ const props = defineProps({
   // Which of the body's hit lines the stepper is parked on.
   hitIndex: { type: Number, default: 0 },
 })
+const { t } = useI18n()
 
 const hits = computed(() => hitLines(props.doc?.body || '', props.query))
 
@@ -85,7 +87,7 @@ watch(() => [props.doc?.id, props.hitIndex], async () => {
       <h3 v-if="block.type === 'h'" class="prose-head">
         {{ block.text }}
         <span v-if="block.count" class="prose-head-count">
-          {{ block.count }} {{ block.count === 1 ? 'line' : 'lines' }}
+          {{ t('misc.search_preview.lines', { n: block.count }, block.count) }}
         </span>
       </h3>
       <component
@@ -109,7 +111,7 @@ watch(() => [props.doc?.id, props.hitIndex], async () => {
       </component>
     </template>
 
-    <p v-if="!blocks.length" class="prose-empty">No preview lines for this result.</p>
+    <p v-if="!blocks.length" class="prose-empty">{{ t('misc.search_line_preview.no_lines') }}</p>
   </div>
 </template>
 

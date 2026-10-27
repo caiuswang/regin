@@ -6,6 +6,7 @@
 // Until the graph answers it draws nothing, and a feature with no tasks never
 // gets the anchor, so the section index has nothing to point at.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TaskLaneGraph from '../tasks/TaskLaneGraph.vue'
 import { GRAPH_ANCHOR, tasksGraphLink } from '../../utils/featureLinks'
 
@@ -13,6 +14,7 @@ const props = defineProps({
   featureId: { type: Number, required: true },
 })
 const emit = defineEmits(['counted'])
+const { t } = useI18n()
 
 const body = ref(null)
 const params = computed(() => ({ feature_id: String(props.featureId) }))
@@ -20,8 +22,8 @@ const total = computed(() => body.value?.total_nodes ?? 0)
 const summary = computed(() => {
   const b = body.value
   if (!b) return ''
-  if (b.truncated) return `showing ${b.nodes.length} of ${b.total_nodes}`
-  return `${b.total_nodes} ${b.total_nodes === 1 ? 'task' : 'tasks'}`
+  if (b.truncated) return t('misc.feature_graph_preview.showing', { count: b.nodes.length, total: b.total_nodes })
+  return t('misc.feature_graph_preview.tasks', { n: b.total_nodes }, b.total_nodes)
 })
 
 watch(() => props.featureId, () => { body.value = null; emit('counted', 0) })
@@ -43,10 +45,10 @@ defineExpose({ reload: () => graph.value?.reload() })
     data-testid="feature-graph-preview"
   >
     <header class="fgp-head">
-      <h2 class="fgp-title">Task graph</h2>
+      <h2 class="fgp-title">{{ t('misc.feature_graph_preview.title') }}</h2>
       <span class="fgp-count" data-testid="feature-graph-count">{{ summary }}</span>
       <router-link class="fgp-open" :to="tasksGraphLink(featureId)" data-testid="feature-graph-open">
-        Open full graph
+        {{ t('misc.feature_graph_preview.open') }}
       </router-link>
     </header>
     <TaskLaneGraph

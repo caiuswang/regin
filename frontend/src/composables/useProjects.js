@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import api from '../api'
+import { formatter } from '../i18n/active.js'
 
 // A task's *project* is a registered repo. regin already has this concept —
 // `pattern_deployments.project_id` is a repo id, `web/blueprints/skills.py`
@@ -82,6 +83,6 @@ export function carriedProject(raw, projects) {
 
 /** Select options for a project picker: "No project", then every repo. */
 export function projectOptions(projects) {
-  return [{ value: '', label: 'No project' },
+  return [{ value: '', label: formatter().t('misc.use_projects.no_project') },
           ...(projects || []).map(p => ({ value: String(p.id), label: p.name }))]
 }

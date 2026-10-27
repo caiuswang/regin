@@ -6,6 +6,7 @@
 // reads `useProjects` rather than growing a second registry. Saving appends no
 // event: a project is where a feature lives, not a step in its life.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { useProjects } from '../../composables/useProjects'
 import Select from '../ui/Select.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
   canWrite: { type: Boolean, default: false },
 })
 const emit = defineEmits(['saved'])
+const { t } = useI18n()
 
 const { items: projects, ensure, error: listError } = useProjects()
 onMounted(ensure)
@@ -32,7 +34,7 @@ const savedTick = ref(0)
 // never unfile one.
 const NONE = 'none'
 const options = computed(() => [
-  { value: NONE, label: 'No project' },
+  { value: NONE, label: t('misc.feature_project_picker.no_project') },
   ...projects.value.map(p => ({ value: String(p.id), label: p.name })),
 ])
 const current = computed(() =>
@@ -54,7 +56,7 @@ async function choose(value) {
   const res = await api.patch(`/features/${props.featureId}`, body)
   saving.value = false
   if (res?.ok === false) {
-    error.value = res.msg || 'the project could not be changed'
+    error.value = res.msg || t('misc.feature_project_picker.save_failed')
     return
   }
   savedTick.value += 1
@@ -66,27 +68,27 @@ async function choose(value) {
 
 <template>
   <span class="fpp" data-testid="stage-project">
-    <span class="fpp-label">Project</span>
+    <span class="fpp-label">{{ t('misc.feature_project_picker.label') }}</span>
     <Select
       v-if="canWrite"
       class="fpp-select"
       :model-value="current"
       :options="options"
       :disabled="saving"
-      aria-label="Feature project"
+      :aria-label="t('misc.feature_project_picker.aria')"
       data-testid="feature-project-select"
       @update:model-value="choose"
     />
     <span v-else class="fpp-static" data-testid="feature-project-static">
-      {{ projectName || 'No project' }}
+      {{ projectName || t('misc.feature_project_picker.no_project') }}
     </span>
-    <span v-if="saving" class="fpp-note">Saving…</span>
+    <span v-if="saving" class="fpp-note">{{ t('common.status.saving') }}</span>
     <span
       v-else-if="savedTick && !error" :key="savedTick"
       class="fpp-saved" role="status" data-testid="feature-project-saved"
-    >Saved</span>
+    >{{ t('common.status.saved') }}</span>
     <span v-if="unknown" class="fpp-note" data-testid="feature-project-unknown">
-      #{{ projectId }} is not a registered repo{{ listError ? ' — the list could not be read' : '' }}
+      {{ t(listError ? 'misc.feature_project_picker.unknown_unread' : 'misc.feature_project_picker.unknown', { id: projectId }) }}
     </span>
     <span v-if="error" class="fpp-error" role="alert" data-testid="feature-project-error">
       {{ error }}

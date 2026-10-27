@@ -5,6 +5,7 @@
 // where the payload is shown whole, so a `[Image #N]` marker becomes the image
 // itself, at document scale, between the markdown runs that surround it.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MarkdownContent from '../MarkdownContent.vue'
 import { useSpanImages } from '../../composables/useSpanImages.js'
 import { imageSegments, unreferencedImages } from '../../utils/promptImages.js'
@@ -48,6 +49,8 @@ const blocks = computed(() => {
   return all.filter(b => b.type !== 'text' || b.value.trim())
 })
 
+const { t } = useI18n()
+
 const { blobUrls } = useSpanImages(() => ({
   traceId: props.traceId,
   spanId: props.spanId,
@@ -66,14 +69,14 @@ const { blobUrls } = useSpanImages(() => ({
       <img
         v-if="blobUrls.get(block.idx)"
         :src="blobUrls.get(block.idx)"
-        :alt="`Image #${block.idx}`"
+        :alt="t('misc.present_prose.image', { n: block.idx })"
         class="present-image"
       />
-      <span v-else class="present-image-pending">[Image #{{ block.idx }}]</span>
+      <span v-else class="present-image-pending">{{ `[Image #${block.idx}]` }}</span>
       <!-- No caption under the placeholder: it already says which image it is,
            and `image_indices` deliberately lists images the persistence caps
            dropped, so this pairing is a real state, not a transient one. -->
-      <figcaption v-if="blobUrls.get(block.idx)" class="present-figcaption">Image #{{ block.idx }}</figcaption>
+      <figcaption v-if="blobUrls.get(block.idx)" class="present-figcaption">{{ t('misc.present_prose.image', { n: block.idx }) }}</figcaption>
     </figure>
   </template>
 </template>

@@ -1,7 +1,9 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { useConfirm } from '../composables/useConfirm'
 import Button from './ui/Button.vue'
 
+const { t } = useI18n()
 const { dialog, ok, cancel } = useConfirm()
 
 function onOverlay(e) {
@@ -32,7 +34,7 @@ function onKeydown(e) {
           </ul>
         </div>
         <div class="flex justify-end gap-2 px-5 pb-4">
-          <Button variant="secondary" @click="cancel">Cancel</Button>
+          <Button variant="secondary" @click="cancel">{{ t('common.actions.cancel') }}</Button>
           <Button
             :variant="dialog.danger ? 'danger' : 'primary'"
             @click="ok"

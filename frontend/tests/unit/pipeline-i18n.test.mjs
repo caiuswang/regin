@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createReginI18n } from '../../src/i18n/instance.js'
 import { nextStepLabel } from '../../src/utils/nextStep.js'
-import { RAW_TEXT_PATHS, runCheck } from '../../scripts/i18n-check.mjs'
+import { runCheck, underRawText } from '../../scripts/i18n-check.mjs'
 
 const FRONTEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = path.join(FRONTEND, 'src')
@@ -68,8 +68,7 @@ function vueFilesUnder(rel) {
 }
 
 test('test_pipeline_area_has_no_raw_text', () => {
-  for (const dir of S3_DIRS) assert.ok(RAW_TEXT_PATHS.includes(dir), `${dir} is not under the raw-text gate`)
-  for (const view of S3_VIEWS) assert.ok(RAW_TEXT_PATHS.includes(view), `${view} is not under the raw-text gate`)
+  for (const p of [...S3_DIRS, ...S3_VIEWS]) assert.ok(underRawText(p), `${p} is not under the raw-text gate`)
   assert.ok(S3_DIRS.flatMap(vueFilesUnder).length > 90)
 
   const { errors } = runCheck(FRONTEND)
@@ -83,10 +82,31 @@ const S5_VIEWS = ['PatternsView', 'PatternDetailView', 'RulesView', 'RuleDetailV
   .map(v => `views/${v}.vue`)
 
 test('test_guidance_area_has_no_raw_text', () => {
-  for (const p of [...S5_DIRS, ...S5_VIEWS]) assert.ok(RAW_TEXT_PATHS.includes(p), `${p} is not under the raw-text gate`)
+  for (const p of [...S5_DIRS, ...S5_VIEWS]) assert.ok(underRawText(p), `${p} is not under the raw-text gate`)
   assert.ok(S5_DIRS.flatMap(vueFilesUnder).length > 35)
 
   const { errors } = runCheck(FRONTEND)
   assert.deepEqual(errors, [])
   assert.match(readLocale('zh-CN').guidance.library_view.title, /[一-鿿]/)
+})
+
+const S6_VIEWS = ['OverviewView', 'ReposView', 'RepoDetailView', 'FilesView', 'AuditView', 'IngestErrorsView',
+  'PayloadLogView', 'SchemaDriftView', 'TriggersView', 'TriggersRawView', 'RevisionCompareView', 'DesignSystemView']
+  .map(v => `views/${v}.vue`)
+
+function allVueFiles() {
+  return vueFilesUnder('.').map(f => f.replace(/^\.\//, ''))
+}
+
+test('test_misc_area_has_no_raw_text', () => {
+  const files = allVueFiles()
+  assert.ok(files.length > 400)
+  for (const f of files) assert.ok(underRawText(f), `${f} is not under the raw-text gate`)
+  for (const v of S6_VIEWS) assert.ok(files.includes(v), `${v} missing`)
+
+  const { errors } = runCheck(FRONTEND)
+  assert.deepEqual(errors, [])
+  const zh = readLocale('zh-CN')
+  assert.match(zh.pipeline.pipeline_view.title, /[一-鿿]/)
+  assert.match(zh.misc.repos_view.title, /[一-鿿]/)
 })

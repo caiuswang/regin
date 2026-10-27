@@ -15,9 +15,6 @@ import { formatter } from '../i18n/active.js'
 
 const IMAGE_REF = /!\[([^\]]*)\]\(image:(\d+)\)/g
 
-// English only — render `imageRefHint()` wherever the active locale should apply.
-export const IMAGE_REF_HINT = 'Embed an attachment with ![](image:0) — the index is on each thumbnail.'
-
 export function imageRefHint() {
   return formatter().t('pipeline.task_body_images.ref_hint')
 }

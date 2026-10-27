@@ -3,6 +3,7 @@
 // on a human, its latest prompts (each opens the trace at its turn), and the
 // tail of what it last did.
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SearchWaitingCard from './SearchWaitingCard.vue'
 import { sessionAge } from '../../utils/sessionSwitcher.js'
 
@@ -10,6 +11,7 @@ const props = defineProps({
   node: { type: Object, required: true },
 })
 defineEmits(['go'])
+const { t } = useI18n()
 
 const TAIL_ROWS = 6
 
@@ -31,9 +33,9 @@ const tail = computed(() => (props.node.session?.tail || []).slice(-TAIL_ROWS).m
   <div class="ent-session">
     <SearchWaitingCard v-if="node.data?.waiting" :waiting="node.data.waiting" />
 
-    <section aria-label="Latest prompts">
-      <h3 class="ent-kicker">Latest prompts <span>{{ prompts.length }}</span></h3>
-      <p v-if="!prompts.length" class="ent-empty">No prompts yet</p>
+    <section :aria-label="t('misc.search_entity_session.latest_prompts')">
+      <h3 class="ent-kicker">{{ t('misc.search_entity_session.latest_prompts') }} <span>{{ prompts.length }}</span></h3>
+      <p v-if="!prompts.length" class="ent-empty">{{ t('misc.search_entity_session.no_prompts') }}</p>
       <a
         v-for="p in prompts"
         :key="p.key"
@@ -46,8 +48,8 @@ const tail = computed(() => (props.node.session?.tail || []).slice(-TAIL_ROWS).m
       </a>
     </section>
 
-    <section v-if="tail.length" aria-label="Tail" class="ent-tail-wrap">
-      <h3 class="ent-kicker">Tail</h3>
+    <section v-if="tail.length" :aria-label="t('misc.search_entity_session.tail')" class="ent-tail-wrap">
+      <h3 class="ent-kicker">{{ t('misc.search_entity_session.tail') }}</h3>
       <div class="ent-tail">
         <p v-for="t in tail" :key="t.key"><b>{{ t.who }} ▸</b> {{ t.text }}</p>
       </div>

@@ -7,6 +7,7 @@
 // exonerates another. Nothing is preselected unless the page it was opened
 // from already names the feature (a defect's own page).
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
@@ -24,6 +25,7 @@ const props = defineProps({
   feature: { type: Object, default: null },
 })
 const emit = defineEmits(['created'])
+const { t } = useI18n()
 
 const symptom = ref('')
 const featureId = ref('')
@@ -39,7 +41,7 @@ const {
 // the chosen feature is the one the page handed over, whose project is known.
 const featureProject = computed(() => (props.feature && 'project_name' in props.feature
   && featureId.value === String(props.feature.id)
-  ? props.feature.project_name || 'No project' : null))
+  ? props.feature.project_name || t('misc.new_defect_dialog.no_project') : null))
 
 const suspectPaths = computed(() => paths.value.split('\n').map(p => p.trim()).filter(Boolean))
 
@@ -81,7 +83,7 @@ async function submit() {
     if (featureId.value) payload.feature_id = Number(featureId.value)
     const result = await api.post('/defects', payload)
     if (result?.ok === false) {
-      failed.value = result.msg || 'the report was refused'
+      failed.value = result.msg || t('misc.new_defect_dialog.refused')
       return
     }
     await flushImages(result.defect.id)
@@ -99,14 +101,14 @@ async function submit() {
 <template>
   <Dialog
     v-model:open="open"
-    title="New defect"
-    description="What went wrong. Leave the feature empty when you do not know which one caused it — the report goes to triage."
-    kicker="Wild bug · lands in triage"
+    :title="t('misc.new_defect_dialog.title')"
+    :description="t('misc.new_defect_dialog.description')"
+    :kicker="t('misc.new_defect_dialog.kicker')"
     data-pl-part="dialog"
   >
     <template #mark><PlGlyph kind="defect.wild" :scale="2" /></template>
     <form class="nd-form" data-testid="new-defect" @submit.prevent="submit" @paste="onPaste">
-      <label class="nd-label" for="nd-symptom" data-pl-part="field-label">Symptom</label>
+      <label class="nd-label" for="nd-symptom" data-pl-part="field-label">{{ t('misc.new_defect_dialog.symptom') }}</label>
       <MarkdownEditor
         id="nd-symptom"
         v-model="symptom"
@@ -116,29 +118,29 @@ async function submit() {
         class="nd-symptom"
         data-testid="new-defect-symptom"
         data-pl-part="input"
-        aria-label="Defect symptom markdown"
+        :aria-label="t('misc.new_defect_dialog.symptom_aria')"
         :rows="4"
-        placeholder="What you saw, and where"
+        :placeholder="t('misc.new_defect_dialog.symptom_placeholder')"
         @submit="submit"
       />
 
-      <span class="nd-label" data-pl-part="field-label">Feature <span class="nd-optional">(optional — none sends it to triage)</span></span>
-      <FeaturePicker v-model="featureId" :current="feature" label="The feature that caused this" testid="new-defect-feature" />
+      <span class="nd-label" data-pl-part="field-label">{{ t('misc.new_defect_dialog.feature') }} <span class="nd-optional">{{ t('misc.new_defect_dialog.feature_optional') }}</span></span>
+      <FeaturePicker v-model="featureId" :current="feature" :label="t('misc.defect_actions.feature_label')" testid="new-defect-feature" />
       <p v-if="featureProject" class="nd-project" data-testid="new-defect-project">
-        Project: {{ featureProject }} <span class="nd-optional">(the feature's)</span>
+        {{ t('misc.new_defect_dialog.project', { name: featureProject }) }} <span class="nd-optional">{{ t('misc.new_defect_dialog.project_note') }}</span>
       </p>
 
-      <label class="nd-label" for="nd-paths" data-pl-part="field-label">Suspect paths <span class="nd-optional">(one per line)</span></label>
+      <label class="nd-label" for="nd-paths" data-pl-part="field-label">{{ t('misc.new_defect_dialog.paths') }} <span class="nd-optional">{{ t('misc.new_defect_dialog.paths_note') }}</span></label>
       <Textarea
         id="nd-paths"
         v-model="paths"
         :rows="2"
         data-testid="new-defect-paths"
         data-pl-part="input"
-        placeholder="frontend/src/views/…"
+        :placeholder="t('misc.new_defect_dialog.paths_placeholder')"
       />
 
-      <span class="nd-label" data-pl-part="field-label">Images <span class="nd-optional">(optional)</span></span>
+      <span class="nd-label" data-pl-part="field-label">{{ t('misc.new_defect_dialog.images') }} <span class="nd-optional">{{ t('misc.new_defect_dialog.optional') }}</span></span>
       <TaskImageStrip
         data-pl-part="drop"
         :items="images"
@@ -152,14 +154,14 @@ async function submit() {
     </form>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" @click="open = false">Cancel</Button>
+      <Button variant="ghost" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"
         data-testid="new-defect-submit"
         :disabled="saving"
         @click="submit"
-      >Report</Button>
+      >{{ t('misc.new_defect_dialog.report') }}</Button>
     </template>
   </Dialog>
 </template>

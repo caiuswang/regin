@@ -4,6 +4,7 @@
 // search palette's entity preview fed by the walk the palette started from the
 // roster row, plus the one thing the roster says that search does not: what an
 // empty roster means.
+import { useI18n } from 'vue-i18n'
 import SearchEntityPreview from './SearchEntityPreview.vue'
 
 defineProps({
@@ -13,6 +14,7 @@ defineProps({
   copied: { type: Boolean, default: false },
 })
 defineEmits(['follow', 'pop-to', 'act', 'go', 'retry'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -30,11 +32,10 @@ defineEmits(['follow', 'pop-to', 'act', 'go', 'retry'])
   />
   <div v-else class="search-preview switcher-preview">
     <div class="switcher-explainer">
-      <h2>Session roster</h2>
-      <p>
-        Every session regin has traced recently, with what it is doing right
-        now. Moving the selection previews it; <strong>↵</strong> attaches.
-      </p>
+      <h2>{{ t('misc.session_switcher_preview.title') }}</h2>
+      <i18n-t keypath="misc.session_switcher_preview.body" tag="p">
+        <template #key><strong>↵</strong></template>
+      </i18n-t>
     </div>
   </div>
 </template>

@@ -1658,7 +1658,8 @@
     "close_span_details": "关闭跨度详情",
     "end_of_timeline": "时间线结束",
     "back_to_top": "返回此会话顶部",
-    "top": "顶部"
+    "top": "顶部",
+    "turn_label": "第 {n} 轮"
   },
   "row_titles": {
     "failed": "失败",
@@ -1770,5 +1771,10 @@
     "done": "{n} 已完成",
     "active": "{n} 进行中",
     "open": "{n} 未开始"
+  },
+  "use_image_paste": {
+    "upload_failed": "上传失败",
+    "image_n": "图片 {idx}",
+    "attach_failed": "无法附加图片"
   }
 }

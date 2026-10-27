@@ -13,6 +13,7 @@
 // `primary` is an explicit checkbox and never a side effect — turning it on
 // moves a whole session's cost between two features.
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Checkbox from '../ui/Checkbox.vue'
@@ -25,6 +26,7 @@ const props = defineProps({
   declared: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['close', 'declared'])
+const { t } = useI18n()
 
 const query = ref('')
 const chosen = ref('')
@@ -82,21 +84,20 @@ async function declare() {
   <Dialog
     :open="true"
     wide
-    :title="`Declare a session built ${featureId}`"
-    description="Canonical conversations only — a run id is collapsed onto the conversation it drove, so what you pick is what gets stored."
+    :title="t('misc.declare_session_dialog.title', { id: featureId })"
+    :description="t('misc.declare_session_dialog.description')"
     @update:open="emit('close')"
   >
     <Input
       v-model="query"
       class="w-full"
-      :placeholder="listable ? 'search title, or paste a trace id'
-                             : 'paste a trace id'"
+      :placeholder="listable ? t('misc.declare_session_dialog.placeholder_search')
+                             : t('misc.declare_session_dialog.placeholder_paste')"
       @keydown.enter.prevent="search"
     />
 
     <p v-if="!listable" class="mt-2 text-xs text-slate-500">
-      The session list is admin-only, so paste the id. Nothing is declared
-      until regin confirms it has that session.
+      {{ t('misc.declare_session_dialog.admin_only') }}
     </p>
 
     <p
@@ -125,25 +126,24 @@ async function declare() {
           :class="r.cost_usd === null || r.cost_usd === undefined
                     ? 'text-slate-400 italic' : 'text-slate-600'"
         >{{ r.cost_usd === null || r.cost_usd === undefined
-              ? 'no usage' : money(r.cost_usd) }}</span>
+              ? t('misc.declare_session_dialog.no_usage') : money(r.cost_usd) }}</span>
       </li>
     </ul>
 
     <Checkbox v-model="primary" class="mt-3 items-start">
       <span class="text-xs text-slate-600">
-        <strong class="font-semibold text-slate-800">Make this the session's primary feature.</strong>
-        Off by default. Turning it on moves the whole session's cost onto
-        {{ featureId }} and demotes whichever feature holds it now.
+        <strong class="font-semibold text-slate-800">{{ t('misc.declare_session_dialog.primary_title') }}</strong>
+        {{ t('misc.declare_session_dialog.primary_body', { id: featureId }) }}
       </span>
     </Checkbox>
 
     <template #footer>
-      <Button variant="secondary" @click="emit('close')">Cancel</Button>
+      <Button variant="secondary" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         :disabled="saving || !(chosen || query.trim())"
         @click="declare"
-      >{{ saving ? 'Declaring…' : 'Declare' }}</Button>
+      >{{ saving ? t('misc.declare_session_dialog.declaring') : t('misc.declare_session_dialog.declare') }}</Button>
     </template>
   </Dialog>
 </template>

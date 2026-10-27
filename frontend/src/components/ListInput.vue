@@ -1,14 +1,19 @@
 <script setup>
-import { defineModel } from 'vue'
+import { computed, defineModel } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
 
 // Defaults preserve the original path-list usage in the Configuration tab;
 // callers (e.g. SettingsBlock) override them for other list[str] fields.
-defineProps({
-  placeholder: { type: String, default: 'Enter path...' },
-  entryLabel: { type: String, default: 'Path entry' },
-  addLabel: { type: String, default: '+ Add path' },
+const props = defineProps({
+  placeholder: { type: String, default: '' },
+  entryLabel: { type: String, default: '' },
+  addLabel: { type: String, default: '' },
 })
+const { t } = useI18n()
+const placeholderText = computed(() => props.placeholder || t('misc.list_input.placeholder'))
+const entryText = computed(() => props.entryLabel || t('misc.list_input.entry'))
+const addText = computed(() => props.addLabel || t('misc.list_input.add'))
 
 const items = defineModel({ type: Array, default: () => [] })
 
@@ -35,13 +40,13 @@ function update(index, value) {
           type="text"
           :value="item"
           @input="update(pos, $event.target.value)"
-          :aria-label="entryLabel"
+          :aria-label="entryText"
           class="text-sm border border-gray-300 rounded-md px-2.5 py-1.5 flex-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 bg-white"
-          :placeholder="placeholder"
+          :placeholder="placeholderText"
         >
-        <Button variant="ghost" size="icon" :aria-label="`Remove ${entryLabel}`" @click="remove(pos)">&times;</Button>
+        <Button variant="ghost" size="icon" :aria-label="t('misc.list_input.remove', { label: entryText })" @click="remove(pos)">&times;</Button>
       </div>
     </div>
-    <Button variant="link" size="sm" @click="add">{{ addLabel }}</Button>
+    <Button variant="link" size="sm" @click="add">{{ addText }}</Button>
   </div>
 </template>

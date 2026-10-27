@@ -3,12 +3,14 @@
 // Its state is the shared `useFilePreview` store; "Open page" hands the same
 // source to /files, where it becomes URL-addressed.
 import { computed, onBeforeUnmount, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { FocusScope } from 'reka-ui'
 import Button from '../ui/Button.vue'
 import FileViewer from './FileViewer.vue'
 import { useFilePreview } from '../../composables/useFilePreview'
 import { filesPageHref } from './source'
 
+const { t } = useI18n()
 const { open, source, anchor, view, layout, openFilePreview, closeFilePreview } = useFilePreview()
 const pageHref = computed(() => (source.value
   ? filesPageHref(source.value, { view: view.value, layout: layout.value }, anchor.value)
@@ -30,12 +32,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div v-if="open && source" class="fpd-backdrop">
-      <Button variant="ghost" class="fpd-scrim" aria-label="Close file preview" @click="closeFilePreview" />
+      <Button variant="ghost" class="fpd-scrim" :aria-label="t('misc.file_preview_drawer.close_aria')" @click="closeFilePreview" />
       <!-- A trapped FocusScope joins Reka's scope stack, so a drawer opened
            from the presentation reader pauses the reader's trap and hands it
            back on close; a plain element would have its focus yanked back. -->
       <FocusScope as="aside" trapped class="fpd" role="dialog" aria-modal="true"
-                  aria-label="File preview" data-testid="file-preview-drawer" data-file-preview>
+                  :aria-label="t('misc.file_preview_drawer.aria')" data-testid="file-preview-drawer" data-file-preview>
         <FileViewer
           v-model:view="view"
           v-model:layout="layout"
@@ -45,8 +47,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         >
           <template #actions>
             <router-link :to="pageHref" class="fpd-link" data-testid="file-preview-open-page"
-                         @click="closeFilePreview">Open page</router-link>
-            <Button variant="ghost" size="sm" aria-label="Close" data-testid="file-preview-close"
+                         @click="closeFilePreview">{{ t('misc.file_preview_drawer.open_page') }}</router-link>
+            <Button variant="ghost" size="sm" :aria-label="t('common.actions.close')" data-testid="file-preview-close"
                     @click="closeFilePreview">✕</Button>
           </template>
         </FileViewer>

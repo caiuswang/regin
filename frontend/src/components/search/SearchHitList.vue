@@ -6,6 +6,7 @@
 // once, which is what this is. Picking a line hands the index back so the
 // reading view can reopen parked on it.
 import SearchMark from './SearchMark.vue'
+import { useI18n } from 'vue-i18n'
 
 defineProps({
   hits: { type: Array, default: () => [] },
@@ -13,6 +14,7 @@ defineProps({
   capped: { type: Boolean, default: false },
 })
 defineEmits(['pick'])
+const { t } = useI18n()
 </script>
 
 <template>
@@ -33,11 +35,11 @@ defineEmits(['pick'])
     </div>
 
     <p v-if="!hits.length" class="hit-note">
-      The term matches this result's title, not its body — there is nothing to list.
+      {{ t('misc.search_hit_list.title_only') }}
     </p>
     <p v-else class="hit-note">
-      <template v-if="capped">First {{ hits.length }} lines · </template>
-      <kbd>↵</kbd> opens the result at the selected line
+      <template v-if="capped">{{ t('misc.search_hit_list.first_lines', { n: hits.length }) }} </template>
+      <kbd>↵</kbd> {{ t('misc.search_hit_list.opens_at_line') }}
     </p>
   </div>
 </template>

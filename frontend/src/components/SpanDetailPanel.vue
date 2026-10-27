@@ -8,6 +8,7 @@
 // mark-as-noise control; all the per-section display helpers live here. The
 // parent still owns trigger fetching (we emit `suppress-changed` to re-fetch).
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fmtTokens, denyBadgeLabel, askModeLabel, askModeMark, askOptMark } from '../utils/traceFormatters.js'
 import { plainText } from '../utils/plainText.js'
 import { visibleAttributeKeys as resolveAttributeKeys, isSendToUserSpan, mcpCallFor } from '../utils/spanAttributes.js'
@@ -28,6 +29,7 @@ const props = defineProps({
 })
 
 defineEmits(['suppress-changed', 'view-message'])
+const { t } = useI18n()
 
 const promptExpanded = ref(false)
 
@@ -109,10 +111,10 @@ function annotationNote(q) {
       class="mb-4"
     >
       <div class="flex items-center justify-between gap-3 mb-1.5">
-        <div class="text-xs text-gray-400">Prompt</div>
+        <div class="text-xs text-gray-400">{{ t('misc.span_detail_panel.prompt') }}</div>
         <div class="flex items-center gap-2">
           <span class="text-[10px] font-mono text-slate-500">
-            {{ selectedSpan.attributes.chars || selectedPromptText.length }} chars
+            {{ t('misc.span_detail_panel.chars', { n: selectedSpan.attributes.chars || selectedPromptText.length }) }}
           </span>
           <Button
             v-if="selectedPromptNeedsExpand"
@@ -121,7 +123,7 @@ function annotationNote(q) {
             class="text-[11px]"
             @click="promptExpanded = !promptExpanded"
           >
-            {{ promptExpanded ? 'Collapse' : 'Show full prompt' }}
+            {{ promptExpanded ? t('misc.span_detail_panel.collapse') : t('misc.span_detail_panel.show_full_prompt') }}
           </Button>
         </div>
       </div>
@@ -142,12 +144,12 @@ function annotationNote(q) {
       class="mb-4"
     >
       <div class="flex items-center justify-between mb-1">
-        <div class="text-xs text-gray-400">Response</div>
+        <div class="text-xs text-gray-400">{{ t('misc.span_detail_panel.response') }}</div>
         <span
           v-if="selectedSpan.attributes.truncated"
           class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
-          :title="`text capped at trace.assistant_response_max_bytes (${selectedSpan.attributes.response_chars} chars stored)`"
-        >truncated</span>
+          :title="t('misc.span_detail_panel.truncated_title', { n: selectedSpan.attributes.response_chars })"
+        >{{ t('misc.span_detail_panel.truncated') }}</span>
       </div>
       <div class="bg-gray-50 border border-gray-200 rounded px-3 py-2 max-h-96 overflow-y-auto text-sm">
         <MarkdownContent :markdown="selectedSpan.attributes.text" />
@@ -159,34 +161,33 @@ function annotationNote(q) {
       class="mb-4 space-y-2"
     >
       <div class="flex items-center gap-2 flex-wrap">
-        <span class="text-xs text-gray-400">rule check</span>
+        <span class="text-xs text-gray-400">{{ t('misc.span_detail_panel.rule_check') }}</span>
         <span
           v-for="(tag, ti) in (selectedSpan.attributes.engine_tags || [])"
           :key="ti"
           class="text-[10px] font-mono text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded"
-          :title="`engine: ${tag.engine}, language: ${tag.language}`"
+          :title="t('misc.span_detail_panel.engine_title', { engine: tag.engine, language: tag.language })"
         >{{ tag.engine }}·{{ tag.language }}</span>
         <span
           v-if="selectedSpan.attributes.status === 'violation'"
           class="text-[10px] font-semibold text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded uppercase tracking-wider"
-        >⚠ {{ selectedSpan.attributes.violating_rule_count }} violation{{ selectedSpan.attributes.violating_rule_count === 1 ? '' : 's' }}</span>
+        >{{ t('misc.span_detail_panel.violations', { n: selectedSpan.attributes.violating_rule_count }, selectedSpan.attributes.violating_rule_count) }}</span>
         <span
           v-else-if="selectedSpan.attributes.status === 'no_applicable_rules'"
           class="text-[10px] font-semibold text-slate-500 bg-white border border-dashed border-slate-300 px-1.5 py-0.5 rounded uppercase tracking-wider"
-          title="no rules applied to this file (check passed)"
-        >ok · no applicable rules</span>
+          :title="t('misc.span_detail_panel.no_applicable_title')"
+        >{{ t('misc.span_detail_panel.no_applicable') }}</span>
         <span
           v-else-if="selectedSpan.attributes.status === 'all_rules_out_of_scope'"
           class="text-[10px] font-semibold text-slate-500 bg-white border border-dashed border-slate-300 px-1.5 py-0.5 rounded uppercase tracking-wider"
-          title="all configured rules are out of scope (check passed)"
-        >ok · out of scope</span>
+          :title="t('misc.span_detail_panel.out_of_scope_title')"
+        >{{ t('misc.span_detail_panel.out_of_scope') }}</span>
         <span
           v-else
           class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded uppercase tracking-wider"
-        >ok</span>
+        >{{ t('misc.span_detail_panel.ok') }}</span>
         <span class="text-xs text-slate-500 font-mono">
-          {{ selectedSpan.attributes.applicable_rule_count || 0 }} of
-          {{ selectedSpan.attributes.total_rules || 0 }} configured
+          {{ t('misc.span_detail_panel.applicable_of', { applicable: selectedSpan.attributes.applicable_rule_count || 0, total: selectedSpan.attributes.total_rules || 0 }) }}
         </span>
       </div>
       <div
@@ -209,7 +210,7 @@ function annotationNote(q) {
           <span
             class="shrink-0 mt-0.5 w-4 text-center font-mono text-xs"
             :class="rule.violated ? 'text-red-600' : 'text-emerald-600'"
-            :title="rule.violated ? `${rule.match_count} match(es)` : 'no matches'"
+            :title="rule.violated ? t('misc.span_detail_panel.match_count_title', { n: rule.match_count }) : t('misc.span_detail_panel.no_matches')"
           >{{ rule.violated ? '✗' : '✓' }}</span>
           <span
             class="min-w-0 flex-1"
@@ -229,8 +230,8 @@ function annotationNote(q) {
               <span
                 v-if="ruleTriggersByRuleId[rule.id]?.suppression"
                 class="text-[10px] text-slate-500 italic"
-                :title="ruleTriggersByRuleId[rule.id]?.suppression?.reason || 'no reason given'"
-              >noise · {{ ruleTriggersByRuleId[rule.id]?.suppression?.suppressed_by_username }}</span>
+                :title="ruleTriggersByRuleId[rule.id]?.suppression?.reason || t('misc.span_detail_panel.no_reason_given')"
+              >{{ t('misc.span_detail_panel.noise', { user: ruleTriggersByRuleId[rule.id]?.suppression?.suppressed_by_username }) }}</span>
             </span>
             <span
               v-if="rule.summary"
@@ -239,8 +240,8 @@ function annotationNote(q) {
             <span
               v-if="rule.guide"
               class="block text-[11px] font-mono text-blue-600 mt-0.5"
-              :title="`guide: patterns/${rule.guide}.md`"
-            >patterns/{{ rule.guide }}.md</span>
+              :title="t('misc.span_detail_panel.guide_title', { path: `patterns/${rule.guide}.md` })"
+            >{{ `patterns/${rule.guide}.md` }}</span>
           </span>
           <SuppressButton
             v-if="canSuppressRule && ruleTriggersByRuleId[rule.id]"
@@ -270,15 +271,15 @@ function annotationNote(q) {
             ? 'bg-amber-50 border-amber-200 text-amber-700'
             : 'bg-emerald-50 border-emerald-200 text-emerald-700'"
         >{{ workflowRunsById[selectedSpan.attributes.workflow_run_id].status }}</span>
-        <span class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ workflowRunsById[selectedSpan.attributes.workflow_run_id].agent_count }} agent<span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].agent_count !== 1">s</span></span>
-        <span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count" class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count }} phase<span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count !== 1">s</span></span>
-        <span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].tokens" class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ fmtTokens(workflowRunsById[selectedSpan.attributes.workflow_run_id].tokens) }} tok</span>
+        <span class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ t('misc.span_detail_panel.agents', { n: workflowRunsById[selectedSpan.attributes.workflow_run_id].agent_count }, workflowRunsById[selectedSpan.attributes.workflow_run_id].agent_count) }}</span>
+        <span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count" class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ t('misc.span_detail_panel.phases', { n: workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count }, workflowRunsById[selectedSpan.attributes.workflow_run_id].phase_count) }}</span>
+        <span v-if="workflowRunsById[selectedSpan.attributes.workflow_run_id].tokens" class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 font-mono">{{ t('misc.span_detail_panel.tokens', { tokens: fmtTokens(workflowRunsById[selectedSpan.attributes.workflow_run_id].tokens) }) }}</span>
       </div>
       <router-link
         :to="`/trace/sessions/${selectedSpan.attributes.workflow_run_id}`"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-emerald-300 bg-emerald-50 text-sm font-medium text-emerald-700 hover:bg-emerald-100 no-underline focus-visible:outline-2 focus-visible:outline-emerald-500"
-        title="Open the captured trace for this workflow run"
-      >⚙ View workflow run →</router-link>
+        :title="t('misc.span_detail_panel.view_workflow_title')"
+      >{{ t('misc.span_detail_panel.view_workflow') }}</router-link>
     </div>
 
     <!-- AskUserQuestion: render the Q&A round-trip as cards. -->
@@ -287,11 +288,11 @@ function annotationNote(q) {
       class="mb-4 space-y-3"
     >
       <div class="text-xs text-gray-400 mb-1">
-        Questions &amp; answers
+        {{ t('misc.span_detail_panel.questions_answers') }}
         <span
           v-if="selectedSpan.attributes.denied"
           class="ml-1 text-[10px] uppercase tracking-wider bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded"
-        >{{ selectedSpan.attributes.deny_kind === 'chat' ? 'chat instead' : 'denied' }}</span>
+        >{{ selectedSpan.attributes.deny_kind === 'chat' ? t('misc.span_detail_panel.chat_instead') : t('misc.span_detail_panel.denied') }}</span>
       </div>
       <div
         v-for="(q, qi) in selectedSpan.attributes.questions"
@@ -339,7 +340,7 @@ function annotationNote(q) {
                 class="mt-1"
                 open
               >
-                <summary class="cursor-pointer text-[10px] text-slate-500 hover:text-slate-700 select-none">Preview</summary>
+                <summary class="cursor-pointer text-[10px] text-slate-500 hover:text-slate-700 select-none">{{ t('misc.span_detail_panel.preview') }}</summary>
                 <pre class="mt-1 text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded p-2 whitespace-pre-wrap break-words max-h-80 overflow-y-auto font-mono">{{ opt.preview }}</pre>
               </details>
             </span>
@@ -357,7 +358,7 @@ function annotationNote(q) {
           v-if="annotationNote(q)"
           class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 italic"
         >
-          Note: {{ annotationNote(q) }}
+          {{ t('misc.span_detail_panel.note', { note: annotationNote(q) }) }}
         </div>
       </div>
       <div
@@ -366,8 +367,8 @@ function annotationNote(q) {
       >
         <div
           class="text-[10px] font-semibold uppercase tracking-wider text-amber-700 mb-1"
-          title="Templated text the agent harness (Claude Code) injects when the user denies a tool call — not user prose."
-        >Denied (agent injected prompt)</div>
+          :title="t('misc.span_detail_panel.denied_injected_title')"
+        >{{ t('misc.span_detail_panel.denied_injected') }}</div>
         {{ selectedSpan.attributes.denial_reason }}
       </div>
     </div>
@@ -382,8 +383,8 @@ function annotationNote(q) {
       <div class="flex items-center gap-2 mb-1">
         <span
           class="text-[10px] font-semibold uppercase tracking-wider text-amber-700"
-          title="Templated text the agent harness injects when a tool call is denied or interrupted — not user prose. The badge beside it says which."
-        >Agent injected prompt</span>
+          :title="t('misc.span_detail_panel.injected_title')"
+        >{{ t('misc.span_detail_panel.injected') }}</span>
         <span
           class="text-[10px] uppercase tracking-wider bg-amber-100 border border-amber-200 text-amber-800 px-1 rounded"
         >{{ denyBadgeLabel(selectedSpan) }}</span>
@@ -394,19 +395,19 @@ function annotationNote(q) {
     <McpCallDetail v-if="mcpCall" :call="mcpCall" />
     <!-- send_to_user: jump to the rendered message in the Messages tab. -->
     <div v-if="isSendToUser" class="mb-4">
-      <div class="text-xs text-gray-400 mb-1.5">Agent message</div>
+      <div class="text-xs text-gray-400 mb-1.5">{{ t('misc.span_detail_panel.agent_message') }}</div>
       <Button
         variant="ghost"
         class="gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100 hover:text-blue-700"
-        title="Open this message in the Messages tab, rendered as markdown"
+        :title="t('misc.span_detail_panel.view_in_messages_title')"
         @click="$emit('view-message', selectedSpan)"
       >
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-        View in Messages →
+        {{ t('misc.span_detail_panel.view_in_messages') }}
       </Button>
     </div>
     <div v-if="visibleAttributeKeys.length">
-      <div class="text-xs text-gray-400 mb-1">Attributes</div>
+      <div class="text-xs text-gray-400 mb-1">{{ t('misc.span_detail_panel.attributes') }}</div>
       <table class="w-full text-sm border-collapse table-fixed">
         <tbody>
           <tr v-for="key in visibleAttributeKeys" :key="key" class="border-b border-gray-100 align-top">
@@ -424,6 +425,6 @@ function annotationNote(q) {
     </div>
   </Card>
   <Card v-else>
-    <p class="text-sm text-gray-500">Select a span to see details.</p>
+    <p class="text-sm text-gray-500">{{ t('misc.span_detail_panel.empty') }}</p>
   </Card>
 </template>

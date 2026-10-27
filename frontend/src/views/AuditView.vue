@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Card from '../components/Card.vue'
 import PageControls from '../components/PageControls.vue'
 import { usePage } from '../composables/usePage'
@@ -9,6 +10,7 @@ const {
   page, pageSize, total, pageCount, hasNext, hasPrev,
   load, next, prev, goto, setSize,
 } = usePage({ path: '/audit', size: 50 })
+const { t } = useI18n()
 
 onMounted(load)
 </script>
@@ -17,26 +19,26 @@ onMounted(load)
   <div>
     <header class="page-header">
       <div class="page-header-text">
-        <div class="page-eyebrow">Observability</div>
-        <h1 class="page-title">Audit Log</h1>
-        <p class="page-subtitle">Mutations performed via the web dashboard. Read-only.</p>
+        <div class="page-eyebrow">{{ t('misc.audit_view.eyebrow') }}</div>
+        <h1 class="page-title">{{ t('misc.audit_view.title') }}</h1>
+        <p class="page-subtitle">{{ t('misc.audit_view.subtitle') }}</p>
       </div>
     </header>
 
-    <div v-if="loading" class="empty-state">Loading audit log…</div>
+    <div v-if="loading" class="empty-state">{{ t('misc.audit_view.loading') }}</div>
     <Card v-else-if="entries.length === 0 && total === 0" class="empty-state">
-      No audit entries yet.
+      {{ t('misc.audit_view.empty') }}
     </Card>
 
     <Card v-else :no-padding="true">
       <table class="tbl hidden sm:table">
         <thead>
           <tr>
-            <th>Time</th>
-            <th>User</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Detail</th>
+            <th>{{ t('misc.audit_view.col_time') }}</th>
+            <th>{{ t('misc.audit_view.col_user') }}</th>
+            <th>{{ t('misc.audit_view.col_action') }}</th>
+            <th>{{ t('misc.audit_view.col_target') }}</th>
+            <th>{{ t('misc.audit_view.col_detail') }}</th>
           </tr>
         </thead>
         <tbody>
