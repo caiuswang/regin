@@ -136,9 +136,7 @@ test('test_link_existing_task_offers_dropdown', async ({ page }) => {
 
   await page.goto(workbenchPath(FEATURE))
   const row = card(page).getByTestId('defect-row-10')
-  await row.getByTestId('defect-toggle-10').click()
-  await row.getByTestId('defect-more-10').click()
-  await page.getByRole('menuitem', { name: 'Link to a task…' }).click()
+  await row.getByTestId('defect-verb-fix_link-10').click()
 
   await row.getByTestId('defect-fix-item-picker-10').click()
   const options = page.getByRole('option')
@@ -150,8 +148,7 @@ test('test_link_existing_task_offers_dropdown', async ({ page }) => {
   await expect.poll(() => posted).toEqual([{ task_id: 302 }])
 
   // Typing an id is still there for a task the dropdown does not list.
-  await row.getByTestId('defect-more-10').click()
-  await page.getByRole('menuitem', { name: /Move to another task…|Link to a task…/ }).click()
+  await row.getByTestId('defect-verb-fix_link-10').click()
   await row.getByTestId('defect-fix-item-field-10').fill('303')
   await row.getByTestId('defect-fix-item-submit-10').click()
   await expect.poll(() => posted.at(-1)).toEqual({ task_id: 303 })
@@ -202,11 +199,10 @@ test('a drift row files a replacement fix task', async ({ page }) => {
 
   await page.goto(workbenchPath(FEATURE))
   const row = card(page).getByTestId('defect-row-242')
-  await row.getByTestId('defect-toggle-242').click()
   await row.getByTestId('defect-fix-replace-242').click()
 
-  expect(posted).toEqual([{ create: true }])
-  await expect(row.getByTestId('defect-fix-created-242')).toContainText('task #500')
+  await expect.poll(() => posted).toEqual([{ create: true }])
+  await expect(page.getByTestId('feature-defect-result')).toHaveText('#242 will be fixed by task #500.')
   await expect(row.getByTestId('defect-fix-drift-242')).toHaveCount(0)
 })
 

@@ -1868,5 +1868,10 @@
   },
   "image_files": {
     "read_failed": "无法读取图片"
+  },
+  "defect_row_verbs": {
+    "merge_confirm": "把缺陷 #{id} 合并到 #{into}？#{id} 会被删除，记录并入 #{into}。",
+    "decline_confirm": "把缺陷 #{id} 判为不是缺陷并拒绝？它会关闭，且不记录遗漏的检查。",
+    "attribute_confirm": "把缺陷 #{id} 重新归属到功能 #{feature}？它会离开本功能的账本。"
   }
 }

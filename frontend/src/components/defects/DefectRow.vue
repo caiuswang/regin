@@ -165,6 +165,8 @@ async function collapse() {
       </span>
     </div>
 
+    <div v-if="$slots.verbs" class="verbs"><slot name="verbs" /></div>
+
     <div v-if="open" class="body" :data-testid="`defect-body-${defect.id}`">
       <DefectSymptom :defect="defect" :can-write="canWrite" :images="images"
                      @changed="(msg, info) => emit('changed', msg, info)" />
@@ -200,7 +202,7 @@ async function collapse() {
         </template>
       </dl>
 
-      <DefectActions :defect="defect" :can-write="canWrite"
+      <DefectActions v-if="!$slots.verbs" :defect="defect" :can-write="canWrite"
                      @changed="(msg, info) => emit('changed', msg, info)" />
     </div>
   </li>
@@ -245,6 +247,9 @@ async function collapse() {
 .unblamed { color: var(--color-amber-800); }
 .when { font-variant-numeric: tabular-nums; }
 .toggle { width: 1.5rem; height: 1.5rem; }
+/* Under the symptom, past the select and id tracks. */
+.verbs { padding-left: calc(6.5rem + 1rem); min-width: 0; }
+@container (max-width: 479.98px) { .verbs { padding-left: 2rem; } }
 .body { display: flex; flex-direction: column; gap: 0.5rem; cursor: auto; }
 @container (max-width: 719.98px) {
     .head { grid-template-columns: 1.5rem 5rem minmax(0, 1fr) 6.5rem minmax(0, 14rem) 1.5rem; }

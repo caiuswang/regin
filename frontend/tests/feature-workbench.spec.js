@@ -290,89 +290,57 @@ test('the defects head is no taller than its controls',
 
 // ── the defect row's actions ──────────────────────────────────
 
-/** The row's un-nested buttons, excluding the overflow trigger. */
-function primaries(row) {
-  return row.locator('.acts > .row > button:not([data-testid^="defect-more-"])')
-}
+const confirmBox = page => page.locator('div.fixed.inset-0.z-50')
 
-test('a defect row shows one primary action, not five', async ({ page }) => {
-  await stub(page, {
-    defects: [defect(), defect({ id: 150, status: 'closed', round: 1,
-                                 missing_check: 'test_x', fix_task_id: 205 })],
+test('every row verb posts the request it names', async ({ page }) => {
+  const posted = []
+  await stub(page, { defects: [defect()] })
+  await page.route('**/api/defects/149/*', async (route) => {
+    posted.push([new URL(route.request().url()).pathname,
+                 route.request().postDataJSON()])
+    await route.fulfill({ json: { defect: defect({ fix_task_id: 300 }) } })
   })
   await page.goto(workbenchPath(242))
-  // The verbs are behind each row's one-line head.
-  await page.getByTestId('defect-toggle-149').click()
-  await page.getByTestId('defect-toggle-150').click()
+  const row = page.getByTestId('feature-defects-list').locator('li', { hasText: '#149' })
 
-  const open = page.getByTestId('feature-defects-list').locator('li', { hasText: '#149' })
-  await expect(primaries(open)).toHaveCount(1)
-  await expect(primaries(open)).toHaveText('Close')
-  await expect(open.getByTestId('defect-more-149')).toBeVisible()
+  await page.route(/\/api\/features\?/, route => route.fulfill({ json: {
+    items: [{ id: 81, title: 'The ledger', stage: 'building' }], pagination: { total: 1 } } }))
+  await page.route(/\/api\/defects\?status=open/, route => route.fulfill({ json: {
+    items: [defect({ id: 17 })], pagination: { total: 1 } } }))
 
-  const closed = page.getByTestId('feature-defects-list').locator('li', { hasText: '#150' })
-  await expect(primaries(closed)).toHaveCount(1)
-  await expect(primaries(closed)).toHaveText('Reopen')
+  await row.getByTestId('defect-verb-fix_link-149').click()
+  await row.locator('#f-149').fill('12')
+  await row.getByTestId('defect-fix-item-submit-149').click()
+  await expect.poll(() => posted.length).toBeGreaterThan(0)
+  expect(posted.pop()).toEqual(['/api/defects/149/fix-item', { task_id: 12 }])
+
+  // The feature is picked from a server search, never typed as an id.
+  await row.getByTestId('defect-verb-attribute-149').click()
+  await row.getByTestId('defect-attribute-picker-149').click()
+  await row.getByTestId('defect-attribute-picker-149-option-81').click()
+  await row.getByTestId('defect-attribute-submit-149').click()
+  await confirmBox(page).getByRole('button').last().click()
+  await expect.poll(() => posted.length).toBeGreaterThan(0)
+  expect(posted.pop()).toEqual(['/api/defects/149/attribute', { feature_id: 81 }])
+
+  // The keeper is picked, previewed, then confirmed — twice, since it deletes.
+  await row.getByTestId('defect-verb-merge-149').click()
+  await row.getByTestId('merge-option-17').click()
+  await row.getByTestId('merge-confirm').click()
+  await confirmBox(page).getByRole('button').last().click()
+  await expect.poll(() => posted.length).toBeGreaterThan(0)
+  expect(posted.pop()).toEqual(['/api/defects/149/merge', { into: 17 }])
 })
 
-test('every secondary action is still reachable from the row menu',
-  async ({ page }) => {
-    const posted = []
-    await stub(page, { defects: [defect()] })
-    await page.route('**/api/defects/149/*', async (route) => {
-      posted.push([new URL(route.request().url()).pathname,
-                   route.request().postDataJSON()])
-      await route.fulfill({ json: { defect: defect({ fix_task_id: 300 }) } })
-    })
-    await page.goto(workbenchPath(242))
-    const row = page.getByTestId('feature-defects-list').locator('li', { hasText: '#149' })
-    await row.getByTestId('defect-toggle-149').click()
-    const more = row.getByTestId('defect-more-149')
-
-    await page.route(/\/api\/features\?/, route => route.fulfill({ json: {
-      items: [{ id: 81, title: 'The ledger', stage: 'building' }], pagination: { total: 1 } } }))
-    await page.route(/\/api\/defects\?status=open/, route => route.fulfill({ json: {
-      items: [defect({ id: 17 })], pagination: { total: 1 } } }))
-
-    await more.click()
-    await page.getByRole('menuitem', { name: 'Link to a task…' }).click()
-    await row.locator('#f-149').fill('12')
-    await row.getByTestId('defect-fix-item-submit-149').click()
-    await expect.poll(() => posted.length).toBeGreaterThan(0)
-    expect(posted.pop()).toEqual(['/api/defects/149/fix-item', { task_id: 12 }])
-
-    // The feature is picked from a server search, never typed as an id.
-    await more.click()
-    await page.getByRole('menuitem', { name: 'Re-attribute' }).click()
-    await row.getByTestId('defect-attribute-picker-149').click()
-    await row.getByTestId('defect-attribute-picker-149-option-81').click()
-    await row.getByTestId('defect-attribute-submit-149').click()
-    await expect.poll(() => posted.length).toBeGreaterThan(0)
-    expect(posted.pop()).toEqual(['/api/defects/149/attribute', { feature_id: 81 }])
-
-    // The keeper is picked, previewed, then confirmed.
-    await more.click()
-    await page.getByRole('menuitem', { name: 'Merge into…' }).click()
-    await row.getByTestId('merge-option-17').click()
-    await row.getByTestId('merge-confirm').click()
-    await expect.poll(() => posted.length).toBeGreaterThan(0)
-    expect(posted.pop()).toEqual(['/api/defects/149/merge', { into: 17 }])
-
-    await more.click()
-    await page.getByRole('menuitem', { name: 'Create fix task' }).click()
-    await expect.poll(() => posted.length).toBe(1)
-    expect(posted[0]).toEqual(['/api/defects/149/fix-item', { create: true }])
-  })
-
-test('a defect that already has a fix task is not offered a second',
+test('a defect that already has a fix task is offered a move, not a link',
   async ({ page }) => {
     await stub(page, { defects: [defect({ fix_task_id: 205 })] })
     await page.goto(workbenchPath(242))
-    await page.getByTestId('defect-toggle-149').click()
-    await page.getByTestId('defect-more-149').click()
 
-    await expect(page.getByRole('menuitem', { name: 'Move to another task…' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Create fix task' })).toHaveCount(0)
+    await expect(page.getByTestId('defect-verb-fix_move-149')).toHaveText('Move to another task…')
+    await expect(page.getByTestId('defect-verb-fix_clear-149')).toHaveText('Unlink task')
+    await expect(page.getByTestId('defect-verb-fix_link-149')).toHaveCount(0)
+    await expect(page.getByTestId('defect-select-149')).toHaveCount(0)
   })
 
 test('a defect row on its own feature page does not repeat the feature title',
@@ -422,19 +390,3 @@ test('tasks, defects and sessions rows share one row grammar', async ({ page }) 
   expect(await tag(defectTag)).toEqual(tagWant)
   expect(await tag(sessionTag)).toEqual(tagWant)
 })
-
-test('a row\'s secondary action waits for hover; its primary does not',
-  async ({ page }) => {
-    await stub(page, { defects: [defect()] })
-    await page.goto(workbenchPath(242))
-    const row = page.getByTestId('feature-defects-list').locator('li').first()
-    const opacity = (loc) => loc.evaluate((el) => getComputedStyle(el).opacity)
-    await row.getByTestId('defect-toggle-149').click()
-    await page.evaluate(() => document.activeElement?.blur())
-
-    await page.mouse.move(0, 0)
-    await expect.poll(() => opacity(row.getByTestId('defect-more-149'))).toBe('0.35')
-    expect(await opacity(row.getByRole('button', { name: 'Close' }))).toBe('1')
-    await row.hover()
-    await expect.poll(() => opacity(row.getByTestId('defect-more-149'))).toBe('1')
-  })

@@ -20,6 +20,7 @@ import Card from '../Card.vue'
 import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
 import DefectRow from '../defects/DefectRow.vue'
+import DefectRowVerbs from '../defects/DefectRowVerbs.vue'
 import { useRefResolve } from '../../composables/useRefResolve.js'
 import { DEFECTS_ANCHOR, defectListLink, defectsLink } from '../../utils/featureLinks'
 
@@ -49,6 +50,9 @@ const isFeature = computed(() => Boolean(props.feature))
 const byTask = computed(() => props.fixTaskId != null)
 const scopeParam = computed(() => byTask.value
   ? `fix_item=${props.fixTaskId}` : `feature_id=${props.feature.id}`)
+// The workbench draws every row's verbs on the row (F185); the task page
+// keeps the defect's own primary-plus-menu actions.
+const rowVerbsShown = computed(() => props.canWrite && !byTask.value)
 const truncated = computed(() => total.value > items.value.length)
 // One resolve for every row's fix task, not one per row.
 const { items: fixItems } = useRefResolve(() => items.value
@@ -142,6 +146,15 @@ async function onRowChanged(message) {
     <div class="td-head">
       <h2 class="card-header">{{ byTask ? t('misc.feature_defects.title_task') : t('misc.feature_defects.title') }}</h2>
       <span class="td-spacer" />
+      <span v-if="selected.length" class="td-batch" data-testid="feature-defects-batch">
+        <Button
+          variant="primary" size="sm" :disabled="batching"
+          data-testid="feature-defects-batch-create"
+          @click="createBatch"
+        >{{ t('misc.feature_defects.create_batch', { n: selected.length }) }}</Button>
+        <Button variant="ghost" size="sm" :disabled="batching"
+                @click="clearBatch">{{ t('common.actions.clear') }}</Button>
+      </span>
       <Button
         v-if="canWrite"
         variant="ghost" size="sm"
@@ -154,15 +167,6 @@ async function onRowChanged(message) {
       </Button>
     </div>
 
-    <div v-if="selected.length" class="td-batch" data-testid="feature-defects-batch">
-      <Button
-        variant="secondary" size="sm" :disabled="batching"
-        data-testid="feature-defects-batch-create"
-        @click="createBatch"
-      >{{ t('misc.feature_defects.create_batch', { n: selected.length }) }}</Button>
-      <Button variant="ghost" size="sm" :disabled="batching"
-              @click="clearBatch">{{ t('common.actions.clear') }}</Button>
-    </div>
     <p v-if="batchError" class="td-fail" role="alert"
        data-testid="feature-defects-batch-error">{{ batchError }}</p>
 
@@ -196,6 +200,9 @@ async function onRowChanged(message) {
             :data-testid="`defect-select-${defect.id}`"
             @update:model-value="on => toggle(defect.id, on)"
           ><span class="sr-only">{{ t('misc.feature_defects.select', { id: defect.id }) }}</span></Checkbox>
+        </template>
+        <template v-if="rowVerbsShown" #verbs>
+          <DefectRowVerbs :defect="defect" @changed="onRowChanged" />
         </template>
         <template v-if="blocking.includes(defect.id)" #flags>
           <span class="td-blocking"
@@ -238,10 +245,7 @@ async function onRowChanged(message) {
 .td-note {
     margin: 0.4rem 0 0; font-size: 11.5px; color: var(--color-fg-muted);
 }
-.td-batch {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
-    margin-bottom: 0.4rem;
-}
+.td-batch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .td-blocking {
     font-size: 11px; color: var(--color-red-700);
     background: var(--color-red-50); border-radius: 0.3rem;

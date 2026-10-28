@@ -35,3 +35,20 @@ export const GROUP = {
   merge: 2,
   attach: 3,
 }
+
+// The feature workbench's row (F185 "缺陷行"): every verb the state allows is
+// drawn on the row, none behind a menu. Snooze is offered only where the
+// server takes it — an attributed defect has left the queue it would be held
+// out of — and a declined report is restored, not reopened, because reopening
+// bumps the round its feature keeps for good. Close is not a row verb here.
+export function rowVerbs(d) {
+  if (d.status === 'closed') {
+    return [d.triage_state === 'declined' ? 'restore' : 'reopen', 'attribute', 'attach']
+  }
+  if (d.queue_position === 'snoozed') return ['unsnooze', 'attribute', 'attach']
+  return [
+    ...(d.fix_task_id ? ['fix_clear', 'fix_move'] : ['fix_link']),
+    ...(d.feature_id ? [] : ['snooze']),
+    'merge', 'decline', 'attribute', 'attach',
+  ]
+}
