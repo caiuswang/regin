@@ -164,9 +164,11 @@ test('test_feature_defect_row_is_one_line', async ({ page }) => {
   const line = page.getByTestId('defect-line-41')
   await expect(line).toHaveText('The Task column drifts right [image 1]')
   expect(Math.abs((await box(line)).top - id.top)).toBeLessThanOrEqual(2)
-  expect((await box(row(page, 41))).height).toBeLessThanOrEqual(40)
+  expect((await box(head(page, 41))).height).toBeLessThanOrEqual(40)
   await expect(row(page, 41).locator('[data-pl-part="facts"]')).toHaveCount(0)
-  await expect(row(page, 41).locator('[data-pl-part="verbs"]')).toHaveCount(0)
+  // F185: the verbs sit under the head at rest, not behind the expand.
+  await expect(row(page, 41).locator('[data-pl-part="verbs"]')).toBeVisible()
+  await expect(head(page, 41).locator('[data-pl-part="verbs"]')).toHaveCount(0)
   // The first non-empty line, not the blank lines a symptom opens with.
   await expect(page.getByTestId('defect-line-42')).toHaveText('No one is fixing this yet')
 })
@@ -181,7 +183,7 @@ test('test_feature_defect_row_expands_in_place', async ({ page }) => {
   await expect(body.getByTestId('defect-symptom-41')).toContainText('third line')
   await expect(body.getByTestId('defect-symptom-image')).toBeVisible()
   await expect(body.locator('[data-pl-part="facts"]')).toContainText('frontend/src/x.vue')
-  await expect(body.locator('[data-pl-part="verbs"]')).toBeVisible()
+  await expect(body.locator('[data-pl-part="verbs"]')).toHaveCount(0)
   // The head's fix column already says it: the facts do not repeat it.
   await expect(body.locator('[data-pl-part="facts"]')).not.toContainText('fix item')
 
@@ -192,13 +194,13 @@ test('test_feature_defect_row_expands_in_place', async ({ page }) => {
 
   await page.getByTestId('defect-line-41').click()
   await expect(body).toHaveCount(0)
-  expect((await box(row(page, 41))).height).toBeLessThanOrEqual(40)
+  expect((await box(head(page, 41))).height).toBeLessThanOrEqual(40)
 
   // Keyboard: Enter on the focused head opens it, Esc inside closes it.
   await head(page, 41).focus()
   await page.keyboard.press('Enter')
   await expect(body).toBeVisible()
-  await body.locator('[data-pl-part="verbs"] button').first().focus()
+  await row(page, 41).locator('[data-pl-part="verbs"] button').first().focus()
   await page.keyboard.press('Escape')
   await expect(body).toHaveCount(0)
   await expect(head(page, 41)).toBeFocused()

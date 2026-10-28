@@ -1837,5 +1837,10 @@
   },
   "image_files": {
     "read_failed": "could not read the image"
+  },
+  "defect_row_verbs": {
+    "merge_confirm": "Merge defect #{id} into #{into}? #{id} is deleted and its history moves to #{into}.",
+    "decline_confirm": "Decline defect #{id} as not a defect? It closes without naming a check.",
+    "attribute_confirm": "Re-attribute defect #{id} to feature #{feature}? It leaves this feature's ledger."
   }
 }

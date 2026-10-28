@@ -46,24 +46,21 @@ test('filing a fix task from the feature page lists it, linked both ways',
         : route.fallback())
     await page.route('**/api/defects?feature_id=*', (route) =>
       route.fulfill({ json: { items: [state.defect], scope: 'feature' } }))
-    await page.route('**/api/defects/7/fix-item', async (route) => {
+    await page.route('**/api/defects/fix-task', async (route) => {
       state.defect = { ...DEFECT, fix_task_id: 143 }
       state.tasks = [FIX_TASK]
-      await route.fulfill({ json: { defect: state.defect } })
+      await route.fulfill({ json: { task_id: 143, defects: [state.defect] } })
     })
 
     await page.goto(workbenchPath(242))
     await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
 
-    // The verbs are behind the row's one-line head.
-    await page.getByTestId('defect-toggle-7').click()
-    await page.getByTestId('defect-more-7').click()
-    await page.getByTestId('defect-fix-create-row-7').click()
+    // One defect is a selection of one: the section files its fix task.
+    await page.getByTestId('defect-select-7').click()
+    await page.getByTestId('feature-defects-batch-create').click()
 
-    const created = page.getByTestId('defect-fix-created-7')
-    await expect(created).toContainText('task #143')
-    await expect(created.getByRole('link', { name: 'task #143' }))
-      .toHaveAttribute('href', '/tasks/143')
+    await expect(page.getByTestId('feature-defect-result'))
+      .toHaveText('#7 will be fixed by task #143.')
     const tasks = page.getByTestId('feature-tasks-list')
     await expect(tasks).toContainText('#143')
     await expect(page.getByTestId('feature-task-fixes-143-7'))
