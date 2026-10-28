@@ -1515,7 +1515,7 @@
   },
   "feature_tasks": {
     "title": "任务",
-    "sub": "此功能的各个步骤 —— 请在各自页面上启动并运行",
+    "sub": "此功能的各个步骤 —— 在行的 ⋯ 菜单里启动，运行与停止在任务页上",
     "open_list": "在任务中打开",
     "new_task": "任务",
     "stages_error": "无法读取项目的阶段 —— {error}",
@@ -1523,6 +1523,37 @@
     "waits_on": "等待 #{id}",
     "fixes": "修复 #{id}",
     "runs": "{n} 次运行"
+  },
+  "feature_task_verbs": {
+    "menu_aria": "任务 #{id} 的更多操作",
+    "select_aria": "选择任务 #{id}",
+    "menu": {
+      "open": "打开任务",
+      "live": "打开实时会话",
+      "arm": "启动…",
+      "deps": "编辑依赖…",
+      "move": "移到别的功能…",
+      "detach": "移出本功能"
+    },
+    "refused": "服务器拒绝了这次修改。",
+    "feature_name": "#{id} “{title}”",
+    "detach_title": "移出本功能？",
+    "detach_body": "{name} 将离开功能 #{feature}，成为不属于任何功能的任务。它已有的运行仍记在原处。",
+    "move_title": "移到别的功能？",
+    "move_body_one": "{name} 将移到功能 {target}。",
+    "move_body_many": "{n} 个任务将移到功能 {target}。",
+    "move_dialog_one": "移动任务 #{id}",
+    "move_dialog_many": "移动 {n} 个任务",
+    "move_dialog_sub": "选择这些步骤所属的功能。移动前会再确认一次。",
+    "move_label": "功能",
+    "move_same": "这就是当前功能，请选另一个。",
+    "arm_many_title": "启动 {n} 个任务？",
+    "arm_many_body": "将依次为这 {n} 个任务打开启动面板。关掉其中一个就停在那里，其余保持原样。",
+    "bulk_aria": "已选任务",
+    "selected": "已选 {n} 个",
+    "bulk_arm": "启动 {n} 个…",
+    "bulk_move": "移到别的功能…",
+    "clear_aria": "清除选择"
   },
   "feature_task_sessions": {
     "summary": "{n} 个会话 · {cost}",

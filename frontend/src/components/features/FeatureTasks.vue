@@ -10,9 +10,10 @@
 // Listing is scoped SERVER-side. A client-side filter over one keyset page
 // answers a different question than this heading claims to ask.
 //
-// No Arm and no Run here, deliberately. Execution parameters and run control
-// stay on the task page — a second copy of the run machinery would be a second
-// writer of the same lifecycle. Each row is a link to where that work happens.
+// No Run here, deliberately: run control stays on the task page. Launch opens
+// the task page's own arm sheet, so execution parameters keep one writer in
+// the browser; the row's ⋯ menu otherwise carries navigation, dependencies and
+// the row's membership in this feature (feature #185).
 //
 // No create form either: `+ task` asks the page for the shell's composer, so a
 // step captured here carries every field a capture anywhere else does.
@@ -22,6 +23,11 @@ import { useRouter } from 'vue-router'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
+import Checkbox from '../ui/Checkbox.vue'
+import FeatureTaskBulkBar from './FeatureTaskBulkBar.vue'
+import FeatureTaskMenu from './FeatureTaskMenu.vue'
+import FeatureTaskMoveDialog from './FeatureTaskMoveDialog.vue'
+import TaskSheets from '../tasks/TaskSheets.vue'
 import FeatureStepDialog from './FeatureStepDialog.vue'
 import FeatureTaskSessions from './FeatureTaskSessions.vue'
 import Icon from '../ui/Icon.vue'
@@ -31,6 +37,7 @@ import { TASKS_ANCHOR, tasksListLink } from '../../utils/featureLinks'
 import { sessionsByTask } from '../../utils/ledgerFormat'
 import { taskTitle } from '../../utils/taskTitle.js'
 import { useProjectStages } from '../../composables/useProjectStages'
+import { offersArm, useFeatureTaskVerbs } from '../../composables/useFeatureTaskVerbs.js'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
@@ -44,7 +51,9 @@ const props = defineProps({
   sessions: { type: Array, default: () => [] },
   canOpenTrace: { type: Boolean, default: true },
 })
-const emit = defineEmits(['counted', 'new-task'])
+// `changed`: a row verb wrote. The page re-reads every list it draws, this one
+// included, so the section's count and the overview's facts move together.
+const emit = defineEmits(['counted', 'new-task', 'changed'])
 const router = useRouter()
 const { t } = useI18n()
 
@@ -54,6 +63,21 @@ const loadError = ref('')
 const stepOpen = ref(false)
 const stepStage = ref(null)
 const byTask = computed(() => sessionsByTask(props.sessions))
+
+const selected = ref([])
+const verbs = useFeatureTaskVerbs(() => props.featureId, () => emit('changed'), {
+  armed: (id) => { selected.value = selected.value.filter(x => x !== id) },
+})
+const { refusals, busy, sheet, moving } = verbs
+const chosen = computed(() => items.value.filter(task => selected.value.includes(task.id)))
+const armable = computed(() => chosen.value.filter(offersArm))
+function toggle(id, on) {
+  selected.value = on ? [...selected.value, id] : selected.value.filter(x => x !== id)
+}
+// A moved row leaves the selection by leaving the list (`load` prunes it), an
+// armed one as its sheet reports it; a refused or skipped one stays selected.
+const armSelected = () => verbs.armMany(armable.value)
+const sheetKey = computed(() => (sheet.value ? `${sheet.value.kind}:${sheet.value.task.id}` : ''))
 
 // Creation order, oldest first, and no regrouping by kind: grouping put a new
 // fix task after the build step but ahead of every free-form task, so the row
@@ -87,6 +111,9 @@ async function load() {
     const body = await api.get(`/tasks?feature_id=${want}&${LIST_QUERY}`)
     if (want !== props.featureId) return
     items.value = body.items || []
+    const present = new Set(items.value.map(task => task.id))
+    selected.value = selected.value.filter(id => present.has(id))
+    verbs.prune(present)
     const done = items.value.filter(task => task.status === 'done').length
     emit('counted', { done, total: items.value.length })
   } catch (e) {
@@ -123,6 +150,7 @@ defineExpose({ load })
           >{{ stage.label }}</Button>
           <Button
             variant="ghost" size="sm" class="ft-free" data-testid="feature-new-task"
+            :aria-label="t('misc.feature_tasks.new_task')"
             @click="emit('new-task')"
           >
             <Icon name="plus" :size="11" />
@@ -146,13 +174,26 @@ defineExpose({ load })
     <p v-else-if="!items.length" class="ft-note" data-testid="feature-tasks-empty">
       {{ t('misc.feature_tasks.empty') }}
     </p>
-    <ul v-else class="ledger-list ledger-grid" data-testid="feature-tasks-list">
+    <FeatureTaskBulkBar
+      v-if="canWrite && chosen.length"
+      :count="chosen.length" :armable="armable.length" :busy="busy"
+      @arm="armSelected" @move="verbs.startMove(chosen)" @clear="selected = []"
+    />
+    <ul v-if="!loadError && items.length" class="ledger-list ledger-grid" data-testid="feature-tasks-list">
       <li
         v-for="task in items" :key="task.id" class="ledger-row ft-row"
+        :class="{ 'is-editable': canWrite }"
         data-pl-part="ledger-row"
         :data-testid="`feature-task-row-${task.id}`"
         :data-fix-open="task.fixes_open_defects?.length ? '' : undefined"
       >
+        <span v-if="canWrite" class="ledger-cell ft-pick" data-cell="pick">
+          <Checkbox
+            :model-value="selected.includes(task.id)"
+            :data-testid="`feature-task-pick-${task.id}`"
+            @update:model-value="on => toggle(task.id, on)"
+          ><span class="sr-only">{{ t('misc.feature_task_verbs.select_aria', { id: task.id }) }}</span></Checkbox>
+        </span>
         <span class="ledger-cell" data-cell="state">
           <TaskStatusIcon :status="task.status" :size="13" />
           <TaskKindChip :kind="task.kind" />
@@ -184,8 +225,25 @@ defineExpose({ load })
           :task-id="task.id" :rows="byTask.get(task.id) || []"
           :can-open-trace="canOpenTrace"
         />
+        <span v-if="canWrite" class="ledger-cell ft-menu" data-cell="menu">
+          <FeatureTaskMenu :task="task" :busy="busy" @verb="v => verbs.act(v, task)" />
+        </span>
+        <p
+          v-if="refusals[task.id]" class="ft-fail ft-refusal" role="alert"
+          :data-testid="`feature-task-refusal-${task.id}`"
+        >{{ refusals[task.id] }}</p>
       </li>
     </ul>
+    <template v-if="canWrite">
+      <!-- Keyed per task: an arm sheet reads its task once, at mount, so a
+           queue that only swapped the prop would arm the next task with the
+           previous one's draft. -->
+      <TaskSheets :key="sheetKey" :sheet="sheet" @close="verbs.sheetClosed" @done="verbs.sheetDone" />
+      <FeatureTaskMoveDialog
+        :tasks="moving" :feature-id="featureId"
+        @close="moving = null" @picked="verbs.moveTo"
+      />
+    </template>
   </Card>
 </template>
 
@@ -225,8 +283,19 @@ defineExpose({ load })
     grid-template-columns: 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 4.5rem 6rem;
     grid-auto-rows: minmax(1.5rem, auto);
 }
+/* The editable row adds a pick column ahead and a menu column behind. The
+   menu is placed, not flowed: an open session list spans the row below the
+   cells, and a flowed menu would drop under it. */
+.ft-row.is-editable {
+    grid-template-columns: 1.5rem 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 4.5rem 6rem 2.25rem;
+}
+.ft-menu { grid-row: 1; grid-column: -2 / -1; justify-self: end; }
+.ft-refusal { grid-column: 1 / -1; }
 @container (max-width: 719.98px) {
     .ft-row { grid-template-columns: 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 6rem; }
+    .ft-row.is-editable {
+        grid-template-columns: 1.5rem 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 6rem 2.25rem;
+    }
     .ft-runs { display: none; }
 }
 /* A phone-width list stacks each task as a card: state and id over the full
@@ -238,11 +307,18 @@ defineExpose({ load })
         grid-template-areas: "state id" "title title" "relations relations" "sessions sessions";
         row-gap: 0.2rem; padding-block: 0.5rem;
     }
+    .ft-row.is-editable {
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "pick state id menu" "title title title title"
+                             "relations relations relations relations" "sessions sessions sessions sessions";
+    }
+    .ft-row > [data-cell="pick"] { grid-area: pick; }
+    .ft-row > [data-cell="menu"] { grid-area: menu; }
     .ft-row > [data-cell="state"] { grid-area: state; }
     .ft-row > [data-cell="id"] { grid-area: id; }
     .ft-row > [data-cell="title"] { grid-area: title; }
-    .ft-row > [data-cell="relations"] { grid-area: relations; }
-    .ft-row > :last-child { grid-area: sessions; justify-self: start; }
+    .ft-row > [data-cell="relations"] { grid-area: relations; flex-wrap: wrap; }
+    .ft-row > [data-cell="sessions"] { grid-area: sessions; justify-self: start; }
     .ft-row .ft-name { white-space: normal; }
 }
 .ft-link { text-decoration: none; color: var(--color-fg); }

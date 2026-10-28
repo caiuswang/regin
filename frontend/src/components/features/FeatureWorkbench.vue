@@ -286,6 +286,7 @@ const groups = computed(() => {
             :can-open-trace="canOpenTrace"
             @counted="taskCount = $event"
             @new-task="create('task')"
+            @changed="reread"
           />
         </WorkbenchSection>
 

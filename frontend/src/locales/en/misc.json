@@ -1515,7 +1515,7 @@
   },
   "feature_tasks": {
     "title": "Tasks",
-    "sub": "the steps of this feature — arm and run them on their own pages",
+    "sub": "the steps of this feature — launch from a row's ⋯ menu, run and stop on the task's page",
     "open_list": "Open in Tasks",
     "new_task": "task",
     "stages_error": "The project's stages could not be read — {error}",
@@ -1523,6 +1523,37 @@
     "waits_on": "waits on #{id}",
     "fixes": "fixes #{id}",
     "runs": "{n} runs"
+  },
+  "feature_task_verbs": {
+    "menu_aria": "More actions for task #{id}",
+    "select_aria": "Select task #{id}",
+    "menu": {
+      "open": "Open task",
+      "live": "Open live session",
+      "arm": "Launch…",
+      "deps": "Edit dependencies…",
+      "move": "Move to another feature…",
+      "detach": "Remove from this feature"
+    },
+    "refused": "The server refused this change.",
+    "feature_name": "#{id} “{title}”",
+    "detach_title": "Remove from this feature?",
+    "detach_body": "{name} leaves feature #{feature} and becomes a task under no feature. Its runs stay counted where they ran.",
+    "move_title": "Move to another feature?",
+    "move_body_one": "{name} moves to feature {target}.",
+    "move_body_many": "{n} tasks move to feature {target}.",
+    "move_dialog_one": "Move task #{id}",
+    "move_dialog_many": "Move {n} tasks",
+    "move_dialog_sub": "Pick the feature these steps belong to. You confirm before anything moves.",
+    "move_label": "Feature",
+    "move_same": "That is this feature — pick another one.",
+    "arm_many_title": "Launch {n} tasks?",
+    "arm_many_body": "The launch sheet opens for each of the {n} tasks in turn. Closing one stops there; the rest stay as they are.",
+    "bulk_aria": "Selected tasks",
+    "selected": "{n} selected",
+    "bulk_arm": "Launch {n}…",
+    "bulk_move": "Move to another feature…",
+    "clear_aria": "Clear the selection"
   },
   "feature_task_sessions": {
     "summary": "{n} session · {cost} | {n} sessions · {cost}",
