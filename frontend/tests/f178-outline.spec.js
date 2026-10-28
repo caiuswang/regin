@@ -150,11 +150,11 @@ test('test_outline_dropdown', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await stubFeature(page, spec(8))
 
-  // Read view: the spec card's head carries the button.
+  // Read view: the overview's section nav carries the button.
   await page.goto(`/features/${FEATURE}`)
-  const card = page.getByTestId('feature-spec')
-  await expect(card.getByTestId('outline-toggle')).toBeVisible()
-  await card.getByTestId('outline-toggle').click()
+  const nav = page.getByTestId('feature-section-nav')
+  await expect(nav.getByTestId('outline-toggle')).toBeVisible()
+  await nav.getByTestId('outline-toggle').click()
   const list = page.getByTestId('outline-list')
   await expect(list.getByTestId('outline-item')).toHaveCount(8)
   await list.getByTestId('outline-item').nth(4).click()
@@ -201,7 +201,7 @@ test('test_outline_dropdown — two headings show no button', async ({ page }) =
 test('test_outline_dropdown — a spec saved empty leaves no button behind', async ({ page }) => {
   await stubFeature(page, spec(8))
   await page.goto(`/features/${FEATURE}`)
-  await expect(page.getByTestId('feature-spec').getByTestId('outline-toggle')).toBeVisible()
+  await expect(page.getByTestId('feature-section-nav').getByTestId('outline-toggle')).toBeVisible()
   await page.getByTestId('feature-spec-edit').click()
   await page.getByTestId('editor-mode-source').click()
   await page.getByTestId('feature-spec-input').fill('')

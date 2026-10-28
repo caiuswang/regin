@@ -4,6 +4,7 @@
  */
 import { test, expect } from './auth-fixture.js'
 import { BASELINE_TRACE } from './helpers/fixtures.js'
+import { openMoreMenu, workbenchPath } from './feature-page.js'
 
 function ledger(overrides = {}) {
   return {
@@ -148,14 +149,14 @@ test('test_unattribute_refusal_stays_inline', async ({ page }) => {
     route.fulfill({ status: 409, json: {
       error: 'abcdef01 is attributed through a run, which is withdrawn by moving the task' } }))
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-sessions'))
   await page.getByRole('button', { name: /Un-declare abcdef01/ }).click()
   await page.getByRole('button', { name: 'Unattribute', exact: true }).click()
 
   const refusal = page.getByTestId('undeclare-refusal')
   await expect(refusal).toContainText('attributed through a run')
   // The page it was fired from is still there.
-  await expect(page.getByTestId('feature-spec')).toBeVisible()
+  await expect(page.getByTestId('feature-sessions')).toBeVisible()
   await expect(page.getByRole('button', { name: /Un-declare abcdef01/ })).toBeVisible()
 })
 
@@ -174,8 +175,11 @@ test('test_tracked_feature_spec_is_read_only', async ({ page }) => {
   await expect(page.getByTestId('feature-spec-tracker-link'))
     .toHaveAttribute('href', 'https://linear.app/x/issue/CAI-274')
   await expect(page.getByTestId('feature-spec-tracker-link')).toHaveText('Edit in Linear →')
-  // Refresh stays reachable on the stage line.
-  await expect(page.getByRole('button', { name: /Refresh/ })).toBeVisible()
+  // Refresh stays reachable from the workbench head.
+  await page.getByTestId('feature-view-workbench').click()
+  await openMoreMenu(page)
+  await expect(page.getByTestId('refresh-stage')).toBeVisible()
+  await expect(page.getByTestId('refresh-stage')).toContainText('Refresh')
 })
 
 test('a native feature spec stays editable', async ({ page }) => {

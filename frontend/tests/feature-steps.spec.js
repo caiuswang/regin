@@ -4,6 +4,7 @@
  * page renders and sends.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 // The step dialog's Instructions are filled as a textarea: the rich face is
 // `f180-dialogs.spec.js`'s to test.
@@ -60,7 +61,7 @@ test('Write spec creates the step with the instruction as its body',
         task: task({ id: 90, kind: 'spec', title: 'Spec · Feature workbench',
                      external_id: 'feature:242:spec' }), created: true } })
     })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     await page.getByTestId('feature-verb-spec').click()
     await expect(page.getByTestId('feature-step-dialog')).toBeVisible()
@@ -83,7 +84,7 @@ test('Build opens the existing build step instead of creating one',
       posts += 1
       return route.fulfill({ status: 500, json: {} })
     })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     await page.getByTestId('feature-verb-build').click()
 
@@ -112,7 +113,7 @@ test('steps list in creation order, so a new fix task is the last row',
       const items = [...rows].sort((a, b) => (asc ? a.id - b.id : b.id - a.id))
       return route.fulfill({ json: { items, next_cursor: null } })
     })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     const names = page.getByTestId('feature-tasks-list').locator('.ft-name')
     await expect(names).toHaveText(
@@ -198,7 +199,7 @@ test('+ task opens the composer, declares its stage, and fix is not offered', as
     await route.fulfill({ status: 201, json: {
       task: task({ id: 91, kind: 'spec', title: 'draft the API' }) } })
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   await page.getByTestId('feature-new-task').click()
   await page.getByTestId('task-title').fill('draft the API')
@@ -221,7 +222,7 @@ test('a cleared feature takes the stage with it', async ({ page }) => {
     posted.push(route.request().postDataJSON())
     await route.fulfill({ status: 201, json: { task: task({ id: 92, title: 'loose' }) } })
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   await page.getByTestId('feature-new-task').click()
   await page.getByTestId('task-composer-stage').click()

@@ -13,6 +13,7 @@
  * browser at all.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -148,7 +149,7 @@ test('the feature page lists its tasks and links to each', async ({ page }) => {
       },
     })
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   const list = page.getByTestId('feature-tasks-list')
   await expect(list).toContainText('wire the spec block')
@@ -162,7 +163,7 @@ test('the feature page lists its tasks and links to each', async ({ page }) => {
 test('a feature with no task says so rather than hiding the block',
   async ({ page }) => {
     await stub(page)
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
   })
@@ -183,7 +184,7 @@ test('a task created here arrives under this feature', async ({ page }) => {
     stored.push(row)
     await route.fulfill({ status: 201, json: { task: row } })
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
   await page.getByTestId('feature-new-task').click()
@@ -206,7 +207,7 @@ test('the feature page lists the defects blamed on it', async ({ page }) => {
   await stub(page, {
     defects: [defect(), defect({ id: 150, symptom: 'the tasks block is absent' })],
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   const list = page.getByTestId('feature-defects-list')
   await expect(list).toContainText('the spec is write-only from the browser')
@@ -227,7 +228,7 @@ test('a defect can be reported from a feature with no task', async ({ page }) =>
     stored.push(row)
     await route.fulfill({ status: 201, json: { outcome: 'opened', defect: row } })
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   // The shape this whole edge exists for: no task, and a bug to report anyway.
   await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
@@ -255,7 +256,7 @@ test('a viewer sees no edit, no new task and no report control',
   async ({ page }) => {
     await asViewer(page)
     await stub(page, { tasks: [task()], defects: [defect()] })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-spec'))
 
     // Every read still renders — the split guards write-accidents, not
     // read-secrets.
@@ -272,22 +273,19 @@ test('a viewer sees no edit, no new task and no report control',
 
 // ── the defects head ──────────────────────────────────────────
 
-test('the defects head centres its title against its controls',
+test('the defects head is no taller than its controls',
   async ({ page }) => {
     await stub(page, { defects: [defect()] })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
+    // On the workbench the section heading names the card, so the card's own
+    // title is hidden and must not leave its margin behind in the row.
     const head = page.getByTestId('feature-defects').locator('.td-head')
-    const title = head.locator('h2')
+    await expect(head.locator('h2')).toBeHidden()
     const button = page.getByTestId('feature-report-defect')
-    const [h, t, b] = await Promise.all(
-      [head, title, button].map((el) => el.boundingBox()))
+    const [h, b] = await Promise.all([head, button].map((el) => el.boundingBox()))
 
-    // The heading's own bottom margin is what pushed it off the row's centre.
-    expect(Math.abs((t.y + t.height / 2) - (b.y + b.height / 2)))
-      .toBeLessThanOrEqual(1)
-    // and made the row taller than its tallest control.
-    expect(h.height).toBeLessThanOrEqual(Math.max(t.height, b.height) + 1)
+    expect(h.height).toBeLessThanOrEqual(b.height + 1)
   })
 
 // ── the defect row's actions ──────────────────────────────────
@@ -302,7 +300,7 @@ test('a defect row shows one primary action, not five', async ({ page }) => {
     defects: [defect(), defect({ id: 150, status: 'closed', round: 1,
                                  missing_check: 'test_x', fix_task_id: 205 })],
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
   // The verbs are behind each row's one-line head.
   await page.getByTestId('defect-toggle-149').click()
   await page.getByTestId('defect-toggle-150').click()
@@ -326,7 +324,7 @@ test('every secondary action is still reachable from the row menu',
                    route.request().postDataJSON()])
       await route.fulfill({ json: { defect: defect({ fix_task_id: 300 }) } })
     })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     const row = page.getByTestId('feature-defects-list').locator('li', { hasText: '#149' })
     await row.getByTestId('defect-toggle-149').click()
     const more = row.getByTestId('defect-more-149')
@@ -369,7 +367,7 @@ test('every secondary action is still reachable from the row menu',
 test('a defect that already has a fix task is not offered a second',
   async ({ page }) => {
     await stub(page, { defects: [defect({ fix_task_id: 205 })] })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('defect-toggle-149').click()
     await page.getByTestId('defect-more-149').click()
 
@@ -380,7 +378,7 @@ test('a defect that already has a fix task is not offered a second',
 test('a defect row on its own feature page does not repeat the feature title',
   async ({ page }) => {
     await stub(page, { defects: [defect()] })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     const list = page.getByTestId('feature-defects-list')
     await expect(list).toContainText('the spec is write-only from the browser')
@@ -397,7 +395,8 @@ test('tasks, defects and sessions rows share one row grammar', async ({ page }) 
     tasks: [task({ fixes_defects: [149] })],
     defects: [defect()],
   })
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
+  await openSection(page, 'sessions')
 
   const metrics = (loc) => loc.evaluate((el) => {
     const s = getComputedStyle(el)
@@ -427,7 +426,7 @@ test('tasks, defects and sessions rows share one row grammar', async ({ page }) 
 test('a row\'s secondary action waits for hover; its primary does not',
   async ({ page }) => {
     await stub(page, { defects: [defect()] })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     const row = page.getByTestId('feature-defects-list').locator('li').first()
     const opacity = (loc) => loc.evaluate((el) => getComputedStyle(el).opacity)
     await row.getByTestId('defect-toggle-149').click()

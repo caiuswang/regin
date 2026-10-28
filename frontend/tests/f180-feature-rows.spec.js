@@ -7,6 +7,7 @@
  * re-ink the rows, never move their columns.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 const FID = 1806
 const PNG_B64 =
@@ -152,8 +153,9 @@ const cells = loc => loc.evaluate(el => [...el.querySelectorAll(':scope > [data-
 async function openFeature(page, width = 1440) {
   await page.setViewportSize({ width, height: 900 })
   await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID))
   await expect(row(page, 41)).toBeVisible()
+  await openSection(page, 'slices')
 }
 
 test('test_feature_defect_row_is_one_line', async ({ page }) => {
@@ -257,16 +259,21 @@ test('test_slices_card_has_header_and_branch_footer', async ({ page }) => {
   // The header is the grid's first row, above every slice row.
   expect(await header.evaluate(el => el.parentElement.firstElementChild === el)).toBe(true)
 
-  const foot = card.getByTestId('feature-branch')
+  // The title predates the split: the branch is no longer the Slices footer
+  // but its own workbench card, right after Tasks (the work it builds).
+  await expect(card.getByTestId('feature-branch')).toHaveCount(0)
+  const branchCard = page.getByTestId('wb-section-branch')
+  const foot = branchCard.getByTestId('feature-branch')
   await expect(foot.getByTestId('feature-branch-name')).toHaveText('f1806/integration')
   await expect(foot.getByTestId('feature-branch-run-count')).toHaveText('· 1 run branch')
-  expect(await foot.evaluate(el => el.parentElement.lastElementChild === el)).toBe(true)
   await foot.getByTestId('feature-branch-toggle').click()
   await expect(foot.getByTestId('feature-branch-run-901')).toBeVisible()
+  expect(await page.getByTestId('wb-section-tasks')
+    .evaluate(el => el.nextElementSibling?.dataset.testid)).toBe('wb-section-branch')
 
   // Slices is followed directly by Images: no block between them.
-  const next = await card.evaluate(el => el.nextElementSibling?.id)
-  expect(next).toBe('feature-images')
+  const next = await page.getByTestId('wb-section-slices').evaluate(el => el.nextElementSibling?.id)
+  expect(next).toBe('wb-section-images')
   await expect(page.locator('[data-testid="feature-branch"]')).toHaveCount(1)
 })
 

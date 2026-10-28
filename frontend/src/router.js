@@ -15,6 +15,8 @@ const LibraryView = () => import('./views/LibraryView.vue')
 const PipelineView = () => import('./views/PipelineView.vue')
 const FeaturesView = () => import('./views/FeaturesView.vue')
 const FeatureLedgerView = () => import('./views/FeatureLedgerView.vue')
+const FeatureOverview = () => import('./components/features/FeatureOverview.vue')
+const FeatureWorkbench = () => import('./components/features/FeatureWorkbench.vue')
 const DefectDetailView = () => import('./views/DefectDetailView.vue')
 const DefectsView = () => import('./views/DefectsView.vue')
 const ProjectStagesView = () => import('./views/ProjectStagesView.vue')
@@ -85,7 +87,14 @@ const routes = [
       { path: '/overview', name: 'overview', component: OverviewView },
       { path: '/tasks', name: 'tasks', component: TasksView },
       { path: '/features', name: 'features', component: FeaturesView },
-      { path: '/features/:id', name: 'feature-ledger', component: FeatureLedgerView },
+      {
+        path: '/features/:id',
+        component: FeatureLedgerView,
+        children: [
+          { path: '', name: 'feature-ledger', component: FeatureOverview },
+          { path: 'workbench', name: 'feature-workbench', component: FeatureWorkbench },
+        ],
+      },
       { path: '/defects', name: 'defects', component: DefectsView },
       { path: '/defects/:id', name: 'defect-detail', component: DefectDetailView },
       // A project's settings: under the strip, but no tab's reading of the loop.

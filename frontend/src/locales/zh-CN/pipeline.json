@@ -797,7 +797,10 @@
       "images": "图片",
       "tasks": "任务",
       "defects": "缺陷",
-      "sessions": "会话"
+      "sessions": "会话",
+      "acceptance": "验收",
+      "status": "状态",
+      "branch": "分支"
     },
     "error": {
       "tracker_silent": "跟踪系统没有响应",
@@ -824,10 +827,6 @@
       "unattribute_body": "要将 {trace} 从此功能中撤出吗？\n\n它的成本将不再计入此处，主声明也会被清除。"
     },
     "nav": {
-      "report_defect": "报告缺陷",
-      "report_defect_aria": "针对 {title} 报告缺陷",
-      "new_task": "新建任务",
-      "new_task_aria": "在 {title} 下新建任务",
       "new_follow_up": "新建后续",
       "new_follow_up_aria": "在 {title} 之后新建后续功能"
     },
@@ -835,6 +834,65 @@
       "title": "会话",
       "sub": "上方数据所汇总的证据",
       "declare": "声明会话"
+    },
+    "view": {
+      "aria": "功能视图",
+      "overview": "概览",
+      "workbench": "工作台"
+    },
+    "overview": {
+      "acceptance_empty": "规格里还没有验收条目——加一节「验收」或「Done when」。"
+    },
+    "facts": {
+      "next": "下一步",
+      "ship_direct": "直接交付",
+      "tasks_none": "还没有任务。",
+      "tasks": "{total} 个任务完成了 {done} 个",
+      "running": "；{n} 个运行中。",
+      "cost_none": "没有声明会话——不等于 {'$'}0.00。",
+      "cost": "至多 {usd}，用时 {time}",
+      "sessions": "来自 {n} 个已声明会话，人类提示 {prompts} 次。",
+      "defects_open": "{n} 个未解决缺陷阻塞交付。",
+      "defects_escaped": "{n} 个缺陷在交付后逃逸。",
+      "defects_none": "没有未解决的缺陷。",
+      "to_workbench": "任务、缺陷、会话和分支在工作台 →"
+    },
+    "workbench": {
+      "ship_blocked": "有 {n} 个未解决缺陷——交付确认框会列出它们",
+      "refresh_from": "从 {ref} 刷新阶段",
+      "abandon": "放弃功能…",
+      "more_aria": "{title} 的更多操作",
+      "nav_aria": "工作台区块",
+      "group": {
+        "plan": "计划",
+        "build": "建造",
+        "check": "检查",
+        "context": "上下文"
+      },
+      "show_graph": "显示任务图",
+      "hide_graph": "隐藏任务图",
+      "summary": {
+        "spec_empty": "空",
+        "words": "{n} 字",
+        "from": "来自 {ref}",
+        "from_synced": "来自 {ref} · 同步于 {time}",
+        "slices_none": "规格里没有切片表",
+        "slices": "{n} 个切片",
+        "scenarios": "已覆盖 {covered}/{total} 个场景",
+        "untranscribed": "{n} 个未转录",
+        "tasks": "{total} 个完成了 {done} 个",
+        "tasks_none": "还没有任务",
+        "defects_none": "没有报告",
+        "defects_open": "{total} 个里 {n} 个未解决",
+        "defects_escaped": "{n} 个逃逸",
+        "sessions": "已声明 {n} 个",
+        "sessions_none": "未声明——不等于 {'$'}0.00",
+        "related_none": "没有链接",
+        "links": "{n} 条链接",
+        "backlinks": "{n} 处引用",
+        "images": "已附 {n} 张",
+        "images_none": "未附图片"
+      }
     }
   },
   "projects_panel": {

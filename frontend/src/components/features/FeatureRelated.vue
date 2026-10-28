@@ -21,8 +21,9 @@ const props = defineProps({
   links: { type: Object, default: () => ({}) },
   referencedBy: { type: Array, default: () => [] },
   canWrite: { type: Boolean, default: false },
+  featureTitle: { type: String, default: '' },
 })
-const emit = defineEmits(['changed'])
+const emit = defineEmits(['changed', 'follow-up'])
 const { t } = useI18n()
 
 // `followed_by` is written as the other feature following this one, so the
@@ -120,9 +121,23 @@ function remove(group, otherId) {
 
 <template>
   <section :id="RELATED_ANCHOR" class="card" data-testid="feature-related">
-    <header class="mb-2">
-      <h2 class="h2">{{ t('misc.feature_related.title') }}</h2>
-      <p class="h2-sub">{{ t('misc.feature_related.sub') }}</p>
+    <header class="fr-head">
+      <div>
+        <h2 class="h2">{{ t('misc.feature_related.title') }}</h2>
+        <p class="h2-sub">{{ t('misc.feature_related.sub') }}</p>
+      </div>
+      <!-- A follow-up is a related feature that does not exist yet: the
+           shell's create dialog writes the `follows` link with the row. -->
+      <Button
+        v-if="canWrite"
+        variant="ghost" size="sm" class="fr-follow-up"
+        data-testid="related-new-follow-up"
+        :aria-label="t('pipeline.feature_ledger_view.nav.new_follow_up_aria', { title: featureTitle })"
+        @click="emit('follow-up')"
+      >
+        <Icon name="arrow-right" :size="12" />
+        {{ t('pipeline.feature_ledger_view.nav.new_follow_up') }}
+      </Button>
     </header>
 
     <p v-if="empty && !referencedBy.length && !canWrite" class="fr-empty">{{ t('misc.feature_related.empty') }}</p>
@@ -177,6 +192,11 @@ function remove(group, otherId) {
     border: 1px solid var(--color-border); border-radius: var(--radius-xl);
     background: var(--color-surface); padding: 1rem 1.1rem;
 }
+.fr-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+.fr-follow-up { flex: none; }
 .h2 { font-size: 0.9rem; font-weight: 600; color: var(--color-fg); }
 .h2-sub { font-size: 11.5px; color: var(--color-fg-subtle); }
 .fr-groups { display: flex; flex-direction: column; gap: 0.4rem; }

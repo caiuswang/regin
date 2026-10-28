@@ -9,6 +9,7 @@
 import { test, expect } from './auth-fixture.js'
 import { TEST_USER } from '../e2e-env.js'
 import { API_BASE } from './helpers/api-base.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 const unique = (label) => `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
@@ -30,12 +31,12 @@ test('test_feature_page_related_section', async ({ page, request }) => {
   const latest = await newFeature(request, 'Phase C', { follows: middle.id })
   const peer = await newFeature(request, 'Peer')
 
-  await page.goto(`/features/${middle.id}`)
+  await page.goto(workbenchPath(middle.id, 'feature-related'))
 
   const related = page.getByTestId('feature-related')
   await expect(related.getByTestId(`related-follows-${earliest.id}`)).toContainText(`#${earliest.id}`)
   await expect(related.getByTestId(`related-followed_by-${latest.id}`)).toContainText(`#${latest.id}`)
-  await expect(page.getByTestId('section-nav-related')).toContainText('2')
+  await expect(page.getByTestId('wb-nav-related')).toContainText('2')
 
   await related.getByTestId(`related-remove-follows-${earliest.id}`).click()
   await expect(related.getByTestId(`related-follows-${earliest.id}`)).toHaveCount(0)
@@ -54,9 +55,9 @@ test('test_feature_page_related_section', async ({ page, request }) => {
 
 test('test_new_follow_up_links_feature', async ({ page, request }) => {
   const earlier = await newFeature(request, 'Earlier phase')
-  await page.goto(`/features/${earlier.id}`)
+  await page.goto(workbenchPath(earlier.id, 'feature-related'))
 
-  await page.getByTestId('section-nav-new-follow-up').click()
+  await page.getByTestId('related-new-follow-up').click()
   const dialog = page.getByTestId('new-feature')
   await expect(dialog.getByTestId('declare-follows')).toContainText(`#${earlier.id}`)
   const title = unique('Next phase')
@@ -66,6 +67,8 @@ test('test_new_follow_up_links_feature', async ({ page, request }) => {
   await expect(page).not.toHaveURL(new RegExp(`/features/${earlier.id}$`))
   await expect(page).toHaveURL(/\/features\/\d+$/)
   const newId = Number(new URL(page.url()).pathname.split('/').pop())
+  await page.getByTestId('feature-view-workbench').click()
+  await openSection(page, 'related')
   await expect(page.getByTestId(`related-follows-${earlier.id}`)).toBeVisible()
 
   const ledger = await api(request, 'get', `/api/features/${newId}`)

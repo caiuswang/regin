@@ -15,6 +15,7 @@ import { expect, test } from './auth-fixture.js'
 import { SCRATCH_DIR } from '../e2e-env.js'
 import { contentOverflow } from './helpers/overflow.js'
 import { rowAction } from './helpers/rowAction.js'
+import { workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -405,10 +406,11 @@ test('test_every_body_editor_offers_references', async ({ page }) => {
   // 1. New feature → Spec
   await offersReferences(page, await openDeclare(page, s), s.project)
 
-  // 2–3. Ledger → spec editor, then a step's instruction
+  // 2–3. Overview → spec editor, then a step's instruction on the workbench
   await page.goto(`/features/${s.A}`)
   await page.getByTestId('feature-spec-edit').click()
   await offersReferences(page, page.getByTestId('feature-spec-input'), s.project)
+  await page.goto(workbenchPath(s.A))
   await page.getByTestId('feature-verb-spec').click()
   await offersReferences(page, page.getByTestId('feature-step-body'), s.project)
 

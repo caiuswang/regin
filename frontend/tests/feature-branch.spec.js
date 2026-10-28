@@ -4,6 +4,7 @@
  * answers as `GET /api/features/:id/branches` (`lib/features/branches.py`) does.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const FID = 243
 
@@ -60,11 +61,11 @@ test('test_feature_page_shows_branch_panel', async ({ page }) => {
       : { name: 'f243/integration', source: 'convention', exists: true, merged_into_default: false },
     runs: RUNS,
   }))
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID))
 
   const card = page.getByTestId('feature-branch')
   await expect(card.getByTestId('feature-branch-name')).toHaveText('f243/integration')
-  // The Slices card's footer: one line at rest, the detail behind it.
+  // The workbench's branch card: one line at rest, the detail behind it.
   await card.getByTestId('feature-branch-toggle').click()
   await expect(card.getByTestId('feature-branch-source')).toHaveText('convention')
   await expect(card.getByTestId('feature-branch-integration')).toContainText('exists')
@@ -112,7 +113,7 @@ test('test_branch_panel_shows_git_error', async ({ page }) => {
     integration: { name: '', source: null, exists: false, merged_into_default: null },
     runs: [], error: 'repo /gone does not exist',
   }))
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID))
 
   const card = page.getByTestId('feature-branch')
   await expect(card.getByTestId('feature-branch-error')).toContainText('repo /gone does not exist')
@@ -120,7 +121,7 @@ test('test_branch_panel_shows_git_error', async ({ page }) => {
   await card.getByTestId('feature-branch-toggle').click()
   await expect(card.getByTestId('feature-branch-runs-empty')).toBeVisible()
   // The page around the card still draws.
-  await expect(page.getByTestId('feature-slices')).toBeVisible()
+  await expect(page.getByTestId('feature-tasks')).toBeVisible()
 })
 
 const TASK = {

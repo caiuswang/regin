@@ -27,7 +27,7 @@ import FeatureTaskSessions from './FeatureTaskSessions.vue'
 import Icon from '../ui/Icon.vue'
 import TaskKindChip from '../tasks/TaskKindChip.vue'
 import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
-import { TASKS_ANCHOR, tasksGraphLink, tasksListLink } from '../../utils/featureLinks'
+import { TASKS_ANCHOR, tasksListLink } from '../../utils/featureLinks'
 import { sessionsByTask } from '../../utils/ledgerFormat'
 import { taskTitle } from '../../utils/taskTitle.js'
 import { useProjectStages } from '../../composables/useProjectStages'
@@ -114,11 +114,6 @@ defineExpose({ load })
             class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
             data-testid="feature-tasks-open-list"
           >{{ t('misc.feature_tasks.open_list') }}</router-link>
-          <router-link
-            :to="tasksGraphLink(featureId)"
-            class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
-            data-testid="feature-tasks-open-graph"
-          >{{ t('misc.feature_tasks.graph') }}</router-link>
         </div>
         <div v-if="canWrite" class="ft-verbs">
           <Button
@@ -233,6 +228,22 @@ defineExpose({ load })
 @container (max-width: 719.98px) {
     .ft-row { grid-template-columns: 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 6rem; }
     .ft-runs { display: none; }
+}
+/* A phone-width list stacks each task as a card: state and id over the full
+   title, then its relations and sessions — no column is narrow enough to
+   break a title one word per line. */
+@container (max-width: 559.98px) {
+    .ft-row {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: "state id" "title title" "relations relations" "sessions sessions";
+        row-gap: 0.2rem; padding-block: 0.5rem;
+    }
+    .ft-row > [data-cell="state"] { grid-area: state; }
+    .ft-row > [data-cell="id"] { grid-area: id; }
+    .ft-row > [data-cell="title"] { grid-area: title; }
+    .ft-row > [data-cell="relations"] { grid-area: relations; }
+    .ft-row > :last-child { grid-area: sessions; justify-self: start; }
+    .ft-row .ft-name { white-space: normal; }
 }
 .ft-link { text-decoration: none; color: var(--color-fg); }
 .ft-link:hover .ft-name { text-decoration: underline; }

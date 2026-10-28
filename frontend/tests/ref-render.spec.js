@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from './auth-fixture.js'
 import { API_BASE } from './helpers/api-base.js'
 import { BASELINE_TRACE } from './helpers/fixtures.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -281,13 +282,14 @@ test('test_referenced_by_lists_citing_features_and_tasks', async ({ page }) => {
   const backlinks = page.getByTestId('feature-backlinks')
   const order = () => backlinks.getByTestId('ref-chip').evaluateAll((els) => els.map((el) => el.dataset.ref))
 
-  await page.goto(`/features/${s.A}`)
+  await page.goto(workbenchPath(s.A, 'feature-related'))
   await expect(backlinks).toContainText('Referenced by')
   await expect(backlinks.getByTestId('ref-chip')).toHaveCount(2)
   expect(await order()).toEqual([`feature:${s.C}`, `task:${s.G}`])
   await expect(chip(backlinks, `feature:${s.C}`)).toHaveText(`F${s.C} Citer`)
 
   // A save re-seats the whole ledger from the PATCH answer; the list rides it.
+  await openSection(page, 'spec')
   await page.getByTestId('feature-spec-edit').click()
   await page.getByTestId('feature-spec-input').fill('the target, reworded')
   await page.getByTestId('feature-spec-save').click()
@@ -298,10 +300,13 @@ test('test_referenced_by_lists_citing_features_and_tasks', async ({ page }) => {
   await chip(backlinks, `feature:${s.C}`).click()
   await expect(page.getByTestId('feature-id')).toHaveText(`#${s.C}`)
   await expect(specBody(page)).toBeVisible()
+  await page.getByTestId('feature-view-workbench').click()
+  await openSection(page, 'related')
+  await expect(page.getByTestId('feature-related')).toBeVisible()
   await expect(backlinks).toHaveCount(0)
 
   // Twenty chips at most, then the remainder as a count, newest first.
-  await page.goto(`/features/${s.Z}`)
+  await page.goto(workbenchPath(s.Z, 'feature-related'))
   await expect(backlinks.getByTestId('ref-chip')).toHaveCount(20)
   await expect(backlinks.getByTestId('feature-backlinks-more')).toHaveText('+2 more')
   expect((await order())[0]).toBe(`task:${s.Z21}`)

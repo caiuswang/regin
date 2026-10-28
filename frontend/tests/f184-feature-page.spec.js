@@ -1,0 +1,324 @@
+/**
+ * F184 S2 — the feature page as an overview plus a workbench.
+ *
+ * The acceptance scenarios of the feature's spec, one test each. Stubbed:
+ * every assertion is about what the two readings render and what they send.
+ */
+import { test, expect } from './auth-fixture.js'
+import { openMoreMenu, openSection, workbenchPath } from './feature-page.js'
+
+const LONG = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} explains one more part of the design in plain words.`).join('\n\n')
+const SPEC = [
+  '## Intent', '', 'Split the page into an overview and a workbench. It reads better.', '',
+  '## Acceptance', '', '```gherkin',
+  'Scenario: test_one the first thing holds', 'Scenario: test_two the second thing holds', '```', '',
+  '## Notes', '', LONG,
+].join('\n')
+
+function ledger(over = {}) {
+  return {
+    id: 242, title: 'Feature workbench', origin: 'native',
+    external_ref: null, external_url: null, sync_error: null,
+    body: SPEC, project_id: null, project_name: null, branch: null,
+    stage: { stage: 'building', blurb: 'being built', rounds: 1, claimed_at: null, open_defects: 1, escapes: 0 },
+    synced_at: null, stage_live: true,
+    cost: { usd: 41.9, upper_bound: true, sessions: 1, recalled: 0, shared: 0, gaps: {} },
+    work_time: { active_work_ms: 5_400_000, gaps: {} },
+    human_prompts: { prompts: 12, sessions: 1, run_sessions: 0, gaps: {} },
+    tokens: { input: 1200, output: 3400 },
+    sessions: {
+      rows: [{
+        trace_id: 'abcdef0123456789', short_trace: 'abcdef01', date: '2026-10-01', title: 'a session',
+        command: null, display_title: null, is_primary: true, task_id: null, provenance: 'declared',
+        round: 1, cost_usd: 1.5,
+      }],
+      gaps: { traceless_runs: 0 },
+    },
+    defects: { open: 1, total: 1, escapes: 0, gaps: {} },
+    coverage: { declared_sessions: 1, all_sessions: 10, declared_usd: 1.5, all_usd: 20 },
+    images: [], links: { follows: [], followed_by: [], related: [] }, referenced_by: [],
+    next_step: { kind: 'resolve_defects', label: 'Resolve 1 open defect', target: '/features/242#feature-defects' },
+    verbs: ['ship', 'abandon'],
+    ship_check: { warnings: [], open_tasks: [], open_defects: [{ id: 149, symptom: 'the spec is write-only' }] },
+    slice_tasks: 0,
+    ...over,
+  }
+}
+
+const TASKS = [{
+  id: 71, title: 'wire the spec block', body: '', status: 'done', kind: 'task',
+  source: 'web', tags: [], links: [], priority: 'none', priority_rank: 4,
+  project_id: null, feature_id: 242, assignee: null, assignee_name: null, external_id: null,
+  created_by: 1, created_at: '2026-09-14 10:00:00', updated_at: '2026-09-14 10:00:00',
+  images: [], run_count: 1,
+}]
+const DEFECTS = [{
+  id: 149, feature_id: 242, feature_title: 'Feature workbench', symptom: 'the spec is write-only',
+  status: 'open', round: 1, blamed_event_kind: null, missing_check: null, suspect_paths: [],
+  fix_task_id: null, opened_at: '2026-09-14 12:00:00', closed_at: null,
+}]
+const SLICES = {
+  rows: [{ n: 'S1', title: 'first slice', depends_on: [], base: 'master', skill: 'goal-verified', task_id: null, task_status: null }],
+  sliceable: true, tail_missing: false, problems: [], refusal: null, scenarios: { covered: 1, total: 2 },
+}
+
+/** Every read the two readings fire; `posts` collects the writes. */
+async function stub(page, { body = ledger(), tasks = TASKS, defects = DEFECTS, slices = SLICES } = {}) {
+  const posts = []
+  await page.route(/\/api\/features\/\d+(\/[\w/]+)?(\?.*)?$/, async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.replace(/^\/api\/features\/\d+/, '')
+    if (req.method() === 'GET') {
+      if (path === '') return route.fulfill({ json: body })
+      if (path === '/slices') return route.fulfill({ json: slices })
+      if (path === '/branches') return route.fulfill({ json: { integration: { name: null, exists: false }, runs: [] } })
+      return route.fallback()
+    }
+    posts.push(`${req.method()} ${path}`)
+    if (path === '/ship' || path === '/abandon') return route.fulfill({ json: body })
+    if (path === '/transcribe') return route.fulfill({ json: { refused: [] } })
+    if (path.startsWith('/attribute/')) return route.fulfill({ json: { ok: true } })
+    return route.fallback()
+  })
+  await page.route('**/api/tasks?**', (route) => route.request().method() === 'GET'
+    ? route.fulfill({ json: { items: tasks, next_cursor: null } }) : route.fallback())
+  await page.route('**/api/defects?feature_id=*', (route) =>
+    route.fulfill({ json: { items: defects, scope: 'feature' } }))
+  return posts
+}
+
+async function asViewer(page) {
+  await page.addInitScript(() => {
+    const raw = localStorage.getItem('regin_auth_user')
+    if (raw) {
+      const user = JSON.parse(raw)
+      user.role = 'viewer'
+      localStorage.setItem('regin_auth_user', JSON.stringify(user))
+    }
+  })
+}
+
+// `ConfirmDialog` carries no role; its overlay is the one fixed z-50 layer.
+const confirmBox = (page) => page.locator('div.fixed.inset-0.z-50')
+const acceptConfirm = (page) => confirmBox(page).getByRole('button').last().click()
+
+test('test_editor_reaches_every_write_action', async ({ page }) => {
+  const posts = await stub(page)
+
+  // Overview: rename, and the `c` shortcut for report-defect.
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-overview')).toBeVisible()
+  await page.getByTestId('feature-title').click()
+  await expect(page.getByTestId('feature-title-input')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('body').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('c')
+  await expect(page.getByTestId('new-defect-feature-chosen')).toContainText('#242')
+  await page.keyboard.press('Escape')
+  // Edit spec in place on the overview.
+  await page.getByTestId('feature-spec-edit').click()
+  await expect(page.getByTestId('feature-spec-save')).toBeVisible()
+  await page.getByTestId('feature-spec-cancel').click()
+
+  // Workbench: project, ship, abandon, related, transcribe, images, new task,
+  // stage step, report defect, batch fix, declare, undeclare.
+  await page.getByTestId('feature-view-workbench').click()
+  await expect(page.getByTestId('feature-project-select')).toBeVisible()
+
+  await page.getByTestId('ship-feature').click()
+  await expect(confirmBox(page)).toContainText('#149')
+  await acceptConfirm(page)
+  await expect.poll(() => posts).toContain('POST /ship')
+
+  await openMoreMenu(page)
+  await page.getByTestId('abandon-feature').click()
+  await acceptConfirm(page)
+  await expect.poll(() => posts).toContain('POST /abandon')
+
+  await openSection(page, 'related')
+  await expect(page.getByTestId('related-add')).toBeVisible()
+  await expect(page.getByTestId('related-new-follow-up')).toBeVisible()
+
+  await openSection(page, 'slices')
+  await page.getByTestId('slices-transcribe').click()
+  await expect.poll(() => posts).toContain('POST /transcribe')
+
+  await openSection(page, 'images')
+  await expect(page.getByTestId('task-image-attach')).toBeVisible()
+
+  await page.getByTestId('feature-new-task').click()
+  await expect(page.getByTestId('task-composer-stage')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('feature-verb-spec').click()
+  await expect(page.getByTestId('feature-step-dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('feature-report-defect').click()
+  await expect(page.getByTestId('new-defect-feature-chosen')).toContainText('#242')
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('defect-select-149').click()
+  await expect(page.getByTestId('feature-defects-batch-create')).toBeVisible()
+
+  await openSection(page, 'sessions')
+  await page.getByTestId('feature-declare-session').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.locator('#feature-sessions .ev-row').first().hover()
+  await page.locator('.ev-undeclare').first().click()
+  await acceptConfirm(page)
+  await expect.poll(() => posts.some(p => p.startsWith('DELETE /attribute/'))).toBe(true)
+})
+
+test('test_viewer_sees_no_write_controls', async ({ page }) => {
+  await asViewer(page)
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-overview')).toBeVisible()
+  for (const id of ['feature-spec-edit', 'overview-ship', 'feature-new-defect']) {
+    await expect(page.getByTestId(id)).toHaveCount(0)
+  }
+
+  await page.goto(workbenchPath(242))
+  await expect(page.getByTestId('feature-workbench')).toBeVisible()
+  for (const key of ['spec', 'slices', 'images', 'sessions', 'related']) await openSection(page, key)
+  await expect(page.getByTestId('slices-rows')).toBeVisible()
+  for (const id of [
+    'ship-feature', 'reopen-feature', 'feature-more', 'feature-new-defect', // B9, A3
+    'feature-spec-edit', 'related-add', 'related-new-follow-up',            // F3, G2
+    'slices-tail', 'slices-transcribe', 'slices-arm-all',                    // H2
+    'feature-new-task', 'feature-verb-spec', 'task-image-attach',            // J3, I2
+    'feature-report-defect', 'defect-select-149', 'feature-defects-batch',   // K1, K2
+    'feature-declare-session', 'feature-project-select',                     // L1, B7
+  ]) {
+    await expect(page.getByTestId(id), id).toHaveCount(0)
+  }
+  await expect(page.locator('.ev-undeclare')).toHaveCount(0)
+})
+
+test('test_tracked_feature_keeps_remote_branch', async ({ page }) => {
+  const tracked = ledger({
+    origin: 'github', stage_live: false, external_ref: 'GH-12',
+    external_url: 'https://github.com/o/r/issues/12', synced_at: '2026-10-28 10:00:00',
+  })
+  await stub(page, { body: tracked })
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-spec-tracker-link')).toContainText('Edit in Github')
+  await expect(page.getByTestId('feature-spec-edit')).toHaveCount(0)
+  await page.getByTestId('feature-title').click()
+  await expect(page.getByTestId('feature-title-input')).toHaveCount(0)
+
+  await page.getByTestId('feature-view-workbench').click()
+  await expect(page.getByTestId('wb-summary-spec')).toContainText('from GH-12')
+  await openMoreMenu(page)
+  await expect(page.getByTestId('refresh-stage')).toContainText('GH-12')
+
+  // A native feature has no refresh at all.
+  await page.keyboard.press('Escape')
+})
+
+test('test_tracked_feature_keeps_remote_branch — native has no refresh', async ({ page }) => {
+  await stub(page, { body: ledger({ verbs: [] }) })
+  await page.goto(workbenchPath(242))
+  await expect(page.getByTestId('workbench-head')).toBeVisible()
+  await expect(page.getByTestId('feature-more')).toHaveCount(0)
+  await expect(page.getByTestId('stage-live')).toBeVisible()
+})
+
+for (const width of [1440, 390]) {
+  test(`test_hash_deep_link_lands_on_section @${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await stub(page)
+    await page.goto('/features/242#feature-sessions')
+    await expect(page).toHaveURL(/\/features\/242\/workbench#feature-sessions$/)
+    await expect(page.getByTestId('wb-toggle-sessions')).toHaveAttribute('aria-expanded', 'true')
+    const rows = page.locator('#feature-sessions .ev-row')
+    await expect(rows.first()).toBeInViewport()
+    // Not under a sticky strip: the section's heading clears every stuck element.
+    await expect.poll(() => page.evaluate(() => {
+      const head = document.querySelector('#wb-section-sessions').getBoundingClientRect().top
+      const stuck = [...document.querySelectorAll('[data-testid="workbench-nav"], .pipeline-head, header')]
+        .filter(el => getComputedStyle(el).position === 'sticky')
+        .map(el => el.getBoundingClientRect().bottom)
+      return stuck.every(bottom => head >= bottom - 1)
+    })).toBe(true)
+  })
+}
+
+test('test_hash_deep_link_lands_on_section — every ledger anchor', async ({ page }) => {
+  await stub(page)
+  const landing = {
+    'feature-spec': 'spec', slices: 'slices', 'feature-images': 'images', 'feature-tasks': 'tasks',
+    'feature-graph': 'tasks', 'feature-defects': 'defects', 'feature-related': 'related',
+  }
+  for (const [anchor, key] of Object.entries(landing)) {
+    await page.goto(workbenchPath(242, anchor))
+    await expect(page.getByTestId(`wb-toggle-${key}`)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId(`wb-section-${key}`)).toBeInViewport()
+  }
+})
+
+test('test_empty_feature_shows_empty_states', async ({ page }) => {
+  const empty = ledger({
+    body: null, stage: { stage: 'specced', blurb: 'declared', rounds: 0, claimed_at: null, open_defects: 0, escapes: 0 },
+    cost: { usd: null, sessions: 0, recalled: 0, shared: 0, gaps: {} },
+    work_time: { active_work_ms: 0, gaps: {} },
+    sessions: { rows: [], gaps: { traceless_runs: 0 } },
+    defects: { open: 0, total: 0, escapes: 0, gaps: {} },
+    next_step: { kind: 'none' }, ship_check: null,
+  })
+  await stub(page, { body: empty, tasks: [], defects: [], slices: { ...SLICES, rows: [], sliceable: false, scenarios: { covered: 0, total: 0 } } })
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-spec-empty')).toBeVisible()
+  await expect(page.getByTestId('overview-acceptance-empty')).toBeVisible()
+  await expect(page.getByTestId('fact-tasks')).toContainText('No tasks yet')
+  await expect(page.getByTestId('fact-cost')).toContainText('not $0.00')
+  await expect(page.getByTestId('fact-defects')).toContainText('No open defects')
+
+  await page.goto(workbenchPath(242))
+  await expect(page.getByTestId('tasks-show-graph')).toHaveCount(0)
+  await expect(page.locator('#feature-graph')).toHaveCount(0)
+  for (const key of ['spec', 'slices', 'images', 'tasks', 'defects', 'sessions', 'related']) {
+    await expect(page.getByTestId(`wb-summary-${key}`), key).not.toBeEmpty()
+  }
+  for (const key of ['spec', 'slices', 'images', 'sessions', 'related']) await openSection(page, key)
+  for (const id of ['feature-spec-empty', 'slices-empty', 'feature-images-empty', 'feature-tasks-empty',
+    'feature-defects-empty', 'none-declared']) {
+    await expect(page.getByTestId(id), id).toBeVisible()
+  }
+  await expect(page.getByTestId('feature-related')).not.toBeEmpty()
+})
+
+test('test_ledger_gates_pass — no horizontal overflow on either reading', async ({ page }) => {
+  await stub(page)
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/features/242', workbenchPath(242)]) {
+      await page.goto(path)
+      await expect(page.getByTestId('feature-title')).toBeVisible()
+      const over = await page.evaluate(() => {
+        const pane = document.querySelector('.content-scroll')
+        return pane ? pane.scrollWidth - pane.clientWidth : 0
+      })
+      expect(over, `${path} @${width}`).toBeLessThanOrEqual(1)
+    }
+  }
+})
+
+test('test_overview_reads_the_spec', async ({ page }) => {
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('overview-summary')).toHaveText('Split the page into an overview and a workbench.')
+  await expect(page.getByTestId('overview-acceptance').locator('li')).toHaveCount(2)
+  await expect(page.getByTestId('feature-spec-more')).toBeVisible()
+  await page.getByTestId('feature-spec-more').click()
+  await expect(page.getByTestId('feature-spec-more')).toHaveCount(0)
+  // Open defect → no direct ship; the facts count off `defects`.
+  await expect(page.getByTestId('overview-ship')).toHaveCount(0)
+  await expect(page.getByTestId('fact-defects')).toContainText('1 open defect blocks ship')
+  await expect(page.getByTestId('fact-cost')).toContainText('$41.90')
+  await expect(page.getByTestId('fact-cost')).toContainText('12 human prompts')
+  await expect(page.getByTestId('fact-tasks')).toContainText('1 of 1 tasks done')
+})

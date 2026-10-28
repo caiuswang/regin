@@ -6,6 +6,7 @@
  * searches titles with an id and finds nothing.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const TRACE = '1df74b07-55e8-4a9a-8056-23585574ede3'
 
@@ -54,7 +55,7 @@ async function stub(page, seen) {
 test('a pasted full trace id finds its session', async ({ page }) => {
   const seen = []
   await stub(page, seen)
-  await page.goto('/features/257')
+  await page.goto(workbenchPath(257, 'feature-sessions'))
 
   await page.getByRole('button', { name: /Declare a session/ }).click()
   const input = page.getByPlaceholder(/paste a trace id/)
@@ -71,7 +72,7 @@ test('a pasted full trace id finds its session', async ({ page }) => {
 test('a title search still goes out as q', async ({ page }) => {
   const seen = []
   await stub(page, seen)
-  await page.goto('/features/257')
+  await page.goto(workbenchPath(257, 'feature-sessions'))
 
   await page.getByRole('button', { name: /Declare a session/ }).click()
   const input = page.getByPlaceholder(/paste a trace id/)

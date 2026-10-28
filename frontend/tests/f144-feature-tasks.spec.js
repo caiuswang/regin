@@ -4,6 +4,7 @@
  * the assertions stay about rendering, not about the shape of live data.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const FID = 244
 const AID = 801
@@ -66,7 +67,7 @@ function listBody(items) {
 async function stubFeatureTasks(page, { tasks = TASKS } = {}) {
   await page.route(new RegExp(`/api/features/${FID}$`), route => route.fulfill({ json: ledger() }))
   await page.route(/\/api\/tasks\?feature_id=244.*$/, route => route.fulfill({ json: listBody(tasks) }))
-  await page.route(/\/api\/tasks\/graph\?feature_id=244.*$/, route => route.fulfill({ json: {
+  await page.route(/\/api\/tasks\/graph\?.*feature_id=244/, route => route.fulfill({ json: {
     nodes: tasks.map(t => ({
       id: t.id, feature_id: FID, title: t.title, status: t.status,
       blocked: t.blocked_by.length > 0, blocked_by: t.blocked_by,
@@ -75,13 +76,15 @@ async function stubFeatureTasks(page, { tasks = TASKS } = {}) {
     edges: tasks.flatMap(t => t.blocked_by.map(dep => ({
       task_id: t.id, depends_on_id: dep, kind: 'requires',
     }))),
-    root: null, truncated: false, total_nodes: tasks.length, node_cap: 0,
+    lanes: [{ feature_id: FID, title: 'Feature tasks', done: 0, total: tasks.length }],
+    chains: 1, lanes_hidden: 0, open_only: false,
+    root: null, truncated: false, total_nodes: tasks.length, node_cap: 150,
   } }))
 }
 
 test('Feature task rows show what they wait on', async ({ page }) => {
   await stubFeatureTasks(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID))
 
   const list = page.getByTestId('feature-tasks-list')
   await expect(list).toBeVisible()
@@ -100,10 +103,12 @@ test('Feature task rows show what they wait on', async ({ page }) => {
 
 test('Feature tasks jump to the Tasks page scoped to the feature', async ({ page }) => {
   await stubFeatureTasks(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID))
   await expect(page.getByTestId('feature-tasks-list')).toBeVisible()
 
-  await page.getByTestId('feature-tasks-open-graph').click()
+  // One graph entry: the Tasks section's preview, and its way out to the board.
+  await page.getByTestId('tasks-show-graph').click()
+  await page.getByTestId('feature-graph-open').click()
   await expect(page).toHaveURL(`/tasks?feature_id=${FID}&view=graph&open=0`)
 
   await page.goBack()

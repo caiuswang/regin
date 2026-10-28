@@ -7,6 +7,7 @@
  * database.
  */
 import { test, expect } from './auth-fixture.js'
+import { openMoreMenu, workbenchPath } from './feature-page.js'
 
 function ledger(overrides = {}) {
   return {
@@ -45,83 +46,33 @@ async function stub(page, body) {
     route.fulfill({ json: body }))
 }
 
-test('the cost figure carries its bound inside the glyph', async ({ page }) => {
+test('the cost fact carries its bound in the sentence', async ({ page }) => {
   await stub(page, ledger())
   await page.goto('/features/242')
 
-  const tile = page.getByTestId('figure-cost')
-  await expect(tile).toContainText('≤ $41.90')
-  await expect(tile).toContainText('upper bound')
-
-  // The bound must survive a crop of the numeral alone — it is part of the
-  // number at the number's own size, not an 11px caption beside it.
-  const glyphSize = await tile.locator('.fig-glyph').evaluate(
-    (el) => getComputedStyle(el).fontSize)
-  const valueSize = await tile.locator('.fig-value').evaluate(
-    (el) => getComputedStyle(el).fontSize)
-  expect(glyphSize).toBe(valueSize)
+  const fact = page.getByTestId('fact-cost')
+  await expect(fact).toContainText('At most $41.90 and 1h 30m')
+  await expect(fact).toContainText('across 1 declared session, with 0 human prompts.')
 })
 
 test('an empty ledger renders none declared, never $0.00', async ({ page }) => {
-  await stub(page, ledger({
+  const empty = ledger({
     cost: { usd: null, sessions: 0, recalled: 0, shared: 0, gaps: {} },
     sessions: { rows: [], gaps: { traceless_runs: 0 } },
-  }))
+  })
+  await stub(page, empty)
   await page.goto('/features/242')
 
-  const tile = page.getByTestId('figure-cost')
-  await expect(tile.locator('.fig-value')).toHaveText('none declared')
-  await expect(tile.locator('.fig-value')).not.toContainText('$0.00')
   // Both empty states NAME the wrong reading rather than avoiding it: a
   // reader who would have assumed $0.00 has to be told they are wrong.
-  await expect(tile.locator('.fig-sub')).toContainText('not $0.00')
+  const fact = page.getByTestId('fact-cost')
+  await expect(fact).toContainText('No session declared — not $0.00.')
+  await expect(fact).not.toContainText('At most')
+
+  await page.goto(workbenchPath(242, 'feature-sessions'))
   await expect(page.getByTestId('none-declared')).toContainText('$0.00')
+  await expect(page.getByTestId('wb-summary-sessions')).toContainText('not $0.00')
 })
-
-test('an absent figure shrinks rather than shouting', async ({ page }) => {
-  await stub(page, ledger({
-    cost: { usd: null, sessions: 0, recalled: 0, shared: 0, gaps: {} },
-  }))
-  await page.goto('/features/242')
-
-  const size = await page.getByTestId('figure-cost').locator('.fig-value')
-    .evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-  expect(size).toBeLessThan(20)
-})
-
-test('a gap renders inside the tile it qualifies', async ({ page }) => {
-  await stub(page, ledger({
-    cost: {
-      usd: 41.9, sessions: 3, recalled: 0, shared: 0,
-      gaps: { no_usage_captured: 2 },
-    },
-  }))
-  await page.goto('/features/242')
-
-  await expect(page.getByTestId('figure-cost'))
-    .toContainText('2 no-usage-captured')
-  await expect(page.getByTestId('figure-defects'))
-    .not.toContainText('no-usage-captured')
-})
-
-test('the escalation rail fires only where a gap exceeds its figure',
-  async ({ page }) => {
-    await stub(page, ledger({
-      cost: {
-        usd: 41.9, sessions: 3, recalled: 0, shared: 0,
-        gaps: { no_usage_captured: 2 },
-      },
-      work_time: {
-        active_work_ms: 5_400_000, gaps: { zero_duration: 9 },
-      },
-    }))
-    await page.goto('/features/242')
-
-    // 2 gaps against 3 sessions: counted, not alarmed.
-    await expect(page.getByTestId('figure-cost')).not.toHaveClass(/is-escalated/)
-    // 9 gaps against 1 session: the absence is the larger fact.
-    await expect(page.getByTestId('figure-work')).toHaveClass(/is-escalated/)
-  })
 
 test('gaps outnumbering the rows become ghost rows', async ({ page }) => {
   await stub(page, ledger({
@@ -130,7 +81,7 @@ test('gaps outnumbering the rows become ghost rows', async ({ page }) => {
       gaps: { traceless_runs: 4 },
     },
   }))
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-sessions'))
 
   const ghosts = page.locator('.ev-ghost')
   await expect(ghosts).toHaveCount(1)
@@ -140,13 +91,15 @@ test('gaps outnumbering the rows become ghost rows', async ({ page }) => {
 
 test('a native feature says it is live and offers no refresh', async ({ page }) => {
   await stub(page, ledger())
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
   // The stage is derived in this database, so there is nothing to be as-of
   // and nothing to fetch — and, unlike before, no "stage not fetched" either.
-  await expect(page.getByTestId('stage-live')).toBeVisible()
-  await expect(page.locator('.stage-line-main .badge')).toHaveCount(1)
-  await expect(page.locator('.stage-freshness')).toHaveCount(0)
+  const row = page.getByTestId('workbench-head').getByTestId('feature-stage-row')
+  await expect(row.getByTestId('stage-live')).toBeVisible()
+  await expect(row.locator('.badge')).toHaveCount(1)
+  await expect(page.getByTestId('stage-freshness')).toHaveCount(0)
+  await expect(page.getByTestId('refresh-stage')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0)
 })
 
@@ -157,11 +110,13 @@ test('a remote feature names its reference and offers the refresh',
       external_url: 'https://linear.app/x/CAI-274',
       synced_at: '2026-09-13 05:40:00', stage_live: false,
     }))
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
     await expect(page.getByTestId('stage-ref')).toHaveText('CAI-274')
-    await expect(page.locator('.stage-freshness')).toContainText('as of')
-    await expect(page.getByRole('button', { name: /Refresh/ })).toBeVisible()
+    await expect(page.getByTestId('stage-freshness')).toContainText('as of')
+    await openMoreMenu(page)
+    await expect(page.getByTestId('refresh-stage')).toBeVisible()
+    await expect(page.getByTestId('refresh-stage')).toContainText('Refresh stage from CAI-274')
   })
 
 test('a failed refresh is an inline note that says the stage is unchanged',
@@ -172,21 +127,22 @@ test('a failed refresh is an inline note that says the stage is unchanged',
     }))
     await page.route(/\/features\/242\/refresh$/, (route) =>
       route.fulfill({ status: 502, json: { error: 'linear is unreachable' } }))
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
 
-    await page.getByRole('button', { name: /Refresh/ }).click()
+    await openMoreMenu(page)
+    await page.getByTestId('refresh-stage').click()
 
-    const note = page.locator('.stage-fail')
+    const note = page.getByTestId('stage-refresh-failed')
     await expect(note).toBeVisible()
     await expect(note).toContainText('unchanged')
     await expect(note).toContainText('local')
     // Still there, still dated — nothing was persisted, so nothing moved.
-    await expect(page.locator('.stage-freshness')).toContainText('as of')
+    await expect(page.getByTestId('stage-freshness')).toContainText('as of')
   })
 
 test('the session row short id links into the trace', async ({ page }) => {
   await stub(page, ledger())
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-sessions'))
 
   const id = page.locator('.ev-id').first()
   await expect(id).toHaveText('abcdef01')
@@ -205,23 +161,25 @@ test('a run-lane row offers no un-declare and names its task', async ({ page }) 
       gaps: { traceless_runs: 0 },
     },
   }))
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-sessions'))
 
-  await expect(page.locator('a.ledger-tag')).toHaveText('task #44')
-  await expect(page.locator('a.ledger-tag')).toHaveAttribute('href', '/tasks/44')
+  const tag = page.getByTestId('feature-sessions').locator('a.ledger-tag')
+  await expect(tag).toHaveText('task #44')
+  await expect(tag).toHaveAttribute('href', '/tasks/44')
   await expect(page.locator('.ev-undeclare')).toHaveCount(0)
 })
 
-test('the defects figure reads as a tally, not a fraction', async ({ page }) => {
+test('the defects fact reads as a sentence, not a fraction', async ({ page }) => {
   await stub(page, ledger({ defects: { open: 0, total: 3, escapes: 0 } }))
   await page.goto('/features/242')
 
-  const tile = page.getByTestId('figure-defects')
-  await expect(tile).toContainText('all 3 closed')
-  await expect(tile).not.toContainText('0 / 3')
+  const fact = page.getByTestId('fact-defects')
+  await expect(fact).toHaveText('No open defects.')
+  await expect(fact).not.toContainText('0 / 3')
+  await expect(fact).not.toHaveClass(/is-alarm/)
 })
 
-test('reporting a defect re-reads the figures above it', async ({ page }) => {
+test('reporting a defect re-reads the counts above it', async ({ page }) => {
   let reported = false
   await page.route(/\/api\/features\/[^/?]+$/, (route) => route.fulfill({
     json: ledger({ defects: reported
@@ -236,13 +194,14 @@ test('reporting a defect re-reads the figures above it', async ({ page }) => {
     }
     return route.fulfill({ json: { items: [], pagination: { total: 0 } } })
   })
-  await page.goto('/features/242')
-  const tile = page.getByTestId('figure-defects')
-  await expect(tile).toContainText('all 2 closed')
+  await page.goto(workbenchPath(242))
+  const count = page.getByTestId('wb-nav-defects')
+  await expect(count).toContainText('0/2')
 
   await page.getByTestId('feature-report-defect').click()
   await page.getByTestId('new-defect-symptom').fill('it broke')
   await page.getByTestId('new-defect-submit').click()
 
-  await expect(tile).toContainText('1 open of 3')
+  await expect(count).toContainText('1/3')
+  await expect(page.getByTestId('wb-summary-defects')).toContainText('1 open of 3')
 })

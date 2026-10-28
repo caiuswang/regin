@@ -6,6 +6,7 @@
  * `lib/tasks/feature_slices` does.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const FID = 242
 
@@ -131,7 +132,7 @@ test('test_feature_slice_panel_transcribe_and_arm_all', async ({ page }) => {
 test('an arm-all refusal is named on its row and the sheet stays open', async ({ page }) => {
   const state = await stubSlices(page, { refuse: { 72: 'unknown skill name' } })
   state.status = { S1: 'idea', S2: 'idea', S3: 'idea' }
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'slices'))
 
   await page.getByTestId('slices-arm-all').click()
   await expect(page.getByTestId('slice-arm-branch-S1')).toHaveValue('f242/s1')
@@ -148,7 +149,7 @@ test('a refused spec shows the refusal verbatim and offers no Transcribe', async
     sliceable: false, tail_missing: true, rows: [],
     refusal: { message: 'this spec cannot be sliced: no Acceptance section', missing: ['no Acceptance section'] },
   } }))
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'slices'))
   const panel = page.getByTestId('feature-slices')
   await expect(panel.getByTestId('slices-refusal')).toHaveText('this spec cannot be sliced: no Acceptance section')
   await expect(panel.getByTestId('slices-transcribe')).toHaveCount(0)
@@ -175,7 +176,7 @@ test('the expanded features row counts idea slices and links to the panel', asyn
   const ideas = page.getByTestId('feature-active-ideas')
   await expect(ideas).toContainText('2 not armed')
   await ideas.getByTestId('feature-active-arm').click()
-  await expect(page).toHaveURL(new RegExp(`/features/${FID}#slices$`))
+  await expect(page).toHaveURL(new RegExp(`/features/${FID}/workbench#slices$`))
   await expect(page.getByTestId('feature-slices')).toBeVisible()
 })
 

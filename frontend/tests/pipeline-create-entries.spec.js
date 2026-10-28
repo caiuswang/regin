@@ -10,6 +10,7 @@ import { test, expect } from './auth-fixture.js'
 import { TEST_USER } from '../e2e-env.js'
 import { API_BASE } from './helpers/api-base.js'
 import { contentOverflow } from './helpers/overflow.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -44,8 +45,8 @@ async function pickStage(page, label) {
 const scrollTop = (page) => page.evaluate(() => document.querySelector('.content-scroll').scrollTop)
 
 async function openLedger(page, feature) {
-  await page.goto(`/features/${feature.id}`)
-  await expect(page.getByTestId('feature-section-nav')).toBeVisible()
+  await page.goto(workbenchPath(feature.id))
+  await expect(page.getByTestId('workbench-nav')).toBeVisible()
   await expect(page.getByTestId('feature-defects')).toBeVisible()
 }
 
@@ -81,11 +82,14 @@ test('test_strip_report_from_the_foot_lands_without_reload', async ({ page, requ
   })
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(0)
 
-  const strip = page.getByTestId('section-nav-defects')
+  // The sticky index carries the count; report from the foot is the `c` key,
+  // since the page no longer repeats a report button in the strip.
+  const strip = page.getByTestId('wb-nav-defects')
   await expect(strip).toContainText('0/0')
-  const report = page.getByTestId('section-nav-report-defect')
-  await expect(report).toBeInViewport()
-  await report.click()
+  await expect(strip).toBeInViewport()
+  await page.locator('body').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('c')
+  await expect(page.getByTestId('new-defect-feature-chosen')).toContainText(`#${feature.id}`)
 
   const symptom = unique('strip symptom')
   await page.getByTestId('new-defect-symptom').fill(symptom)
@@ -106,6 +110,7 @@ test('test_c_opens_the_prefilled_dialog_but_types_in_the_editor', async ({ page,
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('new-defect')).toHaveCount(0)
 
+  await openSection(page, 'spec')
   await page.getByTestId('feature-spec-edit').click()
   const editor = page.getByTestId('feature-spec-input')
   await editor.click()
@@ -119,7 +124,7 @@ test('test_strip_new_task_lands_on_the_feature', async ({ page, request }) => {
   const feature = await newFeature(request)
   await openLedger(page, feature)
 
-  await page.getByTestId('section-nav-new-task').click()
+  await page.getByTestId('feature-new-task').click()
   await expect(page.getByTestId('task-composer-feature-chosen')).toContainText(`#${feature.id}`)
   const title = unique('t')
   await page.getByTestId('task-title').fill(title)
@@ -130,7 +135,7 @@ test('test_strip_new_task_lands_on_the_feature', async ({ page, request }) => {
   const read = await api(request, 'get', `/api/tasks/${task.id}`)
   expect(read.task.feature_id).toBe(feature.id)
   await expect(page.getByTestId('feature-tasks-list')).toContainText(title)
-  await expect(page.getByTestId('section-nav-tasks')).toContainText('0/1')
+  await expect(page.getByTestId('wb-nav-tasks')).toContainText('0/1')
 })
 
 test('test_clearing_the_chip_files_to_triage', async ({ page, request }) => {
@@ -220,7 +225,7 @@ test('test_defects_card_reports_through_the_shell_dialog', async ({ page, reques
 
   await expect(page.getByTestId('flash').filter({ hasText: `on feature #${feature.id}` })).toBeVisible()
   await expect(page.getByTestId('feature-defects-list')).toContainText(symptom)
-  await expect(page.getByTestId('section-nav-defects')).toContainText('1/1')
+  await expect(page.getByTestId('wb-nav-defects')).toContainText('1/1')
   expect(await page.evaluate(() => window.__noReload)).toBe(true)
 })
 
@@ -263,7 +268,7 @@ test('test_expanded_row_lists_a_defect_filed_elsewhere_without_reload', async ({
 test('test_a_tasks_tab_create_after_the_feature_page_opens_empty', async ({ page, request }) => {
   const feature = await newFeature(request)
   await openLedger(page, feature)
-  await page.getByTestId('section-nav-new-task').click()
+  await page.getByTestId('feature-new-task').click()
   await expect(page.getByTestId('task-composer-feature-chosen')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('task-composer')).toHaveCount(0)
@@ -283,8 +288,8 @@ for (const width of [1280, 320]) {
     const feature = await newFeature(request)
     await page.setViewportSize({ width, height: 800 })
     await openLedger(page, feature)
-    await expect(page.getByTestId('section-nav-report-defect')).toBeVisible()
-    await expect(page.getByTestId('section-nav-new-task')).toBeVisible()
+    await expect(page.getByTestId('feature-report-defect')).toBeVisible()
+    await expect(page.getByTestId('feature-new-task')).toBeVisible()
     await expect(page.getByTestId('feature-new-defect')).toBeAttached()
     const o = await contentOverflow(page)
     expect(o.scrollWidth, o.offenders.join(', ')).toBeLessThanOrEqual(o.clientWidth + 1)
@@ -296,8 +301,8 @@ test('test_viewer_sees_no_create_controls', async ({ page, request }) => {
   const { task } = await api(request, 'post', '/api/tasks', { title: unique('viewer step'), feature_id: feature.id })
   await asViewer(page)
   await openLedger(page, feature)
-  await expect(page.getByTestId('section-nav-report-defect')).toHaveCount(0)
-  await expect(page.getByTestId('section-nav-new-task')).toHaveCount(0)
+  await expect(page.getByTestId('feature-report-defect')).toHaveCount(0)
+  await expect(page.getByTestId('feature-new-task')).toHaveCount(0)
   await expect(page.getByTestId('feature-new-defect')).toHaveCount(0)
   await page.keyboard.press('c')
   await expect(page.getByTestId('new-defect')).toHaveCount(0)

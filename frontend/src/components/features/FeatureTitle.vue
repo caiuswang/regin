@@ -79,16 +79,17 @@ async function save() {
 
 <style scoped>
 .ftl { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; }
+/* The page heading's size and face are the parent's: the title is the
+   heading of whichever reading it sits in. */
 .ftl-key {
-    font-family: var(--font-mono, monospace); font-weight: 700;
-    font-size: 0.95rem; color: var(--color-fg);
+    font: inherit; color: var(--color-fg); overflow-wrap: anywhere;
 }
-.ftl-editable { cursor: text; padding: 0 0.25rem; height: auto; }
+.ftl-editable {
+    cursor: text; padding: 0 0.25rem; height: auto; margin-left: -0.25rem;
+    white-space: normal; text-align: left; font: inherit;
+}
 .ftl-editable:focus-visible { outline: 2px solid var(--color-blue-500); }
-.ftl-input {
-    font-family: var(--font-mono, monospace); font-weight: 700;
-    font-size: 0.95rem; min-width: 16rem;
-}
+.ftl-input { font: inherit; min-width: min(16rem, 100%); }
 .ftl-input:focus-visible { outline: 2px solid var(--color-blue-500); }
 .ftl-fail { font-size: 11.5px; color: var(--color-red-700, #b91c1c); }
 </style>

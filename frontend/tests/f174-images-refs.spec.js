@@ -6,6 +6,7 @@
  * the ledger and the search answer are fixtures rather than seeded data.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -89,8 +90,14 @@ async function settled(page, query) {
   await expect(menu(page)).not.toHaveClass(/is-stale/)
 }
 
-async function openSource(page, body) {
-  await page.goto('/features/242')
+// The Images card is the workbench's alone; a test that checks it edits there.
+async function openSource(page, body, { withImages = false } = {}) {
+  if (withImages) {
+    await page.goto(workbenchPath(242, 'feature-images'))
+    await openSection(page, 'spec')
+  } else {
+    await page.goto('/features/242')
+  }
   await page.getByTestId('feature-spec-edit').click()
   await expect(page.getByTestId('markdown-editor')).toHaveAttribute('data-mode', 'source')
   await expect(input(page)).toHaveValue(body)
@@ -100,7 +107,7 @@ test.use({ viewport: { width: 1280, height: 900 } })
 
 test('test_pasted_image_writes_reference_and_previews', async ({ page }) => {
   await stub(page, 'HEADTAIL')
-  await openSource(page, 'HEADTAIL')
+  await openSource(page, 'HEADTAIL', { withImages: true })
   await input(page).evaluate((el) => { el.focus(); el.setSelectionRange(4, 4) })
 
   await pasteImage(input(page))

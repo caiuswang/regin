@@ -12,6 +12,7 @@
  * page with an error object.
  */
 import { test, expect } from './auth-fixture.js'
+import { openMoreMenu, workbenchPath } from './feature-page.js'
 
 function ledger(overrides = {}) {
   return {
@@ -64,8 +65,9 @@ test('test_abandon_is_reachable_from_the_ui', async ({ page }) => {
     })
   })
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
+  await openMoreMenu(page)
   const abandon = page.getByTestId('abandon-feature')
   await expect(abandon).toBeVisible()
   await abandon.click()
@@ -80,7 +82,8 @@ test('test_abandon_is_reachable_from_the_ui', async ({ page }) => {
   await expect.poll(() => posted).toBe(1)
   // The response is the new ledger, so the stage the page renders is the one
   // the write produced — not a refetch that could disagree with it.
-  await expect(page.locator('.stage-line')).toContainText('abandoned')
+  await expect(page.getByTestId('workbench-head').getByTestId('feature-stage-row'))
+    .toContainText('abandoned')
 })
 
 test('cancelling the confirm writes nothing', async ({ page }) => {
@@ -91,10 +94,12 @@ test('cancelling the confirm writes nothing', async ({ page }) => {
     return route.fulfill({ json: ledger() })
   })
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
+  await openMoreMenu(page)
   await page.getByTestId('abandon-feature').click()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
+  await openMoreMenu(page)
   await expect(page.getByTestId('abandon-feature')).toBeVisible()
   expect(posted).toBe(0)
 })
@@ -106,9 +111,13 @@ test('an already-abandoned feature offers no second abandon', async ({ page }) =
     verbs: ['reopen'],
   }))
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
 
-  await expect(page.locator('.stage-line')).toContainText('abandoned')
+  await expect(page.getByTestId('workbench-head').getByTestId('feature-stage-row'))
+    .toContainText('abandoned')
+  // Reopen is the only verb left, so the `⋯` menu has nothing to hold.
+  await expect(page.getByTestId('reopen-feature')).toBeVisible()
+  await expect(page.getByTestId('feature-more')).toHaveCount(0)
   await expect(page.getByTestId('abandon-feature')).toHaveCount(0)
 })
 
@@ -118,15 +127,16 @@ test('a refused ship names the refusal and leaves the page standing',
     await page.route(/\/api\/features\/242\/ship$/, (route) =>
       route.fulfill({ status: 404, json: { error: 'no feature 242' } }))
 
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('ship-feature').click()
     await confirmShip(page)
 
-    await expect(page.getByRole('alert')).toContainText('no feature 242')
+    await expect(page.getByTestId('feature-write-failed')).toContainText('no feature 242')
     // The page that fired the write is still the page: every figure below the
     // stage line used to read `undefined` off the error envelope.
-    await expect(page.locator('.stage-key')).toContainText('Feature ledger')
-    await expect(page.getByTestId('figure-cost')).toBeVisible()
+    await expect(page.getByTestId('feature-title')).toContainText('Feature ledger')
+    await expect(page.getByTestId('wb-nav-defects')).toContainText('0/0')
+    await expect(page.getByTestId('wb-summary-sessions')).toContainText('none declared')
   })
 
 test('a ship in flight disables the row it was fired from', async ({ page }) => {
@@ -138,13 +148,14 @@ test('a ship in flight disables the row it was fired from', async ({ page }) => 
     return route.fulfill({ json: ledger() })
   })
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
   await page.getByTestId('ship-feature').click()
   await confirmShip(page)
 
   // An append-only log takes a second event from a second click, so the
   // control has to be shut for the duration of the first.
   await expect(page.getByTestId('ship-feature')).toBeDisabled()
+  await openMoreMenu(page)
   await expect(page.getByTestId('abandon-feature')).toBeDisabled()
   release()
 })
@@ -157,11 +168,12 @@ test('a write that cannot be sent frees the controls and says so',
     await stubLedger(page)
     await page.route(/\/api\/features\/242\/ship$/, (route) => route.abort())
 
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('ship-feature').click()
     await confirmShip(page)
 
-    await expect(page.getByRole('alert')).toContainText('could not be sent')
+    await expect(page.getByTestId('feature-write-failed')).toContainText('could not be sent')
     await expect(page.getByTestId('ship-feature')).toBeEnabled()
+    await openMoreMenu(page)
     await expect(page.getByTestId('abandon-feature')).toBeEnabled()
   })

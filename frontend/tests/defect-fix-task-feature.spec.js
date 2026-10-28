@@ -3,6 +3,7 @@
  * and say which defect it fixes — without a reload.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const LEDGER = {
   id: 242, title: 'Feature workbench', origin: 'native',
@@ -51,7 +52,7 @@ test('filing a fix task from the feature page lists it, linked both ways',
       await route.fulfill({ json: { defect: state.defect } })
     })
 
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
 
     // The verbs are behind the row's one-line head.

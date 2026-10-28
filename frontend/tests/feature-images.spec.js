@@ -6,6 +6,7 @@
  * to live data would make a rendering regression look like an empty database.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 // The rich face is the default editor now; these specs drive the source one.
 test.beforeEach(async ({ page }) => {
@@ -82,7 +83,8 @@ test('the image strip does not make the window scroll past the shell',
     await stub(page, [summary(1), summary(2)], {
       body: Array.from({ length: 120 }, (_, i) => `spec line ${i}`).join('\n\n'),
     })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-images'))
+    await openSection(page, 'spec')
     await expect(page.getByTestId('feature-images').locator('.task-image-thumb'))
       .toHaveCount(2)
 
@@ -100,7 +102,7 @@ test('the image strip does not make the window scroll past the shell',
 
 test('the feature renders every image it carries', async ({ page }) => {
   await stub(page, [summary(1), summary(2)])
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-images'))
 
   const card = page.getByTestId('feature-images')
   await expect(card).toContainText('delivered with every run cut from this feature')
@@ -109,7 +111,7 @@ test('the feature renders every image it carries', async ({ page }) => {
 
 test('a feature with no images says what the absence costs', async ({ page }) => {
   await stub(page, [])
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-images'))
 
   await expect(page.getByTestId('feature-images')
     .locator('.task-image-thumb')).toHaveCount(0)
@@ -120,7 +122,7 @@ test('a feature with no images says what the absence costs', async ({ page }) =>
 test('attaching one posts it to the feature and shows it at once',
   async ({ page }) => {
     await stub(page, [summary(1)])
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-images'))
 
     const card = page.getByTestId('feature-images')
     const posted = page.waitForRequest((req) =>
@@ -137,7 +139,7 @@ test('attaching one posts it to the feature and shows it at once',
 
 test('removing one is immediate, and hits the feature route', async ({ page }) => {
   await stub(page, [summary(1), summary(2)])
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-images'))
 
   const card = page.getByTestId('feature-images')
   await expect(card.locator('.task-image-thumb')).toHaveCount(2)
@@ -175,7 +177,8 @@ async function pasteImage(locator, count = 1) {
 test('pasting into the open spec attaches the image AND writes its reference',
   async ({ page }) => {
     await stub(page, [summary(1)], { body: 'thin prose' })
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-images'))
+    await openSection(page, 'spec')
 
     await page.getByTestId('feature-spec-edit').click()
     const area = page.getByTestId('feature-spec-input')
@@ -248,7 +251,8 @@ test('a spec reference to a detached image reads as text, not a broken image',
 test('the spec editor names the syntax, and each thumbnail names its index',
   async ({ page }) => {
     await stub(page, [summary(1)])
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-images'))
+  await openSection(page, 'spec')
 
     // Unguessable otherwise, and the hint points at the thumbnails — so the
     // index has to actually be on one.
@@ -272,7 +276,8 @@ test('a viewer still SEES the mockups, but has nothing to attach or edit with',
       }
     })
     await stub(page, [summary(1)])
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242, 'feature-images'))
+    await openSection(page, 'spec')
 
     await expect(page.getByTestId('feature-images').locator('.fi-thumb'))
       .toHaveCount(1)

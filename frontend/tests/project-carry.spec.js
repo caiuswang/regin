@@ -7,6 +7,7 @@
  * The server half of the carry is pinned in tests/features/test_project_carry.py.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 import { rowAction, verbsFor } from './helpers/rowAction.js'
 
 const REPOS = [
@@ -168,7 +169,7 @@ test('New task on a feature page shows and sends the carried project',
       await route.fulfill({ status: 201, json: { task: task() } })
     })
 
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('feature-new-task').click()
     await expect(page.getByTestId('task-composer-project')).toContainText('regin')
 
@@ -198,7 +199,7 @@ test('New task opened before the repos load still starts at the carried project'
       await route.fulfill({ status: 201, json: { task: task() } })
     })
 
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('feature-new-task').click()
     release()
     await expect(page.getByTestId('task-composer-project')).toContainText('regin')
@@ -213,7 +214,7 @@ test('a half-typed task leaves its feature behind with the project that came wit
   async ({ page }) => {
     await stubRepos(page)
     await stubLedger(page)
-    await page.goto('/features/242')
+    await page.goto(workbenchPath(242))
     await page.getByTestId('feature-new-task').click()
     await expect(page.getByTestId('task-composer-project')).toContainText('regin')
     await page.getByTestId('task-title').fill('half typed')
@@ -231,7 +232,7 @@ test('a half-typed task leaves its feature behind with the project that came wit
 test('Report defect names the feature project, read-only', async ({ page }) => {
   await stubRepos(page)
   await stubLedger(page)
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
   await page.getByTestId('feature-report-defect').click()
   await expect(page.getByTestId('new-defect-project')).toContainText('regin')
 })

@@ -6,6 +6,7 @@
  * `ship_check` and `next_step` exactly as `_ledger_body` serves them.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 function ledger(overrides = {}) {
   return {
@@ -49,7 +50,7 @@ test('test_feature_ship_confirm_lists_open_work', async ({ page }) => {
     return route.fulfill({ json: ledger({ verbs: ['reopen', 'abandon'] }) })
   })
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
   await page.getByTestId('ship-feature').click()
 
   const dialog = page.getByText('Claim "Feature ledger" shipped?')
@@ -70,7 +71,7 @@ test('a tracked feature ship warns about the tracker', async ({ page }) => {
       warnings: ['Linear still says in progress; the next Refresh will count a walk-back unless you move it there.'],
     },
   }))
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
   await page.getByTestId('ship-feature').click()
   await expect(page.getByText(/Linear still says in progress/)).toBeVisible()
   // A tracked title is the issue's: Refresh rewrites it.
@@ -95,16 +96,21 @@ test('an escaped feature offers reopen, not ship, and states the round', async (
   })
 
   await page.goto('/features/242')
-  await expect(page.getByTestId('ship-feature')).toHaveCount(0)
   await expect(page.getByTestId('feature-next-step'))
     .toHaveText('Next: 1 blamed defect — reopen to fix')
+  // Not building, so the overview offers no direct ship either.
+  await expect(page.getByTestId('overview-ship')).toHaveCount(0)
 
+  await page.getByTestId('feature-view-workbench').click()
+  await expect(page.getByTestId('workbench-head')).toBeVisible()
+  await expect(page.getByTestId('ship-feature')).toHaveCount(0)
   await page.getByTestId('reopen-feature').click()
   await expect(page.getByText(/this counts \+1 round/)).toBeVisible()
   await page.getByRole('button', { name: 'Reopen', exact: true }).last().click()
 
   await expect.poll(() => posted).toBe(1)
-  await expect(page.locator('.stage-counts')).toContainText('2 rounds')
+  await expect(page.getByTestId('workbench-head').getByTestId('feature-stage-row'))
+    .toContainText('2 rounds')
 })
 
 test('the title renames in place', async ({ page }) => {
@@ -144,7 +150,7 @@ test('unattribute asks before withdrawing', async ({ page }) => {
     return route.fulfill({ json: { unattributed: true } })
   })
 
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-sessions'))
   await page.locator('.ev-undeclare').click({ force: true })
   await expect(page.getByText(/Withdraw abcdef01 from this feature\?/)).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -155,7 +161,8 @@ test('Build steps aside once the feature has slices', async ({ page }) => {
   await stubLedger(page, ledger({ slice_tasks: 3 }))
   await page.route('**/api/tasks?**', (route) =>
     route.fulfill({ json: { items: [], total: 0 } }))
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242))
+  await openSection(page, 'tasks')
   await expect(page.getByTestId('feature-verb-spec')).toBeVisible()
   await expect(page.getByTestId('feature-verb-build')).toHaveCount(0)
 })

@@ -32,7 +32,10 @@
 // the stage line's Refresh is what pulls the issue's text back in.
 //
 // A long spec carries its own outline, in the editor and, past a handful of
-// headings, beside Edit in the read view.
+// headings, beside Edit in the read view — or, where the page has a sticky
+// strip for it (`outlineTarget`), in that strip. A `foldable` read view shows
+// a long spec's opening and a Keep-reading line; an outline jump into the
+// folded part unfolds it first.
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
@@ -47,6 +50,7 @@ import { useDiscardGuard } from '../../composables/useDiscardGuard'
 import { imageFilesFrom } from '../../utils/imageFiles'
 import { SPEC_ANCHOR } from '../../utils/featureLinks'
 import { imageRefHint, imageRefsIn, resolveImageRefs } from '../../utils/taskBodyImages'
+import { wordCount } from './specParts.js'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
@@ -67,6 +71,9 @@ const props = defineProps({
   project: { type: Number, default: null },
   // The feature's title, shown over the editor in its focus layout.
   title: { type: String, default: '' },
+  foldable: { type: Boolean, default: false },
+  // A selector the read view's outline is teleported into.
+  outlineTarget: { type: String, default: null },
 })
 const emit = defineEmits(['saved'])
 const { t } = useI18n()
@@ -85,7 +92,17 @@ const area = ref(null)
 // The read view's headings, as `MarkdownContent` last rendered them.
 const bodyView = ref(null)
 const readHeadings = ref([])
-const headingIn = (entry) => bodyView.value?.$el?.querySelector(`#${entry.id}`) ?? null
+const headingIn = (entry) => {
+  unfolded.value = true
+  return bodyView.value?.$el?.querySelector(`#${entry.id}`) ?? null
+}
+
+// Past this many words the overview shows the spec's opening only.
+const FOLD_WORDS = 250
+const words = computed(() => wordCount(props.body))
+const unfolded = ref(false)
+const folded = computed(() => props.foldable && !unfolded.value && words.value > FOLD_WORDS)
+watch(() => props.featureId, () => { unfolded.value = false })
 
 const rendered = computed(() => resolveImageRefs(props.body, props.images))
 
@@ -195,10 +212,12 @@ async function onDrop(e) {
         <p class="fs-sub">{{ t('misc.feature_spec.sub') }}</p>
       </div>
       <div class="fs-actions">
-        <Outline
-          v-if="body && !editing && readHeadings.length >= OUTLINE_MIN" variant="dropdown"
-          :entries="readHeadings" :element-for="headingIn"
-        />
+        <Teleport :to="outlineTarget || 'body'" :disabled="!outlineTarget" defer>
+          <Outline
+            v-if="body && !editing && readHeadings.length >= OUTLINE_MIN" variant="dropdown"
+            :entries="readHeadings" :element-for="headingIn"
+          />
+        </Teleport>
         <div v-if="tracked" class="fs-actions" data-testid="feature-spec-tracked">
           <a
             v-if="externalUrl"
@@ -256,9 +275,13 @@ async function onDrop(e) {
         {{ t('misc.feature_spec.tracked_hint', { tracker: trackerLabel }) }}
       </p>
       <MarkdownContent
-        v-if="body" ref="bodyView" class="fs-body" :markdown="rendered" refs :project="project"
+        v-if="body" ref="bodyView" :class="['fs-body', { 'is-folded': folded }]" :markdown="rendered" refs :project="project"
         data-testid="feature-spec-body" @outline="readHeadings = $event"
       />
+      <Button
+        v-if="folded" variant="ghost" size="sm" class="fs-more"
+        data-testid="feature-spec-more" @click="unfolded = true"
+      >{{ t('misc.feature_spec.keep_reading', { n: words }) }}</Button>
       <p v-else class="fs-empty" data-testid="feature-spec-empty">
         {{ t('misc.feature_spec.empty') }}
       </p>
@@ -289,6 +312,11 @@ async function onDrop(e) {
 /* A jump from the outline lands the heading under the page's stuck section
    index, as the ledger's own section jumps do. */
 .fs-body :deep(:is(h1, h2, h3, h4)) { scroll-margin-top: 3.25rem; }
+.fs-body.is-folded {
+    max-height: 22rem; overflow: clip;
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.fs-more { margin-top: 0.25rem; }
 .fs-body :deep(img) {
     max-width: 100%; height: auto; border-radius: var(--radius-md);
 }

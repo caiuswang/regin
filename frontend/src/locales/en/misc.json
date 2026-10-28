@@ -969,27 +969,6 @@
   "use_copy": {
     "copy_failed": "Copy failed"
   },
-  "feature_figures": {
-    "cost": "cost",
-    "upper_bound": "upper bound",
-    "none_declared": "none declared",
-    "no_session_declared": "no session declared — not {'$'}0.00",
-    "attributed": "{n} attributed",
-    "recalled": "{n} recalled",
-    "shared": "{n} shared",
-    "work_time": "work time",
-    "work_sub": "active span time, whole sessions",
-    "sessions": "sessions",
-    "declared": "declared",
-    "none": "none",
-    "sessions_sub": "declared, never inferred",
-    "defects": "defects",
-    "local": "local",
-    "defects_sub": "{n} escaped — blamed after a ship",
-    "at_most": "at most",
-    "coverage": "coverage of everything regin has recorded",
-    "coverage_nums": "{sessions} / {all_sessions} sessions ({sessions_pct}) · {usd} / {all_usd} ({usd_pct})"
-  },
   "defect_forms": {
     "positive_id": {
       "defect": "A defect id is a positive whole number.",
@@ -1388,29 +1367,25 @@
     "input_aria": "Feature spec markdown",
     "hint": "Markdown. {hint} Paste or drop an image here. Editing it appends no event.",
     "tracked_hint": "The text of the {tracker} issue. Refresh on the stage line pulls it again.",
-    "empty": "Declared with no spec. Without one there is nothing for the acceptance list to be checked against."
+    "empty": "Declared with no spec. Without one there is nothing for the acceptance list to be checked against.",
+    "keep_reading": "Keep reading · {n} words"
   },
   "feature_stage_line": {
     "rounds": "{n} rounds",
-    "open": "{n} open",
-    "escaped": "{n} escaped",
     "live": "live",
     "as_of": "as of {time}",
     "asking": "asking the tracker…",
-    "refresh_aria": "Refresh {ref} from the tracker",
     "refreshing": "Refreshing",
-    "refresh": "Refresh stage",
     "ship_aria": "Claim {title} shipped",
     "shipping": "Shipping…",
     "ship": "Ship",
     "reopen_aria": "Reopen {title}",
     "reopening": "Reopening…",
     "reopen": "Reopen",
-    "abandon_aria": "Abandon {title}",
     "abandoning": "Abandoning…",
-    "abandon": "Abandon",
     "failed": "The tracker could not answer — {error}. The stage beside it is unchanged. Every other figure on this page is local and unaffected.",
-    "failed_as_of": "The tracker could not answer — {error}. The stage beside it is unchanged, still as of {time}. Every other figure on this page is local and unaffected."
+    "failed_as_of": "The tracker could not answer — {error}. The stage beside it is unchanged, still as of {time}. Every other figure on this page is local and unaffected.",
+    "claimed": "claimed {time}"
   },
   "blocker_actions": {
     "approve_plan": "Approve plan",
@@ -1542,7 +1517,6 @@
     "title": "Tasks",
     "sub": "the steps of this feature — arm and run them on their own pages",
     "open_list": "Open in Tasks",
-    "graph": "Graph",
     "new_task": "task",
     "stages_error": "The project's stages could not be read — {error}",
     "empty": "No task is placed under this feature. It can still be shipped and blamed — it simply has nothing for an agent to run.",

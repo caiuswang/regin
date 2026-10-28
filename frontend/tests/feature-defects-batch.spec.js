@@ -5,6 +5,7 @@
  * tests/defects/test_done_consistency.py.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const FEATURE = 242
 
@@ -75,7 +76,7 @@ test('test_feature_defects_batch_create_one_fix_task', async ({ page }) => {
     await route.fulfill({ json: { task_id: 400, defects: state.defects.slice(0, 2) } })
   })
 
-  await page.goto(`/features/${FEATURE}`)
+  await page.goto(workbenchPath(FEATURE))
   await expect(card(page).getByTestId('defect-row-13')).toBeVisible()
 
   // Only open, unlinked rows can join a new task.
@@ -104,7 +105,7 @@ test('a refused batch names its blocking defects in place', async ({ page }) => 
     status: 409,
     json: { error: '#11 already points at task #99 — nothing was created', blocking: [11] } }))
 
-  await page.goto(`/features/${FEATURE}`)
+  await page.goto(workbenchPath(FEATURE))
   await card(page).getByTestId('defect-select-10').click()
   await card(page).getByTestId('defect-select-11').click()
   await page.getByTestId('feature-defects-batch-create').click()
@@ -133,7 +134,7 @@ test('test_link_existing_task_offers_dropdown', async ({ page }) => {
     await route.fulfill({ json: { defect: defect(10, { fix_task_id: 302 }) } })
   })
 
-  await page.goto(`/features/${FEATURE}`)
+  await page.goto(workbenchPath(FEATURE))
   const row = card(page).getByTestId('defect-row-10')
   await row.getByTestId('defect-toggle-10').click()
   await row.getByTestId('defect-more-10').click()
@@ -173,7 +174,7 @@ test('test_drift_row_shows_badge_and_reopen', async ({ page }) => {
     await route.fulfill({ json: { defect: moved } })
   })
 
-  await page.goto(`/features/${FEATURE}`)
+  await page.goto(workbenchPath(FEATURE))
   const row = card(page).getByTestId('defect-row-242')
   await row.getByTestId('defect-toggle-242').click()
   await expect(row.getByTestId('defect-fix-drift-242')).toHaveText('fix done · still open')
@@ -199,7 +200,7 @@ test('a drift row files a replacement fix task', async ({ page }) => {
     await route.fulfill({ json: { defect: moved } })
   })
 
-  await page.goto(`/features/${FEATURE}`)
+  await page.goto(workbenchPath(FEATURE))
   const row = card(page).getByTestId('defect-row-242')
   await row.getByTestId('defect-toggle-242').click()
   await row.getByTestId('defect-fix-replace-242').click()

@@ -11,7 +11,6 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
-import FeatureBranch from './FeatureBranch.vue'
 import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
 import SliceArmSheet from './SliceArmSheet.vue'
 import { SLICES_ANCHOR } from '../../utils/featureLinks'
@@ -25,10 +24,8 @@ const props = defineProps({
   // A tracked feature's spec is the tracker's (D4), so the tail is added there.
   tracked: { type: Boolean, default: false },
   projectId: { type: Number, default: null },
-  // The feature's set integration branch, for the footer's editor.
-  branch: { type: String, default: null },
 })
-const emit = defineEmits(['changed', 'branch-saved'])
+const emit = defineEmits(['changed', 'counted'])
 const { t, te } = useI18n()
 const statusWord = s => te(`pipeline.task_status.${s}`) ? t(`pipeline.task_status.${s}`) : s
 
@@ -56,6 +53,14 @@ const canTranscribe = computed(() => props.canWrite && report.value?.sliceable)
 // The spec reader's problems — the list slice-check and transcribe refuse on.
 const problems = computed(() => report.value?.problems || [])
 const coverage = computed(() => report.value?.scenarios || { covered: 0, total: 0 })
+watch(report, (r) => {
+  if (!r) return
+  emit('counted', {
+    total: rows.value.length,
+    transcribed: rows.value.filter(row => row.task_id).length,
+    covered: coverage.value.covered, scenarios: coverage.value.total,
+  })
+})
 
 // One writer at a time, and a refusal lands here beside the verbs (I6).
 async function send(verb, path) {
@@ -202,11 +207,6 @@ async function onArmed() {
         </li>
       </ul>
     </div>
-
-    <FeatureBranch
-      :feature-id="featureId" :branch="branch" :can-write="canWrite"
-      @saved="emit('branch-saved', $event)"
-    />
 
     <SliceArmSheet
       v-if="arming"

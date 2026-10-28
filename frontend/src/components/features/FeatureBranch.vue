@@ -24,7 +24,7 @@ const props = defineProps({
   branch: { type: String, default: null },
   canWrite: { type: Boolean, default: false },
 })
-const emit = defineEmits(['saved'])
+const emit = defineEmits(['saved', 'counted'])
 const { t } = useI18n()
 
 const view = ref(null)
@@ -57,6 +57,10 @@ watch(() => props.featureId, () => {
 
 const integration = computed(() => view.value?.integration || null)
 const runs = computed(() => view.value?.runs || [])
+watch(view, (v) => {
+  if (v) emit('counted', { runs: runs.value.length, unmerged: runs.value.filter(r => r.merged_into_base === false).length, name: integration.value?.name || null })
+})
+defineExpose({ expand: () => { open.value = true } })
 
 function yesNo(value, yes, no) {
   if (value == null) return '—'

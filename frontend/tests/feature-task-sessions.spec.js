@@ -4,6 +4,7 @@
  * every assertion is about rendering one payload, on both cards at once.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const SESSIONS = [
   { trace_id: 'aaaaaaaa11', short_trace: 'aaaaaaaa', date: '2026-10-01',
@@ -52,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('a task row summarises its sessions and expands to them', async ({ page }) => {
-  await page.goto('/features/135')
+  await page.goto(workbenchPath(135))
 
   const toggle = page.getByTestId('feature-task-sessions-7')
   // One of the two has no usage: the sum is a floor, said inside the number.
@@ -76,7 +77,7 @@ test('a task row summarises its sessions and expands to them', async ({ page }) 
 })
 
 test('a skill-line session reads as its task in the evidence list', async ({ page }) => {
-  await page.goto('/features/135')
+  await page.goto(workbenchPath(135, 'feature-sessions'))
 
   const rows = page.locator('#feature-sessions .ev-row')
   await expect(rows).toHaveCount(3)

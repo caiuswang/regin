@@ -1,19 +1,21 @@
 <script setup>
-// The feature page's one jump surface: every drawn section, in page order,
-// with the count that section itself draws.
+// A reading's jump surface: every section it draws, in page order, with the
+// count that section itself draws. An entry with `to` leaves the reading (a
+// router-link, never observed); a `divider` entry labels the ones after it.
 //
 // A jump REPLACES the hash rather than pushing it, so Back leaves the page
 // instead of replaying every in-page jump the reader made on it.
 //
 // "Where am I" is driven by IntersectionObserver callbacks against the scroll
 // pane, never by a scroll listener or a poll.
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { reveal } from '../../utils/featureLinks'
 
 const props = defineProps({
-  // [{ key, anchor, label, count }] — only the sections the page draws.
+  // [{ key, anchor, label, count }] — only the sections the page draws —
+  // plus any `{ key, label, to }` / `{ key, label, divider: true }`.
   entries: { type: Array, required: true },
   // The id of an element at the very foot of the page. Its visibility is how
   // the index knows the pane cannot scroll any further.
@@ -42,16 +44,29 @@ let travelling = false
 // section's top above it (`scroll-margin-top` on the ledger).
 const LINE_BELOW_NAV = 48
 
-// The last section whose top has crossed the line; above the first section,
-// the first entry.
+const anchored = computed(() => props.entries.filter(e => e.anchor))
+
+// The section nearest above the line; above every section, the first entry.
+// Sections by where they sit on the page, not by list order: a reading
+// laid out in columns puts a later entry (a side rail) beside, and above,
+// an earlier one.
+function tops() {
+  return anchored.value
+    .map(e => ({ anchor: e.anchor, top: document.getElementById(e.anchor)?.getBoundingClientRect().top }))
+    .filter(e => e.top != null)
+}
+
 function underLine() {
   const edge = (root ? root.getBoundingClientRect().top : 0) + line
-  let hit = props.entries[0]?.anchor || ''
-  for (const e of props.entries) {
-    const top = document.getElementById(e.anchor)?.getBoundingClientRect().top
-    if (top != null && top <= edge) hit = e.anchor
+  let hit = { anchor: anchored.value[0]?.anchor || '', top: -Infinity }
+  for (const e of tops()) {
+    if (e.top <= edge && e.top > hit.top) hit = e
   }
-  return hit
+  return hit.anchor
+}
+
+function lowest() {
+  return tops().reduce((low, e) => (e.top > low.top ? e : low), { anchor: '', top: -Infinity }).anchor
 }
 
 function onScreen(anchor) {
@@ -68,7 +83,7 @@ function settle() {
   // At the foot the later sections are all on screen and none can climb to
   // the line; the reader has scrolled as far as the page goes, to its end. A
   // page short enough to show its foot unscrolled is read from the top.
-  else if (atEnd && root?.scrollTop > 0) current.value = props.entries.at(-1)?.anchor || read
+  else if (atEnd && root?.scrollTop > 0) current.value = lowest() || read
   else current.value = read
 }
 
@@ -106,7 +121,7 @@ function observe() {
   lineObserver = new IntersectionObserver(settle, {
     root, rootMargin: `-${line}px 0px -${Math.max(0, height - line - 1)}px 0px`,
   })
-  for (const e of props.entries) {
+  for (const e of anchored.value) {
     const el = document.getElementById(e.anchor)
     if (el) lineObserver.observe(el)
   }
@@ -121,7 +136,7 @@ function observe() {
 }
 
 onMounted(() => nextTick(observe))
-watch(() => props.entries.map(e => e.anchor).join(), () => nextTick(observe))
+watch(() => anchored.value.map(e => e.anchor).join(), () => nextTick(observe))
 onBeforeUnmount(disconnect)
 
 function jump(entry) {
@@ -136,8 +151,15 @@ function jump(entry) {
 <template>
   <nav ref="nav" class="fsn" :aria-label="t('misc.feature_section_nav.aria')" data-testid="feature-section-nav">
     <ul class="fsn-list">
-      <li v-for="e in entries" :key="e.key">
+      <li v-for="e in entries" :key="e.key" :class="{ 'fsn-divider': e.divider }">
+        <span v-if="e.divider" class="fsn-group">{{ e.label }}</span>
+        <router-link
+          v-else-if="e.to" :to="e.to"
+          class="fsn-link focus-visible:outline-2 focus-visible:outline-blue-500"
+          :data-testid="`section-nav-${e.key}`"
+        >{{ e.label }}</router-link>
         <a
+          v-else
           :href="`#${e.anchor}`"
           class="fsn-link focus-visible:outline-2 focus-visible:outline-blue-500"
           :aria-current="current === e.anchor ? 'location' : undefined"
@@ -187,6 +209,15 @@ function jump(entry) {
 .fsn-link:focus-visible { outline: 2px solid var(--color-blue-500); outline-offset: -2px; }
 .fsn-link[aria-current="location"] {
     color: var(--color-fg); background: var(--color-surface-2);
+}
+.fsn-divider {
+    display: flex; align-items: center;
+    margin-left: 0.35rem; padding-left: 0.6rem;
+    border-left: 1px solid var(--color-border);
+}
+.fsn-group {
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--color-fg-subtle);
 }
 .fsn-count {
     font-size: 11.5px; color: var(--color-fg-subtle);

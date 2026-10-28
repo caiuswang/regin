@@ -62,29 +62,29 @@ async function stubLedger(page, body) {
   }))
 }
 
-test('the defects tile lands on this feature, not on every defect',
+test('the defects fact lands on this feature, not on every defect',
   async ({ page }) => {
     await stubLedger(page, ledger())
     await page.goto('/features/242')
 
-    // There is no defects list outside the feature (feature #110): the tile
-    // lands on this page's own defect list, and moves the page to it.
-    await page.getByTestId('figure-defects').locator('.fig-link').click()
-    await expect(page).toHaveURL(/\/features\/242#feature-defects$/)
+    // There is no defects list outside the feature (feature #110): the fact
+    // lands on this feature's own defect list, and moves the page to it.
+    await page.getByTestId('fact-defects').click()
+    await expect(page).toHaveURL(/\/features\/242\/workbench#feature-defects$/)
     await expect(page.locator('#feature-defects')).toBeInViewport()
   })
 
-test('the sessions figure moves the page to the sessions', async ({ page }) => {
+test('the cost fact moves the page to the sessions', async ({ page }) => {
   await stubLedger(page, ledger())
   await page.goto('/features/242')
 
   const evidence = page.locator('#feature-sessions')
   await expect(evidence).not.toBeInViewport()
 
-  await page.getByTestId('figure-sessions').locator('.fig-link').click()
+  await page.getByTestId('fact-cost').click()
   await expect(evidence).toBeInViewport()
   // And the position is linkable, not merely reached.
-  await expect(page).toHaveURL(/#feature-sessions$/)
+  await expect(page).toHaveURL(/\/features\/242\/workbench#feature-sessions$/)
 })
 
 // A short list at the foot of the page cannot reach the top of the pane, so

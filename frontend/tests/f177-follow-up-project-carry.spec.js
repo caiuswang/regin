@@ -8,6 +8,7 @@
  * tests/features/test_project_carry.py.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 
 const REPOS = [
   { id: 7, name: 'regin', path: '/r/regin' },
@@ -49,7 +50,7 @@ async function stub(page, followed) {
 
 async function openFollowUp(page, path) {
   await page.goto(path)
-  await page.getByTestId('section-nav-new-follow-up').click()
+  await page.getByTestId('related-new-follow-up').click()
   const dialog = page.getByTestId('new-feature')
   await expect(dialog.getByTestId('declare-follows')).toContainText('#242')
   return dialog
@@ -57,7 +58,7 @@ async function openFollowUp(page, path) {
 
 test('test_follow_up_inherits_the_followed_features_project', async ({ page }) => {
   const posts = await stub(page, ledger())
-  const dialog = await openFollowUp(page, '/features/242')
+  const dialog = await openFollowUp(page, workbenchPath(242, 'feature-related'))
 
   await expect(dialog.getByTestId('declare-project')).toContainText('regin')
   await dialog.getByTestId('declare-title').fill('next')
@@ -71,20 +72,20 @@ test('test_follow_up_of_a_projectless_feature_uses_the_scope', async ({ page }) 
   await stub(page, ledger({ project_id: null, project_name: null }))
   // A detail page has no `?project=`; its scope is the one the shell stored.
   await page.addInitScript(() => localStorage.setItem('regin.pipeline.project', '9'))
-  const dialog = await openFollowUp(page, '/features/242')
+  const dialog = await openFollowUp(page, workbenchPath(242, 'feature-related'))
   await expect(dialog.getByTestId('declare-project')).toContainText('atlas')
 })
 
 test('test_follow_up_of_a_projectless_feature_without_scope_starts_empty',
   async ({ page }) => {
     await stub(page, ledger({ project_id: null, project_name: null }))
-    const dialog = await openFollowUp(page, '/features/242')
+    const dialog = await openFollowUp(page, workbenchPath(242, 'feature-related'))
     await expect(dialog.getByTestId('declare-project')).toContainText('No project')
   })
 
 test('test_follow_up_sends_the_picked_project_over_the_inherited', async ({ page }) => {
   const posts = await stub(page, ledger())
-  const dialog = await openFollowUp(page, '/features/242')
+  const dialog = await openFollowUp(page, workbenchPath(242, 'feature-related'))
 
   await expect(dialog.getByTestId('declare-project')).toContainText('regin')
   await dialog.getByTestId('declare-project').click()

@@ -4,6 +4,7 @@
  * every assertion is about what the stages API actually stored.
  */
 import { test, expect } from './auth-fixture.js'
+import { workbenchPath } from './feature-page.js'
 import { TEST_USER } from '../e2e-env.js'
 import { API_BASE } from './helpers/api-base.js'
 import { registerFixtureRepo } from './helpers/fixtureRepo.js'
@@ -75,7 +76,7 @@ test('test_project_stages_page_edits_stages', async ({ page, playwright }) => {
 
 test('test_feature_page_renders_stage_buttons', async ({ page, playwright }) => {
   const { feature } = await projectWithDesign(page, playwright, 'stages-buttons-')
-  await page.goto(`/features/${feature}`)
+  await page.goto(workbenchPath(feature))
 
   const verbs = page.getByTestId('feature-tasks').locator('[data-testid^="feature-verb-"]')
   await expect(verbs).toHaveText(['Spec', 'Design', 'Build'])
@@ -97,7 +98,7 @@ test('test_archived_stage_hides_button', async ({ page, playwright }) => {
   const removed = await api.del(`/projects/${project}/stages/design`)
   expect(removed).toMatchObject({ archived: true, deleted: false })
 
-  await page.goto(`/features/${feature}`)
+  await page.goto(workbenchPath(feature))
   await expect(page.getByTestId('feature-verb-spec')).toBeVisible()
   await expect(page.getByTestId('feature-verb-build')).toBeVisible()
   await expect(page.getByTestId('feature-verb-design')).toHaveCount(0)

@@ -969,27 +969,6 @@
   "use_copy": {
     "copy_failed": "复制失败"
   },
-  "feature_figures": {
-    "cost": "成本",
-    "upper_bound": "上限",
-    "none_declared": "未声明",
-    "no_session_declared": "未声明会话 —— 不是 {'$'}0.00",
-    "attributed": "{n} 个已归属",
-    "recalled": "{n} 个已收回",
-    "shared": "{n} 个共享",
-    "work_time": "工作时长",
-    "work_sub": "活跃跨度时间，按整个会话计",
-    "sessions": "会话",
-    "declared": "已声明",
-    "none": "无",
-    "sessions_sub": "仅声明，从不推断",
-    "defects": "缺陷",
-    "local": "本地",
-    "defects_sub": "{n} 个逃逸 —— 发布后才被归咎",
-    "at_most": "至多",
-    "coverage": "占 regin 全部记录的覆盖率",
-    "coverage_nums": "{sessions} / {all_sessions} 个会话（{sessions_pct}）· {usd} / {all_usd}（{usd_pct}）"
-  },
   "defect_forms": {
     "positive_id": {
       "defect": "缺陷 id 必须是正整数。",
@@ -1388,29 +1367,25 @@
     "input_aria": "功能规格 Markdown",
     "hint": "Markdown。{hint} 可在此粘贴或拖入图片。编辑不会追加事件。",
     "tracked_hint": "{tracker} issue 的正文。在阶段栏点击刷新可重新拉取。",
-    "empty": "声明时没有规格。没有规格，验收清单就无从核对。"
+    "empty": "声明时没有规格。没有规格，验收清单就无从核对。",
+    "keep_reading": "继续阅读 · {n} 字"
   },
   "feature_stage_line": {
     "rounds": "{n} 轮",
-    "open": "{n} 个未解决",
-    "escaped": "{n} 个逃逸",
     "live": "实时",
     "as_of": "截至 {time}",
     "asking": "正在询问追踪器…",
-    "refresh_aria": "从追踪器刷新 {ref}",
     "refreshing": "刷新中",
-    "refresh": "刷新阶段",
     "ship_aria": "声明 {title} 已交付",
     "shipping": "交付中…",
     "ship": "交付",
     "reopen_aria": "重新打开 {title}",
     "reopening": "重新打开中…",
     "reopen": "重新打开",
-    "abandon_aria": "放弃 {title}",
     "abandoning": "放弃中…",
-    "abandon": "放弃",
     "failed": "追踪器无法应答 —— {error}。旁边的阶段保持不变。本页其他数字均为本地数据，不受影响。",
-    "failed_as_of": "追踪器无法应答 —— {error}。旁边的阶段保持不变，仍截至 {time}。本页其他数字均为本地数据，不受影响。"
+    "failed_as_of": "追踪器无法应答 —— {error}。旁边的阶段保持不变，仍截至 {time}。本页其他数字均为本地数据，不受影响。",
+    "claimed": "已声明交付 {time}"
   },
   "blocker_actions": {
     "approve_plan": "批准计划",
@@ -1542,7 +1517,6 @@
     "title": "任务",
     "sub": "此功能的各个步骤 —— 请在各自页面上启动并运行",
     "open_list": "在任务中打开",
-    "graph": "图",
     "new_task": "任务",
     "stages_error": "无法读取项目的阶段 —— {error}",
     "empty": "此功能下没有任务。它仍可被发布和归咎 —— 只是没有可供智能体运行的内容。",

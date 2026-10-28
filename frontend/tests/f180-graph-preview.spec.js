@@ -1,5 +1,7 @@
 /**
- * F180 S5 — the feature page previews its task graph above the spec.
+ * F180 S5 — the feature page previews its task graph. Since the overview /
+ * workbench split it lives inside the workbench's Tasks section, drawn only
+ * once asked for (`tasks-show-graph`, or arriving at `#feature-graph`).
  *
  * Every read is stubbed, including `/api/tasks/graph`: the preview and the
  * Tasks tab's Graph view read that one endpoint, so one stub serves both and
@@ -8,9 +10,9 @@
 import { test, expect } from './auth-fixture.js'
 import { TEST_USER } from '../e2e-env.js'
 import { API_BASE } from './helpers/api-base.js'
+import { workbenchPath } from './feature-page.js'
 
 const FID = 1805
-const LONG_SPEC = Array.from({ length: 400 }, (_, i) => `line ${i}`).join('\n\n')
 
 function ledger(overrides = {}) {
   return {
@@ -77,7 +79,7 @@ async function stub(page, { graph = GRAPH, writes = [], body = ledger() } = {}) 
   }))
   await page.route('**/api/tasks/graph?**', route => route.fulfill({ json: graph.current || graph }))
   await page.route('**/api/tasks?**', route => route.fulfill({
-    json: { items: graph.nodes, next_cursor: null },
+    json: { items: (graph.current || graph).nodes, next_cursor: null },
   }))
   await page.route('**/api/defects?feature_id=*', route => route.fulfill({
     json: { items: [], scope: 'feature', pagination: { total: 0 } },
@@ -110,17 +112,24 @@ function drawn(scope) {
 
 test('test_feature_page_previews_task_graph_above_spec', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await stub(page, { body: ledger({ body: LONG_SPEC }) })
-  await page.goto(`/features/${FID}`)
+  await stub(page)
+  await page.goto(workbenchPath(FID))
+
+  // One entry to the graph: the Tasks section's toggle. Nothing is drawn until asked.
+  const show = page.getByTestId('tasks-show-graph')
+  await expect(show).toBeVisible()
+  await expect(preview(page)).toHaveCount(0)
+  await show.click()
+  await expect(show).toHaveAttribute('aria-pressed', 'true')
 
   await expect(preview(page).locator('[data-node-id]')).toHaveCount(3)
+  await expect(page.getByTestId('wb-section-tasks').locator('#feature-graph')).toHaveCount(1)
   const tops = await page.evaluate(() => ({
     graph: document.getElementById('feature-graph').getBoundingClientRect().top,
-    spec: document.getElementById('feature-spec').getBoundingClientRect().top,
+    tasks: document.querySelector('[data-testid="feature-tasks-list"]').getBoundingClientRect().top,
   }))
   expect(tops.graph).toBeLessThan(900)
-  expect(tops.graph).toBeLessThan(tops.spec)
-  await expect(page.getByTestId('feature-section-nav')).toContainText('Graph')
+  expect(tops.graph).toBeLessThan(tops.tasks)
 
   const onPage = await drawn(preview(page))
   expect(onPage.nodes).toEqual([11, 12, 13])
@@ -134,7 +143,7 @@ test('test_feature_page_previews_task_graph_above_spec', async ({ page }) => {
 
 test('test_graph_node_marks_fix_task', async ({ page }) => {
   await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'feature-graph'))
   const badge = preview(page).getByTestId('graph-node-fixes-13')
   await expect(badge).toHaveText('fixes #77')
   await expect(badge).toHaveAttribute('data-open', '')
@@ -147,7 +156,7 @@ test('test_graph_node_marks_fix_task', async ({ page }) => {
 
 test('test_graph_preview_is_read_only', async ({ page }) => {
   const writes = await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'feature-graph'))
   const card = preview(page)
   await expect(card.locator('[data-node-id]')).toHaveCount(3)
 
@@ -169,32 +178,32 @@ test('test_graph_preview_is_read_only', async ({ page }) => {
 
 test('test_graph_preview_node_opens_task', async ({ page }) => {
   await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'feature-graph'))
   await preview(page).getByTestId('graph-node-12').click()
   await expect(page).toHaveURL(/\/tasks\/12$/)
 })
 
 test('test_graph_preview_open_full_graph_link', async ({ page }) => {
   await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'feature-graph'))
   await page.getByTestId('feature-graph-open').click()
   await expect(page).toHaveURL(new RegExp(`/tasks\\?feature_id=${FID}&view=graph&open=0$`))
 })
 
 test('test_graph_preview_hidden_without_tasks', async ({ page }) => {
   await stub(page, { graph: EMPTY_GRAPH })
-  await page.goto(`/features/${FID}`)
-  await expect(page.locator('#feature-spec')).toBeVisible()
-  await expect(page.getByTestId('feature-section-nav')).toContainText('Spec')
+  // Even asked for by its address, an empty graph draws nothing and offers no toggle.
+  await page.goto(workbenchPath(FID, 'feature-graph'))
+  await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
   await expect(page.locator('#feature-graph')).toHaveCount(0)
   await expect(page.getByTestId('feature-graph-preview')).toBeHidden()
-  await expect(page.getByTestId('feature-section-nav')).not.toContainText('Graph')
+  await expect(page.getByTestId('tasks-show-graph')).toHaveCount(0)
 })
 
 test('test_viewer_can_read_task_graph', async ({ page }) => {
   await asViewer(page)
   await stub(page)
-  await page.goto(`/features/${FID}`)
+  await page.goto(workbenchPath(FID, 'feature-graph'))
   await expect(preview(page)).toBeVisible()
   await expect(preview(page).locator('[data-node-id]')).toHaveCount(3)
 })
@@ -202,8 +211,8 @@ test('test_viewer_can_read_task_graph', async ({ page }) => {
 test('test_graph_preview_follows_task_writes', async ({ page }) => {
   const graph = { current: EMPTY_GRAPH }
   await stub(page, { graph })
-  await page.goto(`/features/${FID}`)
-  await expect(page.getByTestId('feature-section-nav')).toContainText('Spec')
+  await page.goto(workbenchPath(FID, 'feature-graph'))
+  await expect(page.getByTestId('feature-tasks-empty')).toBeVisible()
   await expect(page.locator('#feature-graph')).toHaveCount(0)
 
   // Any task write on the server reaches the page as a pipeline event; the
@@ -217,5 +226,5 @@ test('test_graph_preview_follows_task_writes', async ({ page }) => {
   expect(made.ok()).toBeTruthy()
 
   await expect(preview(page).locator('[data-node-id]')).toHaveCount(3)
-  await expect(page.getByTestId('feature-section-nav')).toContainText('Graph')
+  await expect(page.getByTestId('tasks-show-graph')).toHaveAttribute('aria-pressed', 'true')
 })

@@ -797,7 +797,10 @@
       "images": "Images",
       "tasks": "Tasks",
       "defects": "Defects",
-      "sessions": "Sessions"
+      "sessions": "Sessions",
+      "acceptance": "Done when",
+      "status": "Status",
+      "branch": "Branch"
     },
     "error": {
       "tracker_silent": "the tracker could not answer",
@@ -824,10 +827,6 @@
       "unattribute_body": "Withdraw {trace} from this feature?\n\nIts cost stops counting here, and a primary declaration is cleared."
     },
     "nav": {
-      "report_defect": "Report defect",
-      "report_defect_aria": "Report a defect against {title}",
-      "new_task": "New task",
-      "new_task_aria": "New task under {title}",
       "new_follow_up": "New follow-up",
       "new_follow_up_aria": "New follow-up feature after {title}"
     },
@@ -835,6 +834,65 @@
       "title": "Sessions",
       "sub": "the evidence the figures above are summing",
       "declare": "Declare a session"
+    },
+    "view": {
+      "aria": "Feature views",
+      "overview": "Overview",
+      "workbench": "Workbench"
+    },
+    "overview": {
+      "acceptance_empty": "The spec names no acceptance items yet — add a \"Done when\" or \"Acceptance\" section."
+    },
+    "facts": {
+      "next": "Next up",
+      "ship_direct": "Ship directly",
+      "tasks_none": "No tasks yet.",
+      "tasks": "{done} of {total} tasks done",
+      "running": "; {n} running.",
+      "cost_none": "No session declared — not {'$'}0.00.",
+      "cost": "At most {usd} and {time}",
+      "sessions": "across {n} declared session, with {prompts} human prompts. | across {n} declared sessions, with {prompts} human prompts.",
+      "defects_open": "{n} open defect blocks ship. | {n} open defects block ship.",
+      "defects_escaped": "{n} escaped after a ship. | {n} escaped after a ship.",
+      "defects_none": "No open defects.",
+      "to_workbench": "Tasks, defects, sessions and branches are in the Workbench →"
+    },
+    "workbench": {
+      "ship_blocked": "{n} open defects — the ship confirm lists them",
+      "refresh_from": "Refresh stage from {ref}",
+      "abandon": "Abandon feature…",
+      "more_aria": "More actions for {title}",
+      "nav_aria": "Workbench sections",
+      "group": {
+        "plan": "Plan",
+        "build": "Build",
+        "check": "Check",
+        "context": "Context"
+      },
+      "show_graph": "Show graph",
+      "hide_graph": "Hide graph",
+      "summary": {
+        "spec_empty": "empty",
+        "words": "{n} words",
+        "from": "from {ref}",
+        "from_synced": "from {ref} · synced {time}",
+        "slices_none": "no slice table in the spec",
+        "slices": "{n} slice | {n} slices",
+        "scenarios": "{covered}/{total} scenarios covered",
+        "untranscribed": "{n} not transcribed",
+        "tasks": "{done} of {total} done",
+        "tasks_none": "no tasks yet",
+        "defects_none": "none reported",
+        "defects_open": "{n} open of {total}",
+        "defects_escaped": "{n} escaped",
+        "sessions": "{n} declared",
+        "sessions_none": "none declared — not {'$'}0.00",
+        "related_none": "no links",
+        "links": "{n} link | {n} links",
+        "backlinks": "{n} reference | {n} references",
+        "images": "{n} attached",
+        "images_none": "none attached"
+      }
     }
   },
   "projects_panel": {

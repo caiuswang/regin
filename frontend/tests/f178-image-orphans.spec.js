@@ -3,6 +3,7 @@
  * that never cites it in saved text must take it back off the feature.
  */
 import { test, expect } from './auth-fixture.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -78,7 +79,8 @@ const thumbs = (page) => page.getByTestId('feature-images').locator('img')
 const BODY = 'A\n![](image:1)\nB'
 
 async function openAndPaste(page) {
-  await page.goto('/features/242')
+  await page.goto(workbenchPath(242, 'feature-images'))
+  await openSection(page, 'spec')
   await expect(thumbs(page)).toHaveCount(2)
   await page.getByTestId('feature-spec-edit').click()
   await expect(input(page)).toHaveValue(BODY)
