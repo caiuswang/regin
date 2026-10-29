@@ -28,6 +28,9 @@ const props = defineProps({
   feature: { type: Object, default: null },
   canWrite: { type: Boolean, default: false },
   fixTaskId: { type: Number, default: null },
+  // A selector the head's batch and Report verbs are teleported into, so a
+  // page with a heading row of its own draws no second row above the list.
+  actionsTarget: { type: String, default: null },
 })
 // Any write here moves the page's figures (open/total, escapes, stage) and a
 // row's write can file a task, so the page re-reads both on this.
@@ -143,28 +146,32 @@ async function onRowChanged(message) {
 
 <template>
   <Card v-if="isFeature" :id="DEFECTS_ANCHOR" data-testid="feature-defects">
-    <div class="td-head">
+    <div :class="['td-head', { 'is-moved': actionsTarget }]">
       <h2 class="card-header">{{ byTask ? t('misc.feature_defects.title_task') : t('misc.feature_defects.title') }}</h2>
       <span class="td-spacer" />
-      <span v-if="selected.length" class="td-batch" data-testid="feature-defects-batch">
-        <Button
-          variant="primary" size="sm" :disabled="batching"
-          data-testid="feature-defects-batch-create"
-          @click="createBatch"
-        >{{ t('misc.feature_defects.create_batch', { n: selected.length }) }}</Button>
-        <Button variant="ghost" size="sm" :disabled="batching"
-                @click="clearBatch">{{ t('common.actions.clear') }}</Button>
-      </span>
-      <Button
-        v-if="canWrite"
-        variant="ghost" size="sm"
-        data-testid="feature-report-defect"
-        :aria-label="t('misc.feature_defects.report_aria', { title: feature.title })"
-        @click="emit('report')"
-      >
-        <Icon name="alert-triangle" :size="12" />
-        {{ t('misc.feature_defects.report') }}
-      </Button>
+      <Teleport :to="actionsTarget || 'body'" :disabled="!actionsTarget" defer>
+        <div class="td-actions">
+          <span v-if="selected.length" class="td-batch" data-testid="feature-defects-batch">
+            <Button
+              variant="primary" size="sm" :disabled="batching"
+              data-testid="feature-defects-batch-create"
+              @click="createBatch"
+            >{{ t('misc.feature_defects.create_batch', { n: selected.length }) }}</Button>
+            <Button variant="ghost" size="sm" :disabled="batching"
+                    @click="clearBatch">{{ t('common.actions.clear') }}</Button>
+          </span>
+          <Button
+            v-if="canWrite"
+            variant="ghost" size="sm"
+            data-testid="feature-report-defect"
+            :aria-label="t('misc.feature_defects.report_aria', { title: feature.title })"
+            @click="emit('report')"
+          >
+            <Icon name="alert-triangle" :size="12" />
+            {{ t('misc.feature_defects.report') }}
+          </Button>
+        </div>
+      </Teleport>
     </div>
 
     <p v-if="batchError" class="td-fail" role="alert"
@@ -235,7 +242,9 @@ async function onRowChanged(message) {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
     margin-bottom: 0.6rem;
 }
+.td-head.is-moved { display: none; }
 .td-head .card-header { margin-bottom: 0; }
+.td-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .td-key {
     font-family: var(--font-mono, monospace); font-size: 11.5px;
     color: var(--color-primary); text-decoration: none;

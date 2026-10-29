@@ -63,7 +63,10 @@ const bodyId = computed(() => `wb-body-${props.sectionKey}`)
     font-size: 12px; color: var(--color-fg-subtle); font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
-.wbs-aside { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto; }
+.wbs-aside {
+    flex: 0 1 auto; min-width: 0; max-width: 100%;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto;
+}
 .wbs-body { padding-bottom: 0.75rem; }
 /* The wrapped card's own title: the heading above already names it. */
 .wbs-body :deep(.card > :first-child h2),

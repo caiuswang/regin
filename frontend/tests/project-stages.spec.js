@@ -78,7 +78,7 @@ test('test_feature_page_renders_stage_buttons', async ({ page, playwright }) => 
   const { feature } = await projectWithDesign(page, playwright, 'stages-buttons-')
   await page.goto(workbenchPath(feature))
 
-  const verbs = page.getByTestId('feature-tasks').locator('[data-testid^="feature-verb-"]')
+  const verbs = page.locator('[data-testid="wb-section-tasks"] .wbs-head [data-testid^="feature-verb-"]')
   await expect(verbs).toHaveText(['Spec', 'Design', 'Build'])
 
   await page.getByTestId('feature-verb-design').click()

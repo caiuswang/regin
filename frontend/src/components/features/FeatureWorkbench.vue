@@ -272,8 +272,10 @@ const groups = computed(() => {
         </WorkbenchSection>
 
         <WorkbenchSection v-model:open="open.tasks" section-key="tasks" :title="sectionTitle('tasks')" :summary="taskSummary">
-          <template v-if="taskCount?.total" #aside>
+          <template #aside>
+            <div id="wb-tasks-actions" class="wb-aside-slot" />
             <Button
+              v-if="taskCount?.total"
               variant="ghost" size="sm" data-testid="tasks-show-graph"
               :aria-pressed="showGraph" :aria-label="showGraph ? tr('hide_graph') : tr('show_graph')"
               @click="showGraph = !showGraph"
@@ -286,7 +288,7 @@ const groups = computed(() => {
             v-if="showGraph && taskCount?.total" ref="graphPreview" class="wb-graph" :feature-id="l.id"
           />
           <FeatureTasks
-            ref="tasksCard"
+            ref="tasksCard" actions-target="#wb-tasks-actions"
             :feature-id="l.id" :can-write="canWrite"
             :has-slices="l.slice_tasks > 0"
             :project-id="l.project_id"
@@ -307,8 +309,9 @@ const groups = computed(() => {
         </WorkbenchSection>
 
         <WorkbenchSection v-model:open="open.defects" section-key="defects" :title="sectionTitle('defects')" :summary="defectSummary">
+          <template #aside><div id="wb-defects-actions" class="wb-aside-slot" /></template>
           <FeatureDefects
-            ref="defectsCard" :feature="l" :can-write="canWrite"
+            ref="defectsCard" actions-target="#wb-defects-actions" :feature="l" :can-write="canWrite"
             @changed="reread" @report="create('defect')"
           />
         </WorkbenchSection>
@@ -359,6 +362,7 @@ const groups = computed(() => {
 .wb-count.is-alarm { color: var(--color-danger); font-weight: 600; }
 .wb-sections { display: flex; flex-direction: column; min-width: 0; }
 .wb-graph { margin-bottom: 0.75rem; }
+.wb-aside-slot { display: contents; }
 /* A phone or a narrow pane: the index becomes a sticky strip of chips. The
    strip pins at the scroll pane's own padding, as the overview's does. */
 @media (max-width: 1023px) {

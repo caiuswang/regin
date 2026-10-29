@@ -291,19 +291,18 @@ test('a viewer sees no edit, no new task and no report control',
 
 // ── the defects head ──────────────────────────────────────────
 
-test('the defects head is no taller than its controls',
+test('the defects card draws no head row: its controls ride the section heading',
   async ({ page }) => {
     await stub(page, { defects: [defect()] })
     await page.goto(workbenchPath(242))
 
-    // On the workbench the section heading names the card, so the card's own
-    // title is hidden and must not leave its margin behind in the row.
-    const head = page.getByTestId('feature-defects').locator('.td-head')
-    await expect(head.locator('h2')).toBeHidden()
-    const button = page.getByTestId('feature-report-defect')
-    const [h, b] = await Promise.all([head, button].map((el) => el.boundingBox()))
-
-    expect(h.height).toBeLessThanOrEqual(b.height + 1)
+    await expect(page.getByTestId('feature-defects').locator('.td-head')).toBeHidden()
+    const head = page.locator('[data-testid="wb-section-defects"] .wbs-head')
+    await expect(head.getByTestId('feature-report-defect')).toBeVisible()
+    const headBottom = await head.evaluate(el => el.getBoundingClientRect().bottom)
+    const listTop = await page.getByTestId('feature-defects').locator('ul').first()
+      .evaluate(el => el.getBoundingClientRect().top)
+    expect(listTop - headBottom).toBeLessThanOrEqual(40)
   })
 
 // ── the defect row's actions ──────────────────────────────────

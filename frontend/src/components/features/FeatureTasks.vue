@@ -50,6 +50,9 @@ const props = defineProps({
   // by the task whose run produced each one.
   sessions: { type: Array, default: () => [] },
   canOpenTrace: { type: Boolean, default: true },
+  // A selector the head's links and verbs are teleported into, so a page
+  // with a heading row of its own draws no second row above the list.
+  actionsTarget: { type: String, default: null },
 })
 // `changed`: a row verb wrote. The page re-reads every list it draws, this one
 // included, so the section's count and the overview's facts move together.
@@ -129,35 +132,37 @@ defineExpose({ load })
 
 <template>
   <Card :id="TASKS_ANCHOR" data-testid="feature-tasks">
-    <div class="ft-head">
+    <div :class="['ft-head', { 'is-moved': actionsTarget }]">
       <div>
         <h2 class="card-header ft-title">{{ t('misc.feature_tasks.title') }}</h2>
         <p class="ft-sub">{{ t('misc.feature_tasks.sub') }}</p>
       </div>
-      <div class="ft-actions">
-        <div class="ft-links">
-          <router-link
-            :to="tasksListLink(featureId)"
-            class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
-            data-testid="feature-tasks-open-list"
-          >{{ t('misc.feature_tasks.open_list') }}</router-link>
+      <Teleport :to="actionsTarget || 'body'" :disabled="!actionsTarget" defer>
+        <div class="ft-actions">
+          <div class="ft-links">
+            <router-link
+              :to="tasksListLink(featureId)"
+              class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
+              data-testid="feature-tasks-open-list"
+            >{{ t('misc.feature_tasks.open_list') }}</router-link>
+          </div>
+          <div v-if="canWrite" class="ft-verbs">
+            <Button
+              v-for="stage in stageVerbs" :key="stage.key"
+              variant="secondary" size="sm" :data-testid="`feature-verb-${stage.key}`"
+              @click="startStep(stage)"
+            >{{ stage.label }}</Button>
+            <Button
+              variant="ghost" size="sm" class="ft-free" data-testid="feature-new-task"
+              :aria-label="t('misc.feature_tasks.new_task')"
+              @click="emit('new-task')"
+            >
+              <Icon name="plus" :size="11" />
+              {{ t('misc.feature_tasks.new_task') }}
+            </Button>
+          </div>
         </div>
-        <div v-if="canWrite" class="ft-verbs">
-          <Button
-            v-for="stage in stageVerbs" :key="stage.key"
-            variant="secondary" size="sm" :data-testid="`feature-verb-${stage.key}`"
-            @click="startStep(stage)"
-          >{{ stage.label }}</Button>
-          <Button
-            variant="ghost" size="sm" class="ft-free" data-testid="feature-new-task"
-            :aria-label="t('misc.feature_tasks.new_task')"
-            @click="emit('new-task')"
-          >
-            <Icon name="plus" :size="11" />
-            {{ t('misc.feature_tasks.new_task') }}
-          </Button>
-        </div>
-      </div>
+      </Teleport>
     </div>
 
     <FeatureStepDialog
@@ -252,6 +257,7 @@ defineExpose({ load })
     display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
     gap: 0.75rem; margin-bottom: 0.6rem;
 }
+.ft-head.is-moved { display: none; }
 .ft-title { margin-bottom: 0; }
 .ft-verbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
 .ft-free { font-size: 11px; color: var(--color-fg-muted); }

@@ -242,9 +242,9 @@ test('test_overview_outline_rides_in_the_strip', async ({ page }) => {
   await expect(page.getByTestId('feature-section-nav').getByTestId('outline-toggle')).toBeVisible()
   await expect(page.getByTestId('feature-spec').getByTestId('outline-toggle')).toHaveCount(0)
 
-  // The workbench has no strip to carry it: there it stays in the spec card.
+  // The workbench has no strip to carry it: there it rides the Spec section's heading row.
   await page.goto(workbenchPath(FID, 'feature-spec'))
-  await expect(page.getByTestId('feature-spec').getByTestId('outline-toggle')).toBeVisible()
+  await expect(page.locator('[data-testid="wb-section-spec"] .wbs-head').getByTestId('outline-toggle')).toBeVisible()
 })
 
 // ── workbench index ──────────────────────────────────────────
