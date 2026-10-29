@@ -208,7 +208,7 @@ async function onDrop(e) {
 </script>
 
 <template>
-  <Card :id="SPEC_ANCHOR" data-testid="feature-spec">
+  <Card :id="SPEC_ANCHOR" class="fs-card" data-testid="feature-spec">
     <div :class="['fs-head', { 'is-moved': actionsTarget }]">
       <Teleport :to="actionsTarget || 'body'" :disabled="!actionsTarget" defer>
         <div class="fs-actions">
@@ -293,10 +293,13 @@ async function onDrop(e) {
 </template>
 
 <style scoped>
-.fs-head { display: flex; justify-content: flex-end; }
+.fs-card { display: flow-root; }
+/* Floated so the actions share the first line of the spec instead of
+   costing it a row of empty space above the title. */
+.fs-head { float: right; margin-left: 0.75rem; }
 .fs-head.is-moved { display: none; }
-.fs-head.is-moved + .fs-body,
-.fs-head.is-moved + .fs-empty { margin-top: 0; }
+.fs-head + .fs-body,
+.fs-head + .fs-empty { margin-top: 0; }
 .fs-sub { font-size: 11.5px; color: var(--color-fg-subtle); }
 .fs-actions { display: flex; align-items: center; gap: 0.375rem; }
 .fs-tracker-link { font-size: 12px; color: var(--color-primary); text-decoration: none; }
