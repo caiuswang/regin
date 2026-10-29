@@ -1,7 +1,8 @@
 <script setup>
-// Which branches this feature's code lives on, as git answers right now —
-// the Slices card's footer, since the slices are what lands on them. One line
-// at rest; the integration's state, its editor and the run branches behind it.
+// Which branches this feature's code lives on, as git answers right now: the
+// integration's state, its editor and the run branches behind it. The
+// workbench section around it is its heading and its fold; the one-line
+// summary there is built from what `counted` reports.
 //
 // The integration branch is the one an operator set on the feature, else the
 // `f{id}/integration` convention when that ref exists; the run branches are
@@ -15,7 +16,6 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
-import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
 
 const props = defineProps({
@@ -33,7 +33,6 @@ const editing = ref(false)
 const draft = ref('')
 const saving = ref(false)
 const saveError = ref('')
-const open = ref(false)
 
 // Only the newest read may write: two saves in a row re-read twice, and the
 // view is reused when the route moves to another feature.
@@ -50,7 +49,6 @@ async function load() {
 }
 watch(() => props.featureId, () => {
   view.value = null
-  open.value = false
   cancelEdit()
   load()
 }, { immediate: true })
@@ -58,9 +56,8 @@ watch(() => props.featureId, () => {
 const integration = computed(() => view.value?.integration || null)
 const runs = computed(() => view.value?.runs || [])
 watch(view, (v) => {
-  if (v) emit('counted', { runs: runs.value.length, unmerged: runs.value.filter(r => r.merged_into_base === false).length, name: integration.value?.name || null })
+  if (v) emit('counted', { runs: runs.value.length, unmerged: runs.value.filter(r => r.merged_into_base === false).length, name: integration.value?.name || null, error: v.error || null })
 })
-defineExpose({ expand: () => { open.value = true } })
 
 function yesNo(value, yes, no) {
   if (value == null) return '—'
@@ -104,27 +101,13 @@ async function save() {
 </script>
 
 <template>
-  <div class="fb-foot" data-testid="feature-branch" data-pl-part="card-foot">
-    <Button
-      variant="ghost" size="sm" class="fb-summary"
-      :aria-expanded="open" :aria-controls="`fb-detail-${featureId}`"
-      data-testid="feature-branch-toggle"
-      @click="open = !open"
-    >
-      <Icon :name="open ? 'chevron-down' : 'chevron-right'" :size="11" />
-      <span class="fb-label">{{ t('misc.feature_branch.integration_branch') }}</span>
-      <code v-if="integration?.name" class="fb-name ledger-ellipsis" :title="integration.name"
-            data-testid="feature-branch-name">{{ integration.name }}</code>
-      <span v-else-if="integration" class="fb-meta" data-testid="feature-branch-name">{{ t('misc.feature_branch.none') }}</span>
-      <span v-if="view" class="fb-meta" data-testid="feature-branch-run-count">· {{ t('misc.feature_branch.run_branches', { n: runs.length }, runs.length) }}</span>
-    </Button>
-
+  <div class="fb" data-testid="feature-branch">
     <p v-if="loadError" class="fb-fail" role="status">{{ loadError }}</p>
     <p v-if="view?.error" class="fb-fail" role="status" data-testid="feature-branch-error">
       {{ t('misc.feature_branch.git_unreadable', { error: view.error }) }}
     </p>
 
-    <div v-if="open" :id="`fb-detail-${featureId}`" class="fb-detail" data-testid="feature-branch-detail">
+    <div class="fb-detail" data-testid="feature-branch-detail">
       <div class="fb-row" data-testid="feature-branch-integration">
         <span class="fb-label">{{ t('misc.feature_branch.integration') }}</span>
         <template v-if="editing">
@@ -144,8 +127,8 @@ async function save() {
           </Button>
         </template>
         <template v-else-if="integration">
-          <code v-if="integration.name" class="fb-name">{{ integration.name }}</code>
-          <span v-else class="fb-meta">{{ t('misc.feature_branch.none') }}</span>
+          <code v-if="integration.name" class="fb-name" data-testid="feature-branch-name">{{ integration.name }}</code>
+          <span v-else class="fb-meta" data-testid="feature-branch-name">{{ t('misc.feature_branch.none') }}</span>
           <span v-if="integration.source" class="fb-meta" data-testid="feature-branch-source">{{ integration.source }}</span>
           <span v-if="integration.name" class="fb-meta">{{ integration.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
           <span v-if="integration.name" class="fb-meta">
@@ -181,16 +164,7 @@ async function save() {
 </template>
 
 <style scoped>
-.fb-foot {
-    margin: 0.6rem -1.25rem -1.25rem; padding: 0.35rem 1.25rem;
-    border-top: 1px solid var(--color-border-subtle);
-}
-.fb-summary {
-    justify-content: flex-start; gap: 0.4rem; max-width: 100%; min-width: 0;
-    margin: 0 -0.5rem; font-weight: 400; white-space: nowrap;
-}
-.fb-summary .fb-name { flex: 0 1 auto; }
-.fb-detail { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem 0 0.25rem; }
+.fb-detail { display: flex; flex-direction: column; gap: 0.35rem; }
 .fb-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .fb-label { font-size: 11.5px; color: var(--color-fg-subtle); flex: none; }
 .fb-name {

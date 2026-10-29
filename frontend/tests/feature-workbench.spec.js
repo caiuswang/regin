@@ -134,6 +134,24 @@ test('the spec can be edited in place', async ({ page }) => {
   await expect(page.getByTestId('feature-spec-input')).toHaveCount(0)
 })
 
+test('the workbench spec starts under its heading: Edit on the heading row, no empty note', async ({ page }) => {
+  await stub(page)
+  await page.goto(workbenchPath(242))
+  await openSection(page, 'spec')
+
+  const head = page.locator('[data-testid="wb-section-spec"] .wbs-head')
+  await expect(head.getByTestId('feature-spec-edit')).toBeVisible()
+  await expect(page.getByTestId('feature-spec-empty')).toHaveCount(0)
+  const headBottom = (await head.boundingBox()).y + (await head.boundingBox()).height
+  const bodyTop = (await page.getByTestId('feature-spec-body').boundingBox()).y
+  expect(bodyTop - headBottom).toBeLessThanOrEqual(32)
+
+  // Folding and reopening keeps the controls where they were moved to.
+  await page.getByTestId('wb-toggle-spec').click()
+  await page.getByTestId('wb-toggle-spec').click()
+  await expect(head.getByTestId('feature-spec-edit')).toBeVisible()
+})
+
 // ── tasks ─────────────────────────────────────────────────────
 
 test('the feature page lists its tasks and links to each', async ({ page }) => {

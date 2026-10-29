@@ -38,7 +38,8 @@ const bodyId = computed(() => `wb-body-${props.sectionKey}`)
           <span v-if="summary" class="wbs-summary" :data-testid="`wb-summary-${sectionKey}`">{{ summary }}</span>
         </Button>
       </h2>
-      <div v-if="open && $slots.aside" class="wbs-aside"><slot name="aside" /></div>
+      <!-- Mounted while folded too: a card may teleport its own controls in. -->
+      <div v-if="$slots.aside" v-show="open" class="wbs-aside"><slot name="aside" /></div>
     </div>
     <div v-show="open" :id="bodyId" class="wbs-body"><slot /></div>
   </section>

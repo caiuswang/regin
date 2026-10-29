@@ -64,9 +64,11 @@ test('test_feature_page_shows_branch_panel', async ({ page }) => {
   await page.goto(workbenchPath(FID))
 
   const card = page.getByTestId('feature-branch')
+  // A workbench section like the others: one summary line at rest, the detail behind it.
+  await expect(page.getByTestId('wb-summary-branch')).toHaveText('f243/integration · 2 run branches')
+  await expect(card).toBeHidden()
+  await page.getByTestId('wb-toggle-branch').click()
   await expect(card.getByTestId('feature-branch-name')).toHaveText('f243/integration')
-  // The workbench's branch card: one line at rest, the detail behind it.
-  await card.getByTestId('feature-branch-toggle').click()
   await expect(card.getByTestId('feature-branch-source')).toHaveText('convention')
   await expect(card.getByTestId('feature-branch-integration')).toContainText('exists')
   await expect(card.getByTestId('feature-branch-integration')).toContainText('not merged')
@@ -116,9 +118,10 @@ test('test_branch_panel_shows_git_error', async ({ page }) => {
   await page.goto(workbenchPath(FID))
 
   const card = page.getByTestId('feature-branch')
+  await expect(page.getByTestId('wb-summary-branch')).toContainText('repo /gone does not exist')
+  await page.getByTestId('wb-toggle-branch').click()
   await expect(card.getByTestId('feature-branch-error')).toContainText('repo /gone does not exist')
   await expect(card.getByTestId('feature-branch-name')).toHaveText('none')
-  await card.getByTestId('feature-branch-toggle').click()
   await expect(card.getByTestId('feature-branch-runs-empty')).toBeVisible()
   // The page around the card still draws.
   await expect(page.getByTestId('feature-tasks')).toBeVisible()

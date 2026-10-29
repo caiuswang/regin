@@ -74,6 +74,9 @@ const props = defineProps({
   foldable: { type: Boolean, default: false },
   // A selector the read view's outline is teleported into.
   outlineTarget: { type: String, default: null },
+  // A selector the read view's Outline / Edit row is teleported into, so a
+  // page with a heading row of its own draws no second row above the text.
+  actionsTarget: { type: String, default: null },
 })
 const emit = defineEmits(['saved'])
 const { t } = useI18n()
@@ -206,31 +209,33 @@ async function onDrop(e) {
 
 <template>
   <Card :id="SPEC_ANCHOR" data-testid="feature-spec">
-    <div class="fs-head">
-      <div class="fs-actions">
-        <Teleport :to="outlineTarget || 'body'" :disabled="!outlineTarget" defer>
-          <Outline
-            v-if="body && !editing && readHeadings.length >= OUTLINE_MIN" variant="dropdown"
-            :entries="readHeadings" :element-for="headingIn"
-          />
-        </Teleport>
-        <div v-if="tracked" class="fs-actions" data-testid="feature-spec-tracked">
-          <a
-            v-if="externalUrl"
-            class="fs-tracker-link focus-visible:outline-2 focus-visible:outline-blue-500"
-            :href="externalUrl" target="_blank" rel="noopener"
-            data-testid="feature-spec-tracker-link"
-          >{{ t('misc.feature_spec.edit_in', { tracker: trackerLabel }) }}</a>
-          <span v-else class="fs-sub">{{ t('misc.feature_spec.read_only', { tracker: trackerLabel }) }}</span>
+    <div :class="['fs-head', { 'is-moved': actionsTarget }]">
+      <Teleport :to="actionsTarget || 'body'" :disabled="!actionsTarget" defer>
+        <div class="fs-actions">
+          <Teleport :to="outlineTarget || 'body'" :disabled="!outlineTarget" defer>
+            <Outline
+              v-if="body && !editing && readHeadings.length >= OUTLINE_MIN" variant="dropdown"
+              :entries="readHeadings" :element-for="headingIn"
+            />
+          </Teleport>
+          <div v-if="tracked" class="fs-actions" data-testid="feature-spec-tracked">
+            <a
+              v-if="externalUrl"
+              class="fs-tracker-link focus-visible:outline-2 focus-visible:outline-blue-500"
+              :href="externalUrl" target="_blank" rel="noopener"
+              data-testid="feature-spec-tracker-link"
+            >{{ t('misc.feature_spec.edit_in', { tracker: trackerLabel }) }}</a>
+            <span v-else class="fs-sub">{{ t('misc.feature_spec.read_only', { tracker: trackerLabel }) }}</span>
+          </div>
+          <Button
+            v-else-if="!editing && canWrite"
+            variant="ghost" size="sm" data-testid="feature-spec-edit" @click="start"
+          >
+            <Icon name="pencil" :size="13" />
+            <span>{{ t('common.actions.edit') }}</span>
+          </Button>
         </div>
-        <Button
-          v-else-if="!editing && canWrite"
-          variant="ghost" size="sm" data-testid="feature-spec-edit" @click="start"
-        >
-          <Icon name="pencil" :size="13" />
-          <span>{{ t('common.actions.edit') }}</span>
-        </Button>
-      </div>
+      </Teleport>
     </div>
 
     <template v-if="editing && !tracked">
@@ -270,14 +275,16 @@ async function onDrop(e) {
       <p v-if="tracked" class="fs-hint" data-testid="feature-spec-tracked-hint">
         {{ t('misc.feature_spec.tracked_hint', { tracker: trackerLabel }) }}
       </p>
-      <MarkdownContent
-        v-if="body" ref="bodyView" :class="['fs-body', { 'is-folded': folded }]" :markdown="rendered" refs :project="project"
-        data-testid="feature-spec-body" @outline="readHeadings = $event"
-      />
-      <Button
-        v-if="folded" variant="ghost" size="sm" class="fs-more"
-        data-testid="feature-spec-more" @click="unfolded = true"
-      >{{ t('misc.feature_spec.keep_reading', { n: words }) }}</Button>
+      <template v-if="body">
+        <MarkdownContent
+          ref="bodyView" :class="['fs-body', { 'is-folded': folded }]" :markdown="rendered" refs :project="project"
+          data-testid="feature-spec-body" @outline="readHeadings = $event"
+        />
+        <Button
+          v-if="folded" variant="ghost" size="sm" class="fs-more"
+          data-testid="feature-spec-more" @click="unfolded = true"
+        >{{ t('misc.feature_spec.keep_reading', { n: words }) }}</Button>
+      </template>
       <p v-else class="fs-empty" data-testid="feature-spec-empty">
         {{ t('misc.feature_spec.empty') }}
       </p>
@@ -287,6 +294,9 @@ async function onDrop(e) {
 
 <style scoped>
 .fs-head { display: flex; justify-content: flex-end; }
+.fs-head.is-moved { display: none; }
+.fs-head.is-moved + .fs-body,
+.fs-head.is-moved + .fs-empty { margin-top: 0; }
 .fs-sub { font-size: 11.5px; color: var(--color-fg-subtle); }
 .fs-actions { display: flex; align-items: center; gap: 0.375rem; }
 .fs-tracker-link { font-size: 12px; color: var(--color-primary); text-decoration: none; }
@@ -304,6 +314,7 @@ async function onDrop(e) {
 /* A jump from the outline lands the heading under the page's stuck section
    index, as the ledger's own section jumps do. */
 .fs-body :deep(:is(h1, h2, h3, h4)) { scroll-margin-top: 3.25rem; }
+.fs-body > :deep(:first-child) { margin-top: 0; }
 .fs-body.is-folded {
     max-height: 22rem; overflow: clip;
     mask-image: linear-gradient(to bottom, #000 70%, transparent);

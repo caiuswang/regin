@@ -56,13 +56,12 @@ const RUN = {
   attribute: () => reveal('attribute'),
   attach: () => filePick.value?.click(),
 }
-const DANGER = new Set(['merge', 'decline'])
-
+// No verb is red at rest: merge and decline only open a form, and the step
+// that commits them asks in a danger confirm.
 const verbs = computed(() => rowVerbs(props.defect).map(verb => ({
   verb,
   label: verb === 'attribute'
     ? vt(props.defect.feature_id ? 'reattribute' : 'attribute') : vt(LABEL[verb]),
-  variant: DANGER.has(verb) ? 'danger' : 'secondary',
 })))
 
 // The forms whose send is destructive, and the sentence that asks for it.
@@ -176,7 +175,7 @@ async function onRemedy(remedy) {
     <div class="drv-row">
       <Button
         v-for="item in verbs" :key="item.verb"
-        :variant="item.variant" size="sm" :disabled="busy"
+        variant="secondary" size="sm" :disabled="busy"
         :data-testid="`defect-verb-${item.verb}-${defect.id}`"
         @click="RUN[item.verb]"
       >{{ item.label }}</Button>

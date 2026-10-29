@@ -55,7 +55,7 @@ const ANCHOR_OF = {
 }
 
 const open = reactive({
-  spec: false, slices: false, images: false, tasks: true,
+  spec: false, slices: false, images: false, tasks: true, branch: false,
   defects: true, sessions: false, related: false,
 })
 const showGraph = ref(false)
@@ -63,7 +63,6 @@ const showGraph = ref(false)
 const tasksCard = ref(null)
 const graphPreview = ref(null)
 const defectsCard = ref(null)
-const branchCard = ref(null)
 const taskCount = ref(null)
 const sliceCount = ref(null)
 const branchCount = ref(null)
@@ -84,8 +83,7 @@ const align = () => document.getElementById(`wb-section-${holding}`)
 function land(anchor) {
   const key = SECTION_OF[anchor]
   if (!key) return
-  if (key === 'branch') branchCard.value?.expand()
-  else open[key] = true
+  open[key] = true
   if (anchor === GRAPH_ANCHOR) showGraph.value = true
   holding = key
   nextTick(align)
@@ -169,6 +167,14 @@ const relatedSummary = computed(() => {
     .filter(Boolean).join(' · ')
 })
 
+const branchSummary = computed(() => {
+  const c = branchCount.value
+  if (!c) return ''
+  if (c.error) return t('misc.feature_branch.git_unreadable', { error: c.error })
+  return [c.name || t('misc.feature_branch.none'),
+    t('misc.feature_branch.run_branches', { n: c.runs }, c.runs)].join(' · ')
+})
+
 const imageSummary = computed(() => {
   const n = images.items.value.length
   return n ? tr('summary.images', { n }) : tr('summary.images_none')
@@ -224,7 +230,9 @@ const groups = computed(() => {
 
       <div ref="sectionsEl" class="wb-sections">
         <WorkbenchSection v-model:open="open.spec" section-key="spec" :title="sectionTitle('spec')" :summary="specSummary">
+          <template #aside><div id="wb-spec-actions" /></template>
           <FeatureSpec
+            actions-target="#wb-spec-actions"
             :feature-id="l.id"
             :body="l.body"
             :images="images.items.value"
@@ -290,14 +298,13 @@ const groups = computed(() => {
           />
         </WorkbenchSection>
 
-        <section id="wb-section-branch" class="wb-branch" data-testid="wb-section-branch">
+        <WorkbenchSection v-model:open="open.branch" section-key="branch" :title="sectionTitle('branch')" :summary="branchSummary">
           <FeatureBranch
-            ref="branchCard"
             :feature-id="l.id" :branch="l.branch || null" :can-write="canWrite"
             @saved="setLedger"
             @counted="branchCount = $event"
           />
-        </section>
+        </WorkbenchSection>
 
         <WorkbenchSection v-model:open="open.defects" section-key="defects" :title="sectionTitle('defects')" :summary="defectSummary">
           <FeatureDefects
@@ -352,14 +359,6 @@ const groups = computed(() => {
 .wb-count.is-alarm { color: var(--color-danger); font-weight: 600; }
 .wb-sections { display: flex; flex-direction: column; min-width: 0; }
 .wb-graph { margin-bottom: 0.75rem; }
-/* A one-line section like the folded ones: FeatureBranch's own disclosure
-   is its heading. */
-.wb-branch {
-    scroll-margin-top: 3.5rem; padding: 0.4rem 0;
-    border-top: 1px solid var(--color-border-strong);
-}
-.wb-branch :deep(.fb-foot) { margin: 0; padding: 0; border: 0; }
-
 /* A phone or a narrow pane: the index becomes a sticky strip of chips. The
    strip pins at the scroll pane's own padding, as the overview's does. */
 @media (max-width: 1023px) {
