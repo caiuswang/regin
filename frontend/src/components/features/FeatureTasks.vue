@@ -58,7 +58,8 @@ const props = defineProps({
 // included, so the section's count and the overview's facts move together.
 const emit = defineEmits(['counted', 'new-task', 'changed'])
 const router = useRouter()
-const { t } = useI18n()
+const { t, te } = useI18n()
+const statusLabel = (status) => (te(`pipeline.task_status.${status}`) ? t(`pipeline.task_status.${status}`) : status)
 
 const items = ref([])
 const loading = ref(true)
@@ -131,7 +132,7 @@ defineExpose({ load })
 </script>
 
 <template>
-  <Card :id="TASKS_ANCHOR" data-testid="feature-tasks">
+  <Card :id="TASKS_ANCHOR" :class="{ 'is-workbench': actionsTarget }" data-testid="feature-tasks">
     <div :class="['ft-head', { 'is-moved': actionsTarget }]">
       <div>
         <h2 class="card-header ft-title">{{ t('misc.feature_tasks.title') }}</h2>
@@ -139,6 +140,11 @@ defineExpose({ load })
       </div>
       <Teleport :to="actionsTarget || 'body'" :disabled="!actionsTarget" defer>
         <div class="ft-actions">
+          <FeatureTaskBulkBar
+            v-if="canWrite && chosen.length"
+            :count="chosen.length" :armable="armable.length" :busy="busy"
+            @arm="armSelected" @move="verbs.startMove(chosen)" @clear="selected = []"
+          />
           <div class="ft-links">
             <router-link
               :to="tasksListLink(featureId)"
@@ -179,66 +185,73 @@ defineExpose({ load })
     <p v-else-if="!items.length" class="ft-note" data-testid="feature-tasks-empty">
       {{ t('misc.feature_tasks.empty') }}
     </p>
-    <FeatureTaskBulkBar
-      v-if="canWrite && chosen.length"
-      :count="chosen.length" :armable="armable.length" :busy="busy"
-      @arm="armSelected" @move="verbs.startMove(chosen)" @clear="selected = []"
-    />
-    <ul v-if="!loadError && items.length" class="ledger-list ledger-grid" data-testid="feature-tasks-list">
-      <li
-        v-for="task in items" :key="task.id" class="ledger-row ft-row"
-        :class="{ 'is-editable': canWrite }"
-        data-pl-part="ledger-row"
-        :data-testid="`feature-task-row-${task.id}`"
-        :data-fix-open="task.fixes_open_defects?.length ? '' : undefined"
-      >
-        <span v-if="canWrite" class="ledger-cell ft-pick" data-cell="pick">
-          <Checkbox
-            :model-value="selected.includes(task.id)"
-            :data-testid="`feature-task-pick-${task.id}`"
-            @update:model-value="on => toggle(task.id, on)"
-          ><span class="sr-only">{{ t('misc.feature_task_verbs.select_aria', { id: task.id }) }}</span></Checkbox>
-        </span>
-        <span class="ledger-cell" data-cell="state">
-          <TaskStatusIcon :status="task.status" :size="13" />
-          <TaskKindChip :kind="task.kind" />
-        </span>
-        <span class="ledger-cell ledger-id" data-cell="id" data-pl-part="row-id">#{{ task.id }}</span>
-        <router-link class="ledger-cell ft-link" :to="`/tasks/${task.id}`" data-cell="title"
-                     :title="taskTitle(task)">
-          <span class="ledger-ellipsis ft-name">{{ taskTitle(task) }}</span>
-        </router-link>
-        <span class="ledger-cell" data-cell="relations">
-          <router-link
-            v-if="task.waits_on"
-            :to="`/tasks/${task.waits_on.id}`"
-            class="ft-waits focus-visible:outline-2 focus-visible:outline-blue-500"
-            :data-testid="`feature-task-waits-${task.id}`"
-          >{{ t('misc.feature_tasks.waits_on', { id: task.waits_on.id }) }}<template v-if="(task.blocked_by?.length || 0) > 1">+{{ task.blocked_by.length - 1 }}</template></router-link>
-          <router-link
-            v-for="d in task.fixes_defects || []" :key="d"
-            class="ledger-tag" :class="{ 'ledger-tag-amber': task.fixes_open_defects?.includes(d) }"
-            :to="`/defects/${d}`" data-pl-part="tag"
-            :data-tone="task.fixes_open_defects?.includes(d) ? 'warn' : undefined"
-            :data-testid="`feature-task-fixes-${task.id}-${d}`"
-          >{{ t('misc.feature_tasks.fixes', { id: d }) }}</router-link>
-        </span>
-        <span class="ledger-cell ft-runs" data-cell="runs">
-          <template v-if="task.run_count">{{ t('misc.feature_tasks.runs', { n: task.run_count }) }}</template>
-        </span>
-        <FeatureTaskSessions
-          :task-id="task.id" :rows="byTask.get(task.id) || []"
-          :can-open-trace="canOpenTrace"
-        />
-        <span v-if="canWrite" class="ledger-cell ft-menu" data-cell="menu">
-          <FeatureTaskMenu :task="task" :busy="busy" @verb="v => verbs.act(v, task)" />
-        </span>
-        <p
-          v-if="refusals[task.id]" class="ft-fail ft-refusal" role="alert"
-          :data-testid="`feature-task-refusal-${task.id}`"
-        >{{ refusals[task.id] }}</p>
-      </li>
-    </ul>
+    <div v-if="!loadError && items.length" class="ledger-grid">
+      <div class="ft-row ledger-colhead" :class="{ 'is-editable': canWrite }" aria-hidden="true"
+           data-pl-part="ledger-colhead" data-testid="feature-tasks-header">
+        <span v-if="canWrite" class="ledger-cell" data-cell="pick" />
+        <span class="ledger-cell" data-cell="id">{{ t('misc.feature_tasks.col.id') }}</span>
+        <span class="ledger-cell" data-cell="title">{{ t('misc.feature_tasks.col.task') }}</span>
+        <span class="ledger-cell" data-cell="state">{{ t('misc.feature_tasks.col.status') }}</span>
+        <span class="ledger-cell ft-runs" data-cell="runs" />
+        <span class="ledger-cell" data-cell="sessions">{{ t('misc.feature_tasks.col.sessions') }}</span>
+      </div>
+      <ul class="ledger-list" data-testid="feature-tasks-list">
+        <li
+          v-for="task in items" :key="task.id" class="ledger-row ft-row"
+          :class="{ 'is-editable': canWrite, 'is-picked': selected.includes(task.id) }"
+          data-pl-part="ledger-row"
+          :data-testid="`feature-task-row-${task.id}`"
+          :data-fix-open="task.fixes_open_defects?.length ? '' : undefined"
+        >
+          <span v-if="canWrite" class="ledger-cell ft-pick" data-cell="pick">
+            <Checkbox
+              :model-value="selected.includes(task.id)"
+              :data-testid="`feature-task-pick-${task.id}`"
+              @update:model-value="on => toggle(task.id, on)"
+            ><span class="sr-only">{{ t('misc.feature_task_verbs.select_aria', { id: task.id }) }}</span></Checkbox>
+          </span>
+          <span class="ledger-cell" data-cell="state">
+            <TaskStatusIcon :status="task.status" :size="13" />
+            <span class="ft-status" :data-status="task.status" aria-hidden="true">{{ statusLabel(task.status) }}</span>
+            <TaskKindChip :kind="task.kind" />
+          </span>
+          <span class="ledger-cell ledger-id" data-cell="id" data-pl-part="row-id">#{{ task.id }}</span>
+          <router-link class="ledger-cell ft-link" :to="`/tasks/${task.id}`" data-cell="title"
+                       :title="taskTitle(task)">
+            <span class="ledger-ellipsis ft-name">{{ taskTitle(task) }}</span>
+          </router-link>
+          <span class="ledger-cell" data-cell="relations">
+            <router-link
+              v-if="task.waits_on"
+              :to="`/tasks/${task.waits_on.id}`"
+              class="ft-waits focus-visible:outline-2 focus-visible:outline-blue-500"
+              :data-testid="`feature-task-waits-${task.id}`"
+            >{{ t('misc.feature_tasks.waits_on', { id: task.waits_on.id }) }}<template v-if="(task.blocked_by?.length || 0) > 1">+{{ task.blocked_by.length - 1 }}</template></router-link>
+            <router-link
+              v-for="d in task.fixes_defects || []" :key="d"
+              class="ledger-tag" :class="{ 'ledger-tag-amber': task.fixes_open_defects?.includes(d) }"
+              :to="`/defects/${d}`" data-pl-part="tag"
+              :data-tone="task.fixes_open_defects?.includes(d) ? 'warn' : undefined"
+              :data-testid="`feature-task-fixes-${task.id}-${d}`"
+            >{{ t('misc.feature_tasks.fixes', { id: d }) }}</router-link>
+          </span>
+          <span class="ledger-cell ft-runs" data-cell="runs">
+            <template v-if="task.run_count">{{ t('misc.feature_tasks.runs', { n: task.run_count }) }}</template>
+          </span>
+          <FeatureTaskSessions
+            :task-id="task.id" :rows="byTask.get(task.id) || []"
+            :can-open-trace="canOpenTrace"
+          />
+          <span v-if="canWrite" class="ledger-cell ft-menu" data-cell="menu">
+            <FeatureTaskMenu :task="task" :busy="busy" @verb="v => verbs.act(v, task)" />
+          </span>
+          <p
+            v-if="refusals[task.id]" class="ft-fail ft-refusal" role="alert"
+            :data-testid="`feature-task-refusal-${task.id}`"
+          >{{ refusals[task.id] }}</p>
+        </li>
+      </ul>
+    </div>
     <template v-if="canWrite">
       <!-- Keyed per task: an arm sheet reads its task once, at mount, so a
            queue that only swapped the prop would arm the next task with the
@@ -284,49 +297,69 @@ defineExpose({ load })
     background: var(--color-amber-50); border-radius: 0.4rem;
     padding: 0.25rem 0.45rem;
 }
+/* One grid for the header and every row, by area: the relations (waits on,
+   fixes) sit under the title they qualify rather than in a track of their
+   own, so the title gets the row's width. */
 .ft-row {
-    display: grid; align-items: center; column-gap: 0.5rem;
-    grid-template-columns: 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 4.5rem 6rem;
-    grid-auto-rows: minmax(1.5rem, auto);
+    display: grid; align-items: center; column-gap: 0.6rem;
+    grid-template-columns: 3.5rem minmax(0, 1fr) 7.5rem 4.5rem minmax(0, 10rem);
+    grid-template-areas: "id title state runs sessions" ". relations . . .";
 }
-/* The editable row adds a pick column ahead and a menu column behind. The
-   menu is placed, not flowed: an open session list spans the row below the
-   cells, and a flowed menu would drop under it. */
 .ft-row.is-editable {
-    grid-template-columns: 1.5rem 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 4.5rem 6rem 2.25rem;
+    grid-template-columns: 1.5rem 3.5rem minmax(0, 1fr) 7.5rem 4.5rem minmax(0, 10rem) 2.25rem;
+    grid-template-areas: "pick id title state runs sessions menu" ". . relations . . . .";
 }
-.ft-menu { grid-row: 1; grid-column: -2 / -1; justify-self: end; }
+.ft-row > [data-cell="pick"] { grid-area: pick; }
+.ft-row > [data-cell="id"] { grid-area: id; }
+.ft-row > [data-cell="title"] { grid-area: title; }
+.ft-row > [data-cell="state"] { grid-area: state; }
+.ft-row > [data-cell="runs"] { grid-area: runs; }
+.ft-row > [data-cell="sessions"] { grid-area: sessions; justify-self: end; }
+.ft-row > [data-cell="menu"] { grid-area: menu; justify-self: end; }
+.ft-row > [data-cell="relations"] { grid-area: relations; flex-wrap: wrap; margin-top: 0.15rem; }
+.ft-row > [data-cell="relations"]:empty { display: none; }
 .ft-refusal { grid-column: 1 / -1; }
+.ledger-colhead.ft-row { padding-block: 0.4rem; }
+.ft-status { font-size: 11.5px; color: var(--color-fg-muted); }
+.ft-row[data-fix-open] .ft-status { color: var(--color-fg); }
 @container (max-width: 719.98px) {
-    .ft-row { grid-template-columns: 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 6rem; }
+    .ft-row {
+        grid-template-columns: 3.5rem minmax(0, 1fr) 7rem minmax(0, 8rem);
+        grid-template-areas: "id title state sessions" ". relations . .";
+    }
     .ft-row.is-editable {
-        grid-template-columns: 1.5rem 4.5rem 4rem minmax(0, 1fr) minmax(0, 16rem) 6rem 2.25rem;
+        grid-template-columns: 1.5rem 3.5rem minmax(0, 1fr) 7rem minmax(0, 8rem) 2.25rem;
+        grid-template-areas: "pick id title state sessions menu" ". . relations . . .";
     }
     .ft-runs { display: none; }
 }
-/* A phone-width list stacks each task as a card: state and id over the full
-   title, then its relations and sessions — no column is narrow enough to
-   break a title one word per line. */
+/* A phone-width list stacks each task: pick, id and state on one line, the
+   full title under them, then its relations and sessions — no column is
+   narrow enough to break a title one word per line. */
 @container (max-width: 559.98px) {
     .ft-row {
         grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas: "state id" "title title" "relations relations" "sessions sessions";
-        row-gap: 0.2rem; padding-block: 0.5rem;
+        grid-template-areas: "id state" "title title" "relations relations" "sessions sessions";
+        row-gap: 0.2rem;
     }
     .ft-row.is-editable {
-        grid-template-columns: auto auto minmax(0, 1fr) auto;
-        grid-template-areas: "pick state id menu" "title title title title"
-                             "relations relations relations relations" "sessions sessions sessions sessions";
+        grid-template-columns: 1.5rem auto minmax(0, 1fr) 2.25rem;
+        grid-template-areas: "pick id state menu" ". title title title"
+                             ". relations relations relations" ". sessions sessions sessions";
     }
-    .ft-row > [data-cell="pick"] { grid-area: pick; }
-    .ft-row > [data-cell="menu"] { grid-area: menu; }
-    .ft-row > [data-cell="state"] { grid-area: state; }
-    .ft-row > [data-cell="id"] { grid-area: id; }
-    .ft-row > [data-cell="title"] { grid-area: title; }
-    .ft-row > [data-cell="relations"] { grid-area: relations; flex-wrap: wrap; }
-    .ft-row > [data-cell="sessions"] { grid-area: sessions; justify-self: start; }
+    .ft-row > [data-cell="sessions"] { justify-self: start; }
+    .ft-row > [data-cell="sessions"]:not(:has(*)) { display: none; }
     .ft-row .ft-name { white-space: normal; }
+    .ledger-colhead.ft-row { display: none; }
 }
+/* On the workbench the section heading is the card's head, so the card is
+   only the list's frame: rows run to its edges and own their padding. */
+.card.is-workbench { padding: 0; overflow: hidden; }
+.is-workbench .ledger-list { margin: 0; }
+.is-workbench .ft-row { padding-inline: 0.85rem; }
+.is-workbench .ledger-row.ft-row { padding-block: 0.6rem; }
+.is-workbench > .ft-note, .is-workbench > .ft-fail { margin: 0.6rem 0.85rem; }
+.ledger-row.is-picked { background: var(--color-info-soft); }
 .ft-link { text-decoration: none; color: var(--color-fg); }
 .ft-link:hover .ft-name { text-decoration: underline; }
 .ft-link:focus-visible { outline: 2px solid var(--color-blue-500); }

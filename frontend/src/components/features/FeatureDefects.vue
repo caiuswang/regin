@@ -145,7 +145,8 @@ async function onRowChanged(message) {
 </script>
 
 <template>
-  <Card v-if="isFeature" :id="DEFECTS_ANCHOR" data-testid="feature-defects">
+  <Card v-if="isFeature" :id="DEFECTS_ANCHOR" :class="{ 'is-workbench': !byTask }"
+        data-testid="feature-defects">
     <div :class="['td-head', { 'is-moved': actionsTarget }]">
       <h2 class="card-header">{{ byTask ? t('misc.feature_defects.title_task') : t('misc.feature_defects.title') }}</h2>
       <span class="td-spacer" />
@@ -199,6 +200,8 @@ async function onRowChanged(message) {
         hide-feature
         flat
         collapsible
+        :stacked="!byTask"
+        :class="{ 'is-picked': isSelected(defect.id) }"
         @changed="onRowChanged"
       >
         <template v-if="selectable(defect)" #select>
@@ -238,6 +241,14 @@ async function onRowChanged(message) {
 </template>
 
 <style scoped>
+/* On the workbench the section heading is the card's head, so the card is
+   only the list's frame: rows run to its edges and own their padding. */
+.card.is-workbench { padding: 0; overflow: hidden; }
+.is-workbench .ledger-list { margin: 0; }
+.is-workbench .ledger-list > :deep(.ledger-row) { padding: 0.65rem 0.85rem; }
+.is-workbench > .td-note, .is-workbench > .td-fail { margin: 0.6rem 0.85rem; }
+.ledger-list > :deep(.ledger-row.is-picked) { background: var(--color-info-soft); }
+.is-workbench :deep(.ledger-id) { font-weight: 400; color: var(--color-fg-subtle); }
 .td-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
     margin-bottom: 0.6rem;

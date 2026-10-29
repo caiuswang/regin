@@ -1520,7 +1520,13 @@
     "empty": "此功能下没有任务。它仍可被发布和归咎 —— 只是没有可供智能体运行的内容。",
     "waits_on": "等待 #{id}",
     "fixes": "修复 #{id}",
-    "runs": "{n} 次运行"
+    "runs": "{n} 次运行",
+    "col": {
+      "id": "编号",
+      "task": "任务",
+      "status": "状态",
+      "sessions": "会话"
+    }
   },
   "feature_task_verbs": {
     "menu_aria": "任务 #{id} 的更多操作",

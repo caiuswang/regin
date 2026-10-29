@@ -1,5 +1,6 @@
 <script setup>
-// The workbench task section's selection bar. Launch counts only the selected
+// The workbench task section's selection, drawn in the section heading ahead
+// of its other controls. Launch counts only the selected
 // rows the server would arm, and is not drawn when none would (I1).
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
@@ -38,9 +39,7 @@ const { t } = useI18n()
 <style scoped>
 .ftb {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem;
-    margin-bottom: 0.5rem; padding: 0.4rem 0.6rem;
-    border: 1px solid var(--color-primary); border-radius: var(--radius-lg);
-    background: var(--color-info-soft);
+    padding-right: 0.75rem; border-right: 1px solid var(--color-border);
 }
 .ftb-count {
     font-size: 0.8125rem; font-weight: 600; color: var(--color-fg);

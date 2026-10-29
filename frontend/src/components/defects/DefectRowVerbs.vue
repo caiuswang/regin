@@ -175,15 +175,15 @@ async function onRemedy(remedy) {
     <div class="drv-row">
       <Button
         v-for="item in verbs" :key="item.verb"
-        variant="secondary" size="sm" :disabled="busy"
+        variant="secondary" size="sm" class="drv-verb" :disabled="busy"
         :data-testid="`defect-verb-${item.verb}-${defect.id}`"
         @click="RUN[item.verb]"
       >{{ item.label }}</Button>
       <template v-if="defect.fix_drift">
-        <Button variant="secondary" size="sm" :disabled="busy"
+        <Button variant="secondary" size="sm" class="drv-verb" :disabled="busy"
                 :data-testid="`defect-fix-reopen-${defect.id}`"
                 @click="reopenFixTask">{{ t('misc.defect_actions.reopen_fix_task') }}</Button>
-        <Button variant="secondary" size="sm" :disabled="busy"
+        <Button variant="secondary" size="sm" class="drv-verb" :disabled="busy"
                 :data-testid="`defect-fix-replace-${defect.id}`"
                 @click="replaceFixTask">{{ t('misc.defect_actions.create_fix_task') }}</Button>
       </template>
@@ -232,6 +232,14 @@ async function onRemedy(remedy) {
 <style scoped>
 .drv { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
 .drv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+/* Outlined, not filled: a row carries up to six of these, and six filled
+   chips outweigh the symptom they act on. */
+.drv-verb {
+    height: 1.625rem; padding-inline: 0.6rem;
+    border: 1px solid var(--color-border); background: var(--color-surface);
+    color: var(--color-fg); font-weight: 400;
+}
+.drv-verb:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
 .drv-form {
     display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.4rem;
     max-width: 44rem;

@@ -35,6 +35,10 @@ const props = defineProps({
   flat: { type: Boolean, default: false },
   // A list row: only the head at rest, the report behind a click.
   collapsible: { type: Boolean, default: false },
+  // The symptom's line wraps to its full width and the status, date and fix
+  // task drop to a line beneath it, instead of every fact on one truncated
+  // track: a list read row by row rather than scanned by column.
+  stacked: { type: Boolean, default: false },
   // The list's batch-resolved `{ 'task:N': RefItem }`. Null on a lone row,
   // which resolves its own one fix task instead.
   fixItems: { type: Object, default: null },
@@ -96,7 +100,7 @@ async function collapse() {
     <div
       ref="head"
       class="head cursor-pointer rounded-md hover:bg-[var(--color-surface-2)] focus-visible:outline-2 focus-visible:outline-blue-500"
-      :class="{ 'has-feature': !hideFeature }"
+      :class="{ 'has-feature': !hideFeature, 'is-stacked': stacked }"
       :data-pl-part="flat ? 'ledger-head' : 'card-head'"
       :data-testid="`defect-head-${defect.id}`"
       :tabindex="collapsible ? 0 : undefined"
@@ -165,7 +169,7 @@ async function collapse() {
       </span>
     </div>
 
-    <div v-if="$slots.verbs" class="verbs"><slot name="verbs" /></div>
+    <div v-if="$slots.verbs" :class="['verbs', { 'is-stacked': stacked }]"><slot name="verbs" /></div>
 
     <div v-if="open" class="body" :data-testid="`defect-body-${defect.id}`">
       <DefectSymptom :defect="defect" :can-write="canWrite" :images="images"
@@ -277,6 +281,38 @@ async function collapse() {
     [data-cell="status"] { grid-area: status; }
     [data-cell="fix"] { grid-area: fix; }
     [data-cell="toggle"] { grid-area: toggle; }
+}
+/* After the width rules above, so it wins at every width: the stacked head
+   needs no phone variant, its symptom already has the row to itself. */
+.head.is-stacked {
+    grid-template-columns: 1.5rem 3.75rem auto auto minmax(0, 1fr) 1.5rem;
+    grid-template-areas: "select id symptom symptom symptom toggle"
+                         ". . status date fix .";
+    align-items: start; row-gap: 0.25rem; padding-block: 0.15rem;
+}
+.head.is-stacked [data-cell="select"] { grid-area: select; }
+.head.is-stacked [data-cell="id"] { grid-area: id; min-height: 1.25rem; }
+.head.is-stacked [data-cell="symptom"] {
+    grid-area: symptom; flex-wrap: wrap; white-space: normal; row-gap: 0.2rem;
+}
+.head.is-stacked [data-cell="status"] { grid-area: status; }
+.head.is-stacked [data-cell="date"] { grid-area: date; display: flex; }
+.head.is-stacked [data-cell="fix"] { grid-area: fix; }
+.head.is-stacked [data-cell="toggle"] { grid-area: toggle; }
+.head.is-stacked .line {
+    white-space: normal; overflow-wrap: anywhere; font-weight: 500; line-height: 1.35;
+}
+/* Past the select and id tracks, under the symptom. */
+.verbs.is-stacked { padding-left: calc(1.5rem + 3.75rem + 1rem); }
+/* A phone: the fix task takes its own line rather than a clipped sliver. */
+@container (max-width: 479.98px) {
+    .head.is-stacked {
+        grid-template-columns: 1.5rem 3rem auto auto minmax(0, 1fr) 1.5rem;
+        grid-template-areas: "select id symptom symptom symptom toggle"
+                             ". . status date . ."
+                             ". . fix fix fix .";
+    }
+    .verbs.is-stacked { padding-left: calc(1.5rem + 3rem + 1rem); }
 }
 .facts {
     display: grid; grid-template-columns: max-content 1fr;
