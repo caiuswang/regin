@@ -1360,8 +1360,6 @@
     "the_tracker": "the tracker",
     "save_failed": "could not save the spec",
     "attach_failed": "could not attach the image",
-    "title": "Spec",
-    "sub": "what this feature was declared to deliver",
     "edit_in": "Edit in {tracker} →",
     "read_only": "read-only — edit it in {tracker}",
     "input_aria": "Feature spec markdown",

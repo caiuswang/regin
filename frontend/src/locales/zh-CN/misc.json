@@ -1360,8 +1360,6 @@
     "the_tracker": "追踪器",
     "save_failed": "无法保存规格",
     "attach_failed": "无法附加图片",
-    "title": "规格",
-    "sub": "此功能声明要交付的内容",
     "edit_in": "在 {tracker} 中编辑 →",
     "read_only": "只读 —— 请在 {tracker} 中编辑",
     "input_aria": "功能规格 Markdown",

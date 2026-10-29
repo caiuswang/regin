@@ -258,6 +258,26 @@ async function collapse() {
     }
     .when { display: none; }
 }
+/* A phone: the fixed status and fix tracks alone outgrow the row, and the
+   1fr symptom track is sized last, so it would get nothing. The symptom keeps
+   the first line to itself; status and fix move under it. */
+@container (max-width: 479.98px) {
+    .head, .head.has-feature {
+        grid-template-columns: 1.5rem max-content minmax(0, 1fr) 1.5rem;
+        grid-template-areas: "select id symptom toggle" ". status fix .";
+        row-gap: 0.2rem;
+    }
+    .head.has-feature {
+        grid-template-areas: "select id symptom toggle" ". status fix ." ". feature feature .";
+    }
+    [data-cell="select"] { grid-area: select; }
+    [data-cell="id"] { grid-area: id; }
+    [data-cell="symptom"] { grid-area: symptom; }
+    [data-cell="feature"] { grid-area: feature; }
+    [data-cell="status"] { grid-area: status; }
+    [data-cell="fix"] { grid-area: fix; }
+    [data-cell="toggle"] { grid-area: toggle; }
+}
 .facts {
     display: grid; grid-template-columns: max-content 1fr;
     gap: 0.15rem 0.7rem; font-size: 11.5px;

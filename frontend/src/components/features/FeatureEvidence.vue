@@ -156,7 +156,8 @@ function provenanceTag(r) {
     text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg);
 }
 .ev-cmd {
-    flex: none; font-family: var(--font-mono, monospace); font-size: 10.5px;
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-mono, monospace); font-size: 10.5px;
     color: var(--color-fg-faint);
 }
 .ev-ghost .ev-title { font-style: italic; }
@@ -189,5 +190,17 @@ function provenanceTag(r) {
 @container (max-width: 719.98px) {
     .ev-date { display: none; }
     .ev-cost { width: auto; }
+}
+/* A phone: title and cost share the first line, and the row's identity —
+   date · trace · tags — wraps beneath it. The zero-height ::before is the
+   line break; flex has no other way to force one between siblings. */
+@container (max-width: 479.98px) {
+    .ev-row, .ev-ghost { flex-wrap: wrap; row-gap: 0.1rem; }
+    .ev-row::before, .ev-ghost::before { content: ''; order: -1; flex-basis: 100%; height: 0; }
+    .ev-row > .ev-title, .ev-title { order: -3; flex: 1 1 0; }
+    .ev-cost { order: -2; }
+    .ev-date { display: inline; width: auto; }
+    .ev-id { width: auto; }
+    .ev-undeclare { margin-left: auto; }
 }
 </style>

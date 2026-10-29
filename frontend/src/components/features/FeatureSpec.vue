@@ -207,10 +207,6 @@ async function onDrop(e) {
 <template>
   <Card :id="SPEC_ANCHOR" data-testid="feature-spec">
     <div class="fs-head">
-      <div>
-        <h2 class="card-header fs-title">{{ t('misc.feature_spec.title') }}</h2>
-        <p class="fs-sub">{{ t('misc.feature_spec.sub') }}</p>
-      </div>
       <div class="fs-actions">
         <Teleport :to="outlineTarget || 'body'" :disabled="!outlineTarget" defer>
           <Outline
@@ -290,11 +286,7 @@ async function onDrop(e) {
 </template>
 
 <style scoped>
-.fs-head {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 0.75rem;
-}
-.fs-title { margin-bottom: 0; }
+.fs-head { display: flex; justify-content: flex-end; }
 .fs-sub { font-size: 11.5px; color: var(--color-fg-subtle); }
 .fs-actions { display: flex; align-items: center; gap: 0.375rem; }
 .fs-tracker-link { font-size: 12px; color: var(--color-primary); text-decoration: none; }

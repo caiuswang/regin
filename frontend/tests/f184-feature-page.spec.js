@@ -307,6 +307,46 @@ test('test_ledger_gates_pass — no horizontal overflow on either reading', asyn
   }
 })
 
+test('test_ledger_gates_pass — a phone keeps every row readable inside the pane', async ({ page }) => {
+  const row = ledger().sessions.rows[0]
+  const sessions = {
+    rows: [{
+      ...row, title: '/goal-verified-treenav', display_title: 'S1 — round one: collect the design and diff it',
+      command: '/goal-verified-treenav', task_id: 688, provenance: 'run', cost_usd: 22.05,
+    }],
+    gaps: { traceless_runs: 0 },
+  }
+  const defects = [{ ...DEFECTS[0], symptom: 'the workbench overflows sideways at 390 when a chip row is long' }]
+  await stub(page, { body: ledger({ sessions }), defects })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(workbenchPath(242, 'feature-sessions'))
+  await openSection(page, 'defects')
+  await expect(page.locator('#feature-sessions .ev-row')).toHaveCount(1)
+  const m = await page.evaluate(() => {
+    const pane = document.querySelector('.content-scroll')
+    const right = pane.getBoundingClientRect().right
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect()
+    return {
+      over: pane.scrollWidth - pane.clientWidth,
+      line: box('[data-testid="defect-line-149"]').width,
+      title: box('#feature-sessions .ev-title').width,
+      outside: ['.ev-title', '.ev-cost', '.ev-cmd', '.ledger-tag']
+        .filter(sel => box(`#feature-sessions ${sel}`).right > right),
+    }
+  })
+  expect(m.over).toBeLessThanOrEqual(1)
+  expect(m.line).toBeGreaterThan(80)
+  expect(m.title).toBeGreaterThan(80)
+  expect(m.outside).toEqual([])
+})
+
+test('test_overview_spec_carries_no_card_title', async ({ page }) => {
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-spec-edit')).toBeVisible()
+  await expect(page.getByTestId('feature-spec').locator('.card-header')).toHaveCount(0)
+})
+
 test('test_overview_reads_the_spec', async ({ page }) => {
   await stub(page)
   await page.goto('/features/242')
