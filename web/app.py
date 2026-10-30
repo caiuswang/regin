@@ -601,3 +601,10 @@ def _install_spa_routes(app: Flask) -> None:
         if not os.path.isfile(os.path.join(spa_dir, 'index.html')):
             return _FRONTEND_NOT_BUILT, 404, {'Content-Type': 'text/html; charset=utf-8'}
         return send_from_directory(spa_dir, 'index.html')
+
+    # Without this a write to a removed endpoint matches only the GET
+    # catch-all, raises 405, and `_emit_unhandled` turns that into a 500.
+    @app.route('/api/<path:path>',
+               methods=['POST', 'PUT', 'PATCH', 'DELETE'])
+    def api_write_not_found(path):
+        return jsonify({'error': 'not found'}), 404
