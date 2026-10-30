@@ -245,10 +245,30 @@ async function onRowChanged(message) {
    only the list's frame: rows run to its edges and own their padding. */
 .card.is-workbench { padding: 0; overflow: hidden; }
 .is-workbench .ledger-list { margin: 0; }
-.is-workbench .ledger-list > :deep(.ledger-row) { padding: 0.65rem 0.85rem; }
-.is-workbench > .td-note, .is-workbench > .td-fail { margin: 0.6rem 0.85rem; }
-.ledger-list > :deep(.ledger-row.is-picked) { background: var(--color-info-soft); }
-.is-workbench :deep(.ledger-id) { font-weight: 400; color: var(--color-fg-subtle); }
+.is-workbench .ledger-list > :deep(.ledger-row) {
+    padding: 0.875rem 1.125rem; gap: 0.625rem;
+    border-bottom: 1px solid var(--color-border-subtle);
+}
+.is-workbench .ledger-list > :deep(.ledger-row:last-child) { border-bottom: 0; }
+.is-workbench > .td-note, .is-workbench > .td-fail { margin: 0.6rem 1.125rem; }
+.ledger-list > :deep(.ledger-row.is-picked) { background: var(--color-surface-2); }
+/* The design's row type: the report in body size and regular weight, its id
+   in the mono face, the facts under it at caption size. */
+.is-workbench :deep(.ledger-id) {
+    font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--color-fg-faint);
+}
+.card.is-workbench :deep(.head.is-stacked .line) { font-size: 14px; font-weight: 400; color: var(--color-fg); }
+.card.is-workbench :deep(.head.is-stacked) { font-size: 12px; color: var(--color-fg-subtle); row-gap: 0.375rem; }
+.card.is-workbench :deep(.head .ledger-tag) { font-size: 11.5px; font-weight: 500; padding: 1px 8px; }
+.card.is-workbench :deep(.ledger-row[data-status="open"] [data-cell="status"] .ledger-tag) {
+    background: var(--color-red-50); color: var(--color-red-700);
+}
+/* The fix task is a fact of the defect, so it reads as one: no frame, never
+   wider than the meta line — its title is often the report's own sentence. */
+.card.is-workbench :deep(.dfc[data-tone] .ref-chip) {
+    max-width: 18rem; border-color: transparent; background: transparent;
+    padding-inline: 0; color: var(--color-fg-subtle); font-size: 12px;
+}
 .td-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
     margin-bottom: 0.6rem;

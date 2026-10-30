@@ -12,6 +12,8 @@
     "test:unit": "node --test 'tests/unit/*.test.mjs'"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@primeuix/themes": "^2.0.3",
     "@tailwindcss/postcss": "^4.2.2",
     "@tiptap/core": "^3.32.0",

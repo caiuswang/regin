@@ -231,15 +231,17 @@ async function onRemedy(remedy) {
 
 <style scoped>
 .drv { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
-.drv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-/* Outlined, not filled: a row carries up to six of these, and six filled
-   chips outweigh the symptom they act on. */
+.drv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+/* The design's row verb: a small framed button on paper, so six of them read
+   as one toolbar under the report rather than six competing fills. */
 .drv-verb {
-    height: 1.625rem; padding-inline: 0.6rem;
-    border: 1px solid var(--color-border); background: var(--color-surface);
-    color: var(--color-fg); font-weight: 400;
+    height: 1.625rem; padding-inline: 0.5625rem;
+    border: 1px solid var(--color-border); background: var(--color-surface); box-shadow: none;
+    border-radius: 4px; color: var(--color-fg); font-size: 12px; font-weight: 500;
 }
-.drv-verb:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
+.drv-verb:hover:not(:disabled) {
+    background: var(--color-surface); border-color: var(--color-border-strong); color: var(--color-fg);
+}
 .drv-form {
     display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.4rem;
     max-width: 44rem;

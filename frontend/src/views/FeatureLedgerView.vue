@@ -279,7 +279,7 @@ provide(LEDGER_KEY, {
 </script>
 
 <template>
-  <div :class="['ledger p-4', { 'is-editor-focus': editorFocus }]">
+  <div :class="['ledger p-4', { 'is-editor-focus': editorFocus, 'skin-workbench is-workbench': route.name === 'feature-workbench' }]">
     <Teleport v-if="canWrite && ledger" defer to="#pipeline-actions">
       <PipelineCreateButton kind="defect" testid="feature-new-defect" :prefill="createPrefill" />
     </Teleport>
@@ -340,4 +340,11 @@ provide(LEDGER_KEY, {
 }
 .back:hover { color: var(--color-fg); }
 .back:focus-visible { outline: 2px solid var(--color-blue-500); }
+/* The workbench's design reads the current view as an underlined word. */
+.ledger.is-workbench { border-radius: 0.5rem; }
+.is-workbench .view-link { border-radius: 0; padding-inline: 0.15rem; margin-inline: 0.4rem; }
+.is-workbench .view-link:hover { background: none; }
+.is-workbench .view-link[aria-current="page"] {
+    background: none; font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-fg);
+}
 </style>

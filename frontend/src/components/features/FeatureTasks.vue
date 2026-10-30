@@ -236,7 +236,7 @@ defineExpose({ load })
             >{{ t('misc.feature_tasks.fixes', { id: d }) }}</router-link>
           </span>
           <span class="ledger-cell ft-runs" data-cell="runs">
-            <template v-if="task.run_count">{{ t('misc.feature_tasks.runs', { n: task.run_count }) }}</template>
+            <template v-if="task.run_count">{{ t('misc.feature_tasks.runs', task.run_count) }}</template>
           </span>
           <FeatureTaskSessions
             :task-id="task.id" :rows="byTask.get(task.id) || []"
@@ -283,7 +283,7 @@ defineExpose({ load })
     font-size: 12px;
 }
 .ft-link-out {
-    color: var(--color-info); text-decoration: none;
+    color: var(--color-fg); font-weight: 500; text-decoration: none; padding-inline: 0.5rem;
 }
 .ft-link-out:hover { text-decoration: underline; }
 .ft-waits {
@@ -356,13 +356,61 @@ defineExpose({ load })
    only the list's frame: rows run to its edges and own their padding. */
 .card.is-workbench { padding: 0; overflow: hidden; }
 .is-workbench .ledger-list { margin: 0; }
-.is-workbench .ft-row { padding-inline: 0.85rem; }
-.is-workbench .ledger-row.ft-row { padding-block: 0.6rem; }
-.is-workbench > .ft-note, .is-workbench > .ft-fail { margin: 0.6rem 0.85rem; }
-.ledger-row.is-picked { background: var(--color-info-soft); }
+.is-workbench .ft-row { padding-inline: 1.125rem; column-gap: 0.625rem; }
+.is-workbench .ledger-row.ft-row { padding-block: 0.625rem; border-bottom: 1px solid var(--color-border-subtle); }
+.is-workbench .ledger-row.ft-row:last-child { border-bottom: 0; }
+.is-workbench .ledger-colhead.ft-row {
+    padding-block: 0.5rem; border-bottom: 1px solid var(--color-border-subtle);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    letter-spacing: 0.08em; color: var(--color-fg-subtle);
+}
+.is-workbench > .ft-note, .is-workbench > .ft-fail { margin: 0.6rem 1.125rem; }
+.ledger-row.is-picked { background: var(--color-surface-2); }
+/* The design's row type: mono id, body-size title, status as a tinted pill.
+   The icon stays in the accessibility tree (the pill text is aria-hidden) but
+   not on screen: icon plus pill said the status twice. */
+.is-workbench .ft-row .ledger-id {
+    font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--color-fg-faint);
+}
+.is-workbench .ft-row .ft-name { font-size: 14px; }
+.is-workbench .ft-row > [data-cell="state"] > .ts {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.is-workbench .ft-row .ft-status {
+    padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
+    background: var(--color-surface-2); color: var(--color-fg-muted);
+}
+.is-workbench .ft-row .ft-status[data-status="done"] { background: var(--color-emerald-50); color: var(--color-emerald-700); }
+.is-workbench .ft-row .ft-status[data-status="running"] { background: var(--color-blue-100); color: var(--color-blue-700); }
+.is-workbench .ft-row .ft-status[data-status="armed"] { background: var(--color-violet-50); color: var(--color-violet-700); }
+.is-workbench .ft-row .ft-status[data-status="failed"] { background: var(--color-red-50); color: var(--color-red-700); }
+.is-workbench .ft-row .ft-runs, .is-workbench .ft-row :deep(.fts-toggle) { font-size: 12px; color: var(--color-fg-muted); }
+.is-workbench .ft-row [data-cell="relations"] .ledger-tag, .is-workbench .ft-waits { font-size: 12px; }
 .ft-link { text-decoration: none; color: var(--color-fg); }
 .ft-link:hover .ft-name { text-decoration: underline; }
 .ft-link:focus-visible { outline: 2px solid var(--color-blue-500); }
 .ft-name { font-size: 0.8125rem; }
 .ft-runs { font-size: 11px; color: var(--color-fg-subtle); }
+/* The kind is a qualifier of the status beside it, so it takes the ledger's
+   quiet tag rather than a framed badge that outweighs the status itself. */
+.ft-row :deep([data-testid="task-kind-chip"]) {
+    border: 0; box-shadow: none; padding: 0.05rem 0.45rem;
+    font-size: 10.5px; font-weight: 500; line-height: 1.5;
+    background: var(--color-surface-2); color: var(--color-fg-muted);
+}
+/* FeatureTaskSessions renders a fragment, so the row's scope id never reaches
+   its cell and the `> [data-cell]` rule above leaves it start-aligned under an
+   end-aligned header. */
+.ft-row > :deep([data-cell="sessions"]) { justify-self: end; }
+/* The relations are qualifiers of the title, so they read as its caption
+   line: plain text, one tone for an open defect, none for the rest. */
+.ft-row [data-cell="relations"] { column-gap: 0.6rem; }
+.ft-row [data-cell="relations"] .ledger-tag {
+    background: none; padding: 0; font-size: 11px; color: var(--color-fg-subtle);
+}
+.ft-row [data-cell="relations"] .ledger-tag-amber { color: var(--color-warning-strong); }
+.ft-waits { color: var(--color-fg-subtle); }
+/* The amber `fixes #N` already says this row fixes an open defect; the row
+   bar said it a second time, louder than the title. */
+.ledger-row.ft-row[data-fix-open] { box-shadow: none; }
 </style>

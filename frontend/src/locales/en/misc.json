@@ -1520,7 +1520,7 @@
     "empty": "No task is placed under this feature. It can still be shipped and blamed — it simply has nothing for an agent to run.",
     "waits_on": "waits on #{id}",
     "fixes": "fixes #{id}",
-    "runs": "{n} runs",
+    "runs": "{n} run | {n} runs",
     "col": {
       "id": "ID",
       "task": "Task",

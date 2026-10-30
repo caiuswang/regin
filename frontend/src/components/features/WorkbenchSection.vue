@@ -23,7 +23,7 @@ const bodyId = computed(() => `wb-body-${props.sectionKey}`)
 </script>
 
 <template>
-  <section :id="`wb-section-${sectionKey}`" class="wbs" :data-testid="`wb-section-${sectionKey}`">
+  <section :id="`wb-section-${sectionKey}`" :class="['wbs', { 'is-open': open }]" :data-testid="`wb-section-${sectionKey}`">
     <div class="wbs-head">
       <h2 class="wbs-h">
         <Button
@@ -46,28 +46,47 @@ const bodyId = computed(() => `wb-body-${props.sectionKey}`)
 </template>
 
 <style scoped>
-.wbs { min-width: 0; scroll-margin-top: 3.5rem; }
+/* Each section is a sheet: paper fill, a hairline frame, an ink rule on top
+   (the design's `--card-top`), a serif heading. */
+.wbs {
+    min-width: 0; scroll-margin-top: 3.5rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border); border-top: var(--skin-card-top, 1px solid var(--color-border));
+    border-radius: 2px;
+}
 .wbs-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem;
-    border-top: 1px solid var(--color-border-strong);
-    padding: 0.55rem 0;
+    padding: 0.75rem 1.125rem 0.75rem 0.75rem;
+}
+.wbs.is-open > .wbs-head {
+    border-bottom: 1px solid var(--color-border-subtle);
 }
 .wbs-h { min-width: 0; flex: 1 1 auto; }
 .wbs-toggle {
-    flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; row-gap: 0.2rem;
+    flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; row-gap: 0.2rem;
     width: 100%; min-width: 0; text-align: left; color: var(--color-fg);
+    padding-inline: 0.375rem;
 }
-.wbs-toggle > :first-child { align-self: center; color: var(--color-fg-subtle); }
-.wbs-title { font-size: 0.95rem; font-weight: 600; }
+.wbs-toggle:hover { background: none; }
+.wbs-toggle > :first-child { align-self: center; color: var(--color-fg-faint); }
+.wbs-title {
+    font-family: var(--font-display); font-size: 26px; line-height: 1.1;
+    font-weight: 400; color: var(--color-fg);
+}
 .wbs-summary {
     font-size: 12px; color: var(--color-fg-subtle); font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
 .wbs-aside {
     flex: 0 1 auto; min-width: 0; max-width: 100%;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-left: auto;
 }
-.wbs-body { padding-bottom: 0.75rem; }
+/* The wrapped card is the sheet's body, not a second frame inside it. */
+.wbs-body :deep(.card) {
+    margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    padding: 1rem 1.125rem;
+}
+.wbs-body :deep(.card.is-workbench) { padding: 0; }
 /* The wrapped card's own title: the heading above already names it. */
 .wbs-body :deep(.card > :first-child h2),
 .wbs-body :deep(.card > h2:first-child),

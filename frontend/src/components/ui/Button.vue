@@ -82,6 +82,7 @@ const isDisabled = computed(() => props.disabled || props.loading)
     :aria-disabled="!isNativeButton && isDisabled ? 'true' : undefined"
     :aria-busy="loading ? 'true' : undefined"
     :data-loading="loading ? '' : undefined"
+    :data-variant="variant"
     :class="cn(buttonVariants({ variant, size }), props.class)"
   >
     <span

@@ -348,19 +348,21 @@ const groups = computed(() => {
 }
 .wb-group { display: flex; flex-direction: column; gap: 0.1rem; }
 .wb-group-label {
-    padding: 0 0.55rem 0.15rem;
-    font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0 0.625rem 0.25rem;
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--color-fg-subtle);
 }
 .wb-link {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem;
-    padding: 0.3rem 0.55rem; border-radius: 0.375rem;
+    display: flex; justify-content: space-between; gap: 0.5rem;
+    align-items: center; min-height: 2.25rem; padding: 0 0.625rem; border-radius: 4px;
     font-size: 0.8125rem; font-weight: 500; color: var(--color-fg-muted); text-decoration: none;
 }
 .wb-link:hover { color: var(--color-fg); background: var(--color-surface-2); }
+.wb-nav { gap: 0.5rem; }
 .wb-count { font-size: 11.5px; color: var(--color-fg-subtle); font-variant-numeric: tabular-nums; }
 .wb-count.is-alarm { color: var(--color-danger); font-weight: 600; }
-.wb-sections { display: flex; flex-direction: column; min-width: 0; }
+.wb-sections { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .wb-graph { margin-bottom: 0.75rem; }
 .wb-aside-slot { display: contents; }
 /* A phone or a narrow pane: the index becomes a sticky strip of chips. The

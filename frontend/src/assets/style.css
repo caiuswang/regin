@@ -30,6 +30,12 @@
    so there is ONE source of truth for "primary", "border", etc.
    ============================================================ */
 @theme {
+  /* Named CJK faces after the system UI face: `system-ui` alone hands Chinese
+     to whatever the browser falls back to per glyph, which on Windows/Linux is
+     often a serif or a bitmap face beside a sans Latin run. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
   /* Surfaces */
   --color-background: var(--color-slate-50);    /* page background */
   --color-surface: var(--color-white);          /* cards, inputs, popovers (flips to #181d24) */
@@ -479,6 +485,9 @@
 body {
   background: var(--color-slate-50);
   color: var(--color-slate-900);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Always-dark surfaces (code/diff/terminal output) are styled with the
