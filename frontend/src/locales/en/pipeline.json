@@ -798,8 +798,6 @@
       "tasks": "Tasks",
       "defects": "Defects",
       "sessions": "Sessions",
-      "acceptance": "Done when",
-      "status": "Status",
       "branch": "Branch"
     },
     "error": {
@@ -841,7 +839,9 @@
       "workbench": "Workbench"
     },
     "overview": {
-      "acceptance_empty": "The spec names no acceptance items yet — add a \"Done when\" or \"Acceptance\" section."
+      "tasks_empty": "No tasks yet.",
+      "tasks_empty_link": "Add one in the Workbench →",
+      "tasks_all": "View all {n} →"
     },
     "facts": {
       "next": "Next up",
@@ -849,9 +849,6 @@
       "tasks_none": "No tasks yet.",
       "tasks": "{done} of {total} tasks done",
       "running": "; {n} running.",
-      "cost_none": "No session declared — not {'$'}0.00.",
-      "cost": "At most {usd} and {time}",
-      "sessions": "across {n} declared session, with {prompts} human prompts. | across {n} declared sessions, with {prompts} human prompts.",
       "defects_open": "{n} open defect blocks ship. | {n} open defects block ship.",
       "defects_escaped": "{n} escaped after a ship. | {n} escaped after a ship.",
       "defects_none": "No open defects.",

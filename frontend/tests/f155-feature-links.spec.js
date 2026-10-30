@@ -55,9 +55,9 @@ test('test_feature_page_related_section', async ({ page, request }) => {
 
 test('test_new_follow_up_links_feature', async ({ page, request }) => {
   const earlier = await newFeature(request, 'Earlier phase')
-  await page.goto(workbenchPath(earlier.id, 'feature-related'))
+  await page.goto(`/features/${earlier.id}`)
 
-  await page.getByTestId('related-new-follow-up').click()
+  await page.getByTestId('overview-new-follow-up').click()
   const dialog = page.getByTestId('new-feature')
   await expect(dialog.getByTestId('declare-follows')).toContainText(`#${earlier.id}`)
   const title = unique('Next phase')

@@ -163,7 +163,7 @@ test('test_overview_nav_anchors_then_workbench_links', async ({ page }) => {
   const nav = page.getByTestId('feature-section-nav')
   await expect(page.getByTestId('fact-tasks')).toContainText('3 of 7 tasks done')
   expect(await labelsOf(nav.locator('.fsn-link'))).toEqual([
-    'Spec', 'Done when', 'Status', 'Tasks', 'Defects', 'Sessions', 'Slices'])
+    'Spec', 'Tasks', 'Defects', 'Sessions', 'Slices'])
   // The workbench's counts are drawn there, once — never copied onto the strip.
   await expect(nav.locator('.fsn-count')).toHaveCount(0)
   for (const [key, anchor] of [['tasks', 'feature-tasks'], ['defects', 'feature-defects'],
@@ -176,12 +176,12 @@ test('test_overview_nav_anchors_then_workbench_links', async ({ page }) => {
   expect(await page.evaluate(() => document.querySelector('[data-testid=feature-overview] > header')
     .nextElementSibling.dataset.testid)).toBe('feature-section-nav')
 
-  await page.getByTestId('section-nav-acceptance').click()
-  await expect(page).toHaveURL(new RegExp(`/features/${FID}#overview-acceptance$`))
-  await expect(page.getByTestId('section-nav-acceptance')).toHaveAttribute('aria-current', 'location')
-  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#overview-acceptance'))
+  await page.getByTestId('section-nav-spec').click()
+  await expect(page).toHaveURL(new RegExp(`/features/${FID}#feature-spec$`))
+  await expect(page.getByTestId('section-nav-spec')).toHaveAttribute('aria-current', 'location')
+  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#feature-spec'))
     .toBeGreaterThanOrEqual(0)
-  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#overview-acceptance'))
+  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#feature-spec'))
     .toBeLessThan(24)
   // The strip stays put while the page scrolls under it.
   await expect(nav).toBeInViewport()
@@ -190,38 +190,6 @@ test('test_overview_nav_anchors_then_workbench_links', async ({ page }) => {
   // Replace, not push: Back leaves the page rather than walking the jumps.
   await page.goBack()
   await expect(page).toHaveURL(/\/overview/)
-})
-
-test('test_overview_nav_current_on_scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 })
-  await stub(page)
-  await page.goto(overviewPath(FID))
-  await expect(page.getByTestId('feature-spec-body')).toBeVisible()
-
-  await expect(page.getByTestId('section-nav-spec')).toHaveAttribute('aria-current', 'location')
-
-  // Scrolled by the pane itself, not by the strip: the observer has to notice.
-  await page.evaluate(() => document.getElementById('overview-acceptance')
-    .scrollIntoView({ block: 'start' }))
-  await expect(page.getByTestId('section-nav-acceptance')).toHaveAttribute('aria-current', 'location')
-  await expect(page.locator('[data-testid=feature-section-nav] [aria-current]')).toHaveCount(1)
-})
-
-test('test_overview_nav_pin_released_by_scrolling_up', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 })
-  await stub(page)
-  await page.goto(overviewPath(FID))
-  await expect(page.getByTestId('feature-spec-body')).toBeVisible()
-
-  await page.getByTestId('section-nav-acceptance').click()
-  await expect(page.getByTestId('section-nav-acceptance')).toHaveAttribute('aria-current', 'location')
-
-  // The reader scrolls back up by hand: the pin lets go and the line decides.
-  const pane = page.locator('.content-scroll')
-  await pane.hover()
-  await page.mouse.wheel(0, -100000)
-  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(0)
-  await expect(page.getByTestId('section-nav-spec')).toHaveAttribute('aria-current', 'location')
 })
 
 test('test_overview_nav_workbench_link_lands_on_its_section', async ({ page }) => {
@@ -367,9 +335,9 @@ test('test_overview_nav_phone_no_overflow', async ({ page }) => {
   expect(m.rows).toBe(1)
   expect(m.overflowX).toBe('auto')
 
-  await page.getByTestId('section-nav-acceptance').click()
-  await expect(page).toHaveURL(/#overview-acceptance$/)
-  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#overview-acceptance'))
+  await page.getByTestId('section-nav-spec').click()
+  await expect(page).toHaveURL(/#feature-spec$/)
+  await expect.poll(() => gapUnder(page, 'feature-section-nav', '#feature-spec'))
     .toBeGreaterThanOrEqual(0)
 })
 

@@ -144,7 +144,7 @@ html[data-pl-theme="pixel"] [data-pl-part="title-key"] {
     text-transform: none;
 }
 
-/* ── Overview: lead, section strip, acceptance ───────────────────────── */
+/* ── Overview: lead, section strip, tasks ────────────────────────────── */
 html[data-pl-theme="pixel"] [data-pl-part="lead"] {
     font-family: var(--font-sans, inherit);
     font-size: 20px;
@@ -202,19 +202,19 @@ html[data-pl-theme="pixel"] [data-pl-part="eyebrow"] {
     color: var(--pl-muted);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="acceptance"] {
+html[data-pl-theme="pixel"] [data-pl-part="tasks"] {
     border-bottom-color: var(--pl-frame);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="acceptance-item"] {
+html[data-pl-theme="pixel"] [data-pl-part="task-row"] {
     border-top-color: var(--pl-hair);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="acceptance-item"]:first-child {
+html[data-pl-theme="pixel"] li:first-child > [data-pl-part="task-row"] {
     border-top-color: var(--pl-frame);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="acceptance-num"] {
+html[data-pl-theme="pixel"] [data-pl-part="task-id"] {
     font-family: var(--pl-font);
     font-style: normal;
     font-size: 11px;

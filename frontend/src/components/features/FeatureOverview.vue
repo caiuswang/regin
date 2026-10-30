@@ -1,13 +1,16 @@
 <script setup>
 // The overview: what the feature is and where it stands.
 //
-// Intent first — the title, one sentence, the spec, what "done" means — and
-// beside it what is owed next and three facts. Everything the feature is
-// WORKED through (slices, tasks, branch, defects, sessions, related) is the
-// workbench's; the strip links there without counts, because a count here
-// would be a second copy of the one the workbench draws.
+// Intent first — the title, one sentence, the spec, the tasks it was cut
+// into — and beside it what is owed next and two facts. Everything the
+// feature is WORKED through (slices, branch, defects, sessions, related) is
+// the workbench's; the strip links there without counts, because a count
+// here would be a second copy of the one the workbench draws. The task list
+// here is read-only: no checkboxes, menus or launch — those are the
+// workbench's.
 //
-// No create buttons: report-a-defect stays on `c` and in the shell's action
+// One create button, "New follow-up", because a follow-up is about the
+// feature as a whole; report-a-defect stays on `c` and in the shell's action
 // slot, and every other create sits in the workbench section it adds to.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,30 +19,32 @@ import FeatureSectionNav from './FeatureSectionNav.vue'
 import FeatureSpec from './FeatureSpec.vue'
 import FeatureStageRow from './FeatureStageRow.vue'
 import FeatureTitle from './FeatureTitle.vue'
+import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
+import Button from '../ui/Button.vue'
+import Icon from '../ui/Icon.vue'
 import {
   DEFECTS_ANCHOR, SESSIONS_ANCHOR, SLICES_ANCHOR, SPEC_ANCHOR, TASKS_ANCHOR, reveal,
 } from '../../utils/featureLinks'
-import { acceptanceItems, specSummary } from './specParts.js'
-import { useArrivalHash, useLedger } from './ledgerContext.js'
+import { specSummary } from './specParts.js'
+import { useArrivalHash, useFeatureTasks, useLedger } from './ledgerContext.js'
 
 const {
-  ledger, canWrite, refreshing, editorFocus, images, attachToSpec, detachFromSpec, setLedger,
+  ledger, featureId, canWrite, refreshing, editorFocus, images, attachToSpec, detachFromSpec,
+  setLedger, onReload, newFollowUp,
 } = useLedger()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const l = computed(() => ledger.value)
 
 const summary = computed(() => specSummary(l.value.body))
-const acceptance = computed(() => acceptanceItems(l.value.body))
 
-const ROMAN = [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]
-function roman(n) {
-  let out = ''
-  for (const [v, s] of ROMAN) while (n >= v) { out += s; n -= v }
-  return out
-}
-
-const ACCEPTANCE_ANCHOR = 'overview-acceptance'
-const STATUS_ANCHOR = 'overview-status'
+const tasks = useFeatureTasks(featureId, onReload)
+const TASK_LIMIT = 8
+const shownTasks = computed(() => (tasks.value || []).slice(0, TASK_LIMIT))
+const hiddenTasks = computed(() => (tasks.value?.length || 0) > TASK_LIMIT)
+const tasksLink = computed(() => ({
+  name: 'feature-workbench', params: { id: l.value.id }, hash: `#${TASKS_ANCHOR}`,
+}))
+const statusLabel = (status) => (te(`pipeline.task_status.${status}`) ? t(`pipeline.task_status.${status}`) : status)
 
 const entries = computed(() => {
   const wb = (key, anchor) => ({
@@ -48,8 +53,6 @@ const entries = computed(() => {
   })
   return [
     { key: 'spec', anchor: SPEC_ANCHOR, label: t('pipeline.feature_ledger_view.section.spec') },
-    { key: 'acceptance', anchor: ACCEPTANCE_ANCHOR, label: t('pipeline.feature_ledger_view.section.acceptance') },
-    { key: 'status', anchor: STATUS_ANCHOR, label: t('pipeline.feature_ledger_view.section.status') },
     { key: 'workbench', divider: true, label: t('pipeline.feature_ledger_view.view.workbench') },
     wb('tasks', TASKS_ANCHOR),
     wb('defects', DEFECTS_ANCHOR),
@@ -58,12 +61,13 @@ const entries = computed(() => {
   ]
 })
 
-useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
+useArrivalHash(ledger, [SPEC_ANCHOR], reveal)
 </script>
 
 <template>
   <div :class="['ov', { 'is-editor-focus': editorFocus }]" data-testid="feature-overview">
     <header class="ov-head" data-pl-part="page-head">
+      <div class="ov-row">
       <FeatureStageRow
         :feature-id="l.id" :stage="l.stage"
         :external-ref="l.external_ref" :external-url="l.external_url"
@@ -74,6 +78,17 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
           <span class="ov-project" data-testid="overview-project">{{ l.project_name }}</span>
         </template>
       </FeatureStageRow>
+      <Button
+        v-if="canWrite && l.stage_live"
+        variant="ghost" size="sm" class="ov-follow-up"
+        data-testid="overview-new-follow-up"
+        :aria-label="t('pipeline.feature_ledger_view.nav.new_follow_up_aria', { title: l.title })"
+        @click="newFollowUp"
+      >
+        <Icon name="arrow-right" :size="12" />
+        {{ t('pipeline.feature_ledger_view.nav.new_follow_up') }}
+      </Button>
+      </div>
       <FeatureTitle
         class="ov-title" data-pl-part="page-title"
         :feature-id="l.id" :title="l.title" :editable="canWrite && l.stage_live"
@@ -106,20 +121,36 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
           @saved="setLedger"
         />
 
-        <section :id="ACCEPTANCE_ANCHOR" class="ov-acceptance" data-testid="overview-acceptance">
-          <h2 class="ov-kicker" data-pl-part="kicker">{{ t('pipeline.feature_ledger_view.section.acceptance') }}</h2>
-          <ol v-if="acceptance.length" class="ov-items" data-pl-part="acceptance">
-            <li v-for="(item, i) in acceptance" :key="i" class="ov-item" data-pl-part="acceptance-item">
-              <span class="ov-num" aria-hidden="true" data-pl-part="acceptance-num">{{ roman(i + 1) }}.</span><span>{{ item }}</span>
-            </li>
-          </ol>
-          <p v-else class="ov-empty" data-testid="overview-acceptance-empty">
-            {{ t('pipeline.feature_ledger_view.overview.acceptance_empty') }}
+        <section class="ov-tasks" data-testid="overview-tasks">
+          <h2 class="ov-kicker" data-pl-part="kicker">{{ t('pipeline.feature_ledger_view.section.tasks') }}</h2>
+          <p v-if="!tasks" class="ov-empty">{{ t('common.status.loading') }}</p>
+          <p v-else-if="!tasks.length" class="ov-empty" data-testid="overview-tasks-empty">
+            {{ t('pipeline.feature_ledger_view.overview.tasks_empty') }}
+            <router-link :to="tasksLink" class="ov-link">{{ t('pipeline.feature_ledger_view.overview.tasks_empty_link') }}</router-link>
           </p>
+          <ul v-else class="ov-task-list" data-pl-part="tasks">
+            <li v-for="task in shownTasks" :key="task.id">
+              <router-link
+                :to="{ name: 'task-detail', params: { id: task.id } }"
+                class="ov-task" data-testid="overview-task" data-pl-part="task-row" :data-task-id="task.id"
+              >
+                <span class="ov-task-status" :data-status="task.status">
+                  <TaskStatusIcon :status="task.status" :size="13" />
+                  <span aria-hidden="true">{{ statusLabel(task.status) }}</span>
+                </span>
+                <span class="ov-task-id" data-pl-part="task-id">#{{ task.id }}</span>
+                <span class="ov-task-title">{{ task.title }}</span>
+              </router-link>
+            </li>
+          </ul>
+          <router-link
+            v-if="hiddenTasks"
+            :to="tasksLink" class="ov-link ov-tasks-all" data-testid="overview-tasks-all"
+          >{{ t('pipeline.feature_ledger_view.overview.tasks_all', { n: tasks.length }) }}</router-link>
         </section>
       </div>
 
-      <FeatureFacts />
+      <FeatureFacts :tasks="tasks" />
     </div>
     <div id="overview-end" aria-hidden="true"></div>
   </div>
@@ -128,7 +159,7 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
 <style scoped>
 /* Sizes, rules and faces follow `Feature Overview.dc.html`: an ink double
    rule over the section strip, a serif lead and title, a reading-size spec,
-   roman-numbered acceptance rows, and a rail of facts whose figures are in
+   the feature's tasks as plain rows, and a rail of facts whose figures are in
    the UI sans (see FeatureFacts). */
 .ov { display: flex; flex-direction: column; margin-top: 0.75rem; }
 .ov-head { display: flex; flex-direction: column; gap: 1.125rem; padding-top: 2rem; }
@@ -186,26 +217,44 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
     border-bottom: 1px solid var(--color-border-strong);
 }
 .ov-main :deep(.fs-more:hover) { color: var(--color-blue-700); border-color: currentColor; background: none; }
-.ov-main :deep(#feature-spec), .ov-acceptance { scroll-margin-top: 3.25rem; }
-.ov-acceptance { margin-top: 0.875rem; }
+.ov-main :deep(#feature-spec) { scroll-margin-top: 3.25rem; }
+.ov-tasks { margin-top: 0.875rem; }
 .ov-kicker {
     font-family: var(--font-mono); font-size: 12px; font-weight: 500;
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-muted);
 }
-/* One numeral column for all rows, as wide as the widest numeral. */
-.ov-items {
-    display: grid; grid-template-columns: minmax(40px, max-content) minmax(0, 1fr);
-    column-gap: 0.75rem; margin-top: 1.125rem;
+.ov-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.ov-follow-up { flex: none; }
+.ov-task-list {
+    display: flex; flex-direction: column; margin-top: 0.75rem;
     border-bottom: 1px solid var(--color-border);
 }
-.ov-item {
-    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
-    align-items: baseline; padding: 0.875rem 0; border-top: 1px solid var(--color-border);
-    color: var(--color-slate-700); overflow-wrap: anywhere; text-wrap: pretty;
+.ov-task {
+    display: grid; grid-template-columns: 7.5rem max-content minmax(0, 1fr);
+    align-items: baseline; column-gap: 0.75rem; padding: 0.5rem 0;
+    border-top: 1px solid var(--color-border);
+    font-size: 15px; line-height: 1.5; color: var(--color-fg); text-decoration: none;
 }
-.ov-num {
-    font-family: var(--font-display); font-style: italic; font-size: 24px; line-height: 1;
-    white-space: nowrap; color: var(--color-fg-subtle);
+.ov-task:hover { color: var(--color-blue-700); }
+.ov-task:focus-visible { outline: 2px solid var(--color-blue-500); outline-offset: 2px; }
+.ov-task-status {
+    display: inline-flex; align-items: center; gap: 0.375rem; align-self: center;
+    font-size: 12px; color: var(--color-fg-muted); white-space: nowrap;
+}
+.ov-task-id {
+    font-family: var(--font-mono); font-size: 13px; color: var(--color-fg-subtle);
+    font-variant-numeric: tabular-nums;
+}
+.ov-task-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-link {
+    font-size: 14px; font-weight: 600; color: var(--color-fg); text-decoration: none;
+    border-bottom: 1px solid var(--color-border-strong);
+}
+.ov-link:hover { color: var(--color-blue-700); border-color: currentColor; }
+.ov-tasks-all { display: inline-block; margin-top: 0.75rem; }
+@media (max-width: 767px) {
+    .ov-task { grid-template-columns: max-content max-content minmax(0, 1fr); }
+    .ov-task-status > span { display: none; }
 }
 .ov-empty { margin-top: 0.75rem; font-size: 14px; color: var(--color-fg-muted); }
 @media (max-width: 767px) {
