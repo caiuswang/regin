@@ -88,6 +88,7 @@ async function submit() {
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="true"
     :title="t('pipeline.task_edit_sheet.title')"
     :description="t('pipeline.task_edit_sheet.description')"
@@ -211,9 +212,10 @@ async function submit() {
     </p>
 
     <template #footer>
-      <Button variant="ghost" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="ghost" data-pl-part="key" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
+        data-pl-part="key--primary"
         :disabled="saving || !draft.title.trim()"
         data-testid="task-edit-save"
         @click="submit"

@@ -51,6 +51,7 @@ watch([() => props.defect.id, () => props.defect.images?.length], bindOwn)
     </Button>
 
     <Dialog
+      data-pl-part="dialog"
       v-if="zoomed"
       :open="true"
       :title="zoomed.name"

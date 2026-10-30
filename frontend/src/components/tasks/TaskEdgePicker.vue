@@ -164,6 +164,7 @@ async function submit() {
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="open"
     :title="titleText"
     class="task-edge-picker"

@@ -35,7 +35,7 @@ function picked(row) {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="title" :description="t('misc.feature_task_verbs.move_dialog_sub')">
+  <Dialog v-model:open="open" :title="title" data-pl-part="dialog" :description="t('misc.feature_task_verbs.move_dialog_sub')">
     <div data-testid="feature-task-move">
       <FeaturePicker
         v-model="query"

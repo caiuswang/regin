@@ -105,6 +105,7 @@ function close() {
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="true"
     :title="t('misc.slice_arm_sheet.title', { n: rows.length })"
     :description="t('misc.slice_arm_sheet.description')"
@@ -149,9 +150,9 @@ function close() {
     </div>
 
     <template #footer>
-      <Button variant="ghost" @click="close">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="ghost" data-pl-part="key" @click="close">{{ t('common.actions.cancel') }}</Button>
       <Button
-        variant="primary" :disabled="saving || loading || !!error || !drafts.length"
+        variant="primary" data-pl-part="key--primary" :disabled="saving || loading || !!error || !drafts.length"
         data-testid="slice-arm-submit" @click="submit"
       >{{ saving ? t('misc.slice_arm_sheet.arming') : t('misc.slice_arm_sheet.arm', { n: drafts.length }) }}</Button>
     </template>

@@ -147,10 +147,10 @@ const menu = computed(() => [
 /* The project picker sits in the kicker as a word with a caret, not a field. */
 .wbh :deep(.fpp-select) {
     border: 0; background: transparent; box-shadow: none; min-height: 0; height: auto;
+    padding: 0; gap: 0.2rem;
     font: inherit; text-transform: none; letter-spacing: 0; color: var(--color-fg);
 }
-.wbh :deep(.fpp-select .p-select-label) { padding: 0 0.15rem 0 0; font: inherit; color: inherit; }
-.wbh :deep(.fpp-select .p-select-dropdown) { width: auto; color: var(--color-fg-subtle); }
+.wbh :deep(.fpp-select .ds-select-chevron svg) { width: 0.75rem; height: 0.75rem; }
 .wbh-verbs { flex: none; display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
 .wbh-fail, .wbh-note { flex: 1 1 100%; }
 .wbh-fail {

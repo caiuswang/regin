@@ -109,9 +109,49 @@ test.describe('feature page under pixel', () => {
       expect(audit.oversized).toEqual([])
       for (const face of audit.titles) expect(face).not.toMatch(/Silkscreen/)
       expect(audit.titles.length).toBeGreaterThanOrEqual(8)
+
+      // D366: the project picker is a word in the kicker, not a 32px field
+      // whose label floats above the rest of the line.
+      const pick = await page.getByTestId('feature-project-select').boundingBox()
+      expect(pick.height).toBeLessThanOrEqual(20)
+      if (appearance === 'dark') {
+        const grounds = await page.evaluate(() => {
+          const bg = sel => getComputedStyle(document.querySelector(sel)).backgroundColor
+          const probe = document.createElement('div')
+          probe.style.background = 'var(--pl-page)'
+          document.querySelector('[data-pl-part="ledger-page"]').append(probe)
+          const page = getComputedStyle(probe).backgroundColor
+          probe.remove()
+          return { page, section: bg('[data-pl-part="section"]'), nav: bg('[data-pl-part="wb-nav"]') }
+        })
+        expect(grounds.section).toBe(grounds.page)
+        expect(grounds.nav).toBe(grounds.page)
+      }
       await shoot(page, `workbench-${appearance}`)
     })
   }
+
+  // D367: the app-wide confirm is mounted outside the shell, yet a confirm
+  // raised from a shell page wears the shell's dialog.
+  test('the reattribute confirm wears the pixel dialog', async ({ page, request }) => {
+    const feature = await seed(request)
+    await page.goto(`/features/${feature.id}/workbench`)
+    await expect(page.getByTestId('feature-workbench')).toBeVisible()
+    await expect.poll(() => plTheme(page)).toBe('pixel')
+    const verb = page.locator('[data-testid^="defect-verb-attribute-"]').first()
+    const defectId = (await verb.getAttribute('data-testid')).split('-').pop()
+    await verb.click()
+    await page.getByTestId(`defect-attribute-picker-${defectId}`).fill(feature.title)
+    await page.getByTestId(`defect-attribute-picker-${defectId}-option-${feature.id}`).click()
+    await page.getByTestId(`defect-attribute-submit-${defectId}`).click()
+    const box = page.getByRole('alertdialog')
+    await expect(box).toBeVisible()
+    await expect(box).toHaveAttribute('data-pl-part', 'dialog')
+    await expect(box.locator('[data-pl-part="dialog-foot"] [data-pl-part="key--primary"]')).toBeVisible()
+    expect(await box.evaluate(el => getComputedStyle(el).borderRadius)).toBe('0px')
+    await box.getByRole('button', { name: /cancel/i }).click()
+    await expect(box).toHaveCount(0)
+  })
 })
 
 test.describe('feature page under pixel on a phone, in Chinese', () => {
@@ -146,6 +186,15 @@ test.describe('feature page under classic', () => {
     await expect.poll(() => plTheme(page)).toBe('classic')
     await expect(page.locator('[data-pl-part="level"]')).toHaveCount(0)
     await expect(page.locator('[data-pl-glyph]')).toHaveCount(0)
+    const verb = page.locator('[data-testid^="defect-verb-attribute-"]').first()
+    const defectId = (await verb.getAttribute('data-testid')).split('-').pop()
+    await verb.click()
+    await page.getByTestId(`defect-attribute-picker-${defectId}`).fill(feature.title)
+    await page.getByTestId(`defect-attribute-picker-${defectId}-option-${feature.id}`).click()
+    await page.getByTestId(`defect-attribute-submit-${defectId}`).click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    expect(await page.getByRole('alertdialog').evaluate(el => getComputedStyle(el).borderRadius)).not.toBe('0px')
+    await page.getByRole('alertdialog').getByRole('button', { name: /cancel/i }).click()
     const audit = await typeAudit(page)
     expect(audit.silkscreen).toBe(0)
     await shoot(page, 'workbench-classic')

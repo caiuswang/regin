@@ -56,6 +56,7 @@ onMounted(() => load(props.task.id))
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="true"
     :title="t('pipeline.task_run_history.title')"
     :description="taskTitle(task)"

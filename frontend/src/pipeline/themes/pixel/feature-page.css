@@ -10,6 +10,12 @@
  * tests/f191-feature-pixel.spec.js.
  */
 
+/* In dark the page's frames sit on the ground itself: a lighter paper under
+   every card read as a second, competing surface. Hovers keep paper-2. */
+html[data-pl-theme="pixel"][data-theme="dark"] [data-pl-part="ledger-page"] {
+    --pl-paper: var(--pl-page);
+}
+
 /* ── Top strip: back link and the two readings ───────────────────────── */
 html[data-pl-theme="pixel"] [data-pl-part="ledger-top"] {
     padding-bottom: 8px;
@@ -67,8 +73,11 @@ html[data-pl-theme="pixel"] [data-pl-part="page-head"] {
     border-bottom-color: var(--pl-frame);
 }
 
+/* Last baseline: the tag's word, the picker's word and the level track's
+   station labels share one line; flex-end left each box's own padding in
+   between. */
 html[data-pl-theme="pixel"] [data-pl-part="stage-row"] {
-    align-items: flex-end;
+    align-items: last baseline;
     font-family: var(--pl-font);
     font-size: 10px;
     font-weight: 400;

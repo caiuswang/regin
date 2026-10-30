@@ -97,6 +97,13 @@ export function usePlScope() {
   return inject(PL_SCOPE, UNSCOPED)
 }
 
+// For a surface mounted beside the shell rather than under it (the app-wide
+// confirm): themed exactly while a shell tab is, since only a shell tab can
+// have opened it then.
+export function useAppliedPlScope() {
+  return computed(() => applied.value != null)
+}
+
 // The module slots and glyphs resolve against: classic wherever the shell
 // has not applied a theme — detail pages, and everything outside the shell.
 export function useAppliedTheme() {

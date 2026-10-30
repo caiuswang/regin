@@ -82,6 +82,7 @@ async function declare() {
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="true"
     wide
     :title="t('misc.declare_session_dialog.title', { id: featureId })"
@@ -138,9 +139,10 @@ async function declare() {
     </Checkbox>
 
     <template #footer>
-      <Button variant="secondary" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="secondary" data-pl-part="key" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
+        data-pl-part="key--primary"
         :disabled="saving || !(chosen || query.trim())"
         @click="declare"
       >{{ saving ? t('misc.declare_session_dialog.declaring') : t('misc.declare_session_dialog.declare') }}</Button>

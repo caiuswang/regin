@@ -95,6 +95,7 @@ async function submit() {
 
 <template>
   <Dialog
+    data-pl-part="dialog"
     :open="true"
     :title="t('pipeline.task_deps_editor.title')"
     class="task-deps-dialog"
