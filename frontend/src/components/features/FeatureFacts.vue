@@ -1,45 +1,34 @@
 <script setup>
-// The overview's right rail: what is owed next, and three facts — how far
-// the work is, what it has cost, and what is wrong with it.
+// The overview's right rail: what is owed next, and two facts — how far
+// the work is, and what is wrong with it.
 //
 // Each fact is a sentence rather than a tile, and each count in it is read
 // off the same field its workbench section draws (R8): the task list's own
-// statuses, the ledger's `cost` / `work_time` / `human_prompts`, and
-// `defects`. Every fact links through to the rows it counts.
+// statuses and the ledger's `defects`. Every fact links through to the rows
+// it counts. The task list is the overview's, passed in, so the page asks
+// for it once.
 //
 // Ship is offered here only in the plain case — building, nothing open
 // against it. Anything else is a judgement the workbench's Ship and its
 // confirm exist to make.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import FeatureNextStep from './FeatureNextStep.vue'
-import { DEFECTS_ANCHOR, SESSIONS_ANCHOR, TASKS_ANCHOR } from '../../utils/featureLinks'
-import { money } from '../../utils/ledgerFormat'
-import { fmtDuration } from '../../utils/time.js'
+import { DEFECTS_ANCHOR, TASKS_ANCHOR } from '../../utils/featureLinks'
 import { useLedger } from './ledgerContext.js'
 
-const { ledger, featureId, offers, busyAction, writeFailed, ship, onReload } = useLedger()
+const props = defineProps({
+  tasks: { type: Array, default: null },
+})
+
+const { ledger, offers, busyAction, writeFailed, ship } = useLedger()
 const { t } = useI18n()
 const l = computed(() => ledger.value)
 
-const tasks = ref(null)
-async function loadTasks() {
-  const want = featureId.value
-  try {
-    const body = await api.get(`/tasks?feature_id=${want}&sort=created:asc&size=200`)
-    if (want === featureId.value) tasks.value = body.items || []
-  } catch {
-    if (want === featureId.value) tasks.value = null
-  }
-}
-watch(featureId, loadTasks, { immediate: true })
-onBeforeUnmount(onReload(loadTasks))
-
 const taskTally = computed(() => {
-  const items = tasks.value || []
+  const items = props.tasks || []
   return {
     total: items.length,
     done: items.filter(task => task.status === 'done').length,
@@ -52,15 +41,10 @@ const workbench = (anchor) => ({ name: 'feature-workbench', params: { id: l.valu
 // Blocking is the ship check's word, as on the workbench's Ship.
 const canShipDirect = computed(() =>
   l.value.stage.stage === 'building' && !l.value.ship_check?.open_defects?.length && offers('ship'))
-
-const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.sessions', {
-  n: l.value.sessions.rows.length,
-  prompts: l.value.human_prompts?.prompts ?? 0,
-}, l.value.sessions.rows.length))
 </script>
 
 <template>
-  <aside id="overview-status" class="ff" data-testid="feature-facts" data-pl-part="facts">
+  <aside class="ff" data-testid="feature-facts" data-pl-part="facts">
     <section class="ff-next" data-pl-part="facts-next">
       <h2 class="ff-eyebrow" data-pl-part="eyebrow">{{ t('pipeline.feature_ledger_view.facts.next') }}</h2>
       <p class="ff-blurb" data-pl-part="facts-blurb">{{ l.stage.blurb }}</p>
@@ -81,7 +65,7 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 
     <div class="ff-facts" data-pl-part="facts-list">
     <router-link :to="workbench(TASKS_ANCHOR)" class="ff-fact" data-testid="fact-tasks" data-pl-part="fact">
-      <template v-if="!tasks">{{ t('common.status.loading') }}</template>
+      <template v-if="!props.tasks">{{ t('common.status.loading') }}</template>
       <template v-else-if="!taskTally.total">{{ t('pipeline.feature_ledger_view.facts.tasks_none') }}</template>
       <template v-else>
         <i18n-t keypath="pipeline.feature_ledger_view.facts.tasks" scope="global">
@@ -89,15 +73,6 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
           <template #total><b class="ff-big" data-pl-part="fact-big">{{ taskTally.total }}</b></template>
         </i18n-t><template v-if="taskTally.running">{{ t('pipeline.feature_ledger_view.facts.running', { n: taskTally.running }) }}</template>
       </template>
-    </router-link>
-
-    <router-link :to="workbench(SESSIONS_ANCHOR)" class="ff-fact" data-testid="fact-cost" data-pl-part="fact">
-      <template v-if="l.cost.usd === null">{{ t('pipeline.feature_ledger_view.facts.cost_none') }}</template>
-      <i18n-t v-else keypath="pipeline.feature_ledger_view.facts.cost" scope="global">
-        <template #usd><b class="ff-big" data-pl-part="fact-big">{{ money(l.cost.usd) }}</b></template>
-        <template #time><b class="ff-big" data-pl-part="fact-big">{{ fmtDuration(l.work_time.active_work_ms, 'clock') }}</b></template>
-      </i18n-t>
-      {{ ' ' + sessionLine }}
     </router-link>
 
     <router-link
@@ -127,7 +102,7 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 </template>
 
 <style scoped>
-.ff { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; scroll-margin-top: 3.25rem; }
+.ff { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
 .ff-next {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem;
     padding-top: 0.875rem; border-top: 1px solid var(--skin-ink, var(--color-border-strong));

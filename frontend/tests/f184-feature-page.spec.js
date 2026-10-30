@@ -137,7 +137,6 @@ test('test_editor_reaches_every_write_action', async ({ page }) => {
 
   await openSection(page, 'related')
   await expect(page.getByTestId('related-add')).toBeVisible()
-  await expect(page.getByTestId('related-new-follow-up')).toBeVisible()
 
   await openSection(page, 'slices')
   await page.getByTestId('slices-transcribe').click()
@@ -191,7 +190,7 @@ test('test_viewer_sees_no_write_controls', async ({ page }) => {
   await stub(page)
   await page.goto('/features/242')
   await expect(page.getByTestId('feature-overview')).toBeVisible()
-  for (const id of ['feature-spec-edit', 'overview-ship', 'feature-new-defect']) {
+  for (const id of ['feature-spec-edit', 'overview-ship', 'feature-new-defect', 'overview-new-follow-up']) {
     await expect(page.getByTestId(id)).toHaveCount(0)
   }
 
@@ -201,7 +200,7 @@ test('test_viewer_sees_no_write_controls', async ({ page }) => {
   await expect(page.getByTestId('slices-rows')).toBeVisible()
   for (const id of [
     'ship-feature', 'reopen-feature', 'feature-more', 'feature-new-defect', // B9, A3
-    'feature-spec-edit', 'related-add', 'related-new-follow-up',            // F3, G2
+    'feature-spec-edit', 'related-add',                                      // F3, G2
     'slices-tail', 'slices-transcribe', 'slices-arm-all',                    // H2
     'feature-new-task', 'feature-verb-spec', 'task-image-attach',            // J3, I2
     'feature-report-defect', 'defect-select-149', 'feature-defects-batch',   // K1, K2
@@ -286,9 +285,10 @@ test('test_empty_feature_shows_empty_states', async ({ page }) => {
   await stub(page, { body: empty, tasks: [], defects: [], slices: { ...SLICES, rows: [], sliceable: false, scenarios: { covered: 0, total: 0 } } })
   await page.goto('/features/242')
   await expect(page.getByTestId('feature-spec-empty')).toBeVisible()
-  await expect(page.getByTestId('overview-acceptance-empty')).toBeVisible()
+  await expect(page.getByTestId('overview-tasks-empty')).toBeVisible()
+  await expect(page.getByTestId('overview-tasks-empty').getByRole('link'))
+    .toHaveAttribute('href', '/features/242/workbench#feature-tasks')
   await expect(page.getByTestId('fact-tasks')).toContainText('No tasks yet')
-  await expect(page.getByTestId('fact-cost')).toContainText('not $0.00')
   await expect(page.getByTestId('fact-defects')).toContainText('No open defects')
 
   await page.goto(workbenchPath(242))
@@ -365,14 +365,166 @@ test('test_overview_reads_the_spec', async ({ page }) => {
   await stub(page)
   await page.goto('/features/242')
   await expect(page.getByTestId('overview-summary')).toHaveText('Split the page into an overview and a workbench.')
-  await expect(page.getByTestId('overview-acceptance').locator('li')).toHaveCount(2)
   await expect(page.getByTestId('feature-spec-more')).toBeVisible()
   await page.getByTestId('feature-spec-more').click()
   await expect(page.getByTestId('feature-spec-more')).toHaveCount(0)
   // Open defect → no direct ship; the facts count off `defects`.
   await expect(page.getByTestId('overview-ship')).toHaveCount(0)
   await expect(page.getByTestId('fact-defects')).toContainText('1 open defect blocks ship')
-  await expect(page.getByTestId('fact-cost')).toContainText('$41.90')
-  await expect(page.getByTestId('fact-cost')).toContainText('12 human prompts')
   await expect(page.getByTestId('fact-tasks')).toContainText('1 of 1 tasks done')
+})
+
+// ── F192 S2: the overview lists tasks, not acceptance or cost ───────────────
+
+const task = (id, over = {}) => ({ ...TASKS[0], id, title: `task ${id}`, status: 'idea', ...over })
+
+test('test_overview_has_no_acceptance_or_status', async ({ page }) => {
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-spec-body')).toContainText('test_one the first thing holds')
+  await expect(page.getByTestId('overview-acceptance')).toHaveCount(0)
+  await expect(page.locator('#overview-acceptance, #overview-status')).toHaveCount(0)
+  const nav = page.getByTestId('feature-section-nav')
+  await expect(nav.getByTestId('section-nav-acceptance')).toHaveCount(0)
+  await expect(nav.getByTestId('section-nav-status')).toHaveCount(0)
+  await expect(nav).not.toContainText('Done when')
+  await expect(nav).not.toContainText('Status')
+})
+
+test('test_overview_facts_drop_cost_line', async ({ page }) => {
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('fact-tasks')).toContainText('1 of 1 tasks done')
+  await expect(page.getByTestId('fact-defects')).toBeVisible()
+  await expect(page.getByTestId('fact-cost')).toHaveCount(0)
+  await expect(page.getByTestId('feature-facts')).not.toContainText('$41.90')
+  await expect(page.getByTestId('feature-facts')).not.toContainText('human prompts')
+})
+
+test('test_overview_lists_tasks', async ({ page }) => {
+  const tasks = [task(81, { status: 'done', title: 'first' }), task(82, { status: 'running', title: 'second' }),
+    task(83, { title: 'third' })]
+  await stub(page, { tasks })
+  const reads = []
+  page.on('request', (req) => {
+    const url = new URL(req.url())
+    if (req.method() === 'GET' && url.pathname === '/api/tasks' && url.searchParams.get('feature_id') === '242') {
+      reads.push(url.search)
+    }
+  })
+  await page.goto('/features/242')
+
+  const rows = page.getByTestId('overview-tasks').getByTestId('overview-task')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toContainText('#81')
+  await expect(rows.nth(0)).toContainText('first')
+  await expect(rows.nth(0).locator('[data-status="done"]').first()).toBeVisible()
+  await expect(rows.nth(1)).toContainText('#82')
+  await expect(rows.nth(1).locator('.ov-task-status')).toHaveAttribute('data-status', 'running')
+  await expect(rows.nth(1).locator('.ov-task-status')).toContainText('running')
+  await expect(rows.nth(2)).toContainText('#83')
+  await expect(page.getByTestId('overview-tasks-all')).toHaveCount(0)
+  await expect(page.getByTestId('fact-tasks')).toContainText('1 of 3 tasks done')
+  expect(reads).toHaveLength(1)
+  expect(reads[0]).toContain('sort=created:asc')
+
+  await rows.nth(1).click()
+  await expect(page).toHaveURL(/\/tasks\/82$/)
+})
+
+test('test_overview_tasks_truncate_to_workbench', async ({ page }) => {
+  const tasks = Array.from({ length: 10 }, (_, i) => task(90 + i))
+  await stub(page, { tasks })
+  await page.goto('/features/242')
+
+  const rows = page.getByTestId('overview-tasks').getByTestId('overview-task')
+  await expect(rows).toHaveCount(8)
+  await expect(rows.last()).toContainText('#97')
+  const all = page.getByTestId('overview-tasks-all')
+  await expect(all).toContainText('View all 10')
+  await expect(all).toHaveAttribute('href', '/features/242/workbench#feature-tasks')
+  await all.click()
+  await expect(page.getByTestId('wb-section-tasks')).toBeInViewport()
+  await expect(page.getByTestId('feature-tasks').locator('[data-task-id], .ft-row').first()).toBeVisible()
+})
+
+test('test_follow_up_button_on_overview_only', async ({ page }) => {
+  await stub(page)
+  await page.goto(workbenchPath(242, 'feature-related'))
+  await expect(page.getByTestId('feature-related')).toBeVisible()
+  await expect(page.getByTestId('related-new-follow-up')).toHaveCount(0)
+  await expect(page.getByTestId('overview-new-follow-up')).toHaveCount(0)
+
+  await page.goto('/features/242')
+  const button = page.getByTestId('overview-new-follow-up')
+  await expect(button).toBeVisible()
+  await button.click()
+  await expect(page.getByTestId('new-feature').getByTestId('declare-follows')).toContainText('#242')
+})
+
+test('test_follow_up_hidden_for_viewer', async ({ page }) => {
+  await asViewer(page)
+  await stub(page)
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-overview')).toBeVisible()
+  await expect(page.getByTestId('overview-tasks')).toBeVisible()
+  await expect(page.getByTestId('overview-new-follow-up')).toHaveCount(0)
+})
+
+test('test_follow_up_hidden_for_tracked_feature', async ({ page }) => {
+  await stub(page, { body: ledger({ origin: 'linear', stage_live: false, external_ref: 'ENG-1' }) })
+  await page.goto('/features/242')
+  await expect(page.getByTestId('feature-overview')).toBeVisible()
+  await expect(page.getByTestId('overview-new-follow-up')).toHaveCount(0)
+})
+
+test('test_overview_tasks_fit_a_phone — id beside status, title ellipsized', async ({ page }) => {
+  const long = 'a task title long enough that it can never fit beside its status and id on a phone screen'
+  await stub(page, { tasks: [task(81, { title: long, status: 'running' })] })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/features/242')
+  const row = page.getByTestId('overview-task')
+  await expect(row).toBeVisible()
+  const m = await row.evaluate((el) => {
+    const box = (sel) => el.querySelector(sel).getBoundingClientRect()
+    const pane = document.querySelector('.content-scroll')
+    const title = el.querySelector('.ov-task-title')
+    return {
+      over: pane.scrollWidth - pane.clientWidth,
+      sameLine: Math.abs(box('.ov-task-id').top - box('.ov-task-title').top) < 4,
+      idInside: box('.ov-task-id').right <= el.getBoundingClientRect().right,
+      idWidth: box('.ov-task-id').width,
+      clipped: title.scrollWidth > title.clientWidth,
+    }
+  })
+  expect(m.over).toBeLessThanOrEqual(1)
+  expect(m.sameLine).toBe(true)
+  expect(m.idInside).toBe(true)
+  expect(m.idWidth).toBeGreaterThan(0)
+  expect(m.clipped).toBe(true)
+})
+
+test.describe('pixel theme', () => {
+  test.use({ pipelineTheme: 'pixel' })
+
+  test('test_overview_lists_tasks under pixel — rows carry the theme rules', async ({ page }) => {
+    await stub(page, { tasks: [task(81), task(82)] })
+    await page.goto('/features/242')
+    const rows = page.getByTestId('overview-task')
+    await expect(rows).toHaveCount(2)
+    const borders = () => page.evaluate(() => {
+      const top = (el) => getComputedStyle(el).borderTopColor
+      const probe = (v) => {
+        const el = document.createElement('div')
+        el.style.color = `var(${v})`
+        document.querySelector('[data-testid=overview-tasks]').append(el)
+        const c = getComputedStyle(el).color
+        el.remove()
+        return c
+      }
+      const r = [...document.querySelectorAll('[data-testid=overview-task]')]
+      return [top(r[0]) === probe('--pl-frame'), top(r[1]) === probe('--pl-hair')]
+    })
+    await expect.poll(borders).toEqual([true, true])
+  })
 })

@@ -798,8 +798,6 @@
       "tasks": "任务",
       "defects": "缺陷",
       "sessions": "会话",
-      "acceptance": "验收",
-      "status": "状态",
       "branch": "分支"
     },
     "error": {
@@ -841,7 +839,9 @@
       "workbench": "工作台"
     },
     "overview": {
-      "acceptance_empty": "规格里还没有验收条目——加一节「验收」或「Done when」。"
+      "tasks_empty": "还没有任务。",
+      "tasks_empty_link": "去工作台添加 →",
+      "tasks_all": "查看全部 {n} 个 →"
     },
     "facts": {
       "next": "下一步",
@@ -849,9 +849,6 @@
       "tasks_none": "还没有任务。",
       "tasks": "{total} 个任务完成了 {done} 个",
       "running": "；{n} 个运行中。",
-      "cost_none": "没有声明会话——不等于 {'$'}0.00。",
-      "cost": "至多 {usd}，用时 {time}",
-      "sessions": "来自 {n} 个已声明会话，人类提示 {prompts} 次。",
       "defects_open": "{n} 个未解决缺陷阻塞交付。",
       "defects_escaped": "{n} 个缺陷在交付后逃逸。",
       "defects_none": "没有未解决的缺陷。",

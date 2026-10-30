@@ -37,7 +37,7 @@ import { useArrivalHash, useLedger } from './ledgerContext.js'
 
 const {
   ledger, canWrite, canOpenTrace, editorFocus, images, attachToSpec, detachFromSpec,
-  setLedger, onReload, reread, onSlicesChanged, create, newFollowUp,
+  setLedger, onReload, reread, onSlicesChanged, create,
 } = useLedger()
 const { t } = useI18n()
 const router = useRouter()
@@ -330,12 +330,10 @@ const groups = computed(() => {
         <WorkbenchSection v-model:open="open.related" section-key="related" :title="sectionTitle('related')" :summary="relatedSummary">
           <FeatureRelated
             :feature-id="l.id"
-            :feature-title="l.title"
             :links="l.links || {}"
             :referenced-by="l.referenced_by || []"
             :can-write="canWrite"
             @changed="reread"
-            @follow-up="newFollowUp"
           />
         </WorkbenchSection>
       </div>

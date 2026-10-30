@@ -46,29 +46,15 @@ async function stub(page, body) {
     route.fulfill({ json: body }))
 }
 
-test('the cost fact carries its bound in the sentence', async ({ page }) => {
-  await stub(page, ledger())
-  await page.goto('/features/242')
-
-  const fact = page.getByTestId('fact-cost')
-  await expect(fact).toContainText('At most $41.90 and 1h 30m')
-  await expect(fact).toContainText('across 1 declared session, with 0 human prompts.')
-})
-
-test('an empty ledger renders none declared, never $0.00', async ({ page }) => {
+test('an empty ledger renders none declared on the workbench, never $0.00', async ({ page }) => {
   const empty = ledger({
     cost: { usd: null, sessions: 0, recalled: 0, shared: 0, gaps: {} },
     sessions: { rows: [], gaps: { traceless_runs: 0 } },
   })
   await stub(page, empty)
-  await page.goto('/features/242')
 
-  // Both empty states NAME the wrong reading rather than avoiding it: a
+  // The empty state NAMES the wrong reading rather than avoiding it: a
   // reader who would have assumed $0.00 has to be told they are wrong.
-  const fact = page.getByTestId('fact-cost')
-  await expect(fact).toContainText('No session declared — not $0.00.')
-  await expect(fact).not.toContainText('At most')
-
   await page.goto(workbenchPath(242, 'feature-sessions'))
   await expect(page.getByTestId('none-declared')).toContainText('$0.00')
   await expect(page.getByTestId('wb-summary-sessions')).toContainText('not $0.00')
