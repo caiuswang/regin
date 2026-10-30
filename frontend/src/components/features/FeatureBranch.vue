@@ -15,6 +15,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
+import Card from '../Card.vue'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 
@@ -101,14 +102,14 @@ async function save() {
 </script>
 
 <template>
-  <div class="fb" data-testid="feature-branch">
+  <Card class="fb is-workbench" data-testid="feature-branch">
     <p v-if="loadError" class="fb-fail" role="status">{{ loadError }}</p>
     <p v-if="view?.error" class="fb-fail" role="status" data-testid="feature-branch-error">
       {{ t('misc.feature_branch.git_unreadable', { error: view.error }) }}
     </p>
 
-    <div class="fb-detail" data-testid="feature-branch-detail">
-      <div class="fb-row" data-testid="feature-branch-integration">
+    <ul class="ledger-list" data-testid="feature-branch-detail">
+      <li class="ledger-row ledger-row-static fb-row" data-testid="feature-branch-integration">
         <span class="fb-label">{{ t('misc.feature_branch.integration') }}</span>
         <template v-if="editing">
           <Input
@@ -127,59 +128,61 @@ async function save() {
           </Button>
         </template>
         <template v-else-if="integration">
-          <code v-if="integration.name" class="fb-name" data-testid="feature-branch-name">{{ integration.name }}</code>
+          <span v-if="integration.name" class="fb-name" data-testid="feature-branch-name">{{ integration.name }}</span>
           <span v-else class="fb-meta" data-testid="feature-branch-name">{{ t('misc.feature_branch.none') }}</span>
           <span v-if="integration.source" class="fb-meta" data-testid="feature-branch-source">{{ integration.source }}</span>
           <span v-if="integration.name" class="fb-meta">{{ integration.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
           <span v-if="integration.name" class="fb-meta">
             {{ yesNo(integration.merged_into_default, t('misc.feature_branch.merged'), t('misc.feature_branch.not_merged')) }}
           </span>
+          <span class="fb-spacer" />
           <Button v-if="canWrite" variant="ghost" size="sm" data-testid="feature-branch-edit" @click="startEdit">
             {{ t('common.actions.edit') }}
           </Button>
         </template>
-      </div>
-      <p v-if="saveError" class="fb-fail" role="alert" data-testid="feature-branch-save-error">{{ saveError }}</p>
-
-      <p v-if="view && !runs.length" class="fb-meta" data-testid="feature-branch-runs-empty">
+        <p v-if="saveError" class="fb-fail fb-row-fail" role="alert" data-testid="feature-branch-save-error">{{ saveError }}</p>
+      </li>
+      <li v-if="view && !runs.length" class="ledger-row ledger-row-static fb-row fb-meta" data-testid="feature-branch-runs-empty">
         {{ t('misc.feature_branch.runs_empty') }}
-      </p>
-      <ul v-else-if="runs.length" class="ledger-list" data-testid="feature-branch-runs">
-        <li
-          v-for="r in runs" :key="r.branch" class="ledger-row fb-row"
-          :data-testid="`feature-branch-run-${r.last_run_id}`"
-        >
-          <code class="fb-name">{{ r.branch }}</code>
-          <span v-if="r.base" class="fb-meta">{{ t('misc.feature_branch.from', { base: r.base }) }}</span>
-          <router-link class="fb-link" :to="`/tasks/${r.task_id}`">
-            {{ t('misc.feature_branch.task_run', { task: r.task_id, run: r.last_run_id }) }}
-          </router-link>
-          <span class="fb-meta fb-path">{{ r.worktree_path || t('misc.feature_branch.no_worktree') }}</span>
-          <span class="fb-meta">{{ r.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
-          <span class="fb-meta">{{ yesNo(r.merged_into_base, t('misc.feature_branch.merged'), t('misc.feature_branch.not_merged')) }}</span>
-        </li>
-      </ul>
-    </div>
-  </div>
+      </li>
+      <li
+        v-for="r in runs" :key="r.branch" class="ledger-row fb-row"
+        :data-testid="`feature-branch-run-${r.last_run_id}`"
+      >
+        <span class="fb-name">{{ r.branch }}</span>
+        <span v-if="r.base" class="fb-meta">{{ t('misc.feature_branch.from', { base: r.base }) }}</span>
+        <router-link class="fb-link" :to="`/tasks/${r.task_id}`">
+          {{ t('misc.feature_branch.task_run', { task: r.task_id, run: r.last_run_id }) }}
+        </router-link>
+        <span class="fb-meta fb-path">{{ r.worktree_path || t('misc.feature_branch.no_worktree') }}</span>
+        <span class="fb-meta">{{ r.exists ? t('misc.feature_branch.exists') : t('misc.feature_branch.missing') }}</span>
+        <span class="fb-meta">{{ yesNo(r.merged_into_base, t('misc.feature_branch.merged'), t('misc.feature_branch.not_merged')) }}</span>
+      </li>
+    </ul>
+  </Card>
 </template>
 
 <style scoped>
-.fb-detail { display: flex; flex-direction: column; gap: 0.35rem; }
+/* Framed like the Tasks and Defects cards beside it: the section heading is
+   the card's head, so the card is only the list's frame and rows own their
+   padding. */
+.card.is-workbench { padding: 0; overflow: hidden; }
+.is-workbench .ledger-list { margin: 0; }
+.is-workbench .ledger-row { padding: 0.65rem 0.85rem; }
 .fb-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
 .fb-label { font-size: 11.5px; color: var(--color-fg-subtle); flex: none; }
-.fb-name {
-    font-family: var(--font-mono, monospace); font-size: 0.8125rem;
-    color: var(--color-fg); overflow-wrap: anywhere; min-width: 0;
-}
+.fb-name { font-size: 13px; color: var(--color-fg); overflow-wrap: anywhere; min-width: 0; }
 .fb-input { flex: 1 1 12rem; min-width: 0; }
-.fb-meta { font-size: 11px; color: var(--color-fg-subtle); }
-.fb-path { overflow-wrap: anywhere; min-width: 0; }
+.fb-spacer { flex: 1 1 auto; }
+.fb-meta { font-size: 11.5px; color: var(--color-fg-subtle); }
+.fb-path { font-family: var(--font-mono, monospace); font-size: 11px; overflow-wrap: anywhere; min-width: 0; }
 .fb-link { font-size: 11.5px; color: var(--color-info); text-decoration: none; flex: none; }
 .fb-link:hover { text-decoration: underline; }
 .fb-link:focus-visible { outline: 2px solid var(--color-blue-500); }
 .fb-fail {
-    margin: 0.4rem 0; font-size: 11.5px; color: var(--color-amber-800);
+    margin: 0.6rem 0.85rem; font-size: 11.5px; color: var(--color-amber-800);
     background: var(--color-amber-50); border-radius: 0.4rem;
     padding: 0.35rem 0.5rem; overflow-wrap: anywhere;
 }
+.fb-row-fail { flex-basis: 100%; margin: 0; }
 </style>
