@@ -36,7 +36,7 @@
 // strip for it (`outlineTarget`), in that strip. A `foldable` read view shows
 // a long spec's opening and a Keep-reading line; an outline jump into the
 // folded part unfolds it first.
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -95,9 +95,16 @@ const area = ref(null)
 // The read view's headings, as `MarkdownContent` last rendered them.
 const bodyView = ref(null)
 const readHeadings = ref([])
-const headingIn = (entry) => {
+const headingIn = (entry) => bodyView.value?.$el?.querySelector(`#${entry.id}`) ?? null
+// Only a pick unfolds: `headingIn` is also the outline's scroll-spy lookup,
+// run on mount, which would otherwise unfold every spec on arrival. The
+// outline scrolls before the unfold renders, while the fold still caps the
+// page's height, so a folded pick re-lands once the full body is laid out.
+async function unfoldTo(entry) {
+  if (!folded.value) return
   unfolded.value = true
-  return bodyView.value?.$el?.querySelector(`#${entry.id}`) ?? null
+  await nextTick()
+  headingIn(entry)?.scrollIntoView({ block: 'start' })
 }
 
 // Past this many words the overview shows the spec's opening only.
@@ -216,6 +223,7 @@ async function onDrop(e) {
             <Outline
               v-if="body && !editing && readHeadings.length >= OUTLINE_MIN" variant="dropdown"
               :entries="readHeadings" :element-for="headingIn"
+              @pick="unfoldTo"
             />
           </Teleport>
           <div v-if="tracked" class="fs-actions" data-testid="feature-spec-tracked">

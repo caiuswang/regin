@@ -143,19 +143,6 @@ const menu = computed(() => [
     font-family: var(--font-display); font-size: 30px; line-height: 1.1;
     font-weight: 400; color: var(--color-fg); min-width: 0;
 }
-/* The kicker over the title: one mono, uppercase line, the stage leading in
-   the accent ink rather than as a pill. */
-.wbh :deep(.fsr) {
-    font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-muted);
-}
-.wbh :deep(.fsr > :first-child) {
-    background: none; box-shadow: none; border: 0; padding: 0;
-    font: inherit; font-weight: 600; color: var(--color-blue-700);
-}
-.wbh :deep(.fsr .fsr-meta), .wbh :deep(.fsr .fsr-id), .wbh :deep(.fsr .fsr-ref) {
-    font: inherit; color: inherit;
-}
 /* The project picker sits in the kicker as a word with a caret, not a field. */
 .wbh :deep(.fpp-select) {
     border: 0; background: transparent; box-shadow: none; min-height: 0; height: auto;

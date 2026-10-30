@@ -279,7 +279,7 @@ provide(LEDGER_KEY, {
 </script>
 
 <template>
-  <div :class="['ledger p-4', { 'is-editor-focus': editorFocus, 'skin-workbench is-workbench': route.name === 'feature-workbench' }]">
+  <div :class="['ledger skin-feature p-4', { 'is-editor-focus': editorFocus, 'is-workbench': route.name === 'feature-workbench' }]">
     <Teleport v-if="canWrite && ledger" defer to="#pipeline-actions">
       <PipelineCreateButton kind="defect" testid="feature-new-defect" :prefill="createPrefill" />
     </Teleport>
@@ -327,12 +327,15 @@ provide(LEDGER_KEY, {
 .ledger.is-editor-focus > .ledger-top { display: none; }
 .ledger-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .views { display: flex; gap: 0.25rem; }
+/* The current reading reads as an underlined word. */
 .view-link {
-    padding: 0.2rem 0.55rem; border-radius: 0.375rem;
+    padding: 0.2rem 0.15rem; margin-inline: 0.4rem;
     font-size: 0.8125rem; font-weight: 500; color: var(--color-fg-muted); text-decoration: none;
 }
-.view-link:hover { color: var(--color-fg); background: var(--color-surface-2); }
-.view-link[aria-current="page"] { color: var(--color-fg); background: var(--color-surface-2); }
+.view-link:hover { color: var(--color-fg); }
+.view-link[aria-current="page"] {
+    color: var(--color-fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--skin-ink);
+}
 .back {
     display: inline-flex; align-items: center; gap: 0.25rem;
     font-size: 0.875rem; font-weight: 600; color: var(--color-fg-subtle);
@@ -340,11 +343,5 @@ provide(LEDGER_KEY, {
 }
 .back:hover { color: var(--color-fg); }
 .back:focus-visible { outline: 2px solid var(--color-blue-500); }
-/* The workbench's design reads the current view as an underlined word. */
 .ledger.is-workbench { border-radius: 0.5rem; }
-.is-workbench .view-link { border-radius: 0; padding-inline: 0.15rem; margin-inline: 0.4rem; }
-.is-workbench .view-link:hover { background: none; }
-.is-workbench .view-link[aria-current="page"] {
-    background: none; font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-fg);
-}
 </style>
