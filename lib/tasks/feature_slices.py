@@ -4,7 +4,7 @@ Each function here is the one the CLI verb of the same name reaches, so a
 slice transcribed from the ledger and one transcribed from a terminal land
 the same rows (feature #119 I1). Nothing is decided here that the modules
 below it do not already decide: the table is parsed by `slice_table`,
-refused by `slicing` and `transcribe`, tailed by `tail`, armed by `arm` +
+refused by `slicing` and `transcribe`, armed by `arm` +
 `store.arm_task`.
 
 Arm parameters for a slice are *derived at read time* from its table row and
@@ -19,7 +19,6 @@ from typing import Optional
 
 from lib.activity_log import get_activity_logger
 from lib.features import store as feature_store
-from lib.features import sync as sync_module
 from lib.orm import SessionLocal
 from lib.orm.models.features import Feature
 from lib.orm.models.sync import Repo
@@ -29,11 +28,9 @@ from lib.tasks import arm as arm_module
 from lib.tasks import rows as task_rows
 from lib.tasks import runs, store
 from lib.tasks.capture import CaptureRejected
-from lib.tasks.commands import CommandsError, load_project_commands
 from lib.tasks.slice_table import SliceRow, SliceTableError, parse_slice_table
 from lib.specs.reader import read_spec
-from lib.tasks.slicing import SlicingRefusal, append_rows, check_slicing, preview
-from lib.tasks.tail import has_tail, tail_slice_rows
+from lib.tasks.slicing import SlicingRefusal, check_slicing, preview
 from lib.tasks.transcribe import (
     Transcription, TranscribeRefused, arm_proposal, branch_for, check_graph,
     default_branch_prefix, existing_slices, slice_of, transcribe,
@@ -101,7 +98,6 @@ def report(feature_id: int) -> dict:
         "refusal": refusal,
         "problems": [problem.to_dict() for problem in doc.problems],
         "scenarios": {"covered": covered, "total": total},
-        "tail_missing": bool(rows) and not has_tail(rows),
         "rows": [_row_view(row, tasks.get(row.n), fixes) for row in rows],
     }
 
@@ -140,45 +136,6 @@ def _repo_root(feature: Feature) -> str:
 
 def default_tail_base(feature_id: int) -> str:
     return f"f{feature_id}/integration"
-
-
-def append_tail(feature_id: int, *, base: Optional[str] = None,
-                repo_root: Optional[str] = None) -> list[SliceRow]:
-    """Write the chain tail into the spec's table, once.
-
-    `regin task tail` prints the same rows for a human to paste; this is the
-    paste. It edits the spec, so a tracked feature — whose spec is the
-    tracker's (#119 D4) — is refused rather than written behind the tracker's
-    back and overwritten by the next Refresh.
-    """
-    feature = feature_store.require(feature_id)
-    if sync_module.is_remote(feature):
-        raise SlicesRefused(
-            f"feature #{feature_id}'s spec lives in its tracker — add the "
-            "tail rows there, then Refresh")
-    body = feature.body or ""
-    try:
-        rows = parse_slice_table(body)
-    except SliceTableError as exc:
-        raise SlicesRejected(str(exc)) from exc
-    if has_tail(rows):
-        raise SlicesRefused(
-            f"feature #{feature_id}'s table already ends in a chain tail")
-    try:
-        commands = load_project_commands(repo_root or _repo_root(feature))
-    except CommandsError as exc:
-        raise SlicesRejected(
-            f"{exc} — every command in the tail is read from the project's "
-            "command table; run `regin task commands` for a draft") from exc
-    tail = tail_slice_rows(rows, commands, base or default_tail_base(feature_id))
-    try:
-        appended = append_rows(body, tail)
-    except SlicingRefusal as exc:
-        raise SlicesRejected(str(exc)) from exc
-    feature_store.set_body(feature_id, appended)
-    log.write("tail_appended", feature_id=feature_id,
-              slices=",".join(row.n for row in tail))
-    return tail
 
 
 def transcribe_feature(feature_id: int, *,

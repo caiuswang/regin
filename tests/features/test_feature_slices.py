@@ -1,5 +1,5 @@
-"""Slicing from the ledger (#119 S3): report, tail, transcribe, arm-proposal
-and arm-slices, each over the same `lib/tasks` function its CLI twin calls."""
+"""Slicing from the ledger (#119 S3): report, transcribe, arm-proposal and
+arm-slices, each over the same `lib/tasks` function its CLI twin calls."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from cli.app import app
 from lib.auth import create_token
 from lib.features import store as feature_store
 from lib.orm import SessionLocal
-from lib.orm.models.sync import Repo
 from lib.orm.models.tasks import (
     AgentTask, TASK_STATUS_ARMED, TASK_STATUS_IDEA, TASK_STATUS_RUNNING,
 )
@@ -48,21 +47,6 @@ ROWS = (
 )
 
 SPEC = ACCEPTANCE + "\n## Work slices\n\n" + HEADER + ROWS
-
-
-@pytest.fixture
-def repo_with_commands(tmp_path):
-    root = tmp_path / "proj"
-    (root / ".regin").mkdir(parents=True)
-    (root / ".regin" / "commands.json").write_text(json.dumps({
-        "test": "just spec", "migrate": "./bin/schema up",
-        "e2e": "deno task browser", "reasons": {}}))
-    with SessionLocal() as session:
-        row = Repo(name="proj", path=str(root))
-        session.add(row)
-        session.commit()
-        session.refresh(row)
-        return row.id
 
 
 def _feature(body: str = SPEC, project_id=None) -> int:
@@ -109,8 +93,7 @@ def _assert_refusals_are_verbatim(client) -> None:
 def _assert_rows_carry_their_tasks(client) -> None:
     fid = _feature()
     body = _report(client, fid)
-    assert (body["sliceable"], body["refusal"], body["tail_missing"]) == (
-        True, None, True)
+    assert (body["sliceable"], body["refusal"]) == (True, None)
     assert body["rows"][1] == {
         "n": "S2", "title": "runner", "depends_on": ["S1"], "tests": ["test_b"],
         "base": "f9/integration", "skill": "goal-verified-treenav",
@@ -130,60 +113,13 @@ def test_feature_slices_endpoint_reports_refusal_and_rows(tmp_db, flask_client):
     assert flask_client.get("/api/features/99999/slices").status_code == 404
 
 
-def test_feature_slices_tail_appends_once(tmp_db, flask_client,
-                                          repo_with_commands):
-    fid = _feature(project_id=repo_with_commands)
+def test_slices_tail_endpoint_removed(tmp_db, flask_client):
+    fid = _feature()
 
-    first = flask_client.post(f"/api/features/{fid}/slices/tail",
-                              headers=EDITOR)
-    assert first.status_code == 200, first.get_json()
-    report = first.get_json()["slices"]
-    assert report["tail_missing"] is False
-    assert [r["n"] for r in report["rows"]] == [f"S{n}" for n in range(1, 7)]
-    # Hung off every leaf, so it waits for both forks.
-    assert report["rows"][3]["depends_on"] == ["S2", "S3"]
-    assert report["rows"][3]["base"] == f"f{fid}/integration"
-    body = feature_store.require(fid).body
-    assert "just spec" in body and "./bin/schema up" in body
-    assert first.get_json()["ledger"]["body"] == body
-    _assert_second_tail_refused(flask_client, fid, body)
-
-
-def _assert_second_tail_refused(client, fid: int, body: str) -> None:
-    again = client.post(f"/api/features/{fid}/slices/tail", headers=EDITOR)
-    assert again.status_code == 409
-    assert "already ends in a chain tail" in again.get_json()["error"]
-    assert feature_store.require(fid).body == body
-
-
-def test_feature_slices_tail_names_a_command_a_table_cannot_carry(
-        tmp_db, flask_client, repo_with_commands):
-    with SessionLocal() as session:
-        root = session.get(Repo, repo_with_commands).path
-    with open(f"{root}/.regin/commands.json", "w") as fh:
-        json.dump({"test": "pytest -q 2>&1 | tail -5", "migrate": "m",
-                   "e2e": "e", "reasons": {}}, fh)
-    fid = _feature(project_id=repo_with_commands)
     resp = flask_client.post(f"/api/features/{fid}/slices/tail",
                              headers=EDITOR)
-    assert resp.status_code == 400
-    assert "contains a '|'" in resp.get_json()["error"]
-    assert feature_store.require(fid).body == SPEC
-
-
-def test_feature_slices_tail_refuses_a_tracked_spec(tmp_db, flask_client,
-                                                    repo_with_commands):
-    fid = _feature(project_id=repo_with_commands)
-    with SessionLocal() as session:
-        from lib.orm.models.features import Feature
-        row = session.get(Feature, fid)
-        row.origin, row.external_ref = "linear", "LIN-1"
-        session.add(row)
-        session.commit()
-    resp = flask_client.post(f"/api/features/{fid}/slices/tail",
-                             headers=EDITOR)
-    assert resp.status_code == 409
-    assert "tracker" in resp.get_json()["error"]
+    assert resp.status_code == 404
+    assert "tail_missing" not in _report(flask_client, fid)
     assert feature_store.require(fid).body == SPEC
 
 

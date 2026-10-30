@@ -20,7 +20,7 @@ from typer.testing import CliRunner
 
 from cli.app import app
 from lib.defects import store
-from lib.features import events, store as feature_store
+from lib.features import events, ledger, store as feature_store
 
 runner = CliRunner()
 
@@ -199,12 +199,32 @@ def test_feature_ledger_json_groups_each_gap_under_its_figure(
 
     payload = json.loads(runner.invoke(
         app, ["feature", "ledger", str(feature.id), "--json"]).output)
+    report = ledger.build(feature.id)
 
-    assert payload["cost"]["gaps"]["no_usage_captured"] == 1
-    assert payload["work_time"]["gaps"]["zero_duration"] == 1
+    assert report.cost.gaps["no_usage_captured"] == 1
+    assert report.work_time.gaps["zero_duration"] == 1
     assert "traceless_runs" in payload["sessions"]["gaps"]
     assert payload["defects"]["gaps"] == {}
     assert "gaps" not in payload
+
+
+def test_ledger_payload_drops_cost_fields(session_row, attributing_trace,
+                                         flask_client):
+    """The page stopped showing them, so the API stops serving them; the
+    terminal report still prints all three from the same dataclass."""
+    feature = _feature()
+    session_row("t1", cost=2.50, active_work_ms=60_000)
+    _declare(feature.id, "t1", attributing_trace)
+
+    payload = flask_client.get(f"/api/features/{feature.id}").get_json()
+    text = runner.invoke(app, ["feature", "ledger", str(feature.id)]).output
+
+    assert {"cost", "work_time", "human_prompts"}.isdisjoint(payload)
+    assert payload["sessions"]["rows"][0]["cost_usd"] == 2.50
+    lines = text.splitlines()
+    for label in ("cost (upper bound)  $2.50", "work time  1m 00s",
+                  "human prompts  "):
+        assert any(ln.startswith(label) for ln in lines), (label, text)
 
 
 def test_ledger_reads_no_check_text():

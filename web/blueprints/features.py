@@ -365,20 +365,6 @@ def api_feature_slices(feature_id: int):
     return _slices_call(feature_slices.report, feature_id)
 
 
-@features_bp.route("/api/features/<int:feature_id>/slices/tail",
-                   methods=["POST"])
-@require_editor
-def api_feature_slices_tail(feature_id: int):
-    """Append integrate → migrate → verify to the spec's table, once."""
-    base = (_payload().get("base") or "").strip() or None
-
-    def append(fid):
-        feature_slices.append_tail(fid, base=base)
-        return {"slices": feature_slices.report(fid),
-                "ledger": _ledger_body(fid)}
-    return _slices_call(append, feature_id)
-
-
 @features_bp.route("/api/features/<int:feature_id>/transcribe",
                    methods=["POST"])
 @require_editor

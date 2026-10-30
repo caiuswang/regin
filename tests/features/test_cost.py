@@ -63,10 +63,8 @@ def test_cost_is_labelled_an_upper_bound_wherever_it_is_printed(
     _declare(key, "t1", attributing_trace)
 
     human = runner.invoke(app, ["feature", "ledger", str(key)])
-    payload = ledger.build(key).to_dict()
-
     assert "upper bound" in human.output
-    assert payload["cost"]["upper_bound"] is True
+    assert ledger.build(key).cost.upper_bound is True
 
 
 def test_a_shared_session_charges_the_primary_in_full_and_the_secondary_zero(
