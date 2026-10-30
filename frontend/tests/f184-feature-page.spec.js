@@ -172,6 +172,20 @@ test('test_editor_reaches_every_write_action', async ({ page }) => {
   await expect.poll(() => posts.some(p => p.startsWith('DELETE /attribute/'))).toBe(true)
 })
 
+// The folded body's mask makes it a stacking context; a first heading that
+// reaches the floated Edit must not take its click. Pinned flush so the
+// overlap does not hinge on the runner's font metrics.
+test('test_spec_edit_stays_clickable_over_a_flush_first_heading', async ({ page }) => {
+  await stub(page)
+  await page.goto('/features/242')
+  await page.addStyleTag({ content: '.fs-body > h2:first-of-type { margin-top: 0 !important; }' })
+  const edit = page.getByTestId('feature-spec-edit')
+  const [eb, hb] = [await edit.boundingBox(), await page.locator('.fs-body > h2').first().boundingBox()]
+  expect(hb.y).toBeLessThan(eb.y + eb.height)
+  await edit.click({ timeout: 3000 })
+  await expect(page.getByTestId('feature-spec-save')).toBeVisible()
+})
+
 test('test_viewer_sees_no_write_controls', async ({ page }) => {
   await asViewer(page)
   await stub(page)

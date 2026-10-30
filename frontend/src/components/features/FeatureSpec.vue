@@ -304,7 +304,10 @@ async function onDrop(e) {
 .fs-card { display: flow-root; }
 /* Floated so the actions share the first line of the spec instead of
    costing it a row of empty space above the title. */
-.fs-head { float: right; margin-left: 0.75rem; }
+/* Positioned so the float paints above the folded body: that body's mask
+   makes it a stacking context, which otherwise covers the float wherever its
+   first heading meets it and swallows the Edit click. */
+.fs-head { float: right; margin-left: 0.75rem; position: relative; z-index: 1; }
 .fs-head.is-moved { display: none; }
 .fs-head + .fs-body,
 .fs-head + .fs-empty { margin-top: 0; }

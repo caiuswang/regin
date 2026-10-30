@@ -153,7 +153,7 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 .ff-facts { display: flex; flex-direction: column; border-bottom: 1px solid var(--color-border); }
 .ff-fact {
     display: block; padding: 0.875rem 0; border-top: 1px solid var(--color-border);
-    font-family: var(--font-display); font-size: 21px; line-height: 1.35;
+    font-size: 15px; line-height: 1.5;
     color: var(--color-slate-700); text-decoration: none; text-wrap: pretty;
 }
 .ff-fact:first-child { border-top-color: var(--skin-ink, var(--color-border-strong)); }
@@ -161,7 +161,15 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 .ff-fact:focus-visible { outline: 2px solid var(--color-blue-500); outline-offset: 2px; }
 .ff-fact.is-alarm { color: var(--color-red-700); }
 .ff-fact.is-alarm > span + span::before { content: " "; }
-.ff-big { font-weight: 400; font-size: 26px; }
+/* Figures in the UI sans, not the display serif: Instrument Serif's
+   condensed digits (a "1" that reads as "l") beside a Songti CJK run looked
+   like two fonts fighting. Lining tabular figures keep counts and money even. */
+.ff-big {
+    font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums tabular-nums; color: var(--color-fg);
+    white-space: nowrap;
+}
+.ff-fact.is-alarm .ff-big { color: inherit; }
 .ff-more {
     font-size: 13px; font-weight: 600; color: var(--color-fg-muted); text-decoration: none;
 }

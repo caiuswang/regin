@@ -128,7 +128,8 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
 <style scoped>
 /* Sizes, rules and faces follow `Feature Overview.dc.html`: an ink double
    rule over the section strip, a serif lead and title, a reading-size spec,
-   roman-numbered acceptance rows, and a rail of serif facts. */
+   roman-numbered acceptance rows, and a rail of facts whose figures are in
+   the UI sans (see FeatureFacts). */
 .ov { display: flex; flex-direction: column; margin-top: 0.75rem; }
 .ov-head { display: flex; flex-direction: column; gap: 1.125rem; padding-top: 2rem; }
 .ov-title {
