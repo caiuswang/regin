@@ -165,7 +165,7 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
    condensed digits (a "1" that reads as "l") beside a Songti CJK run looked
    like two fonts fighting. Lining tabular figures keep counts and money even. */
 .ff-big {
-    font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+    font-size: 19px; font-weight: 600; letter-spacing: -0.01em;
     font-variant-numeric: lining-nums tabular-nums; color: var(--color-fg);
     white-space: nowrap;
 }

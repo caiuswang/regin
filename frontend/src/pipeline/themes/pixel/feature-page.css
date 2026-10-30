@@ -269,13 +269,16 @@ html[data-pl-theme="pixel"] [data-pl-part="fact"][data-tone="alarm"] {
     color: var(--pl-fail);
 }
 
+/* Sans, not mono: a figure here carries CJK units ("1小时 30分钟"), and
+   mono widens those into gapped full-width cells beside the 14px sentence. */
 html[data-pl-theme="pixel"] [data-pl-part="fact-big"] {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1;
+    font-family: var(--font-sans, inherit);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
     color: var(--pl-text);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums tabular-nums;
+    white-space: nowrap;
 }
 
 html[data-pl-theme="pixel"] [data-pl-part="fact"][data-tone="alarm"] [data-pl-part="fact-big"] {
