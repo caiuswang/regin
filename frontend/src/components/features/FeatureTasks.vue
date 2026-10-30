@@ -149,7 +149,7 @@ defineExpose({ load })
             <router-link
               :to="tasksListLink(featureId)"
               class="ft-link-out focus-visible:outline-2 focus-visible:outline-blue-500"
-              data-testid="feature-tasks-open-list"
+              data-testid="feature-tasks-open-list" data-pl-part="panel-link"
             >{{ t('misc.feature_tasks.open_list') }}</router-link>
           </div>
           <div v-if="canWrite" class="ft-verbs">

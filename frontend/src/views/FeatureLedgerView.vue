@@ -279,14 +279,14 @@ provide(LEDGER_KEY, {
 </script>
 
 <template>
-  <div :class="['ledger skin-feature p-4', { 'is-editor-focus': editorFocus, 'is-workbench': route.name === 'feature-workbench' }]">
+  <div :class="['ledger skin-feature p-4', { 'is-editor-focus': editorFocus, 'is-workbench': route.name === 'feature-workbench' }]" data-pl-part="ledger-page">
     <Teleport v-if="canWrite && ledger" defer to="#pipeline-actions">
       <PipelineCreateButton kind="defect" testid="feature-new-defect" :prefill="createPrefill" />
     </Teleport>
 
-    <div class="ledger-top">
+    <div class="ledger-top" data-pl-part="ledger-top">
       <router-link v-slot="{ href }" :to="back.to.value" custom>
-        <a :href="href" class="back focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="detail-back" @click="back.go">
+        <a :href="href" class="back focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="detail-back" data-pl-part="ledger-back" @click="back.go">
           <Icon name="chevron-left" :size="14" />{{ back.label.value }}
         </a>
       </router-link>
@@ -298,6 +298,7 @@ provide(LEDGER_KEY, {
           :to="{ name: `feature-${v === 'overview' ? 'ledger' : v}`, params: { id: featureId } }"
           replace
           class="view-link focus-visible:outline-2 focus-visible:outline-blue-500"
+          data-pl-part="view-link"
           :aria-current="route.name === `feature-${v === 'overview' ? 'ledger' : v}` ? 'page' : undefined"
           :data-testid="`feature-view-${v}`"
         >{{ t(`pipeline.feature_ledger_view.view.${v}`) }}</router-link>

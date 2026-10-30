@@ -63,18 +63,19 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
 
 <template>
   <div :class="['ov', { 'is-editor-focus': editorFocus }]" data-testid="feature-overview">
-    <header class="ov-head">
+    <header class="ov-head" data-pl-part="page-head">
       <FeatureStageRow
         :feature-id="l.id" :stage="l.stage"
         :external-ref="l.external_ref" :external-url="l.external_url"
         :live="l.stage_live" :synced-at="l.synced_at" :refreshing="refreshing"
+        :open-defects="l.ship_check?.open_defects?.length || 0"
       >
         <template v-if="l.project_name" #project>
           <span class="ov-project" data-testid="overview-project">{{ l.project_name }}</span>
         </template>
       </FeatureStageRow>
       <FeatureTitle
-        class="ov-title"
+        class="ov-title" data-pl-part="page-title"
         :feature-id="l.id" :title="l.title" :editable="canWrite && l.stage_live"
         @saved="setLedger"
       />
@@ -86,7 +87,7 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
 
     <div class="ov-grid">
       <div class="ov-main">
-        <p v-if="summary" class="ov-summary" data-testid="overview-summary">{{ summary }}</p>
+        <p v-if="summary" class="ov-summary" data-testid="overview-summary" data-pl-part="lead">{{ summary }}</p>
 
         <FeatureSpec
           :feature-id="l.id"
@@ -106,10 +107,10 @@ useArrivalHash(ledger, [SPEC_ANCHOR, ACCEPTANCE_ANCHOR, STATUS_ANCHOR], reveal)
         />
 
         <section :id="ACCEPTANCE_ANCHOR" class="ov-acceptance" data-testid="overview-acceptance">
-          <h2 class="ov-kicker">{{ t('pipeline.feature_ledger_view.section.acceptance') }}</h2>
-          <ol v-if="acceptance.length" class="ov-items">
-            <li v-for="(item, i) in acceptance" :key="i" class="ov-item">
-              <span class="ov-num" aria-hidden="true">{{ roman(i + 1) }}.</span><span>{{ item }}</span>
+          <h2 class="ov-kicker" data-pl-part="kicker">{{ t('pipeline.feature_ledger_view.section.acceptance') }}</h2>
+          <ol v-if="acceptance.length" class="ov-items" data-pl-part="acceptance">
+            <li v-for="(item, i) in acceptance" :key="i" class="ov-item" data-pl-part="acceptance-item">
+              <span class="ov-num" aria-hidden="true" data-pl-part="acceptance-num">{{ roman(i + 1) }}.</span><span>{{ item }}</span>
             </li>
           </ol>
           <p v-else class="ov-empty" data-testid="overview-acceptance-empty">

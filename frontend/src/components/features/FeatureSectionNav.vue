@@ -149,14 +149,15 @@ function jump(entry) {
 </script>
 
 <template>
-  <nav ref="nav" class="fsn" :aria-label="t('misc.feature_section_nav.aria')" data-testid="feature-section-nav">
+  <nav ref="nav" class="fsn" :aria-label="t('misc.feature_section_nav.aria')" data-testid="feature-section-nav" data-pl-part="section-nav">
     <ul class="fsn-list">
       <li v-for="e in entries" :key="e.key" :class="{ 'fsn-divider': e.divider }">
-        <span v-if="e.divider" class="fsn-group">{{ e.label }}</span>
+        <span v-if="e.divider" class="fsn-group" data-pl-part="section-nav-group">{{ e.label }}</span>
         <router-link
           v-else-if="e.to" :to="e.to"
           class="fsn-link focus-visible:outline-2 focus-visible:outline-blue-500"
           :data-testid="`section-nav-${e.key}`"
+          data-pl-part="section-nav-link"
         >{{ e.label }}</router-link>
         <a
           v-else
@@ -164,8 +165,9 @@ function jump(entry) {
           class="fsn-link focus-visible:outline-2 focus-visible:outline-blue-500"
           :aria-current="current === e.anchor ? 'location' : undefined"
           :data-testid="`section-nav-${e.key}`"
+          data-pl-part="section-nav-link"
           @click.prevent="jump(e)"
-        >{{ e.label }}<span v-if="e.count" class="fsn-count">{{ e.count }}</span></a>
+        >{{ e.label }}<span v-if="e.count" class="fsn-count" data-pl-part="count">{{ e.count }}</span></a>
       </li>
     </ul>
     <!-- Outside the list, so the actions never scroll away with the links and

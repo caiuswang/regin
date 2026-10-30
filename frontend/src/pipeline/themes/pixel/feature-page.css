@@ -1,0 +1,533 @@
+/*
+ * Pixel theme — a feature's two readings (overview, workbench). "Pixel lite":
+ * the shell's geometry — square frames, hard drops, Silkscreen labels,
+ * sprites, a level track — on a page whose words stay in reading faces.
+ * Silkscreen sets labels only (kickers, counts, ids, nav words, keys), never
+ * above 11px; titles take the mono face the skin maps --font-display to, and
+ * prose keeps the sans. Same rules as tokens.css: html[data-pl-theme="pixel"]
+ * first, hooks only, --pl-* only. Hit targets keep classic's sizes (R8).
+ * Enforced by tests/pipeline-theme-pixel.spec.js and
+ * tests/f191-feature-pixel.spec.js.
+ */
+
+/* ── Top strip: back link and the two readings ───────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="ledger-top"] {
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--pl-rule);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-back"] {
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-back"]:hover {
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="view-link"] {
+    padding: 0 10px;
+    margin-inline: 2px;
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid transparent;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="view-link"]:hover {
+    color: var(--pl-text);
+    background: var(--pl-paper-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="view-link"][aria-current="page"] {
+    border-color: var(--pl-frame);
+    background: var(--pl-paper-3);
+    color: var(--pl-text);
+    font-weight: 700;
+    box-shadow: 2px 2px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="view-link"]:focus-visible {
+    outline: 2px solid var(--pl-focus);
+    outline-offset: 2px;
+}
+
+/* ── Head: the kicker, the level, the title ──────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="page-head"] {
+    border-bottom-color: var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] {
+    align-items: flex-end;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] [data-pl-part="stage-tag"] {
+    padding: 3px 7px;
+    border: 0;
+    border-radius: 0;
+    background: var(--pl-paper);
+    box-shadow: inset 0 0 0 1px var(--pl-frame), 2px 2px 0 var(--pl-drop);
+    font: inherit;
+    font-weight: 700;
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] [data-pl-part="row-id"] {
+    font-size: 10px;
+    color: var(--pl-text);
+}
+
+/* The project picker is a word in the kicker: the kicker's size, down to
+   the field's own label. */
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] [data-pl-part="project-pick"],
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] [data-pl-part="project-pick"] span {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="stage-live"] {
+    color: var(--pl-ship);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="stage-live"] span {
+    width: 6px;
+    height: 6px;
+    border-radius: 0;
+    background: var(--pl-ship);
+}
+
+/* The level track closes the kicker line, at the shell's full size: the
+   stage read as a station, the bot where the work stands. */
+html[data-pl-theme="pixel"] [data-pl-part="stage-row"] [data-pl-part="level"] {
+    flex: 0 0 12rem;
+    width: 12rem;
+    margin-left: auto;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="page-title"] {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-size: clamp(24px, 2.8vw, 34px);
+    line-height: 1.15;
+}
+
+/* The title's own key and field: the heading's face, never a key's. */
+html[data-pl-theme="pixel"] [data-pl-part="title-key"] {
+    border-radius: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: none;
+}
+
+/* ── Overview: lead, section strip, acceptance ───────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="lead"] {
+    font-family: var(--font-sans, inherit);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--pl-text-2);
+}
+
+/* The chain outranks the overview's own double rule over the strip. */
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-pl-part="section-nav"] {
+    border-top: 1px solid var(--pl-frame);
+    border-bottom: 1px dashed var(--pl-rule);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-link"],
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-group"] {
+    border-radius: 0;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-link"] {
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-link"]:hover {
+    color: var(--pl-text);
+    background: var(--pl-paper-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-link"][aria-current="location"] {
+    color: var(--pl-text);
+    font-weight: 700;
+    box-shadow: inset 0 -2px 0 var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-group"] {
+    color: var(--pl-faint);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-nav-link"] [data-pl-part="count"] {
+    color: var(--pl-faint);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="kicker"],
+html[data-pl-theme="pixel"] [data-pl-part="eyebrow"] {
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="acceptance"] {
+    border-bottom-color: var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="acceptance-item"] {
+    border-top-color: var(--pl-hair);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="acceptance-item"]:first-child {
+    border-top-color: var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="acceptance-num"] {
+    font-family: var(--pl-font);
+    font-style: normal;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-action-text);
+}
+
+/* ── Overview rail: the next step and three facts as HUD tiles ───────── */
+html[data-pl-theme="pixel"] [data-pl-part="facts-next"] {
+    padding: 12px 14px 14px;
+    border: 1px solid var(--pl-frame);
+    background: var(--pl-paper);
+    box-shadow: 3px 3px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-blurb"] {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--pl-text-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-next"] [data-pl-part="next-step"] {
+    font-size: 12.5px;
+    color: var(--pl-action-text);
+    border-bottom: 1px solid var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-next"] [data-pl-part="next-step"]:hover {
+    color: var(--pl-action-text-hover);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-list"] {
+    gap: 8px;
+    border-bottom: 0;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact"] {
+    padding: 10px 14px 12px;
+    border: 1px solid var(--pl-frame);
+    background: var(--pl-paper);
+    box-shadow: 2px 2px 0 var(--pl-drop);
+    font-family: var(--font-sans, inherit);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--pl-text-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact"]:hover {
+    background: var(--pl-paper-2);
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact"]:focus-visible {
+    outline: 2px solid var(--pl-focus);
+    outline-offset: 2px;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact"][data-tone="alarm"] {
+    border-color: var(--pl-fail-line);
+    color: var(--pl-fail);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact-big"] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--pl-text);
+    font-variant-numeric: tabular-nums;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="fact"][data-tone="alarm"] [data-pl-part="fact-big"] {
+    color: var(--pl-fail);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-more"] {
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-action-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="facts-more"]:hover {
+    color: var(--pl-action-text-hover);
+    text-decoration: none;
+    box-shadow: inset 0 -2px 0 currentColor;
+}
+
+/* ── Workbench index: a quest log ────────────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="wb-nav"] {
+    gap: 6px;
+    padding: 6px 0 8px;
+    border: 1px solid var(--pl-frame);
+    background: var(--pl-paper);
+    box-shadow: 3px 3px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-group-label"] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px 4px;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-group-label"] [data-pl-glyph] {
+    width: 12px;
+    height: 12px;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"] {
+    position: relative;
+    padding-left: 22px;
+    border-radius: 0;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+/* The menu cursor: a drawn ▸ that lands where the pointer is. */
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    margin-top: -4px;
+    border-left: 5px solid currentColor;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    opacity: 0;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]:hover,
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]:focus-visible {
+    background: var(--pl-paper-2);
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]:hover::before,
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]:focus-visible::before {
+    opacity: 1;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-link"]:focus-visible {
+    outline: 2px solid var(--pl-focus);
+    outline-offset: -2px;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-count"] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    letter-spacing: 0;
+    color: var(--pl-faint);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-count"][data-tone="alarm"] {
+    color: var(--pl-fail);
+    font-weight: 700;
+}
+
+/* A phone: the log is the sticky strip, with the paper and frame the strip
+   already has; a drop would paint over the first section's head. */
+@media (max-width: 1023px) {
+    html[data-pl-theme="pixel"] [data-pl-part="wb-nav"] {
+        gap: 2px;
+        padding: 6px 4px;
+        border-width: 0 0 1px;
+        box-shadow: none;
+    }
+
+    html[data-pl-theme="pixel"] [data-pl-part="wb-link"] {
+        padding-left: 10px;
+    }
+
+    html[data-pl-theme="pixel"] [data-pl-part="wb-link"]::before {
+        display: none;
+    }
+}
+
+/* ── Workbench sections: numbered sheets ─────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="wb-sections"] {
+    counter-reset: wb-section;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section"] {
+    border: 1px solid var(--pl-frame);
+    border-radius: 0;
+    background: var(--pl-paper);
+    box-shadow: 3px 3px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="wb-sections"] [data-pl-part="section"][data-open] [data-pl-part="section-head"] {
+    border-bottom: 1px dashed var(--pl-rule);
+}
+
+/* The chevron gives way to a drawn ▸ / ▾, as crisp as the font. */
+html[data-pl-theme="pixel"] [data-pl-part="section-toggle"] svg {
+    display: none;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-toggle"]::before {
+    content: "";
+    align-self: center;
+    flex: none;
+    border-left: 5px solid var(--pl-muted);
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-toggle"][aria-expanded="true"]::before {
+    border-top: 5px solid var(--pl-text);
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 0;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-title"] {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-title"]::before {
+    content: counter(wb-section, decimal-leading-zero) " ";
+    counter-increment: wb-section;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--pl-faint);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="section-summary"] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    color: var(--pl-muted);
+}
+
+/* A tag in a section's rows is the shell's: 10px, as on the tabs. The chain
+   outranks the defects card's design-size rule. */
+html[data-pl-theme="pixel"] [data-pl-part="wb-sections"] [data-pl-part="section"] [data-pl-part="section-body"] [data-pl-part="ledger-row"] [data-pl-part="tag"] {
+    font-size: 10px;
+}
+
+/* ── Keys: every button on the page, bar the title's and the toggles' ── */
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant]:not([data-pl-part]) {
+    border-radius: 0;
+    font-family: var(--pl-font);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: transform 80ms steps(2, end);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="secondary"]:not([data-pl-part]),
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="primary"]:not([data-pl-part]),
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="danger"]:not([data-pl-part]) {
+    border: 1px solid var(--pl-frame);
+    background-image: none;
+    box-shadow: 2px 2px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="secondary"]:not([data-pl-part]) {
+    background-color: var(--pl-paper);
+    color: var(--pl-text-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="secondary"]:not([data-pl-part]):hover:not(:disabled) {
+    background-color: var(--pl-paper-2);
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="primary"]:not([data-pl-part]) {
+    background-color: var(--pl-action);
+    color: var(--pl-action-ink);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="primary"]:not([data-pl-part]):hover:not(:disabled) {
+    background-color: var(--pl-action-hover);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="danger"]:not([data-pl-part]) {
+    border-color: var(--pl-fail-line);
+    background-color: var(--pl-paper);
+    color: var(--pl-fail);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="ghost"]:not([data-pl-part]) {
+    color: var(--pl-action-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="ghost"]:not([data-pl-part]):hover:not(:disabled) {
+    background-color: var(--pl-paper-2);
+    color: var(--pl-action-text-hover);
+}
+
+/* A press moves the key into its own shadow; transform takes no layout. */
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="secondary"]:not([data-pl-part]):active,
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="primary"]:not([data-pl-part]):active,
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant="danger"]:not([data-pl-part]):active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="ledger-page"] [data-variant]:not([data-pl-part]):focus-visible {
+    outline: 2px solid var(--pl-focus);
+    outline-offset: 3px;
+}
+
+/* The lifecycle verbs: Ship is the one filled key on the page. */
+html[data-pl-theme="pixel"] [data-pl-part="page-head"] [data-pl-part="verbs"] {
+    gap: 8px;
+}

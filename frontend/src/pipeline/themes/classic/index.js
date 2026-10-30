@@ -19,6 +19,7 @@ export default {
     ChoiceField: ChoiceSelect,
     MenuField: MenuSelect,
     SecretStage: null,
+    FeatureLevel: null,
     DefectsHead: null,
     FeatureTableHead: null,
     FeatureStats: null,

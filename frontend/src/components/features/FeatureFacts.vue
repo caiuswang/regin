@@ -60,11 +60,11 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 </script>
 
 <template>
-  <aside id="overview-status" class="ff" data-testid="feature-facts">
-    <section class="ff-next">
-      <h2 class="ff-eyebrow">{{ t('pipeline.feature_ledger_view.facts.next') }}</h2>
-      <p class="ff-blurb">{{ l.stage.blurb }}</p>
-      <FeatureNextStep :step="l.next_step" />
+  <aside id="overview-status" class="ff" data-testid="feature-facts" data-pl-part="facts">
+    <section class="ff-next" data-pl-part="facts-next">
+      <h2 class="ff-eyebrow" data-pl-part="eyebrow">{{ t('pipeline.feature_ledger_view.facts.next') }}</h2>
+      <p class="ff-blurb" data-pl-part="facts-blurb">{{ l.stage.blurb }}</p>
+      <FeatureNextStep :step="l.next_step" data-pl-part="next-step" />
       <Button
         v-if="canShipDirect"
         variant="secondary" size="sm" class="ff-ship"
@@ -79,23 +79,23 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
       <p v-if="writeFailed" class="ff-fail" role="alert" data-testid="feature-write-failed">{{ writeFailed }}</p>
     </section>
 
-    <div class="ff-facts">
-    <router-link :to="workbench(TASKS_ANCHOR)" class="ff-fact" data-testid="fact-tasks">
+    <div class="ff-facts" data-pl-part="facts-list">
+    <router-link :to="workbench(TASKS_ANCHOR)" class="ff-fact" data-testid="fact-tasks" data-pl-part="fact">
       <template v-if="!tasks">{{ t('common.status.loading') }}</template>
       <template v-else-if="!taskTally.total">{{ t('pipeline.feature_ledger_view.facts.tasks_none') }}</template>
       <template v-else>
         <i18n-t keypath="pipeline.feature_ledger_view.facts.tasks" scope="global">
-          <template #done><b class="ff-big">{{ taskTally.done }}</b></template>
-          <template #total><b class="ff-big">{{ taskTally.total }}</b></template>
+          <template #done><b class="ff-big" data-pl-part="fact-big">{{ taskTally.done }}</b></template>
+          <template #total><b class="ff-big" data-pl-part="fact-big">{{ taskTally.total }}</b></template>
         </i18n-t><template v-if="taskTally.running">{{ t('pipeline.feature_ledger_view.facts.running', { n: taskTally.running }) }}</template>
       </template>
     </router-link>
 
-    <router-link :to="workbench(SESSIONS_ANCHOR)" class="ff-fact" data-testid="fact-cost">
+    <router-link :to="workbench(SESSIONS_ANCHOR)" class="ff-fact" data-testid="fact-cost" data-pl-part="fact">
       <template v-if="l.cost.usd === null">{{ t('pipeline.feature_ledger_view.facts.cost_none') }}</template>
       <i18n-t v-else keypath="pipeline.feature_ledger_view.facts.cost" scope="global">
-        <template #usd><b class="ff-big">{{ money(l.cost.usd) }}</b></template>
-        <template #time><b class="ff-big">{{ fmtDuration(l.work_time.active_work_ms, 'clock') }}</b></template>
+        <template #usd><b class="ff-big" data-pl-part="fact-big">{{ money(l.cost.usd) }}</b></template>
+        <template #time><b class="ff-big" data-pl-part="fact-big">{{ fmtDuration(l.work_time.active_work_ms, 'clock') }}</b></template>
       </i18n-t>
       {{ ' ' + sessionLine }}
     </router-link>
@@ -104,13 +104,15 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
       :to="workbench(DEFECTS_ANCHOR)"
       :class="['ff-fact', { 'is-alarm': l.defects.open || l.defects.escapes }]"
       data-testid="fact-defects"
+      data-pl-part="fact"
+      :data-tone="l.defects.open || l.defects.escapes ? 'alarm' : undefined"
     >
       <template v-if="l.defects.open || l.defects.escapes">
         <i18n-t v-if="l.defects.open" keypath="pipeline.feature_ledger_view.facts.defects_open" :plural="l.defects.open" tag="span" scope="global">
-          <template #n><b class="ff-big">{{ l.defects.open }}</b></template>
+          <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.open }}</b></template>
         </i18n-t>
         <i18n-t v-if="l.defects.escapes" keypath="pipeline.feature_ledger_view.facts.defects_escaped" :plural="l.defects.escapes" tag="span" scope="global">
-          <template #n><b class="ff-big">{{ l.defects.escapes }}</b></template>
+          <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.escapes }}</b></template>
         </i18n-t>
       </template>
       <template v-else>{{ t('pipeline.feature_ledger_view.facts.defects_none') }}</template>
@@ -119,7 +121,7 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 
     <router-link
       :to="{ name: 'feature-workbench', params: { id: l.id } }"
-      class="ff-more" data-testid="facts-workbench-link"
+      class="ff-more" data-testid="facts-workbench-link" data-pl-part="facts-more"
     >{{ t('pipeline.feature_ledger_view.facts.to_workbench') }}</router-link>
   </aside>
 </template>

@@ -15,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
+import PlGlyph from '../pipeline/PlGlyph.vue'
 import FeatureBranch from './FeatureBranch.vue'
 import FeatureDefects from './FeatureDefects.vue'
 import FeatureGraphPreview from './FeatureGraphPreview.vue'
@@ -212,23 +213,29 @@ const groups = computed(() => {
     <FeatureStageLine />
 
     <div class="wb-grid">
-      <nav class="wb-nav" :aria-label="tr('nav_aria')" data-testid="workbench-nav">
-        <div v-for="g in groups" :key="g.key" class="wb-group">
-          <span class="wb-group-label">{{ tr(`group.${g.key}`) }}</span>
+      <nav class="wb-nav" :aria-label="tr('nav_aria')" data-testid="workbench-nav" data-pl-part="wb-nav">
+        <div v-for="g in groups" :key="g.key" class="wb-group" data-pl-part="wb-group">
+          <span class="wb-group-label" data-pl-part="wb-group-label">
+            <PlGlyph :kind="`wb.${g.key}`" />{{ tr(`group.${g.key}`) }}
+          </span>
           <a
             v-for="item in g.items" :key="item.key"
             :href="`#${ANCHOR_OF[item.key]}`"
             class="wb-link focus-visible:outline-2 focus-visible:outline-blue-500"
             :data-testid="`wb-nav-${item.key}`"
+            data-pl-part="wb-link"
             @click.prevent="jump(item.key)"
           >
             <span>{{ sectionTitle(item.key) }}</span>
-            <span v-if="item.count" :class="['wb-count', { 'is-alarm': item.alarm }]">{{ item.count }}</span>
+            <span
+              v-if="item.count" :class="['wb-count', { 'is-alarm': item.alarm }]"
+              data-pl-part="wb-count" :data-tone="item.alarm ? 'alarm' : undefined"
+            >{{ item.count }}</span>
           </a>
         </div>
       </nav>
 
-      <div ref="sectionsEl" class="wb-sections">
+      <div ref="sectionsEl" class="wb-sections" data-pl-part="wb-sections">
         <WorkbenchSection v-model:open="open.spec" section-key="spec" :title="sectionTitle('spec')" :summary="specSummary">
           <template #aside><div id="wb-spec-actions" /></template>
           <FeatureSpec

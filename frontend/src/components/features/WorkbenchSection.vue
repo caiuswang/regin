@@ -23,25 +23,29 @@ const bodyId = computed(() => `wb-body-${props.sectionKey}`)
 </script>
 
 <template>
-  <section :id="`wb-section-${sectionKey}`" :class="['wbs', { 'is-open': open }]" :data-testid="`wb-section-${sectionKey}`">
-    <div class="wbs-head">
+  <section
+    :id="`wb-section-${sectionKey}`" :class="['wbs', { 'is-open': open }]" :data-testid="`wb-section-${sectionKey}`"
+    data-pl-part="section" :data-open="open ? '' : undefined"
+  >
+    <div class="wbs-head" data-pl-part="section-head">
       <h2 class="wbs-h">
         <Button
           variant="ghost" size="sm"
           class="wbs-toggle h-auto min-h-7 justify-start whitespace-normal py-1"
           :aria-expanded="open" :aria-controls="bodyId"
           :data-testid="`wb-toggle-${sectionKey}`"
+          data-pl-part="section-toggle"
           @click="emit('update:open', !open)"
         >
           <Icon :name="open ? 'chevron-down' : 'chevron-right'" :size="13" />
-          <span class="wbs-title">{{ title }}</span>
-          <span v-if="summary" class="wbs-summary" :data-testid="`wb-summary-${sectionKey}`">{{ summary }}</span>
+          <span class="wbs-title" data-pl-part="section-title">{{ title }}</span>
+          <span v-if="summary" class="wbs-summary" :data-testid="`wb-summary-${sectionKey}`" data-pl-part="section-summary">{{ summary }}</span>
         </Button>
       </h2>
       <!-- Mounted while folded too: a card may teleport its own controls in. -->
-      <div v-if="$slots.aside" v-show="open" class="wbs-aside"><slot name="aside" /></div>
+      <div v-if="$slots.aside" v-show="open" class="wbs-aside" data-pl-part="section-aside"><slot name="aside" /></div>
     </div>
-    <div v-show="open" :id="bodyId" class="wbs-body"><slot /></div>
+    <div v-show="open" :id="bodyId" class="wbs-body" data-pl-part="section-body"><slot /></div>
   </section>
 </template>
 

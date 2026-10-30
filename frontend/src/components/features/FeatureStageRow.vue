@@ -11,6 +11,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Badge from '../Badge.vue'
+import PlSlot from '../pipeline/PlSlot.vue'
 import { STAGE_COLOR, asOf } from '../../utils/ledgerFormat'
 import { stageWord } from '../../utils/featureStages'
 
@@ -22,6 +23,7 @@ const props = defineProps({
   live: { type: Boolean, default: false },
   syncedAt: { type: String, default: null },
   refreshing: { type: Boolean, default: false },
+  openDefects: { type: Number, default: 0 },
 })
 const { t } = useI18n()
 
@@ -33,8 +35,8 @@ const claimed = computed(() => asOf(props.stage?.claimed_at))
 </script>
 
 <template>
-  <div class="fsr" data-testid="feature-stage-row">
-    <Badge :color="color" :label="stageWord(stage.stage, t)" />
+  <div class="fsr" data-testid="feature-stage-row" data-pl-part="stage-row">
+    <Badge :color="color" :label="stageWord(stage.stage, t)" data-pl-part="stage-tag" />
     <i18n-t keypath="misc.feature_stage_line.rounds" tag="span" class="fsr-meta" scope="global">
       <template #n><b>{{ stage.rounds }}</b></template>
     </i18n-t>
@@ -42,7 +44,7 @@ const claimed = computed(() => asOf(props.stage?.claimed_at))
       {{ t('misc.feature_stage_line.claimed', { time: claimed }) }}
     </span>
     <!-- The address `--feature <id>` takes, selectable on its own. -->
-    <span class="fsr-id" data-testid="feature-id">#{{ featureId }}</span>
+    <span class="fsr-id" data-testid="feature-id" data-pl-part="row-id">#{{ featureId }}</span>
     <slot name="project" />
     <a
       v-if="externalRef"
@@ -52,7 +54,7 @@ const claimed = computed(() => asOf(props.stage?.claimed_at))
       rel="noopener"
       data-testid="stage-ref"
     >{{ externalRef }}</a>
-    <span v-if="live" class="fsr-meta fsr-live" data-testid="stage-live">
+    <span v-if="live" class="fsr-meta fsr-live" data-testid="stage-live" data-pl-part="stage-live">
       <span class="fsr-dot" aria-hidden="true"></span>{{ t('misc.feature_stage_line.live') }}
     </span>
     <span v-else-if="synced || refreshing" class="fsr-meta fsr-live" data-testid="stage-freshness">
@@ -62,6 +64,9 @@ const claimed = computed(() => asOf(props.stage?.claimed_at))
         <template v-if="synced"> · </template>{{ t('misc.feature_stage_line.asking') }}
       </template>
     </span>
+    <!-- The pixel theme's level track, where a feature's stage is a station
+         on a line; every other theme draws nothing here. -->
+    <PlSlot name="FeatureLevel" :stage="stage.stage" :open-defects="openDefects" />
   </div>
 </template>
 

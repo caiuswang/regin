@@ -67,7 +67,7 @@ async function choose(value) {
 </script>
 
 <template>
-  <span class="fpp" data-testid="stage-project">
+  <span class="fpp" data-testid="stage-project" data-pl-part="project-pick">
     <span class="fpp-label">{{ t('misc.feature_project_picker.label') }}</span>
     <Select
       v-if="canWrite"

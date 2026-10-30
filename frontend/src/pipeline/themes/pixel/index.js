@@ -18,6 +18,7 @@ import './dialogs.css'
 import './menus.css'
 import './defects.css'
 import './projects.css'
+import './feature-page.css'
 
 // A glyph is a sprite drawn where <PlGlyph kind="…"> sits; PlGlyph's own
 // `kind` prop is dropped so it does not land on the <svg> as an attribute.
@@ -43,6 +44,7 @@ export default {
     DefectsHead,
     FeatureTableHead,
     FeatureStats,
+    FeatureLevel: StageTrack,
   },
   glyphs: {
     portfolio: glyph('grid'),
@@ -65,5 +67,9 @@ export default {
     'priority.medium': glyph('bars.2'),
     'priority.low': glyph('bars.1'),
     'priority.none': glyph('bars.0'),
+    'wb.plan': glyph('scroll'),
+    'wb.build': glyph('hammer'),
+    'wb.check': glyph('bug'),
+    'wb.context': glyph('grid'),
   },
 }

@@ -23,18 +23,27 @@
 
 /* Light theme only: in dark the design falls back to regin's own blue
    primary and hairline frames. */
-:root:not([data-theme="dark"]) .skin-feature {
+:root:not([data-theme="dark"]):not([data-pl-theme="pixel"]) .skin-feature {
   --skin-ink: var(--color-slate-900);
   --skin-card-top: 2px solid var(--color-slate-900);
 }
-:root:not([data-theme="dark"]) .skin-feature [data-variant="primary"] {
+:root:not([data-theme="dark"]):not([data-pl-theme="pixel"]) .skin-feature [data-variant="primary"] {
   background: var(--color-slate-900);
   box-shadow: none;
   color: #ffffff;
 }
-:root:not([data-theme="dark"]) .skin-feature [data-variant="primary"]:hover:not(:disabled) {
+:root:not([data-theme="dark"]):not([data-pl-theme="pixel"]) .skin-feature [data-variant="primary"]:hover:not(:disabled) {
   background: #000000;
   box-shadow: none;
+}
+
+/* Under the pipeline's pixel theme the serif gives way to the mono face and
+   the ink to the theme's frame: the pixel stylesheet reaches only its own
+   hooks, so this is where the skin's tokens are told about it. */
+:root[data-pl-theme="pixel"] .skin-feature {
+  --font-display: var(--font-mono);
+  --skin-ink: var(--pl-frame);
+  --skin-card-top: 1px solid var(--pl-frame);
 }
 
 /* The kicker over the title, on both readings: one mono, uppercase line, the

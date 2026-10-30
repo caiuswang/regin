@@ -48,9 +48,11 @@ function isActive(tab) {
 
 const onTab = computed(() => TABS.some(tab => tab.path === route.path))
 const onList = computed(() => onTab.value || route.path === '/defects')
-// The All-defects list is themed with the tabs (it lights Features), and so is
-// a project's settings page; a row's detail page, `/defects/:id` included, is not.
-const themed = computed(() => onList.value || route.name === 'project-manage')
+// The All-defects list is themed with the tabs (it lights Features), and so are
+// a project's settings page and a feature's two readings; a defect's detail
+// page is not.
+const THEMED_PAGES = ['project-manage', 'feature-ledger', 'feature-workbench']
+const themed = computed(() => onList.value || THEMED_PAGES.includes(route.name))
 useShellTheme(() => themed.value)
 const { ready: themeReady } = usePipelineTheme()
 // A detail route is a page of its own, not a tab: it keeps the strip above it

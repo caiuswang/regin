@@ -58,12 +58,13 @@ const menu = computed(() => [
 </script>
 
 <template>
-  <header class="wbh" data-testid="workbench-head">
+  <header class="wbh" data-testid="workbench-head" data-pl-part="page-head">
     <div class="wbh-main">
       <FeatureStageRow
         :feature-id="l.id" :stage="l.stage"
         :external-ref="l.external_ref" :external-url="l.external_url"
         :live="l.stage_live" :synced-at="l.synced_at" :refreshing="refreshing"
+        :open-defects="openDefects.length"
       >
         <template #project>
           <FeatureProjectPicker
@@ -76,13 +77,13 @@ const menu = computed(() => [
         </template>
       </FeatureStageRow>
       <FeatureTitle
-        class="wbh-title"
+        class="wbh-title" data-pl-part="page-title"
         :feature-id="l.id" :title="l.title" :editable="canWrite && l.stage_live"
         @saved="setLedger"
       />
     </div>
 
-    <div v-if="offers('ship') || offers('reopen') || menu.length" class="wbh-verbs">
+    <div v-if="offers('ship') || offers('reopen') || menu.length" class="wbh-verbs" data-pl-part="verbs">
       <!-- The done-claim, and the only control that writes it. A run settling
            says *this session finished*, never *this shipped*. -->
       <Button
