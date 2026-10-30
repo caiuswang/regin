@@ -1333,14 +1333,11 @@
   },
   "feature_slices": {
     "refused": {
-      "tail": "the tail was refused",
       "transcribe": "the transcribe was refused"
     },
     "title": "Slices",
     "sub": "the spec's slice table — transcribe it into tasks, then arm them",
     "coverage": "{covered}/{total} scenarios covered",
-    "adding": "Adding…",
-    "add_tail": "Add tail rows",
     "transcribing": "Transcribing…",
     "transcribe": "Transcribe",
     "arm": "Arm {n}",

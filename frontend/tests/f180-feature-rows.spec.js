@@ -92,7 +92,6 @@ const TITLES = [
 
 const SLICES = {
   sliceable: true, refusal: null, problems: [], scenarios: { covered: 4, total: 4 },
-  tail_missing: false,
   rows: TITLES.map((title, i) => ({
     n: `S${i + 1}`, title, depends_on: i ? [`S${i}`] : [],
     tests: [`test_slice_${i}_a`, `test_slice_${i}_b`, `test_slice_${i}_c`],

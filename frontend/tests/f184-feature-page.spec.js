@@ -59,7 +59,7 @@ const DEFECTS = [{
 }]
 const SLICES = {
   rows: [{ n: 'S1', title: 'first slice', depends_on: [], base: 'master', skill: 'goal-verified', task_id: null, task_status: null }],
-  sliceable: true, tail_missing: false, problems: [], refusal: null, scenarios: { covered: 1, total: 2 },
+  sliceable: true, problems: [], refusal: null, scenarios: { covered: 1, total: 2 },
 }
 
 /** Every read the two readings fire; `posts` collects the writes. */
@@ -202,7 +202,7 @@ test('test_viewer_sees_no_write_controls', async ({ page }) => {
   for (const id of [
     'ship-feature', 'reopen-feature', 'feature-more', 'feature-new-defect', // B9, A3
     'feature-spec-edit', 'related-add', 'related-new-follow-up',            // F3, G2
-    'slices-tail', 'slices-transcribe', 'slices-arm-all',                    // H2
+    'slices-transcribe', 'slices-arm-all',                                   // H2
     'feature-new-task', 'feature-verb-spec', 'task-image-attach',            // J3, I2
     'feature-report-defect', 'defect-select-149', 'feature-defects-batch',   // K1, K2
     'feature-declare-session', 'feature-project-select',                     // L1, B7

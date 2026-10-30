@@ -260,7 +260,6 @@ const groups = computed(() => {
             :feature-id="l.id"
             :body="l.body || ''"
             :can-write="canWrite"
-            :tracked="!l.stage_live"
             :project-id="l.project_id"
             @changed="onSlicesChanged"
             @counted="sliceCount = $event"

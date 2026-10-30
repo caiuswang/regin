@@ -103,7 +103,7 @@ async function stub(page, { body = ledger(), patch = null } = {}) {
     return route.fulfill({ json: body })
   })
   await page.route(new RegExp(`/api/features/${FID}/slices$`), route => route.fulfill({
-    json: { sliceable: false, refusal: null, tail_missing: false, rows: SLICES },
+    json: { sliceable: false, refusal: null, rows: SLICES },
   }))
   await page.route(new RegExp(`/api/features/${FID}/branches$`), route => route.fulfill({
     json: { integration: { name: '', source: null, exists: false, merged_into_default: null },

@@ -55,7 +55,7 @@ async function stubLedger(page, body) {
   // live server that has no such feature they land as late error lines, which
   // move every anchor below them after a reveal has already scrolled.
   await page.route(/\/api\/features\/[^/?]+\/slices$/, route => route.fulfill({
-    json: { sliceable: false, refusal: null, tail_missing: false, rows: [] },
+    json: { sliceable: false, refusal: null, rows: [] },
   }))
   await page.route(/\/api\/features\/[^/?]+\/branches$/, route => route.fulfill({
     json: { integration: { name: '', source: null, exists: false, merged_into_default: null }, runs: [] },

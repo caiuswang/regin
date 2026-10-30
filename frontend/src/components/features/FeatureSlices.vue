@@ -21,8 +21,6 @@ const props = defineProps({
   // Re-read whenever the spec changes: the table lives inside it.
   body: { type: String, default: '' },
   canWrite: { type: Boolean, default: false },
-  // A tracked feature's spec is the tracker's (D4), so the tail is added there.
-  tracked: { type: Boolean, default: false },
   projectId: { type: Number, default: null },
 })
 const emit = defineEmits(['changed', 'counted'])
@@ -48,7 +46,6 @@ watch(() => [props.featureId, props.body], load, { immediate: true })
 
 const rows = computed(() => report.value?.rows || [])
 const ideas = computed(() => rows.value.filter(r => r.task_status === 'idea'))
-const canTail = computed(() => props.canWrite && !props.tracked && report.value?.tail_missing)
 const canTranscribe = computed(() => props.canWrite && report.value?.sliceable)
 // The spec reader's problems — the list slice-check and transcribe refuse on.
 const problems = computed(() => report.value?.problems || [])
@@ -74,13 +71,6 @@ async function send(verb, path) {
     return null
   }
   return res
-}
-
-async function addTail() {
-  const res = await send('tail', '/slices/tail')
-  if (!res) return
-  report.value = res.slices
-  emit('changed', res.ledger)
 }
 
 async function transcribe() {
@@ -123,10 +113,6 @@ async function onArmed() {
         </p>
       </div>
       <div v-if="report" class="fs-verbs">
-        <Button
-          v-if="canTail" variant="ghost" size="sm" :disabled="!!busy"
-          data-testid="slices-tail" @click="addTail"
-        >{{ busy === 'tail' ? t('misc.feature_slices.adding') : t('misc.feature_slices.add_tail') }}</Button>
         <Button
           v-if="canTranscribe" variant="secondary" size="sm" :disabled="!!busy"
           data-testid="slices-transcribe" @click="transcribe"

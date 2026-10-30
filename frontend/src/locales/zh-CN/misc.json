@@ -1333,14 +1333,11 @@
   },
   "feature_slices": {
     "refused": {
-      "tail": "尾部行被拒绝",
       "transcribe": "转录被拒绝"
     },
     "title": "切片",
     "sub": "规格中的切片表 —— 先转录为任务，再启动它们",
     "coverage": "已覆盖 {covered}/{total} 个场景",
-    "adding": "添加中…",
-    "add_tail": "添加尾部行",
     "transcribing": "转录中…",
     "transcribe": "转录",
     "arm": "启动 {n} 个",

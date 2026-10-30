@@ -63,7 +63,7 @@ async function openSliceArm(page) {
     slice_tasks: 2,
   } }))
   await page.route(new RegExp(`/api/features/${FID}/slices$`), route => route.fulfill({ json: {
-    sliceable: true, refusal: null, tail_missing: false, rows: SLICES,
+    sliceable: true, refusal: null, rows: SLICES,
   } }))
   await page.route(/\/api\/tasks\/\d+\/arm-proposal$/, route => route.fulfill({ json: {
     branch: '', base: '', skill: '',

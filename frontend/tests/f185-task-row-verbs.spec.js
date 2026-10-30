@@ -56,7 +56,7 @@ async function stub(page, { tasks, refuse = [] }) {
     const path = new URL(req.url()).pathname.replace(/^\/api\/features\/\d+/, '')
     if (req.method() !== 'GET') return route.fallback()
     if (path === '') return route.fulfill({ json: ledger() })
-    if (path === '/slices') return route.fulfill({ json: { rows: [], sliceable: false, tail_missing: false, problems: [], refusal: null, scenarios: { covered: 0, total: 0 } } })
+    if (path === '/slices') return route.fulfill({ json: { rows: [], sliceable: false, problems: [], refusal: null, scenarios: { covered: 0, total: 0 } } })
     if (path === '/branches') return route.fulfill({ json: { integration: { name: null, exists: false }, runs: [] } })
     return route.fallback()
   })
