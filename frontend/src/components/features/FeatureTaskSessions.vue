@@ -70,12 +70,18 @@ function cost(r) {
     min-width: 0; max-width: 100%; gap: 0.2rem; height: 1.5rem; padding: 0 0.4rem;
     font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums;
 }
+/* Starts at the title column, not the row's edge: the sessions read as the
+   task's children, and the rail keeps them apart from the next task row. */
 .fts-list {
-    grid-column: 1 / -1; min-width: 0; margin: 0.25rem 0 0; padding: 0 0 0 1.4rem;
-    list-style: none; display: flex; flex-direction: column; gap: 0.15rem;
+    grid-column: title-start / -1; min-width: 0; margin: 0.5rem 0 0.125rem;
+    padding: 0.25rem 0.625rem; list-style: none;
+    display: flex; flex-direction: column; gap: 0.25rem;
+    background: var(--color-surface-2); border-left: 2px solid var(--color-border);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 .fts-row {
-    display: flex; align-items: center; gap: 0.6rem; min-width: 0; font-size: 12px;
+    display: flex; align-items: center; gap: 0.6rem; min-width: 0; min-height: 1.75rem;
+    font-size: 12px;
 }
 .fts-date {
     width: 5.5rem; flex: none; font-family: var(--font-mono, monospace);
@@ -102,7 +108,7 @@ function cost(r) {
 }
 .fts-cost.is-gap { color: var(--color-amber-700); font-style: italic; }
 @media (max-width: 640px) {
-    .fts-list { padding-left: 0.5rem; }
+    .fts-list { padding-inline: 0.5rem; }
     .fts-date { width: auto; }
 }
 </style>

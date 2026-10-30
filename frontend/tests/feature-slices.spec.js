@@ -41,7 +41,7 @@ const IDS = { S1: 71, S2: 72, S3: 73 }
 
 function report(status) {
   return {
-    sliceable: true, refusal: null, tail_missing: false,
+    sliceable: true, refusal: null,
     rows: ROWS.map(r => ({
       ...r,
       task_id: status[r.n] ? IDS[r.n] : null,
@@ -143,10 +143,27 @@ test('an arm-all refusal is named on its row and the sheet stays open', async ({
   await expect(page.getByTestId('slice-arm-submit')).toHaveText('Arm 1')
 })
 
+test('test_slices_tail_button_removed', async ({ page }) => {
+  // Even a payload still carrying the retired flag draws no tail control and
+  // posts to no tail endpoint: the verbs are Transcribe and Arm only.
+  await stubSlices(page)
+  await page.route(new RegExp(`/api/features/${FID}/slices$`), route => route.fulfill({
+    json: { ...report({ S1: 'idea' }), tail_missing: true } }))
+  const tailPosts = []
+  page.on('request', r => { if (r.url().includes('/slices/tail')) tailPosts.push(r.url()) })
+  await page.goto(workbenchPath(FID, 'slices'))
+  const panel = page.getByTestId('feature-slices')
+  await expect(panel.getByTestId('slices-transcribe')).toBeVisible()
+  await expect(panel.getByTestId('slices-arm-all')).toBeVisible()
+  await expect(panel.getByTestId('slices-tail')).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: /tail/i })).toHaveCount(0)
+  expect(tailPosts).toEqual([])
+})
+
 test('a refused spec shows the refusal verbatim and offers no Transcribe', async ({ page }) => {
   await stubSlices(page)
   await page.route(new RegExp(`/api/features/${FID}/slices$`), route => route.fulfill({ json: {
-    sliceable: false, tail_missing: true, rows: [],
+    sliceable: false, rows: [],
     refusal: { message: 'this spec cannot be sliced: no Acceptance section', missing: ['no Acceptance section'] },
   } }))
   await page.goto(workbenchPath(FID, 'slices'))

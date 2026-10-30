@@ -90,3 +90,38 @@ test('a skill-line session reads as its task in the evidence list', async ({ pag
   await expect(rows.nth(1).locator('.ev-cmd')).toHaveCount(0)
   await expect(rows.nth(2).locator('.ev-title')).toHaveText('Hand-declared spike')
 })
+
+test('test_task_sessions_are_spaced_and_distinct', async ({ page }) => {
+  await page.goto(workbenchPath(135))
+  await page.getByTestId('feature-task-sessions-7').click()
+  const list = page.getByTestId('feature-task-sessions-list-7')
+  await expect(list.locator('li')).toHaveCount(2)
+
+  const g = await list.evaluate((ul) => {
+    const row = ul.closest('li')
+    const title = row.querySelector('[data-cell="title"] .ft-name')
+    const box = el => el.getBoundingClientRect()
+    const items = [...ul.querySelectorAll(':scope > li')].map(box)
+    const cs = getComputedStyle(ul)
+    return {
+      gapToTitle: box(ul).top - box(title).bottom,
+      listLeft: box(ul).left, titleLeft: box(title).left,
+      heights: items.map(r => r.height),
+      rowGap: items[1].top - items[0].bottom,
+      background: cs.backgroundColor, rail: cs.borderLeftWidth, railColor: cs.borderLeftColor,
+      rowFont: parseFloat(getComputedStyle(ul.querySelector('li')).fontSize),
+      titleFont: parseFloat(getComputedStyle(title).fontSize),
+    }
+  })
+  expect(g.gapToTitle).toBeGreaterThanOrEqual(6)
+  expect(g.heights.every(h => h >= 28) || g.rowGap >= 4).toBe(true)
+  // Indented to the title column, not flush with the row's checkbox/id edge.
+  expect(Math.abs(g.listLeft - g.titleLeft)).toBeLessThanOrEqual(1)
+  expect(g.background !== 'rgba(0, 0, 0, 0)' || (g.rail === '2px' && g.railColor !== 'rgba(0, 0, 0, 0)')).toBe(true)
+  expect(g.rowFont).toBeLessThan(g.titleFont)
+
+  // Fields, link target and test ids are unchanged by the restyle.
+  await expect(list.locator('li').nth(0)).toContainText('2026-10-01')
+  await expect(list.getByRole('link', { name: 'aaaaaaaa' }))
+    .toHaveAttribute('href', '/trace/sessions/aaaaaaaa11')
+})

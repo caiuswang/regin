@@ -254,12 +254,10 @@ async function reread() {
   }
 }
 
-// A tail append answers with the ledger it wrote; a transcribe or an arm
-// changes only the task-side figures, which a re-read picks up.
-async function onSlicesChanged(fresh) {
-  if (!fresh) return reread()
-  ledger.value = fresh
-  reloadLists()
+// A transcribe or an arm changes only the task-side figures, which a re-read
+// picks up.
+function onSlicesChanged() {
+  return reread()
 }
 
 function onDeclared() {

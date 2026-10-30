@@ -185,7 +185,7 @@ test('test_slice_arm_sheet_offers_provider', async ({ page }) => {
     next_step: null, slice_tasks: 1,
   } }))
   await page.route(new RegExp(`/api/features/${FID}/slices$`), route => route.fulfill({ json: {
-    sliceable: true, refusal: null, tail_missing: false,
+    sliceable: true, refusal: null,
     rows: [{ n: 'S1', title: 'only', depends_on: [], base: 'main', skill: null,
              task_id: 81, task_status: 'idea' }],
   } }))
