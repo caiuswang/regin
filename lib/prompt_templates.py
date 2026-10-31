@@ -555,6 +555,33 @@ def reset_locale_to_default(slug: str, locale: str) -> dict[str, Any]:
     return get_template_for_locale(slug, locale)
 
 
+def surfaces_in_area(area: str, locale: str) -> list[dict[str, Any]]:
+    """Every registered ``area`` surface as ``locale`` renders it: label and
+    whether that locale's body is a user edit rather than the built-in."""
+    from lib.prompts.locale import BASE_LOCALE
+    from lib.prompts.registry import list_surfaces
+
+    locale = _require_locale(locale)
+    with SessionLocal() as session:
+        rows = session.exec(select(PromptTemplate)).all()
+        base = {row.slug: row for row in rows}
+        saved = set(session.exec(select(PromptTemplateBody.slug).where(
+            PromptTemplateBody.locale == locale)).all())
+    out = []
+    for surface in list_surfaces():
+        if surface.area != area:
+            continue
+        row = base.get(surface.id)
+        if locale == BASE_LOCALE:
+            customized = row is not None and row.body != surface.default_body()
+        else:
+            customized = surface.id in saved
+        out.append({"slug": surface.id,
+                    "label": row.label if row else surface.label,
+                    "customized": customized})
+    return out
+
+
 __all__ = [
     "PromptTemplateError",
     "create_template",
@@ -570,6 +597,7 @@ __all__ = [
     "save_locale_body",
     "seed_builtin_skeletons",
     "stored_locales",
+    "surfaces_in_area",
     "slugify",
     "update_template",
     "validate_locale_body",

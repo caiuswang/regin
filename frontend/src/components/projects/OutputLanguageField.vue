@@ -13,6 +13,7 @@ const props = defineProps({
   projectId: { type: [String, Number], default: null },
   canWrite: { type: Boolean, default: false },
 })
+const emit = defineEmits(['saved'])
 
 const MAX = 64
 const { t } = useI18n()
@@ -73,6 +74,7 @@ async function save() {
     flash(payload.output_language
       ? t('pipeline.output_language_field.saved_flash', { lang: payload.output_language })
       : t('pipeline.output_language_field.cleared_flash'), 'success')
+    emit('saved')
     await load()
   } catch (e) {
     flash(e?.message || String(e), 'error')

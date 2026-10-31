@@ -1594,5 +1594,18 @@
       "features": "功能 #{id}",
       "defects": "缺陷 #{id}"
     }
+  },
+  "prompt_locale_field": {
+    "label": "提示词语言",
+    "follow": "跟随输出语言（当前推断：{lang}）",
+    "refused": "该提示词语言被拒绝",
+    "saved_flash": "Task 提示词改用 {lang}",
+    "note": "发给 agent 的提示词用什么语言写。上面的输出语言决定 agent 用什么语言回复。"
+  },
+  "task_prompts_section": {
+    "title": "Task 提示词",
+    "locale": "当前语言：{lang}",
+    "customized": "已自定义",
+    "builtin": "内置"
   }
 }

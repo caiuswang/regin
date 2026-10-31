@@ -119,7 +119,10 @@
     "add_tag_aria": "添加自动标签 slug",
     "body": "正文",
     "live_preview": "实时预览（示例值）",
-    "unknown_vars_warn": "未知变量：{vars}——渲染时不会填充。"
+    "unknown_vars_warn": "未知变量：{vars}——渲染时不会填充。",
+    "locale_aria": "提示词语言",
+    "locale_default": "默认",
+    "locale_missing": "尚无此语言版本，保存后生效——在此之前运行时使用英文版本。"
   },
   "prompt_skeletons_panel": {
     "loading": "正在加载提示词骨架…",
@@ -135,7 +138,7 @@
     "save_failed": "保存失败",
     "reset_failed": "重置失败",
     "reset_confirm_title": "恢复默认",
-    "reset_confirm_body": "将“{label}”恢复为内置默认提示词？你的修改将丢失。"
+    "reset_confirm_body_locale": "将“{label}”的{locale}版本恢复为内置默认值？该版本的修改将丢失，其他语言不受影响。"
   },
   "prompt_templates_panel": {
     "loading": "正在加载提示词模板…",
