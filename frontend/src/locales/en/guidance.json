@@ -120,6 +120,9 @@
     "body": "Body",
     "live_preview": "Live preview (sample values)",
     "unknown_vars_warn": "Unknown variable(s): {vars} — not filled at render time.",
+    "locale_aria": "Prompt language",
+    "locale_default": "Default",
+    "locale_missing": "No version in this language yet — the English one renders. Saving here creates it.",
     "required": "required",
     "example": "e.g. {example}",
     "insert_var": "Insert {name}"
@@ -138,7 +141,7 @@
     "save_failed": "Save failed",
     "reset_failed": "Reset failed",
     "reset_confirm_title": "Reset to default",
-    "reset_confirm_body": "Restore “{label}” to its built-in default prompt? Your edits will be lost."
+    "reset_confirm_body_locale": "Restore the {locale} version of “{label}” to its built-in default? Your edits to it will be lost; other languages are untouched."
   },
   "prompt_templates_panel": {
     "loading": "Loading prompt templates…",

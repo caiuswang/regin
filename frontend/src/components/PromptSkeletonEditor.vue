@@ -2,18 +2,22 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from './ui/Button.vue'
+import Tabs from './ui/Tabs.vue'
 import { renderPreview, unknownVariables } from '../composables/usePromptPreview'
+import { PROMPT_LOCALES, usePromptLocaleVersions } from '../composables/usePromptLocaleVersions'
 
 const props = defineProps({
   skeleton: { type: Object, required: true },
   busy: { type: String, default: '' },
   saveError: { type: String, default: '' },
+  initialLocale: { type: String, default: '' },
 })
 const emit = defineEmits(['save', 'cancel', 'reset'])
 
-const { t, locale } = useI18n()
+const { t, locale: uiLocale } = useI18n()
 
-const draftBody = ref(props.skeleton.body || '')
+const { locale, version, draft: draftBody, bodyDirty, loadError } =
+  usePromptLocaleVersions(() => props.skeleton, props.initialLocale)
 const bodyRef = ref(null)
 // A message key + params, not text, so a locale switch re-renders a shown error.
 const validationError = ref(null)
@@ -23,9 +27,6 @@ const validationError = ref(null)
 const draftTags = ref([...(props.skeleton.tags || [])])
 const tagDraft = ref('')
 
-// A row switch unmounts/remounts this editor, but a Reset mutates the body of
-// the still-mounted skeleton in place — mirror it into the draft so Reset shows.
-watch(() => props.skeleton.body, (body) => { draftBody.value = body || '' })
 watch(() => props.skeleton.tags, (tags) => { draftTags.value = [...(tags || [])] })
 
 function addTag() {
@@ -44,17 +45,17 @@ function varToken(name) {
 
 // The palette explains itself in the reader's language, not the prompt's.
 function describe(v) {
-  return v.descriptions?.[locale.value] || v.descriptions?.en || v.description || ''
+  return v.descriptions?.[uiLocale.value] || v.descriptions?.en || v.description || ''
 }
 
-const vars = computed(() => props.skeleton.variables || [])
+const vars = computed(() => version.value?.variables || props.skeleton.variables || [])
 const unknownVars = computed(() => unknownVariables(draftBody.value, vars.value))
 const preview = computed(() => renderPreview(draftBody.value, vars.value))
 const unknownVarsLabel = computed(() => unknownVars.value.map(varToken).join(', '))
 const tagsDirty = computed(
   () => JSON.stringify(draftTags.value) !== JSON.stringify(props.skeleton.tags || []),
 )
-const dirty = computed(() => draftBody.value !== (props.skeleton.body || '') || tagsDirty.value)
+const dirty = computed(() => bodyDirty.value || tagsDirty.value)
 
 function insertVar(name) {
   const token = `{{${name}}}`
@@ -88,7 +89,7 @@ function onSave() {
     }
     return
   }
-  emit('save', { body: draftBody.value, tags: draftTags.value })
+  emit('save', { body: draftBody.value, tags: draftTags.value, locale: locale.value })
 }
 </script>
 
@@ -96,10 +97,29 @@ function onSave() {
   <div class="skeleton-editor">
     <div class="editor-head">
       <code class="text-xs text-slate-500">{{ skeleton.slug }}</code>
-      <Button variant="secondary" size="sm" :disabled="busy === 'reset'" @click="emit('reset')">
+      <Tabs
+        v-model="locale"
+        :tabs="PROMPT_LOCALES"
+        variant="segmented"
+        :aria-label="t('guidance.prompt_skeleton_editor.locale_aria')"
+        data-testid="prompt-locale-tabs"
+      />
+      <span
+        v-if="version?.body_source === 'default'" class="locale-default"
+        data-testid="prompt-locale-default"
+      >{{ t('guidance.prompt_skeleton_editor.locale_default') }}</span>
+      <Button
+        variant="secondary" size="sm" class="editor-reset" :disabled="busy === 'reset'"
+        data-testid="prompt-locale-reset" @click="emit('reset', locale)"
+      >
         {{ t('guidance.prompt_skeleton_editor.reset_to_default') }}
       </Button>
     </div>
+
+    <p v-if="version?.body_source === 'base'" class="alert alert-info mb-2" data-testid="prompt-locale-missing">
+      {{ t('guidance.prompt_skeleton_editor.locale_missing') }}
+    </p>
+    <p v-if="loadError" class="alert alert-warn mb-2" role="alert">{{ loadError }}</p>
 
     <section v-if="vars.length" class="var-panel" data-testid="prompt-var-panel"
              :aria-label="t('guidance.prompt_skeleton_editor.variables')">
@@ -150,7 +170,9 @@ function onSave() {
         <textarea
           ref="bodyRef"
           v-model="draftBody"
+          :disabled="!version"
           rows="18"
+          data-testid="prompt-skeleton-body"
           class="topics-input w-full font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         ></textarea>
       </label>
@@ -163,13 +185,16 @@ function onSave() {
     <div v-if="unknownVars.length" class="alert alert-warn mt-2">
       {{ t('guidance.prompt_skeleton_editor.unknown_vars_warn', { vars: unknownVarsLabel }) }}
     </div>
-    <div v-if="validationError || saveError" class="alert alert-info mt-2">
+    <div v-if="validationError || saveError" class="alert alert-info mt-2" role="alert" data-testid="prompt-skeleton-error">
       {{ validationError ? t(validationError.key, validationError.params || {}) : saveError }}
     </div>
 
     <div class="mt-4 flex gap-2 justify-end">
       <Button variant="secondary" :disabled="busy === 'save'" @click="emit('cancel')">{{ t('common.actions.close') }}</Button>
-      <Button variant="primary" :disabled="busy === 'save' || !dirty || unknownVars.length > 0" @click="onSave">
+      <Button
+        variant="primary" :disabled="busy === 'save' || !dirty || unknownVars.length > 0"
+        data-testid="prompt-skeleton-save" @click="onSave"
+      >
         {{ busy === 'save' ? t('common.status.saving') : t('common.actions.save') }}
       </Button>
     </div>
@@ -182,10 +207,18 @@ function onSave() {
 }
 .editor-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    gap: 0.5rem 1rem;
     margin-bottom: 0.75rem;
+}
+.editor-reset { margin-left: auto; }
+.locale-default {
+    font-size: 0.7rem;
+    color: var(--color-fg-muted);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 0.25rem;
+    padding: 0 0.35rem;
 }
 .var-panel {
     margin-bottom: 0.75rem;

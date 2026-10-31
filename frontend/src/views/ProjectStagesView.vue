@@ -9,6 +9,8 @@ import api from '../api'
 import Card from '../components/Card.vue'
 import NewStageForm from '../components/projects/NewStageForm.vue'
 import OutputLanguageField from '../components/projects/OutputLanguageField.vue'
+import PromptLocaleField from '../components/projects/PromptLocaleField.vue'
+import TaskPromptsSection from '../components/projects/TaskPromptsSection.vue'
 import StageRow from '../components/projects/StageRow.vue'
 import { useConfirm } from '../composables/useConfirm'
 import { useFlash } from '../composables/useFlash'
@@ -38,6 +40,10 @@ watch(() => t('pipeline.project_stages.subline', { title: title.value }), sublin
 
 const { stages, live, inherited, loading, error, load } = useProjectStages(projectId)
 const archived = computed(() => stages.value.filter(s => s.archived_at))
+
+// Either language field's save can move the locale a run resolves to.
+const promptRev = ref(0)
+const bumpPrompts = () => { promptRev.value += 1 }
 
 const busy = ref(false)
 const addError = ref('')
@@ -151,9 +157,16 @@ function onDrop(target) {
       </dl>
       <p v-else-if="projectsError" class="pj-line pj-fail" role="alert">{{ projectsError }}</p>
       <div v-if="isDefault || project" class="pj-line">
-        <OutputLanguageField :project-id="projectId" :can-write="canWrite" />
+        <OutputLanguageField :project-id="projectId" :can-write="canWrite" @saved="bumpPrompts" />
+      </div>
+      <div v-if="project" class="pj-line">
+        <PromptLocaleField
+          :project-id="projectId" :can-write="canWrite" :refresh-key="promptRev" @saved="bumpPrompts"
+        />
       </div>
     </section>
+
+    <TaskPromptsSection v-if="project" :project-id="projectId" :refresh-key="promptRev" />
 
     <section class="pl-panel pj-panel" data-pl-part="panel" data-testid="project-stages" aria-labelledby="pj-stages-title">
       <header class="pl-panel__head" data-pl-part="panel-head">

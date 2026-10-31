@@ -164,3 +164,19 @@ def _prompt_locale_view(project_id: int) -> dict:
             "effective": locale, "source": source,
             "locales": [{"id": loc, "label": LOCALE_LABELS[loc]}
                         for loc in LOCALES]}
+
+
+@project_stages_bp.route("/api/projects/<int:project_id>/task-prompts")
+@require_auth
+def api_project_task_prompts(project_id: int):
+    """The task-run surfaces a run under this project renders, in the locale
+    it resolves to, each flagged when that locale's body is a user edit."""
+    from lib.prompt_templates import surfaces_in_area
+
+    try:
+        stages.require_project(project_id)
+    except stages.StageError:
+        return jsonify({"error": f"unknown project: {project_id}"}), 404
+    locale, source = prompt_locale.resolve(project_id)
+    return jsonify({"locale": locale, "source": source,
+                    "surfaces": surfaces_in_area("task-run", locale)})

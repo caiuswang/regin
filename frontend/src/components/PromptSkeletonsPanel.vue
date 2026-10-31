@@ -11,6 +11,7 @@ import PromptSkeletonEditor from './PromptSkeletonEditor.vue'
 import SurfaceAgentPicker from './SurfaceAgentPicker.vue'
 import { useConfirm } from '../composables/useConfirm'
 import { areaColor, areaLabel, rowArea, usePromptCategory } from '../composables/usePromptCategory'
+import { BASE_PROMPT_LOCALE, promptLocaleLabel } from '../composables/usePromptLocaleVersions'
 
 const { confirm } = useConfirm()
 const route = useRoute()
@@ -24,6 +25,7 @@ const error = ref('')
 const busy = ref('')
 
 const editingSlug = ref(null)
+const editingLocale = ref('')
 const saveError = ref('')
 
 // Literal double-brace strings can't be written inline in a Vue template
@@ -84,22 +86,29 @@ async function onBindAgent(skeleton, agentId) {
 function startEdit(skeleton) {
   // Toggle the inline editor open/closed under the clicked row.
   editingSlug.value = editingSlug.value === skeleton.slug ? null : skeleton.slug
+  editingLocale.value = ''
   saveError.value = ''
   error.value = ''
 }
 
 function cancelEdit() {
   editingSlug.value = null
+  editingLocale.value = ''
   saveError.value = ''
 }
 
-async function onSave({ body, tags }) {
+function localePayload(locale) {
+  return locale && locale !== BASE_PROMPT_LOCALE ? { locale } : {}
+}
+
+async function onSave({ body, tags, locale }) {
   saveError.value = ''
   busy.value = 'save'
   try {
-    const result = await api.patch(`/prompt-templates/${editingSlug.value}`, { body, tags })
+    const result = await api.patch(`/prompt-templates/${editingSlug.value}`,
+      { body, tags, ...localePayload(locale) })
     if (!result.ok) {
-      saveError.value = result.error || t('guidance.prompt_skeletons_panel.save_failed')
+      saveError.value = result.msg || result.error || t('guidance.prompt_skeletons_panel.save_failed')
       return
     }
     await load()
@@ -111,18 +120,19 @@ async function onSave({ body, tags }) {
   }
 }
 
-async function resetToDefault(skeleton) {
+async function resetToDefault(skeleton, locale = BASE_PROMPT_LOCALE) {
   const ok = await confirm(
     t('guidance.prompt_skeletons_panel.reset_confirm_title'),
-    t('guidance.prompt_skeletons_panel.reset_confirm_body', { label: skeleton.label }),
+    t('guidance.prompt_skeletons_panel.reset_confirm_body_locale',
+      { label: skeleton.label, locale: promptLocaleLabel(locale) }),
     true,
   )
   if (!ok) return
   busy.value = 'reset'
   try {
-    const result = await api.post(`/prompt-templates/${skeleton.slug}/reset`, {})
+    const result = await api.post(`/prompt-templates/${skeleton.slug}/reset`, localePayload(locale))
     if (!result.ok) {
-      error.value = result.error || t('guidance.prompt_skeletons_panel.reset_failed')
+      error.value = result.msg || result.error || t('guidance.prompt_skeletons_panel.reset_failed')
       return
     }
     // load() replaces the skeleton object; the open editor watches skeleton.body
@@ -135,13 +145,14 @@ async function resetToDefault(skeleton) {
   }
 }
 
-// Deep-link target: `/prompt-templates?surface=<slug>` opens that skeleton's
-// editor and scrolls it into view (the pipeline's `configure →` link).
+// Deep-link target: `/prompt-templates?surface=<slug>[&locale=<id>]` opens
+// that skeleton's editor on that locale and scrolls it into view.
 async function openFromRoute() {
   const want = route.query.surface
   const target = want && skeletons.value.find((s) => s.slug === want)
   if (!target) return
   await reveal(target)
+  editingLocale.value = String(route.query.locale || '')
   editingSlug.value = want
   await nextTick()
   document.getElementById(`sk-${want}`)?.scrollIntoView({ block: 'center' })
@@ -154,7 +165,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="loading" class="empty-state">{{ t('guidance.prompt_skeletons_panel.loading') }}</div>
+  <div v-if="loading && !skeletons.length" class="empty-state">{{ t('guidance.prompt_skeletons_panel.loading') }}</div>
   <div v-else>
     <i18n-t keypath="guidance.prompt_skeletons_panel.intro" tag="p" class="panel-intro" scope="global">
       <template #var><code>{{ VAR_SYNTAX }}</code></template>
@@ -232,9 +243,10 @@ onMounted(async () => {
           :skeleton="s"
           :busy="busy"
           :save-error="saveError"
+          :initial-locale="editingLocale"
           @save="onSave"
           @cancel="cancelEdit"
-          @reset="resetToDefault(s)"
+          @reset="(locale) => resetToDefault(s, locale)"
         />
       </div>
     </div>

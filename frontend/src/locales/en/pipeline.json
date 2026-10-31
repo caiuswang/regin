@@ -1595,6 +1595,19 @@
       "defects": "Defect #{id}"
     }
   },
+  "prompt_locale_field": {
+    "label": "Prompt language",
+    "follow": "Follow output language (currently inferred: {lang})",
+    "refused": "That prompt language was refused",
+    "saved_flash": "Task prompts now written in {lang}",
+    "note": "The language the prompt sent to the agent is written in. The output language above decides what it replies in."
+  },
+  "task_prompts_section": {
+    "title": "Task prompts",
+    "locale": "Rendered in {lang}",
+    "customized": "Customized",
+    "builtin": "Built-in"
+  },
   "prompt_segments": {
     "show_raw": "View raw",
     "show_blocks": "View blocks",

@@ -237,3 +237,26 @@ def test_project_prompt_locale_api(flask_client, project):
     cleared = flask_client.patch(url, json={"prompt_locale": None},
                                  headers=EDITOR).get_json()
     assert cleared["effective"] == ZH_CN
+
+
+def test_project_task_prompts_flags_the_edited_locale(flask_client, project):
+    seed_builtin_skeletons()
+    _set_project(project, output_language="简体中文")
+    url = f"/api/projects/{project}/task-prompts"
+    view = flask_client.get(url).get_json()
+    assert (view["locale"], view["source"]) == (ZH_CN, "inferred")
+    slugs = [s["slug"] for s in view["surfaces"]]
+    assert {s.id for s in _task_run_surfaces()} == set(slugs)
+    assert not any(s["customized"] for s in view["surfaces"])
+
+    save_locale_body(FINISH_SURFACE_ID, ZH_CN,
+                     "完成：{{session_end}}{{order}}{{finish_cmd}}")
+    edited = {s["slug"] for s in flask_client.get(url).get_json()["surfaces"]
+              if s["customized"]}
+    assert edited == {FINISH_SURFACE_ID}
+
+    _set_project(project, prompt_locale="en")
+    en = flask_client.get(url).get_json()
+    assert en["locale"] == "en"
+    assert not any(s["customized"] for s in en["surfaces"])
+    assert flask_client.get("/api/projects/9999/task-prompts").status_code == 404
