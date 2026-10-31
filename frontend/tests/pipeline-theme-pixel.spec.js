@@ -329,4 +329,31 @@ test.describe('pixel theme', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     expect(await key.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
   })
+
+  // D369: Silkscreen Bold's figures fill their counters at label sizes, so a
+  // bold "4/8" read as blocks. Bold figures must draw the regular cut's
+  // pixels; bold letters must not.
+  test('bold figures draw the regular cut', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('regin_pipeline_theme', 'pixel'))
+    await page.goto('/overview')
+    await pixelReady(page)
+    const same = await page.evaluate(async () => {
+      const draw = (weight, text) => {
+        const c = document.createElement('canvas')
+        c.width = 160; c.height = 24
+        const ctx = c.getContext('2d', { willReadFrequently: true })
+        ctx.font = `${weight} 12px Silkscreen`
+        ctx.fillText(text, 2, 16)
+        return ctx.getImageData(0, 0, c.width, c.height).data.join()
+      }
+      const out = {}
+      for (const text of ['0123456789', '#4/8 12:30%', 'WATCH']) {
+        await document.fonts.load('700 12px Silkscreen', text)
+        await document.fonts.load('400 12px Silkscreen', text)
+        out[text] = draw(700, text) === draw(400, text)
+      }
+      return out
+    })
+    expect(same).toEqual({ '0123456789': true, '#4/8 12:30%': true, WATCH: false })
+  })
 })

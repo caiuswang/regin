@@ -26,6 +26,19 @@
     src: url("./fonts/silkscreen-latin-700-normal.woff2") format("woff2");
 }
 
+/* Silkscreen Bold's figures fill their counters at the 10–12px the theme
+   sets them in ("4" a solid block, "8" two pinholes), so bold figures and
+   the marks that frame them are drawn from the regular cut. Declared after
+   the bold face so it wins those code points; letters stay bold. */
+@font-face {
+    font-family: "Silkscreen";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("./fonts/silkscreen-latin-400-normal.woff2") format("woff2");
+    unicode-range: U+0023-0025, U+002B-002F, U+0030-003A;
+}
+
 /* The palette, by role: the only colour literals in the pixel theme (R15).
    Light keeps the values the theme shipped with; dark is the design's
    "Pipeline Level Dark", whose swap is by role, not by hex — one light ink
