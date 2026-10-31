@@ -272,12 +272,14 @@ def _followup_block(task_id: int) -> str:
     if not lines:
         return ""
     from lib.prompts import render_surface  # noqa: PLC0415
+    from lib.prompts.locale import BASE_LOCALE, current_locale  # noqa: PLC0415
     from lib.prompts.surfaces.tasks import (  # noqa: PLC0415
         FOLLOWUP_OMITTED_SURFACE_ID, FOLLOWUP_SURFACE_ID)
 
+    english_plural = dropped != 1 and current_locale() == BASE_LOCALE
     omitted = "\n" + render_surface(
         FOLLOWUP_OMITTED_SURFACE_ID,
-        {"dropped": dropped, "plural": "" if dropped == 1 else "s"}
+        {"dropped": dropped, "plural": "s" if english_plural else ""}
     ) + "\n" if dropped else ""
     return "\n\n" + render_surface(FOLLOWUP_SURFACE_ID, {
         "comments": "".join(lines).lstrip("\n"),
@@ -549,11 +551,21 @@ def _prompt(task: dict, run_id: Optional[int],
     what a run is told without changing this file. The order is the envelope's
     to decide, which is why even the assembly renders through a template.
     """
-    body = (task.get("body") or "").strip()
-    text = body or task["title"]
     from lib.features import store as feature_store  # noqa: PLC0415
+    from lib.prompts.locale import using_locale  # noqa: PLC0415
+    from lib.tasks import prompt_locale  # noqa: PLC0415
+
     feature = (feature_store.get(task["feature_id"])
                if task.get("feature_id") is not None else None)
+    locale, _ = prompt_locale.resolve(_project_of(task, feature))
+    with using_locale(locale):
+        return _prompt_in_locale(task, feature, run_id, params)
+
+
+def _prompt_in_locale(task: dict, feature, run_id: Optional[int],
+                      params: Optional[dict]) -> str:
+    body = (task.get("body") or "").strip()
+    text = body or task["title"]
     remote = bool(feature is not None and feature.external_ref)
     from lib.prompts import render_surface  # noqa: PLC0415
     from lib.prompts.surfaces.tasks import LAUNCH_SURFACE_ID  # noqa: PLC0415
@@ -596,9 +608,14 @@ def preview(task: dict) -> dict:
     params = armed["params"] if armed else None
     feature = (feature_store.get(task["feature_id"])
                if task.get("feature_id") is not None else None)
-    language, source = output_language.resolve(_project_of(task, feature))
+    from lib.tasks import prompt_locale  # noqa: PLC0415
+
+    project_id = _project_of(task, feature)
+    language, source = output_language.resolve(project_id)
+    locale, locale_source = prompt_locale.resolve(project_id)
     return {"prompt": _prompt(task, run_id, params),
             "language": language, "language_source": source,
+            "locale": locale, "locale_source": locale_source,
             "run_id_placeholder": run_id is None}
 
 

@@ -16,7 +16,7 @@ from lib.orm.models.features import SessionFeature
 from lib.orm.models.grades import SessionGrade
 from lib.orm.models.patterns import DocTag, PatternDeployment, PatternDoc, PatternEmbedding, Tag
 from lib.orm.models.payload_schema_drift import PayloadSchemaDrift
-from lib.orm.models.prompts import PromptTemplate
+from lib.orm.models.prompts import PromptTemplate, PromptTemplateBody
 from lib.orm.models.proposals import (
     GraphSnapshot,
     ProposalFeedbackComment,
@@ -62,6 +62,7 @@ __all__ = [
     "PayloadSchemaDrift",
     "ProjectStage",
     "PromptTemplate",
+    "PromptTemplateBody",
     "ProposalRun", "ProposalTopic", "ProposalRevision", "ProposalRevisionTopic",
     "ProposalFeedbackThread", "ProposalFeedbackComment",
     "GraphSnapshot", "TopicAudit", "TopicRefDigest",

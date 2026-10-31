@@ -23,11 +23,12 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from sqlalchemy import delete as sa_delete
 from sqlalchemy.exc import OperationalError
 from sqlmodel import select
 
 from lib.orm import SessionLocal
-from lib.orm.models import PromptTemplate
+from lib.orm.models import PromptTemplate, PromptTemplateBody
 
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -289,6 +290,8 @@ def delete_template(slug: str) -> dict[str, Any]:
         if row.builtin:
             raise PromptTemplateError(f"built-in template cannot be deleted: {slug}")
         snapshot = _row_to_dict(row)
+        session.exec(sa_delete(PromptTemplateBody).where(
+            PromptTemplateBody.slug == slug))
         session.delete(row)
         session.commit()
         return snapshot
@@ -413,16 +416,161 @@ def reset_skeleton_to_default(slug: str) -> dict[str, Any]:
     )
 
 
+def _require_locale(locale: str) -> str:
+    from lib.prompts.locale import normalize_locale
+
+    known = normalize_locale(locale)
+    if known is None:
+        raise PromptTemplateError(f"unknown locale: {locale}")
+    return known
+
+
+def get_locale_body(slug: str, locale: str) -> str | None:
+    """The user-saved ``locale`` version of ``slug``'s body, or None."""
+    with SessionLocal() as session:
+        row = session.get(PromptTemplateBody, (slug, locale))
+        return row.body if row and row.body else None
+
+
+def stored_locales(slug: str) -> list[str]:
+    """Locales with a user-saved body for ``slug`` (base excluded)."""
+    with SessionLocal() as session:
+        rows = session.exec(select(PromptTemplateBody.locale).where(
+            PromptTemplateBody.slug == slug)).all()
+    return sorted(rows)
+
+
+def _localized_variables(variables: list[dict[str, Any]], surface: Any,
+                         locale: str) -> list[dict[str, Any]]:
+    """The row's palette with each variable's description in ``locale`` when
+    the registered surface carries one."""
+    if surface is None:
+        return variables
+    by_name = {v.name: v for v in surface.variables}
+    out = []
+    for item in variables:
+        var = by_name.get(item.get("name"))
+        localized = var.description_for(locale) if var else ""
+        out.append({**item, "description": localized or item.get("description", "")})
+    return out
+
+
+def get_template_for_locale(slug: str, locale: str) -> dict[str, Any] | None:
+    """The template as the editor shows it in ``locale``: the stored version
+    if saved, else the built-in for that locale, else the base body.
+    ``body_source`` says which (``stored`` / ``default`` / ``base``)."""
+    from lib.prompts.locale import BASE_LOCALE
+    from lib.prompts.registry import get_surface
+
+    locale = _require_locale(locale)
+    template = get_template_by_slug(slug)
+    if template is None:
+        return None
+    template["locales"] = stored_locales(slug)
+    template["locale"] = locale
+    if locale == BASE_LOCALE:
+        template["body_source"] = "stored"
+        return template
+    surface = get_surface(slug)
+    builtin = surface.default_body_for(locale) if surface else None
+    stored = get_locale_body(slug, locale)
+    if stored is not None:
+        template["body"], template["body_source"] = stored, "stored"
+    elif builtin is not None:
+        template["body"], template["body_source"] = builtin, "default"
+    else:
+        template["body_source"] = "base"
+    template["has_locale_default"] = builtin is not None
+    template["variables"] = _localized_variables(
+        template["variables"], surface, locale)
+    return template
+
+
+def validate_locale_body(slug: str, body: str) -> None:
+    """A locale version is held to the base palette: every placeholder must
+    be a known variable and every required one must appear."""
+    from lib.prompts.engine import variables_in
+
+    template = get_template_by_slug(slug)
+    if template is None:
+        raise PromptTemplateError(f"prompt template not found: {slug}")
+    palette = template["variables"]
+    if not palette:
+        return
+    known = {v.get("name") for v in palette}
+    used = set(variables_in(body))
+    unknown = sorted(used - known)
+    if unknown:
+        raise PromptTemplateError(
+            "unknown variables: " + ", ".join(f"{{{{{n}}}}}" for n in unknown))
+    missing = [v["name"] for v in palette
+               if v.get("required", True) and v.get("name") not in used]
+    if missing:
+        raise PromptTemplateError(
+            "missing required variables: "
+            + ", ".join(f"{{{{{n}}}}}" for n in missing))
+
+
+def save_locale_body(slug: str, locale: str, body: str) -> dict[str, Any]:
+    """Save the ``locale`` version of ``slug``. The base locale is the row's
+    own body and goes through ``update_template``."""
+    from lib.prompts.locale import BASE_LOCALE
+
+    locale = _require_locale(locale)
+    if locale == BASE_LOCALE:
+        update_template(slug, {"body": body})
+        return get_template_for_locale(slug, locale)
+    cleaned = (body or "").strip()
+    if not cleaned:
+        raise PromptTemplateError("body cannot be empty")
+    validate_locale_body(slug, cleaned)
+    with SessionLocal() as session:
+        row = session.get(PromptTemplateBody, (slug, locale))
+        if row is None:
+            row = PromptTemplateBody(slug=slug, locale=locale, body=cleaned,
+                                     updated_at=_now())
+        else:
+            row.body, row.updated_at = cleaned, _now()
+        session.add(row)
+        session.commit()
+    return get_template_for_locale(slug, locale)
+
+
+def reset_locale_to_default(slug: str, locale: str) -> dict[str, Any]:
+    """Drop the saved ``locale`` version so the built-in for that locale (or
+    the base) renders again. The base locale resets the row itself."""
+    from lib.prompts.locale import BASE_LOCALE
+
+    locale = _require_locale(locale)
+    if locale == BASE_LOCALE:
+        reset_skeleton_to_default(slug)
+        return get_template_for_locale(slug, locale)
+    if get_template_by_slug(slug) is None:
+        raise PromptTemplateError(f"prompt template not found: {slug}")
+    with SessionLocal() as session:
+        row = session.get(PromptTemplateBody, (slug, locale))
+        if row is not None:
+            session.delete(row)
+            session.commit()
+    return get_template_for_locale(slug, locale)
+
+
 __all__ = [
     "PromptTemplateError",
     "create_template",
     "default_template_slugs_for",
     "delete_template",
+    "get_locale_body",
     "get_template_by_slug",
+    "get_template_for_locale",
     "get_templates_by_slugs",
     "list_templates",
+    "reset_locale_to_default",
     "reset_skeleton_to_default",
+    "save_locale_body",
     "seed_builtin_skeletons",
+    "stored_locales",
     "slugify",
     "update_template",
+    "validate_locale_body",
 ]

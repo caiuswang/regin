@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS repos (
     default_branch  TEXT NOT NULL DEFAULT 'production',
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
-    output_language TEXT
+    output_language TEXT,
+    prompt_locale   TEXT
 );
 
 -- A root directory grouping the registered repos beneath it. Membership is
@@ -622,6 +623,16 @@ CREATE TABLE IF NOT EXISTS prompt_templates (
 );
 CREATE INDEX IF NOT EXISTS ix_prompt_templates_slug ON prompt_templates(slug);
 CREATE INDEX IF NOT EXISTS ix_prompt_templates_kind ON prompt_templates(kind);
+
+-- Non-base locale versions of a template body (the base `en` stays in
+-- prompt_templates.body). Only user-saved versions; built-ins live in code.
+CREATE TABLE IF NOT EXISTS prompt_template_bodies (
+    slug        TEXT NOT NULL REFERENCES prompt_templates(slug) ON DELETE CASCADE,
+    locale      TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (slug, locale)
+);
 
 -- Built-in prompt template, formerly seeded by alembic 0003. INSERT OR
 -- IGNORE keyed on the UNIQUE slug keeps it idempotent across `regin init`

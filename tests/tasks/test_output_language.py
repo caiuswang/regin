@@ -90,16 +90,16 @@ def test_unset_everywhere_adds_nothing(project, default_language):
 
 def test_project_language_wins_over_default(project, default_language):
     default_language("English")
-    _set_project(project, "简体中文")
+    _set_project(project, "日本語")
     prompt = run_prompt._prompt(_task(project_id=project), 7)
 
-    assert _block("简体中文") in prompt
+    assert _block("日本語") in prompt
     assert "in English" not in prompt
 
 
 def test_unset_project_falls_back_for_every_task_shape(project,
                                                        default_language):
-    default_language("简体中文")
+    default_language("日本語")
     feature = feature_store.create("f")
     feature_store.set_project(feature.id, project)
     spec = _task(feature_id=feature.id, kind=TASK_KIND_SPEC)
@@ -109,8 +109,8 @@ def test_unset_project_falls_back_for_every_task_shape(project,
     defect_store.set_fix_item(defect.id, fix["id"])
 
     for task in (spec, custom, fix):
-        assert _block("简体中文") in run_prompt._prompt(task, 7)
-    assert output_language.resolve(project) == ("简体中文", "default")
+        assert _block("日本語") in run_prompt._prompt(task, 7)
+    assert output_language.resolve(project) == ("日本語", "default")
 
 
 def test_a_task_under_no_project_reads_the_default(tmp_db, default_language):
@@ -133,7 +133,7 @@ def test_an_envelope_without_language_drops_only_the_language(project):
     from lib.prompt_templates import seed_builtin_skeletons
 
     seed_builtin_skeletons()
-    _set_project(project, "简体中文")
+    _set_project(project, "日本語")
     with SessionLocal() as session:
         row = session.exec(select(PromptTemplate).where(
             PromptTemplate.slug == LAUNCH_SURFACE_ID)).one()

@@ -14,8 +14,8 @@ the memory prompts) can register without an import cycle.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Callable, Union
+from dataclasses import dataclass, field, replace
+from typing import Callable, Mapping, Optional, Union
 
 DefaultBody = Union[str, Callable[[], str]]
 
@@ -28,6 +28,11 @@ class PromptVariable:
     description: str = ""
     example: str = ""
     required: bool = True
+    # Non-base translations of ``description``, keyed by locale.
+    descriptions: Mapping[str, str] = field(default_factory=dict)
+
+    def description_for(self, locale: str) -> str:
+        return self.descriptions.get(locale) or self.description
 
 
 @dataclass(frozen=True)
@@ -49,10 +54,26 @@ class PromptSurface:
     # blindly from the surface id. Consumed at ingest by
     # `_stamp_llm_stage_origins` (lib/trace/trace_service/ingest.py).
     tags: tuple[str, ...] = ()
+    # Built-in bodies for non-base locales. The base (``en``) is
+    # ``_default_body``; a locale missing here falls back to it at render.
+    localized_bodies: Mapping[str, str] = field(default_factory=dict)
 
     def default_body(self) -> str:
         body = self._default_body
         return body() if callable(body) else body
+
+    def default_body_for(self, locale: str) -> Optional[str]:
+        """The built-in body in ``locale``, or None when there is none."""
+        from lib.prompts.locale import BASE_LOCALE
+
+        if locale == BASE_LOCALE:
+            return self.default_body()
+        return self.localized_bodies.get(locale)
+
+    def default_bodies(self) -> dict[str, str]:
+        from lib.prompts.locale import BASE_LOCALE
+
+        return {BASE_LOCALE: self.default_body(), **self.localized_bodies}
 
     def variable_names(self) -> list[str]:
         return [v.name for v in self.variables]
@@ -88,6 +109,31 @@ def register_surface(
     )
     _SURFACES[surface_id] = surface
     return surface
+
+
+def register_localization(
+    surface_id: str,
+    locale: str,
+    *,
+    body: str,
+    variable_descriptions: "Mapping[str, str] | None" = None,
+) -> PromptSurface:
+    """Attach a built-in ``locale`` body (and variable descriptions) to an
+    already-registered surface."""
+    surface = _SURFACES[surface_id]
+    descriptions = variable_descriptions or {}
+    unknown = set(descriptions) - set(surface.variable_names())
+    if unknown:
+        raise ValueError(f"{surface_id}: no such variables {sorted(unknown)}")
+    variables = tuple(
+        replace(v, descriptions={**v.descriptions, locale: descriptions[v.name]})
+        if v.name in descriptions else v
+        for v in surface.variables)
+    localized = replace(surface, variables=variables,
+                        localized_bodies={**surface.localized_bodies,
+                                          locale: body})
+    _SURFACES[surface_id] = localized
+    return localized
 
 
 # SHA-256 of *superseded* default bodies, per surface id. `render_surface`
@@ -138,6 +184,7 @@ __all__ = [
     "PromptVariable",
     "get_surface",
     "list_surfaces",
+    "register_localization",
     "register_surface",
     "register_retired_default",
     "retired_default_hashes",

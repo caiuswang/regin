@@ -16,8 +16,9 @@ from lib.prompts.surfaces import (  # noqa: F401  (import side effect: registrat
     regenerate,
     review,
     tasks,
+    tasks_zh,
     topics,
     triage,
 )
 
-__all__ = ["authoring_standards", "defects", "drafting", "grader", "memory", "regenerate", "review", "tasks", "topics", "triage"]
+__all__ = ["authoring_standards", "defects", "drafting", "grader", "memory", "regenerate", "review", "tasks", "tasks_zh", "topics", "triage"]

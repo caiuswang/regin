@@ -27,6 +27,10 @@ class Repo(Base, table=True):
     )
     output_language: Optional[str] = Field(
         default=None, sa_column=Column("output_language", Text))
+    # The locale the project's task-run prompts are written in; NULL infers
+    # it from output_language (lib.tasks.prompt_locale).
+    prompt_locale: Optional[str] = Field(
+        default=None, sa_column=Column("prompt_locale", Text))
     created_at: Optional[str] = Field(
         default=None,
         sa_column=Column("created_at", Text, nullable=False,

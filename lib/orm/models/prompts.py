@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from sqlalchemy import text
-from sqlmodel import Column, Field, Integer, String, Text
+from sqlmodel import Column, Field, ForeignKey, Integer, String, Text
 
 from lib.orm.base import Base
 
@@ -62,4 +62,21 @@ class PromptTemplate(Base, table=True):
     )
 
 
-__all__ = ["PromptTemplate"]
+class PromptTemplateBody(Base, table=True):
+    """A non-base locale's version of a template body. The base (``en``)
+    stays in ``prompt_templates.body``; a row here exists only once a user
+    saves that locale — built-in translations live in code, never seeded, so
+    a revised translation reaches every install that has not edited it."""
+
+    __tablename__ = "prompt_template_bodies"
+
+    slug: str = Field(sa_column=Column(
+        "slug", String,
+        ForeignKey("prompt_templates.slug", ondelete="CASCADE"),
+        primary_key=True))
+    locale: str = Field(sa_column=Column("locale", String, primary_key=True))
+    body: str = Field(sa_column=Column("body", Text, nullable=False))
+    updated_at: str = Field(sa_column=Column("updated_at", Text, nullable=False))
+
+
+__all__ = ["PromptTemplate", "PromptTemplateBody"]

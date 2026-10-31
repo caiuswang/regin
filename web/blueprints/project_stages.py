@@ -14,7 +14,7 @@ from flask import Blueprint, jsonify, request
 
 from lib.auth import require_auth, require_editor
 from lib.features import stages
-from lib.tasks import output_language
+from lib.tasks import output_language, prompt_locale
 
 project_stages_bp = Blueprint("project_stages", __name__)
 
@@ -129,3 +129,38 @@ def api_set_project_output_language(project_id: int):
     language, source = output_language.resolve(project_id)
     return jsonify({"output_language": value, "effective": language,
                     "source": source})
+
+
+@project_stages_bp.route("/api/projects/<int:project_id>/prompt-locale")
+@require_auth
+def api_project_prompt_locale(project_id: int):
+    """The project's pinned prompt locale, what it would infer without one,
+    and what a run under it resolves to."""
+    try:
+        stages.require_project(project_id)
+    except stages.StageError:
+        return jsonify({"error": f"unknown project: {project_id}"}), 404
+    return jsonify(_prompt_locale_view(project_id))
+
+
+@project_stages_bp.route("/api/projects/<int:project_id>/prompt-locale",
+                         methods=["PATCH"])
+@require_editor
+def api_set_project_prompt_locale(project_id: int):
+    try:
+        prompt_locale.set_project_prompt_locale(
+            project_id, _payload().get("prompt_locale"))
+    except prompt_locale.PromptLocaleError as exc:
+        return jsonify({"error": str(exc), "field": exc.field}), exc.status
+    return jsonify(_prompt_locale_view(project_id))
+
+
+def _prompt_locale_view(project_id: int) -> dict:
+    from lib.prompts.locale import LOCALE_LABELS, LOCALES
+
+    locale, source = prompt_locale.resolve(project_id)
+    return {"prompt_locale": prompt_locale.project_prompt_locale(project_id),
+            "inferred": prompt_locale.inferred(project_id),
+            "effective": locale, "source": source,
+            "locales": [{"id": loc, "label": LOCALE_LABELS[loc]}
+                        for loc in LOCALES]}
