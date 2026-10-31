@@ -23,6 +23,7 @@ import Input from '../ui/Input.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import Select from '../ui/Select.vue'
 import AddProjectLink from '../projects/AddProjectLink.vue'
+import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
 import TaskImageStrip from '../tasks/TaskImageStrip.vue'
 import { useAttachedImages } from '../../composables/useAttachedImages.js'
@@ -51,7 +52,19 @@ const provider = ref('')
 const projectId = ref('')
 const saving = ref(false)
 const failed = ref('')
+// `follows` is the `{ id, title }` the picker shows as its chip; `followsId` is
+// what the picker holds and the only one of the two that is sent.
 const follows = ref(null)
+const followsId = ref('')
+// A target the ask placed is the ask's, not the operator's: it is dropped by
+// the next ask that names none. One the operator picked is part of the draft.
+const followsPicked = ref(false)
+watch(followsId, (id) => { if (!id) follows.value = null })
+
+function pickFollows(row) {
+  follows.value = row
+  followsPicked.value = true
+}
 // Bound to no feature: the mockup is pasted before the row exists, so it is
 // held in the browser and flushed against the new id. Nothing is staged
 // server-side for a feature abandoned mid-typing, so there is no orphan.
@@ -79,6 +92,8 @@ function discard() {
   provider.value = ''
   failed.value = ''
   projectId.value = ''
+  followsId.value = ''
+  followsPicked.value = false
   resetImages()
 }
 
@@ -88,10 +103,14 @@ watch(open, async (isOpen) => {
     return
   }
   failed.value = ''
-  // Re-read on every open, even over a kept draft: each ask states its own
-  // follow-up target, and one that names none clears the last.
-  follows.value = props.follows
-  if (follows.value) mode.value = 'declare'
+  if (props.follows) {
+    follows.value = props.follows
+    followsId.value = String(props.follows.id)
+    followsPicked.value = false
+    mode.value = 'declare'
+  } else if (!followsPicked.value) {
+    followsId.value = ''
+  }
   if (!pristine.value) return
   await ensureProjects()
   projectId.value = carriedProject(follows.value?.project_id, projects.value)
@@ -134,7 +153,7 @@ async function declare() {
   const payload = adopting.value
     ? { ref: reference.value.trim(), provider: provider.value.trim() }
     : { title: title.value, body: body.value,
-        ...(follows.value ? { follows: follows.value.id } : {}) }
+        ...(followsId.value ? { follows: Number(followsId.value) } : {}) }
   payload.project_id = projectId.value ? Number(projectId.value) : null
   const ledger = await api.post('/features', payload)
   saving.value = false
@@ -205,13 +224,17 @@ async function declare() {
       </template>
 
       <template v-else>
-        <p v-if="follows" class="nf-follows" data-testid="declare-follows">
-          <i18n-t keypath="misc.new_feature_dialog.follows" scope="global">
-            <template #target><strong>#{{ follows.id }} {{ follows.title }}</strong></template>
-          </i18n-t>
-          <Button variant="ghost" size="sm" data-testid="declare-follows-clear"
-                  :aria-label="t('misc.new_feature_dialog.follows_clear_aria', { id: follows.id })" @click="follows = null">{{ t('common.actions.clear') }}</Button>
-        </p>
+        <span class="nf-label" data-pl-part="field-label">{{ t('misc.new_feature_dialog.follows_label') }} <span class="nf-optional">{{ t('misc.new_feature_dialog.optional') }}</span></span>
+        <div data-testid="declare-follows">
+          <FeaturePicker
+            v-model="followsId"
+            :current="follows"
+            :size="8"
+            :label="t('misc.new_feature_dialog.follows_label')"
+            testid="declare-follows-picker"
+            @picked="pickFollows"
+          />
+        </div>
         <label class="nf-label" for="nf-title" data-pl-part="field-label">{{ t('misc.new_feature_dialog.title') }}</label>
         <Input
           id="nf-title"
@@ -293,10 +316,6 @@ async function declare() {
 .nf-label {
     font-size: 11.5px; font-weight: 600; color: var(--color-fg-subtle);
     margin-top: 0.4rem;
-}
-.nf-follows {
-    display: flex; align-items: center; gap: 0.4rem;
-    font-size: 12.5px; color: var(--color-fg-muted);
 }
 .nf-body { margin-top: 0; }
 .nf-optional { font-weight: 400; color: var(--color-fg-faint); }
