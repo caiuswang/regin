@@ -52,7 +52,8 @@ test('the cost fact carries its bound in the sentence', async ({ page }) => {
 
   const fact = page.getByTestId('fact-cost')
   await expect(fact).toContainText('At most $41.90 and 1h 30m')
-  await expect(fact).toContainText('across 1 declared session, with 0 human prompts.')
+  await expect(fact).toContainText('across 1 declared session.')
+  await expect(fact).not.toContainText('human prompts')
 })
 
 test('an empty ledger renders none declared, never $0.00', async ({ page }) => {

@@ -142,7 +142,6 @@ class Ledger:
                       "escapes": self.escapes.escapes},
             "cost": self.cost.to_dict(),
             "work_time": self.work_time.to_dict(),
-            "human_prompts": self.human_prompts.to_dict(),
             "tokens": dict(self.tokens),
             "sessions": {
                 "rows": [row.to_dict() for row in self.rows],

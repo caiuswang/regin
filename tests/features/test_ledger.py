@@ -211,8 +211,9 @@ def test_feature_ledger_json_groups_each_gap_under_its_figure(
 def test_ledger_payload_serves_cost_fields(session_row, attributing_trace,
                                           flask_client):
     """The overview's right rail is the only place the page shows the
-    feature's cost, work time and session/prompt counts, so the API serves
-    them alongside the terminal report."""
+    feature's cost, work time and session count, so the API serves them.
+    Human prompts stay a terminal-report figure: run sessions are excluded
+    wholesale, so on the page it read 0 for nearly every feature."""
     feature = _feature()
     session_row("t1", cost=2.50, active_work_ms=60_000)
     _declare(feature.id, "t1", attributing_trace)
@@ -222,7 +223,7 @@ def test_ledger_payload_serves_cost_fields(session_row, attributing_trace,
 
     assert payload["cost"]["usd"] == 2.50
     assert payload["work_time"]["active_work_ms"] == 60_000
-    assert "prompts" in payload["human_prompts"]
+    assert "human_prompts" not in payload
     assert payload["sessions"]["rows"][0]["cost_usd"] == 2.50
     lines = text.splitlines()
     for label in ("cost (upper bound)  $2.50", "work time  1m 00s",

@@ -397,7 +397,8 @@ test('test_overview_facts_keep_cost_line', async ({ page }) => {
   await expect(page.getByTestId('fact-tasks')).toContainText('1 of 1 tasks done')
   await expect(page.getByTestId('fact-defects')).toBeVisible()
   await expect(page.getByTestId('fact-cost')).toContainText('$41.90')
-  await expect(page.getByTestId('fact-cost')).toContainText('human prompts')
+  await expect(page.getByTestId('fact-cost')).toContainText('across 1 declared session.')
+  await expect(page.getByTestId('fact-cost')).not.toContainText('human prompts')
 })
 
 test('test_overview_lists_tasks', async ({ page }) => {

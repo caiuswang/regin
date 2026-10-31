@@ -851,7 +851,7 @@
       "running": "; {n} running.",
       "cost_none": "No session declared — not {'$'}0.00.",
       "cost": "At most {usd} and {time}",
-      "sessions": "across {n} declared session, with {prompts} human prompts. | across {n} declared sessions, with {prompts} human prompts.",
+      "sessions": "across {n} declared session. | across {n} declared sessions.",
       "defects_open": "{n} open defect blocks ship. | {n} open defects block ship.",
       "defects_escaped": "{n} escaped after a ship. | {n} escaped after a ship.",
       "defects_none": "No open defects.",

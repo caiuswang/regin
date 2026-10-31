@@ -4,7 +4,7 @@
 //
 // Each fact is a sentence rather than a tile, and each count in it is read
 // off the same field its workbench section draws (R8): the task list's own
-// statuses, the ledger's `cost` / `work_time` / `human_prompts`, and
+// statuses, the ledger's `cost` / `work_time` / `sessions`, and
 // `defects`. Every fact links through to the rows
 // it counts. The task list is the overview's, passed in, so the page asks
 // for it once.
@@ -45,10 +45,8 @@ const workbench = (anchor) => ({ name: 'feature-workbench', params: { id: l.valu
 const canShipDirect = computed(() =>
   l.value.stage.stage === 'building' && !l.value.ship_check?.open_defects?.length && offers('ship'))
 
-const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.sessions', {
-  n: l.value.sessions.rows.length,
-  prompts: l.value.human_prompts?.prompts ?? 0,
-}, l.value.sessions.rows.length))
+const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.sessions',
+  { n: l.value.sessions.rows.length }, l.value.sessions.rows.length))
 </script>
 
 <template>
