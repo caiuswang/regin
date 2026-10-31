@@ -196,6 +196,12 @@ def _resolved_project(session, project_id: Optional[int]) -> Optional[int]:
     return project_id
 
 
+def check_project(project_id: Optional[int]) -> None:
+    """`UnknownProject` unless `project_id` is `None` or a registered repo."""
+    with SessionLocal() as session:
+        _resolved_project(session, project_id)
+
+
 #: `capture_task`'s default for `project_id`: the request did not state one.
 #: Distinct from `None`, which is a stated "No project" and is stored as such.
 FROM_FEATURE = object()

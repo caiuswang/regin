@@ -41,9 +41,10 @@ _LAUNCH_DEFAULTS: dict = {"cwd": None, "model": "", "effort": "",
 
 
 RUN_ID_PLACEHOLDER = "<run id>"
+TASK_ID_PLACEHOLDER = "<task id>"
 
 
-def _finish_command(task_id: int, run_id: Optional[int]) -> str:
+def _finish_command(task_id: Optional[int], run_id: Optional[int]) -> str:
     """The exact shell command the agent runs to report its work finished.
 
     The task id leads because it is the one the agent and operator see on the
@@ -56,9 +57,10 @@ def _finish_command(task_id: int, run_id: Optional[int]) -> str:
     `topics.proposal_external._finish_command` builds its own.
     """
     cli = settings.project_root / "cli" / "regin.py"
-    parts = [sys.executable, str(cli), "task", "finish", str(task_id),
-             "--run"]
+    parts = [sys.executable, str(cli), "task", "finish"]
     command = " ".join(shlex.quote(part) for part in parts)
+    task = TASK_ID_PLACEHOLDER if task_id is None else shlex.quote(str(task_id))
+    command = f"{command} {task} --run"
     # A preview of an attempt not yet armed has no run row to name; the
     # placeholder goes in unquoted so it reads as a slot, not as an argument.
     run = RUN_ID_PLACEHOLDER if run_id is None else shlex.quote(str(run_id))
@@ -255,7 +257,7 @@ def _followup_lines(rows: list[tuple[int, dict]],
     return lines, dropped
 
 
-def _followup_block(task_id: int) -> str:
+def _followup_block(task_id: Optional[int]) -> str:
     """The `<followup>` instruction: what was said on the task after it ran.
 
     This is the only thing `resolution_state` has ever done. A thread stays
@@ -266,6 +268,8 @@ def _followup_block(task_id: int) -> str:
     Empty — not an empty block — when nothing is open, so a run of a task
     nobody commented on carries the prompt it always did.
     """
+    if task_id is None:
+        return ""
     rows = _followup_rows(task_id)
     _, fetchable = _comment_image_plan(task_id, rows)
     lines, dropped = _followup_lines(rows, fetchable)
@@ -599,21 +603,43 @@ def preview(task: dict) -> dict:
     called here. A task with no armed attempt has no run id yet, so the finish
     command names a placeholder instead.
     """
-    from lib.features import store as feature_store  # noqa: PLC0415
-    from lib.tasks import output_language  # noqa: PLC0415
     from lib.tasks import runs  # noqa: PLC0415
 
     armed = runs.armed_attempt(task["id"])
-    run_id = armed["id"] if armed else None
-    params = armed["params"] if armed else None
+    return _preview(task, armed["id"] if armed else None,
+                    armed["params"] if armed else None)
+
+
+def draft_preview(draft: dict) -> dict:
+    """`preview` for a task not yet filed: the same envelope, with the task and
+    run ids as placeholders and nothing on the task's own threads or defects,
+    since there is no row for any of them to hang off."""
+    task = {"id": None, "title": "", "body": draft.get("body") or "",
+            "kind": draft.get("kind"), "project_id": draft.get("project_id"),
+            "feature_id": draft.get("feature_id"),
+            "stage_key": draft.get("stage_key")}
+    return _preview(task, None, None)
+
+
+def _preview(task: dict, run_id: Optional[int],
+             params: Optional[dict]) -> dict:
+    """The prompt and its `segments` from one render, so the two can never
+    disagree (F193 I8)."""
+    from lib.features import store as feature_store  # noqa: PLC0415
+    from lib.prompts.segments import segments_of, tracing_segments  # noqa: PLC0415
+    from lib.prompts.surfaces.tasks import LAUNCH_SURFACE_ID  # noqa: PLC0415
+    from lib.tasks import output_language, prompt_locale  # noqa: PLC0415
+
     feature = (feature_store.get(task["feature_id"])
                if task.get("feature_id") is not None else None)
-    from lib.tasks import prompt_locale  # noqa: PLC0415
-
     project_id = _project_of(task, feature)
     language, source = output_language.resolve(project_id)
     locale, locale_source = prompt_locale.resolve(project_id)
-    return {"prompt": _prompt(task, run_id, params),
+    with tracing_segments():
+        prompt = _prompt(task, run_id, params)
+    return {"prompt": str(prompt),
+            "segments": [seg.as_dict() for seg
+                         in segments_of(prompt, LAUNCH_SURFACE_ID)],
             "language": language, "language_source": source,
             "locale": locale, "locale_source": locale_source,
             "run_id_placeholder": run_id is None}

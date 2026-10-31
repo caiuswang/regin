@@ -361,6 +361,30 @@ def api_task_prompt_preview(task_id: int):
     return jsonify(run_prompt.preview(task))
 
 
+@tasks_bp.route('/api/tasks/prompt-preview', methods=['POST'])
+@require_auth
+def api_draft_prompt_preview():
+    """The launch prompt a task not yet filed would be handed — what the
+    composer previews. A POST only because a draft body does not fit a query
+    string: nothing is written and no id is allocated."""
+    from lib.features import store as feature_store  # noqa: PLC0415
+    from lib.tasks import run_prompt  # noqa: PLC0415
+
+    try:
+        draft = capture.parse_draft(request.get_json(silent=True))
+    except capture.CaptureRejected as exc:
+        return _rejected(exc)
+    try:
+        store.check_project(draft.get("project_id"))
+    except store.UnknownProject as exc:
+        return jsonify({"error": str(exc), "field": "project_id"}), 400
+    feature_id = draft["feature_id"]
+    if feature_id is not None and feature_store.get(feature_id) is None:
+        return jsonify({"error": f"unknown feature: {feature_id}",
+                        "field": "feature_id"}), 400
+    return jsonify(run_prompt.draft_preview(draft))
+
+
 @tasks_bp.route('/api/tasks/<int:task_id>', methods=['PATCH'])
 @require_editor
 def api_update_task(task_id: int):
