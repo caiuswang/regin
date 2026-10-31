@@ -2,7 +2,7 @@
 // The overview: what the feature is and where it stands.
 //
 // Intent first — the title, one sentence, the spec, the tasks it was cut
-// into — and beside it what is owed next and two facts. Everything the
+// into — and beside it what is owed next and three facts. Everything the
 // feature is WORKED through (slices, branch, defects, sessions, related) is
 // the workbench's; the strip links there without counts, because a count
 // here would be a second copy of the one the workbench draws. The task list

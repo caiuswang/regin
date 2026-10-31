@@ -208,10 +208,11 @@ def test_feature_ledger_json_groups_each_gap_under_its_figure(
     assert "gaps" not in payload
 
 
-def test_ledger_payload_drops_cost_fields(session_row, attributing_trace,
-                                         flask_client):
-    """The page stopped showing them, so the API stops serving them; the
-    terminal report still prints all three from the same dataclass."""
+def test_ledger_payload_serves_cost_fields(session_row, attributing_trace,
+                                          flask_client):
+    """The overview's right rail is the only place the page shows the
+    feature's cost, work time and session/prompt counts, so the API serves
+    them alongside the terminal report."""
     feature = _feature()
     session_row("t1", cost=2.50, active_work_ms=60_000)
     _declare(feature.id, "t1", attributing_trace)
@@ -219,7 +220,9 @@ def test_ledger_payload_drops_cost_fields(session_row, attributing_trace,
     payload = flask_client.get(f"/api/features/{feature.id}").get_json()
     text = runner.invoke(app, ["feature", "ledger", str(feature.id)]).output
 
-    assert {"cost", "work_time", "human_prompts"}.isdisjoint(payload)
+    assert payload["cost"]["usd"] == 2.50
+    assert payload["work_time"]["active_work_ms"] == 60_000
+    assert "prompts" in payload["human_prompts"]
     assert payload["sessions"]["rows"][0]["cost_usd"] == 2.50
     lines = text.splitlines()
     for label in ("cost (upper bound)  $2.50", "work time  1m 00s",

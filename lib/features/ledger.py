@@ -123,8 +123,7 @@ class Ledger:
     def to_dict(self) -> dict:
         """Nested, unlike `Stage.to_dict()`: each figure carries its own gap
         counter, and flattened those read as noise — a reader cannot tell which
-        number `traceless_runs` qualifies. Cost, work time and human prompts
-        are deliberately absent: they are `render()`-only figures."""
+        number `no_usage_captured` qualifies."""
         return {
             "id": self.id,
             "title": self.title,
@@ -141,6 +140,9 @@ class Ledger:
                       "claimed_at": self.claimed_at,
                       "open_defects": self.open_defects,
                       "escapes": self.escapes.escapes},
+            "cost": self.cost.to_dict(),
+            "work_time": self.work_time.to_dict(),
+            "human_prompts": self.human_prompts.to_dict(),
             "tokens": dict(self.tokens),
             "sessions": {
                 "rows": [row.to_dict() for row in self.rows],

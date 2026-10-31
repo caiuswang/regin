@@ -391,14 +391,13 @@ test('test_overview_has_no_acceptance_or_status', async ({ page }) => {
   await expect(nav).not.toContainText('Status')
 })
 
-test('test_overview_facts_drop_cost_line', async ({ page }) => {
+test('test_overview_facts_keep_cost_line', async ({ page }) => {
   await stub(page)
   await page.goto('/features/242')
   await expect(page.getByTestId('fact-tasks')).toContainText('1 of 1 tasks done')
   await expect(page.getByTestId('fact-defects')).toBeVisible()
-  await expect(page.getByTestId('fact-cost')).toHaveCount(0)
-  await expect(page.getByTestId('feature-facts')).not.toContainText('$41.90')
-  await expect(page.getByTestId('feature-facts')).not.toContainText('human prompts')
+  await expect(page.getByTestId('fact-cost')).toContainText('$41.90')
+  await expect(page.getByTestId('fact-cost')).toContainText('human prompts')
 })
 
 test('test_overview_lists_tasks', async ({ page }) => {

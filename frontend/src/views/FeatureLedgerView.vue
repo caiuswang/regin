@@ -2,7 +2,7 @@
 // One feature's page: the controller its two readings share.
 //
 // The OVERVIEW (`/features/:id`) is what the feature is and where it stands —
-// the spec, its tasks, the next step and two facts. The WORKBENCH
+// the spec, its tasks, the next step and three facts. The WORKBENCH
 // (`/features/:id/workbench`) is where it is worked: slices, tasks, branch,
 // defects, sessions, related. Both are child routes of this view, which owns
 // the ledger, the shared image list and every write, and hands them down by
