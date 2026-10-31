@@ -637,12 +637,21 @@ def _preview(task: dict, run_id: Optional[int],
     locale, locale_source = prompt_locale.resolve(project_id)
     with tracing_segments():
         prompt = _prompt(task, run_id, params)
+    segments = [seg.as_dict() for seg in segments_of(prompt, LAUNCH_SURFACE_ID)]
     return {"prompt": str(prompt),
-            "segments": [seg.as_dict() for seg
-                         in segments_of(prompt, LAUNCH_SURFACE_ID)],
+            "segments": segments,
+            "catalog": _catalog(segments),
             "language": language, "language_source": source,
             "locale": locale, "locale_source": locale_source,
             "run_id_placeholder": run_id is None}
+
+
+def _catalog(segments: list[dict]) -> dict[str, dict]:
+    """Label and variable descriptions for every surface the segments name."""
+    from lib.prompts.registry import get_surface  # noqa: PLC0415
+
+    surfaces = (get_surface(sid) for sid in {s["surface"] for s in segments})
+    return {s.id: s.catalog_entry() for s in surfaces if s is not None}
 
 
 def _armed_base(params: Optional[dict]) -> str:

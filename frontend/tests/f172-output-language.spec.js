@@ -40,6 +40,7 @@ test('test_project_language_reaches_the_task_preview', async ({ page, playwright
   await expect(page.getByTestId('launch-prompt-source')).toHaveText('project')
   await expect(page.getByTestId('launch-prompt-language')).toHaveText('简体中文')
   const preview = await call('GET', `/tasks/${taskId}/prompt-preview`)
+  await page.getByTestId('prompt-segments-raw-toggle').click()
   await expect(page.getByTestId('launch-prompt-text')).toHaveText(preview.prompt)
   expect(preview.prompt).toContain('<language>')
 

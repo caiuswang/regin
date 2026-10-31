@@ -20,6 +20,7 @@ import PlGlyph from '../pipeline/PlGlyph.vue'
 import PlSlot from '../pipeline/PlSlot.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import TaskImageStrip from './TaskImageStrip.vue'
+import TaskAttachedBlocks from './TaskAttachedBlocks.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import { PRIORITIES } from '../../utils/taskMeta.js'
 import { TITLE_MAX, emptyDraft, useTaskMutations }
@@ -199,6 +200,7 @@ function reset() {
           :rows="4"
           @submit="submit"
         />
+        <TaskAttachedBlocks :draft="draft" :active="open" />
       </div>
       <div class="tc-row" data-pl-part="field-row">
         <div class="tc-col" data-pl-part="field" data-pl-field="tags">

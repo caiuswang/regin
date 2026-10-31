@@ -34,6 +34,12 @@ class PromptVariable:
     def description_for(self, locale: str) -> str:
         return self.descriptions.get(locale) or self.description
 
+    def all_descriptions(self) -> dict[str, str]:
+        """The description in every locale it has, base included."""
+        from lib.prompts.locale import BASE_LOCALE
+
+        return {BASE_LOCALE: self.description, **self.descriptions}
+
 
 @dataclass(frozen=True)
 class PromptSurface:
@@ -77,6 +83,13 @@ class PromptSurface:
 
     def variable_names(self) -> list[str]:
         return [v.name for v in self.variables]
+
+    def catalog_entry(self) -> dict:
+        """What a reader needs to label this surface's text: its label,
+        description and each variable's description in every locale."""
+        return {"label": self.label, "description": self.description,
+                "variables": {v.name: v.all_descriptions()
+                              for v in self.variables}}
 
 
 _SURFACES: "dict[str, PromptSurface]" = {}

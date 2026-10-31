@@ -54,6 +54,19 @@ def _area_of(slug: str) -> str:
     return surface.area if surface else "other"
 
 
+def _with_descriptions(variables: list[dict[str, Any]],
+                       slug: str) -> list[dict[str, Any]]:
+    """Each palette entry with ``descriptions`` — every locale the registered
+    surface describes it in — so the editor can follow the UI language."""
+    from lib.prompts.registry import get_surface
+
+    surface = get_surface(slug)
+    by_name = {v.name: v for v in surface.variables} if surface else {}
+    return [{**item, "descriptions": by_name[item["name"]].all_descriptions()}
+            if item.get("name") in by_name else item
+            for item in variables]
+
+
 def _row_to_dict(row: PromptTemplate) -> dict[str, Any]:
     return {
         "id": row.id,
@@ -62,7 +75,8 @@ def _row_to_dict(row: PromptTemplate) -> dict[str, Any]:
         "description": row.description or "",
         "body": row.body,
         "kind": row.kind or "fragment",
-        "variables": _decode_variables(row.variables),
+        "variables": _with_descriptions(_decode_variables(row.variables),
+                                        row.slug),
         "applies_to": _decode_list(row.applies_to),
         "default_for_providers": _decode_list(row.default_for_providers),
         "tags": _decode_list(row.tags),

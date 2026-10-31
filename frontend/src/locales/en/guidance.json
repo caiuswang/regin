@@ -119,7 +119,10 @@
     "add_tag_aria": "Add an auto tag slug",
     "body": "Body",
     "live_preview": "Live preview (sample values)",
-    "unknown_vars_warn": "Unknown variable(s): {vars} — not filled at render time."
+    "unknown_vars_warn": "Unknown variable(s): {vars} — not filled at render time.",
+    "required": "required",
+    "example": "e.g. {example}",
+    "insert_var": "Insert {name}"
   },
   "prompt_skeletons_panel": {
     "loading": "Loading prompt skeletons…",

@@ -99,6 +99,7 @@ test('test_ui_locale_does_not_touch_output_language', async ({ page }) => {
   await sidebar(page).getByTestId('locale-switcher').getByRole('button', { name: '简体中文' }).click()
   await page.getByTestId('launch-prompt').locator('summary').click()
   const after = await call('GET', `/tasks/${taskId}/prompt-preview`)
+  await page.getByTestId('prompt-segments-raw-toggle').click()
   await expect(page.getByTestId('launch-prompt-text')).toHaveText(after.prompt)
 
   expect(after.language_source).toBe(before.language_source)

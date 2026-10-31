@@ -11,7 +11,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['save', 'cancel', 'reset'])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const draftBody = ref(props.skeleton.body || '')
 const bodyRef = ref(null)
@@ -40,6 +40,11 @@ function removeTag(slug) {
 
 function varToken(name) {
   return `{{${name}}}`
+}
+
+// The palette explains itself in the reader's language, not the prompt's.
+function describe(v) {
+  return v.descriptions?.[locale.value] || v.descriptions?.en || v.description || ''
 }
 
 const vars = computed(() => props.skeleton.variables || [])
@@ -96,21 +101,22 @@ function onSave() {
       </Button>
     </div>
 
-    <div v-if="vars.length" class="var-palette">
+    <section v-if="vars.length" class="var-panel" data-testid="prompt-var-panel"
+             :aria-label="t('guidance.prompt_skeleton_editor.variables')">
       <span class="palette-label">{{ t('guidance.prompt_skeleton_editor.variables') }}</span>
-      <Button
-        v-for="v in vars"
-        :key="v.name"
-        variant="ghost"
-        size="sm"
-        class="var-chip"
-        :title="v.description || v.name"
-        @click="insertVar(v.name)"
-      >
-        {{ varToken(v.name) }}
-        <span v-if="v.required === false" class="var-optional">{{ t('guidance.prompt_skeleton_editor.opt') }}</span>
-      </Button>
-    </div>
+      <ul class="var-rows">
+        <li v-for="v in vars" :key="v.name" class="var-row" data-testid="prompt-var-row" :data-variable="v.name">
+          <Button variant="ghost" size="sm" class="var-chip"
+                  :aria-label="t('guidance.prompt_skeleton_editor.insert_var', { name: varToken(v.name) })"
+                  @click="insertVar(v.name)">{{ varToken(v.name) }}</Button>
+          <span class="var-req" :data-required="v.required !== false">
+            {{ v.required === false ? t('guidance.prompt_skeleton_editor.opt') : t('guidance.prompt_skeleton_editor.required') }}
+          </span>
+          <span class="var-desc" data-testid="prompt-var-desc">{{ describe(v) }}</span>
+          <code v-if="v.example" class="var-example">{{ t('guidance.prompt_skeleton_editor.example', { example: v.example }) }}</code>
+        </li>
+      </ul>
+    </section>
 
     <div class="tag-editor">
       <span class="palette-label">{{ t('guidance.prompt_skeleton_editor.auto_tags') }}</span>
@@ -181,13 +187,37 @@ function onSave() {
     gap: 1rem;
     margin-bottom: 0.75rem;
 }
-.var-palette {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
+.var-panel {
     margin-bottom: 0.75rem;
+    border: 1px solid var(--color-slate-200);
+    border-radius: 0.4rem;
+    padding: 0.45rem 0.6rem;
 }
+.var-rows {
+    list-style: none;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.2rem;
+    max-height: 14rem;
+    overflow: auto;
+}
+.var-row {
+    display: grid;
+    grid-template-columns: minmax(9rem, max-content) 3.5rem 1fr;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+}
+.var-example {
+    grid-column: 3;
+    color: var(--color-slate-500);
+    font-size: 0.7rem;
+    overflow-wrap: anywhere;
+}
+.var-req { font-size: 0.68rem; color: var(--color-slate-500); }
+.var-req[data-required="true"] { color: var(--color-amber-700); }
+.var-desc { color: var(--color-slate-700); overflow-wrap: anywhere; }
 .palette-label {
     font-size: 0.7rem;
     text-transform: uppercase;
@@ -197,10 +227,6 @@ function onSave() {
 .var-chip {
     font-family: var(--font-mono, monospace);
     border: 1px solid var(--color-slate-300);
-}
-.var-optional {
-    color: var(--color-slate-400);
-    margin-left: 0.25rem;
 }
 .tag-editor {
     display: flex;

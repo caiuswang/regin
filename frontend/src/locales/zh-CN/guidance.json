@@ -119,7 +119,10 @@
     "add_tag_aria": "添加自动标签 slug",
     "body": "正文",
     "live_preview": "实时预览（示例值）",
-    "unknown_vars_warn": "未知变量：{vars}——渲染时不会填充。"
+    "unknown_vars_warn": "未知变量：{vars}——渲染时不会填充。",
+    "required": "必填",
+    "example": "示例：{example}",
+    "insert_var": "插入 {name}"
   },
   "prompt_skeletons_panel": {
     "loading": "正在加载提示词骨架…",

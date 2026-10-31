@@ -5,6 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
+import PromptSegments from './PromptSegments.vue'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
@@ -73,7 +74,7 @@ function onToggle(event) { open.value = event.target.open }
       <p v-if="preview.run_id_placeholder" class="lpp-note" data-testid="launch-prompt-placeholder">
         {{ t('pipeline.launch_prompt_preview.placeholder') }}
       </p>
-      <pre class="lpp-text" data-testid="launch-prompt-text">{{ preview.prompt }}</pre>
+      <PromptSegments :preview="preview" />
     </template>
   </details>
 </template>
@@ -110,15 +111,4 @@ function onToggle(event) { open.value = event.target.open }
     color: var(--color-fg-muted);
 }
 .lpp-error { color: var(--color-danger); }
-.lpp-text {
-    margin: 0;
-    padding: 0.6rem 0.9rem 0.8rem;
-    border-top: 1px solid var(--color-border-subtle);
-    max-height: 28rem;
-    overflow: auto;
-    font-size: 12px;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
 </style>

@@ -1594,5 +1594,82 @@
       "features": "功能 #{id}",
       "defects": "缺陷 #{id}"
     }
+  },
+  "prompt_segments": {
+    "show_raw": "查看原文",
+    "show_blocks": "分段查看",
+    "copy": "复制",
+    "copied": "已复制",
+    "from_var": "来自 {name}：{description}",
+    "from_var_bare": "来自 {name}",
+    "attached_lead": "运行时还会自动附加：",
+    "preview_full": "预览完整提示词",
+    "hide_full": "收起预览",
+    "surface": {
+      "task_run_launch": {
+        "label": "任务正文",
+        "desc": "任务本身的标题与正文。"
+      },
+      "task_run_language": {
+        "label": "输出语言",
+        "desc": "告诉 agent 用哪种语言回复。"
+      },
+      "task_run_references": {
+        "label": "引用内容",
+        "desc": "正文中引用的任务、feature、缺陷的原文。"
+      },
+      "task_run_tracker": {
+        "label": "外部 issue",
+        "desc": "该任务所属 feature 关联的外部 issue。"
+      },
+      "task_run_followup": {
+        "label": "跟进评论",
+        "desc": "上次运行后在任务上新增的评论。"
+      },
+      "task_run_followup_omitted": {
+        "label": "省略的评论",
+        "desc": "说明较早的评论因篇幅被省略。"
+      },
+      "task_run_feature": {
+        "label": "Feature 上下文",
+        "desc": "任务所属 feature 的信息，以及如何对它登记缺陷。"
+      },
+      "task_run_feature_images": {
+        "label": "Feature 图片",
+        "desc": "feature 附带图片的读取方式。"
+      },
+      "task_run_spec": {
+        "label": "规格步骤",
+        "desc": "feature 在该流水线阶段的指令。"
+      },
+      "task_run_finish": {
+        "label": "完成指令",
+        "desc": "agent 如何报告任务完成或失败。"
+      },
+      "task_run_finish_session_closes": {
+        "label": "会话将关闭",
+        "desc": "说明完成命令被接受后会话即结束。"
+      },
+      "task_run_finish_session_stays": {
+        "label": "会话保持打开",
+        "desc": "说明完成后会话仍保持打开。"
+      },
+      "task_run_finish_base_unnamed": {
+        "label": "未指定基线分支",
+        "desc": "处理未指定基线分支的运行。"
+      },
+      "task_run_finish_order_linked": {
+        "label": "完成前置（外部 feature）",
+        "desc": "关联外部 issue 的 feature 在报告完成前必须完成的事。"
+      },
+      "task_run_finish_order_native": {
+        "label": "完成前置（feature）",
+        "desc": "本地 feature 在报告完成前必须完成的事。"
+      },
+      "task_run_finish_order_defects": {
+        "label": "完成前置（未关缺陷）",
+        "desc": "报告完成前需处理的未关闭缺陷。"
+      }
+    }
   }
 }
