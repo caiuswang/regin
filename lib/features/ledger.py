@@ -110,8 +110,6 @@ class Ledger:
     claimed_at: Optional[str]
     cost: cost_module.FeatureCost
     work_time: cost_module.WorkTime
-    #: Invariant 7 — the one figure the pipeline is judged on.
-    human_prompts: cost_module.HumanPrompts
     tokens: dict
     rows: list
     traceless_runs: int
@@ -203,7 +201,6 @@ def build(feature_id: int) -> Ledger:
         claimed_at=events_module.claimed_at(feature_id),
         cost=cost,
         work_time=work_time,
-        human_prompts=cost_module.human_prompts(attributed, facts),
         tokens=tokens,
         rows=rows,
         traceless_runs=attribution.traceless_runs(feature_id),
@@ -268,16 +265,6 @@ def _render_cost(cost) -> list[str]:
     return lines
 
 
-def _render_human_prompts(human) -> list[str]:
-    lines = [f"human prompts  {human.prompts} across "
-             f"{_plural(human.sessions, 'human session')}"]
-    if human.run_sessions:
-        lines.append(f"    {_plural(human.run_sessions, 'session')} excluded, "
-                     "produced by a task run")
-    lines.extend(filter(None, [_gap_line(human.gaps)]))
-    return lines
-
-
 def _render_sessions(report: Ledger) -> list[str]:
     lines = ["sessions"]
     for row in report.rows:
@@ -299,7 +286,6 @@ def render(report: Ledger) -> list[str]:
     lines.extend(_render_cost(report.cost))
     lines.append(f"work time  {_duration(report.work_time.active_work_ms)}")
     lines.extend(filter(None, [_gap_line(report.work_time.gaps)]))
-    lines.extend(_render_human_prompts(report.human_prompts))
     lines.append("tokens  " + " · ".join(
         f"{name.replace('_', '-')} {value:,}"
         for name, value in report.tokens.items()))

@@ -587,7 +587,7 @@ A run *settling* never writes `shipped`: a finished session is not a done-claim.
 | `recalled` | attributing another trace, or declaring from a shell with no trace |
 | `run` | not stored. It is read live through `run.trace_id → run.task_id → task.feature_id`, collapsing a run and the conversation it drove to one session |
 
-Cost is the sum of attributed sessions' `cost_usd`. It is permanently an **upper bound**, because attribution binds whole sessions. Every figure carries its gap counters as counts of sessions, never as a substituted zero. `lib/features/metrics.py` counts human prompts: a session counts as human exactly when no `agent_task_runs` row produced it.
+Cost is the sum of attributed sessions' `cost_usd`. It is permanently an **upper bound**, because attribution binds whole sessions. Every figure carries its gap counters as counts of sessions, never as a substituted zero.
 
 **From spec to runs.** The slice table in `features.body` is the plan: no draft entity, no approval record.
 

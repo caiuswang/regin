@@ -24,7 +24,6 @@ function ledger(over = {}) {
     synced_at: null, stage_live: true,
     cost: { usd: 41.9, upper_bound: true, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 5_400_000, gaps: {} },
-    human_prompts: { prompts: 12, sessions: 1, run_sessions: 0, gaps: {} },
     tokens: { input: 1200, output: 3400 },
     sessions: {
       rows: [{

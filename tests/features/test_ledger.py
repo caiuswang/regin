@@ -212,8 +212,8 @@ def test_ledger_payload_serves_cost_fields(session_row, attributing_trace,
                                           flask_client):
     """The overview's right rail is the only place the page shows the
     feature's cost, work time and session count, so the API serves them.
-    Human prompts stay a terminal-report figure: run sessions are excluded
-    wholesale, so on the page it read 0 for nearly every feature."""
+    There is no human-prompt figure in either: run sessions were excluded
+    wholesale, so it read 0 for nearly every feature."""
     feature = _feature()
     session_row("t1", cost=2.50, active_work_ms=60_000)
     _declare(feature.id, "t1", attributing_trace)
@@ -226,9 +226,9 @@ def test_ledger_payload_serves_cost_fields(session_row, attributing_trace,
     assert "human_prompts" not in payload
     assert payload["sessions"]["rows"][0]["cost_usd"] == 2.50
     lines = text.splitlines()
-    for label in ("cost (upper bound)  $2.50", "work time  1m 00s",
-                  "human prompts  "):
+    for label in ("cost (upper bound)  $2.50", "work time  1m 00s"):
         assert any(ln.startswith(label) for ln in lines), (label, text)
+    assert not any(ln.startswith("human prompts") for ln in lines), text
 
 
 def test_ledger_reads_no_check_text():

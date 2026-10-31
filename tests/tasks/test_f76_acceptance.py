@@ -48,9 +48,6 @@ ACCEPTANCE: dict[str, tuple[str, ...]] = {
         "test_native_finish_block_requires_merging_back_first",
         "test_remote_finish_block_is_unchanged",
     ),
-    "Invariant 7": (
-        "test_human_prompt_count_excludes_task_runs",
-    ),
 }
 
 #: Scenarios whose rule no slice has delivered yet, and the slice that owes it.
@@ -110,10 +107,11 @@ def test_the_transcribed_names_match_the_live_spec():
     """Drift alarm — the spec lives on the feature row and nowhere else."""
     acceptance = live_spec().split("## Acceptance", 1)[1]
     acceptance = acceptance.split("\n## ", 1)[0]
-    # F155 retired R4 (the per-attempt verify gate) with its code; the shipped
-    # F76 row still declares R4's three scenarios, and they have no test left.
+    # F155 retired R4 (the per-attempt verify gate) and F192 retired the
+    # human-prompt figure (invariant 7) with their code; the shipped F76 row
+    # still declares their scenarios, and they have no test left.
     live = {name for name in SCENARIO.findall(acceptance)
-            if "verify" not in name}
+            if "verify" not in name and "human_prompt" not in name}
     assert live == declared_scenarios()
 
 
@@ -135,27 +133,3 @@ def test_the_live_spec_slice_table_is_transcribable():
     assert SCHEMA_HEADER.search(spec), (
         "the slice table declares no Schema column, so no slice of this "
         "feature can own the install-wide schema move")
-
-
-def test_human_prompt_count_excludes_task_runs(tmp_db, feature_row,
-                                               session_row, run_alias,
-                                               task_lane):
-    """Invariant 7 — the figure sums the prompts of the sessions no run
-    produced. Five runs turning forty times each add nothing."""
-    from lib.features import attribution, metrics
-
-    feature = feature_row(title="counted")
-    for trace, prompts in (("human-one", 3), ("human-two", 5)):
-        session_row(trace, prompts=prompts)
-        attribution.attribute(feature.id, trace)
-    runs = []
-    for n in range(5):
-        trace = f"run-{n}"
-        session_row(trace, prompts=40)
-        runs.append((trace, "done"))
-    task_lane(9001, feature.id, runs)
-
-    reading = metrics.human_prompts(feature.id)
-    assert reading.prompts == 8
-    assert reading.sessions == 2
-    assert reading.run_sessions == 5

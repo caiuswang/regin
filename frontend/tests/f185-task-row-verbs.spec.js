@@ -18,7 +18,6 @@ function ledger() {
     synced_at: null, stage_live: true,
     cost: { usd: 1, upper_bound: false, sessions: 0, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 0, gaps: {} },
-    human_prompts: { prompts: 0, sessions: 0, run_sessions: 0, gaps: {} },
     tokens: { input: 0, output: 0 },
     sessions: { rows: [], gaps: { traceless_runs: 0 } },
     defects: { open: 0, total: 0, escapes: 0, gaps: {} },

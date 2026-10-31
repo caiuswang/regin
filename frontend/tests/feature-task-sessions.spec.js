@@ -31,7 +31,6 @@ function ledger() {
     stage_live: true,
     cost: { usd: 3.5, sessions: 3, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 60_000, gaps: {} },
-    human_prompts: { prompts: 0, sessions: 0, run_sessions: 0, gaps: {} },
     tokens: { input: 1, output: 1 },
     sessions: { rows: SESSIONS, gaps: { traceless_runs: 0 } },
     defects: { open: 0, total: 0, escapes: 0, gaps: {} },
