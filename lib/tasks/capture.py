@@ -247,3 +247,22 @@ def parse_update(payload) -> dict:
     }
     return {key: read(payload) for key, read in readers.items()
             if key in payload}
+
+
+DRAFT_FIELDS = frozenset({"project_id", "feature_id", "body", "kind"})
+
+
+def parse_draft(payload) -> dict:
+    """The fields of a task not yet filed, as `POST /api/tasks/prompt-preview`
+    takes them. An absent `project_id` stays absent so the feature's project
+    applies, as it would on capture."""
+    if not isinstance(payload, dict):
+        raise CaptureRejected("body must be a JSON object")
+    _reject_unknown_fields(payload, DRAFT_FIELDS)
+    fields = {"feature_id": _optional_id(payload, "feature_id"),
+              "body": _string(payload, "body", CAPTURE_BODY_MAX,
+                              required=False),
+              "kind": parse_web_kind(payload)}
+    if "project_id" in payload:
+        fields["project_id"] = _project_id(payload)
+    return fields

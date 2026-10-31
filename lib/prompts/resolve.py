@@ -25,9 +25,10 @@ from typing import Mapping
 from sqlalchemy.exc import OperationalError
 
 from lib.activity_log import get_activity_logger
-from lib.prompts.engine import PromptRenderError, render
+from lib.prompts.engine import PromptRenderError, render, render_segments
 from lib.prompts.locale import BASE_LOCALE, current_locale, normalize_locale
 from lib.prompts.registry import get_surface
+from lib.prompts.segments import Traced, tracing
 
 log = get_activity_logger("prompts")
 
@@ -88,19 +89,28 @@ def _include_loader(slug: str) -> str | None:
     return surface.default_body() if surface else None
 
 
+def _rendered(body: str, ctx: Mapping[str, object], surface_id: str) -> str:
+    """``body`` rendered; a ``Traced`` carrying its segments while
+    ``tracing_segments()`` is on, else a plain ``str``."""
+    if not tracing():
+        return render(body, ctx, include_loader=_include_loader)
+    return Traced(render_segments(body, ctx, include_loader=_include_loader,
+                                  surface=surface_id))
+
+
 def _render_base(surface, ctx: Mapping[str, object]) -> str:
     default_body = surface.default_body()
     stored = _stored_body(surface.id)
     body = stored if stored is not None else default_body
     try:
-        return render(body, ctx, include_loader=_include_loader)
+        return _rendered(body, ctx, surface.id)
     except PromptRenderError as exc:
         if stored is None:
             # The built-in default is broken — a regin bug, not a user edit.
             log.error("prompt_default_render_failed", surface=surface.id, error=str(exc), exc_info=True)
             raise
         log.write("prompt_fell_back_to_default", surface=surface.id, error=str(exc))
-        return render(default_body, ctx, include_loader=_include_loader)
+        return _rendered(default_body, ctx, surface.id)
 
 
 def _render_localized(surface, ctx: Mapping[str, object], locale: str) -> str:
@@ -108,12 +118,12 @@ def _render_localized(surface, ctx: Mapping[str, object], locale: str) -> str:
     stored = _stored_locale_body(surface.id, locale)
     if stored is not None:
         try:
-            return render(stored, ctx, include_loader=_include_loader)
+            return _rendered(stored, ctx, surface.id)
         except PromptRenderError as exc:
             log.write("prompt_fell_back_to_default", surface=surface.id,
                       locale=locale, error=str(exc))
     if builtin is not None:
-        return render(builtin, ctx, include_loader=_include_loader)
+        return _rendered(builtin, ctx, surface.id)
     return _render_base(surface, ctx)
 
 
