@@ -40,7 +40,7 @@ test('test_placeholder_hover_shows_zh_description', async ({ page, request }) =>
 
   await zh(page)
   await page.goto(`/tasks/${taskId}`)
-  await page.getByTestId('launch-prompt').locator('summary').click()
+  await page.getByTestId('launch-prompt-open').click()
 
   const blocks = page.getByTestId('prompt-block')
   await expect(blocks.first()).toBeVisible()

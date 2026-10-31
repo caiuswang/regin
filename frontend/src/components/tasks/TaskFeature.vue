@@ -19,7 +19,6 @@ import api from '../../api'
 import Badge from '../Badge.vue'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
-import Icon from '../ui/Icon.vue'
 import Input from '../ui/Input.vue'
 import { STAGE_COLOR } from '../../utils/ledgerFormat'
 import { stageWord } from '../../utils/featureStages.js'
@@ -60,18 +59,18 @@ async function place(featureId) {
 </script>
 
 <template>
-  <Card>
-    <header class="tf-head">
-      <h2 class="card-header">{{ t('pipeline.task_feature.title') }}</h2>
+  <!-- One card for the feature and the defects this step fixes: they answer
+       one question — what is this step part of, and what does it repair —
+       and two cards split it. Unplaced, the card collapses to one line. -->
+  <Card data-testid="task-feature-card">
+    <header v-if="feature" class="tf-head">
+      <h2 class="card-header">{{ t('pipeline.task_feature.title_merged') }}</h2>
       <Button
         v-if="canWrite && !picking"
         variant="ghost" size="sm"
         data-testid="task-place-feature"
         @click="picking = true"
-      >
-        <Icon name="pencil" :size="12" />
-        {{ feature ? t('pipeline.task_feature.move') : t('pipeline.task_feature.place') }}
-      </Button>
+      >{{ t('pipeline.task_feature.move') }}</Button>
     </header>
 
     <div v-if="feature" class="tf-row">
@@ -84,9 +83,17 @@ async function place(featureId) {
 
     <!-- A real state, not a gap: a task nobody has placed under a feature is
          work somebody captured and has not yet decided the shape of. -->
-    <p v-else class="tf-none" data-testid="task-no-feature">
-      {{ t('pipeline.task_feature.none') }}
-    </p>
+    <div v-else class="tf-row tf-none-row">
+      <p class="tf-none" :title="t('pipeline.task_feature.none')" data-testid="task-no-feature">
+        {{ t('pipeline.task_feature.none_short') }}
+      </p>
+      <Button
+        v-if="canWrite && !picking"
+        variant="secondary" size="sm"
+        data-testid="task-place-feature"
+        @click="picking = true"
+      >{{ t('pipeline.task_feature.place') }}</Button>
+    </div>
 
     <form v-if="picking" class="tf-pick" @submit.prevent="place(Number(wanted))">
       <Input
@@ -105,6 +112,8 @@ async function place(featureId) {
     </form>
 
     <p v-if="failed" class="tf-fail" role="alert">{{ failed }}</p>
+
+    <slot v-if="feature" />
   </Card>
 </template>
 
@@ -126,7 +135,8 @@ async function place(featureId) {
     font-family: var(--font-mono, monospace); font-size: 11px;
     color: var(--color-fg-subtle);
 }
-.tf-none { font-size: 12px; color: var(--color-fg-subtle); }
+.tf-none-row { justify-content: space-between; }
+.tf-none { font-size: 0.8125rem; color: var(--color-fg-subtle); }
 .tf-pick {
     display: flex; align-items: center; gap: 0.4rem; margin-top: 0.6rem;
     flex-wrap: wrap;

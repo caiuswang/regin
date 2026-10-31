@@ -1,114 +1,82 @@
 <script setup>
 // The exact text the task's next run would be launched with, read from the
-// same builder the launch calls. Fetched only once opened: assembling it
-// resolves every reference, which is not free.
-import { computed, ref, watch } from 'vue'
+// same builder the launch calls. A one-line entry on the sidebar (its locale
+// and how many blocks it holds) that opens the full segmented view in a sheet:
+// drawn inline, a long prompt pushed everything under it off the page.
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
+import Button from '../ui/Button.vue'
+import Card from '../Card.vue'
+import Dialog from '../ui/Dialog.vue'
+import LaunchPromptMeta from './LaunchPromptMeta.vue'
 import PromptSegments from './PromptSegments.vue'
+import { groupSegments } from '../../utils/promptSegments.js'
+import { promptLocaleLabel } from '../../composables/usePromptLocaleVersions.js'
+import { useLaunchPromptPreview } from '../../composables/useLaunchPromptPreview.js'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
   // Anything that changes what the run would be told (a re-arm, an edit).
   refreshKey: { type: String, default: '' },
-  startOpen: { type: Boolean, default: false },
 })
 
 const { t } = useI18n()
 
-const SOURCE_LABEL = {
-  project: 'pipeline.launch_prompt_preview.source.project',
-  default: 'pipeline.launch_prompt_preview.source.default',
-  none: 'pipeline.launch_prompt_preview.source.none',
-}
+const open = ref(false)
+// Read up front, unlike the arm sheet's collapsed copy: the entry line names
+// the prompt's locale and block count before anyone opens it.
+const { loading, error, preview } = useLaunchPromptPreview(() => props.taskId, () => props.refreshKey)
 
-const open = ref(props.startOpen)
-const loading = ref(false)
-const error = ref('')
-const preview = ref(null)
-let seq = 0
-
-async function load() {
-  const mine = ++seq
-  loading.value = true
-  error.value = ''
-  try {
-    const body = await api.get(`/tasks/${props.taskId}/prompt-preview`)
-    if (mine === seq) preview.value = body
-  } catch (e) {
-    if (mine === seq) { preview.value = null; error.value = e?.message || String(e) }
-  } finally {
-    if (mine === seq) loading.value = false
-  }
-}
-
-watch(() => [open.value, props.taskId, props.refreshKey], ([isOpen]) => {
-  if (isOpen) load()
-}, { immediate: true })
-
-const languageLine = computed(() => {
-  const p = preview.value
-  if (!p) return ''
-  return p.language_source === 'none' ? t('pipeline.launch_prompt_preview.no_language') : p.language
-})
-
-function onToggle(event) { open.value = event.target.open }
+const blockCount = computed(() => groupSegments(preview.value?.segments || []).length)
+const localeName = computed(() => (preview.value?.locale ? promptLocaleLabel(preview.value.locale) : ''))
 </script>
 
 <template>
-  <details class="lpp" data-testid="launch-prompt" :open="open" @toggle="onToggle">
-    <summary class="lpp-summary">
-      <span class="lpp-title">{{ t('pipeline.launch_prompt_preview.title') }}</span>
-      <template v-if="preview">
-        <span class="lpp-lang" data-testid="launch-prompt-language">{{ languageLine }}</span>
-        <span class="lpp-tag" :data-source="preview.language_source" data-testid="launch-prompt-source">
-          {{ SOURCE_LABEL[preview.language_source] ? t(SOURCE_LABEL[preview.language_source]) : preview.language_source }}
-        </span>
-      </template>
-    </summary>
+  <Card data-testid="launch-prompt-entry">
+    <div class="lpp-row">
+      <p class="lpp-line">
+        <span class="lpp-title">{{ t('pipeline.launch_prompt_preview.title') }}</span>
+        <template v-if="preview">
+          <span v-if="localeName" data-testid="launch-prompt-locale"> · {{ localeName }}</span>
+          <span data-testid="launch-prompt-blocks"> · {{ t('pipeline.launch_prompt_preview.blocks', { n: blockCount }, blockCount) }}</span>
+        </template>
+        <span v-else-if="loading" class="lpp-note"> · {{ t('pipeline.launch_prompt_preview.building') }}</span>
+      </p>
+      <Button
+        variant="secondary" size="sm" :disabled="!preview && !error"
+        data-testid="launch-prompt-open" @click="open = true"
+      >{{ t('pipeline.launch_prompt_preview.open') }}</Button>
+    </div>
     <p v-if="error" class="lpp-error" role="alert" data-testid="launch-prompt-error">
       {{ t('pipeline.launch_prompt_preview.error', { error }) }}
     </p>
-    <p v-else-if="loading && !preview" class="lpp-note">{{ t('pipeline.launch_prompt_preview.building') }}</p>
+  </Card>
+
+  <Dialog
+    v-if="open" v-model:open="open" wide
+    :title="t('pipeline.launch_prompt_preview.title')"
+    data-testid="launch-prompt-sheet"
+  >
+    <p v-if="error" class="lpp-error" role="alert">
+      {{ t('pipeline.launch_prompt_preview.error', { error }) }}
+    </p>
     <template v-else-if="preview">
+      <div class="lpp-meta">
+        <LaunchPromptMeta :preview="preview" />
+      </div>
       <p v-if="preview.run_id_placeholder" class="lpp-note" data-testid="launch-prompt-placeholder">
         {{ t('pipeline.launch_prompt_preview.placeholder') }}
       </p>
       <PromptSegments :preview="preview" />
     </template>
-  </details>
+  </Dialog>
 </template>
 
 <style scoped>
-.lpp {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-elevated, var(--color-bg));
-    min-width: 0;
-}
-.lpp-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.6rem 0.9rem;
-    cursor: pointer;
-    font-size: 0.8125rem;
-}
+.lpp-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.lpp-line { min-width: 0; font-size: 0.8125rem; color: var(--color-fg-muted); overflow-wrap: anywhere; }
 .lpp-title { font-weight: 600; color: var(--color-fg); }
-.lpp-lang { color: var(--color-fg-muted); overflow-wrap: anywhere; }
-.lpp-tag {
-    font-size: 11px;
-    padding: 0 0.45rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-fg-muted);
-}
-.lpp-tag[data-source="none"] { border-style: dashed; }
-.lpp-note, .lpp-error {
-    padding: 0 0.9rem 0.6rem;
-    font-size: 0.8125rem;
-    color: var(--color-fg-muted);
-}
-.lpp-error { color: var(--color-danger); }
+.lpp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.8125rem; }
+.lpp-note { font-size: 0.8125rem; color: var(--color-fg-muted); margin-bottom: 0.5rem; }
+.lpp-error { margin-top: 0.375rem; font-size: 0.8125rem; color: var(--color-danger); }
 </style>

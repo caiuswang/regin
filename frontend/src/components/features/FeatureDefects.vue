@@ -31,6 +31,8 @@ const props = defineProps({
   // A selector the head's batch and Report verbs are teleported into, so a
   // page with a heading row of its own draws no second row above the list.
   actionsTarget: { type: String, default: null },
+  // Drawn inside a host card instead of as a card of its own.
+  bare: { type: Boolean, default: false },
 })
 // Any write here moves the page's figures (open/total, escapes, stage) and a
 // row's write can file a task, so the page re-reads both on this.
@@ -145,8 +147,11 @@ async function onRowChanged(message) {
 </script>
 
 <template>
-  <Card v-if="isFeature" :id="DEFECTS_ANCHOR" :class="{ 'is-workbench': !byTask }"
-        data-testid="feature-defects">
+  <component
+    :is="bare ? 'section' : Card" v-if="isFeature" :id="DEFECTS_ANCHOR"
+    :class="{ 'is-workbench': !byTask, 'is-bare': bare }"
+    data-testid="feature-defects"
+  >
     <div :class="['td-head', { 'is-moved': actionsTarget }]">
       <h2 class="card-header">{{ byTask ? t('misc.feature_defects.title_task') : t('misc.feature_defects.title') }}</h2>
       <span class="td-spacer" />
@@ -237,7 +242,7 @@ async function onRowChanged(message) {
         data-testid="feature-defects-all-link"
       >{{ t('misc.feature_defects.all_link', { title: feature.title }) }}</router-link>
     </p>
-  </Card>
+  </component>
 </template>
 
 <style scoped>
@@ -275,6 +280,8 @@ async function onRowChanged(message) {
 }
 .td-head.is-moved { display: none; }
 .td-head .card-header { margin-bottom: 0; }
+.is-bare { margin-top: 0.875rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); }
+.is-bare .card-header { font-size: 0.75rem; }
 .td-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .td-key {
     font-family: var(--font-mono, monospace); font-size: 11.5px;

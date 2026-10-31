@@ -33,6 +33,7 @@ import TaskVerbMenu from '../components/tasks/TaskVerbMenu.vue'
 import TaskRunHistory from '../components/tasks/TaskRunHistory.vue'
 import TaskScheduleCard from '../components/tasks/TaskScheduleCard.vue'
 import LaunchPromptPreview from '../components/tasks/LaunchPromptPreview.vue'
+import TaskNextAttempt from '../components/tasks/TaskNextAttempt.vue'
 import { priorityMeta, taskRef } from '../utils/taskMeta.js'
 import { localStamp, utcTitle } from '../utils/time.js'
 import { taskStatusColor } from '../composables/useBadgeColor.js'
@@ -162,6 +163,19 @@ const shelfVerb = computed(() => {
   const menu = task.value?.menu || []
   return ['restore', 'archive'].find(v => menu.includes(v)) || ''
 })
+
+// Audit facts on one line; the line truncates in a narrow sidebar, so its
+// title carries every fact with the UTC stamps.
+const metaLine = computed(() => [
+  enumLabel(i18n, 'task_source', task.value.source),
+  t('pipeline.task_detail_view.meta_created', { when: localStamp(task.value.created_at) }),
+  t('pipeline.task_detail_view.meta_updated', { when: localStamp(task.value.updated_at) }),
+].join(' · '))
+const metaTitle = computed(() => [
+  enumLabel(i18n, 'task_source', task.value.source),
+  t('pipeline.task_detail_view.meta_created', { when: utcTitle(task.value.created_at) }),
+  t('pipeline.task_detail_view.meta_updated', { when: utcTitle(task.value.updated_at) }),
+].join('\n'))
 
 const statusLabel = computed(() => {
   const key = `pipeline.task_status.${task.value?.status}`
@@ -298,119 +312,110 @@ onMounted(() => { ensureProjects(); load() })
         @released="loadSlots"
         @focus="id => router.push(`/tasks/${id}`)"
       />
-      <Card>
-        <dl class="td-facts">
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.id') }}</dt>
-            <dd><CopyId :value="String(task.id)" :label="t('pipeline.task_detail_view.copy_id')" /></dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.status') }}</dt>
-            <!-- The execution lifecycle, and only that. The done-claim moved
-                 to the feature's own page: a task's status is what a run
-                 settling writes, and one control carrying both axes is what
-                 let a settling run ship a feature nobody claimed. -->
-            <dd><Badge :color="taskStatusColor(task.status)"
-                       :label="statusLabel" /></dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.priority') }}</dt>
-            <dd class="td-priority">
-              <TaskPriorityIcon :value="task.priority" />
-              {{ priorityMeta(task.priority).label }}
-            </dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.project') }}</dt>
-            <dd>
-              <Badge v-if="project" color="cyan" :label="project.name" />
-              <span v-else class="td-none">{{ t('pipeline.task_meta.no_project') }}</span>
-            </dd>
-          </div>
-          <div v-if="task.fixes_defects?.length" class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.fixes') }}</dt>
-            <dd class="td-tags" data-testid="task-fixes-defects">
-              <router-link v-for="d in task.fixes_defects" :key="d"
-                           class="td-defect" :to="`/defects/${d}`"
-              >{{ t('pipeline.task_verbs.defect_link', { id: d }) }}</router-link>
-            </dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.source') }}</dt>
-            <dd>{{ enumLabel(i18n, 'task_source', task.source) }}</dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.created') }}</dt>
-            <dd :title="utcTitle(task.created_at)">{{ localStamp(task.created_at) }}</dd>
-          </div>
-          <div class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.updated') }}</dt>
-            <dd :title="utcTitle(task.updated_at)">{{ localStamp(task.updated_at) }}</dd>
-          </div>
-          <div v-if="task.tags.length" class="td-fact">
-            <dt>{{ t('pipeline.task_detail_view.fact.tags') }}</dt>
-            <dd class="td-tags">
-              <Badge v-for="tag in task.tags" :key="tag" color="purple" :label="tag" />
-            </dd>
-          </div>
-        </dl>
-      </Card>
+      <div class="td-layout" data-testid="task-layout">
+        <div class="td-main" data-testid="task-main">
+          <!-- Rendered, because a task body is an authored document a feature's
+               spec lives in; edited so untouched blocks keep their exact bytes
+               (`editor/MarkdownEditor` says how), because it is also an input an
+               agent reads back. Deliberately NOT the
+               rule an agent's launch brief follows (c6efe72a) — that one is input
+               text full of paths and fenced source, where every `*` and `#` is a
+               literal a renderer would eat. -->
+          <TaskBodyEditor
+            :task="task" :images="imageItems" :can-write="canWrite" :attach="addImages"
+            :empty-text="deliverable" @saved="load"
+          >
+            <TaskImageGallery
+              :items="imageItems"
+              :busy="imagesBusy"
+              :error="imagesError"
+              :can-write="canWrite"
+              @pick="addImages"
+              @remove="removeImage"
+            />
+          </TaskBodyEditor>
 
-      <!-- Rendered, because a task body is an authored document a feature's
-           spec lives in; edited so untouched blocks keep their exact bytes
-           (`editor/MarkdownEditor` says how), because it is also an input an
-           agent reads back. Deliberately NOT the
-           rule an agent's launch brief follows (c6efe72a) — that one is input
-           text full of paths and fenced source, where every `*` and `#` is a
-           literal a renderer would eat. -->
-      <TaskBodyEditor
-        :task="task" :images="imageItems" :can-write="canWrite" :attach="addImages"
-        :empty-text="deliverable" @saved="load"
-      />
+          <TaskComments
+            :task-id="task.id" :can-write="canWrite"
+            :project="task.project_id ?? null" :feature="task.feature_id ?? null"
+          />
+        </div>
 
-      <TaskImageGallery
-        :items="imageItems"
-        :busy="imagesBusy"
-        :error="imagesError"
-        :can-write="canWrite"
-        @pick="addImages"
-        @remove="removeImage"
-      />
+        <aside class="td-aside" data-testid="task-aside" :aria-label="t('pipeline.task_detail_view.facts_title')">
+          <Card data-testid="task-facts">
+            <dl class="td-facts">
+              <div class="td-fact">
+                <dt>{{ t('pipeline.task_detail_view.fact.status') }}</dt>
+                <!-- The execution lifecycle, and only that. The done-claim moved
+                     to the feature's own page: a task's status is what a run
+                     settling writes, and one control carrying both axes is what
+                     let a settling run ship a feature nobody claimed. -->
+                <dd><Badge :color="taskStatusColor(task.status)"
+                           :label="statusLabel" /></dd>
+              </div>
+              <div class="td-fact">
+                <dt>{{ t('pipeline.task_detail_view.fact.priority') }}</dt>
+                <dd class="td-priority">
+                  <TaskPriorityIcon :value="task.priority" />
+                  {{ priorityMeta(task.priority).label }}
+                </dd>
+              </div>
+              <div class="td-fact">
+                <dt>{{ t('pipeline.task_detail_view.fact.project') }}</dt>
+                <dd>
+                  <Badge v-if="project" color="cyan" :label="project.name" />
+                  <span v-else class="td-none">{{ t('pipeline.task_meta.no_project') }}</span>
+                </dd>
+              </div>
+              <div v-if="task.tags.length" class="td-fact">
+                <dt>{{ t('pipeline.task_detail_view.fact.tags') }}</dt>
+                <dd class="td-tags">
+                  <Badge v-for="tag in task.tags" :key="tag" color="purple" :label="tag" />
+                </dd>
+              </div>
+              <div v-if="task.fixes_defects?.length" class="td-fact">
+                <dt>{{ t('pipeline.task_detail_view.fact.fixes') }}</dt>
+                <dd class="td-tags" data-testid="task-fixes-defects">
+                  <router-link v-for="d in task.fixes_defects" :key="d"
+                               class="td-defect" :to="`/defects/${d}`"
+                  >{{ t('pipeline.task_verbs.defect_link', { id: d }) }}</router-link>
+                </dd>
+              </div>
+            </dl>
+            <!-- Audit facts, not working ones: one quiet line instead of a row
+                 each beside status and priority. -->
+            <p class="td-meta" data-testid="task-meta">
+              <span class="td-meta-id">#<CopyId :value="String(task.id)" :label="t('pipeline.task_detail_view.copy_id')" /></span>
+              <span class="td-meta-text" :title="metaTitle">· {{ metaLine }}</span>
+            </p>
+          </Card>
 
-      <RefBacklinks :target="`task:${task.id}`" testid="task-backlinks" />
+          <TaskScheduleCard
+            v-if="task.status !== 'archived'" :key="task.id" :task="task"
+            :armed="armed" :can-write="canWrite" @changed="load({ quiet: true })"
+            @arm="sheet = 'arm'"
+          />
 
-      <TaskFeature
-        :task-id="task.id" :feature="feature" :can-write="canWrite"
-        @changed="load"
-      />
+          <!-- The pending attempt's parameters, not the task's: a rerun under
+               different ones is a second run row, which is what retired
+               "a sub-task is a rerun". -->
+          <TaskNextAttempt v-if="armed" :armed="armed" />
 
-      <FeatureDefects
-        :feature="feature" :fix-task-id="task.id" :can-write="canWrite"
-        @report="reporting = true"
-      />
+          <LaunchPromptPreview :task-id="task.id" :refresh-key="previewKey" />
 
-      <TaskComments
-        :task-id="task.id" :can-write="canWrite"
-        :project="task.project_id ?? null" :feature="task.feature_id ?? null"
-      />
+          <TaskFeature
+            :task-id="task.id" :feature="feature" :can-write="canWrite"
+            @changed="load"
+          >
+            <FeatureDefects
+              :feature="feature" :fix-task-id="task.id" :can-write="canWrite" bare
+              @report="reporting = true"
+            />
+          </TaskFeature>
 
-      <LaunchPromptPreview :task-id="task.id" :refresh-key="previewKey" />
-
-      <TaskScheduleCard
-        v-if="task.status !== 'archived'" :key="task.id" :task="task"
-        :armed="armed" :can-write="canWrite" @changed="load({ quiet: true })"
-        @arm="sheet = 'arm'"
-      />
-
-      <!-- The pending attempt's parameters, not the task's: a rerun under
-           different ones is a second run row, which is what retired
-           "a sub-task is a rerun". -->
-      <Card v-if="armed">
-        <h2 class="card-header">{{ t('pipeline.task_detail_view.next_attempt') }}</h2>
-        <pre class="td-params">{{ JSON.stringify(
-          { ...armed.params, autorun: armed.autorun },
-          null, 2) }}</pre>
-      </Card>
+          <RefBacklinks :target="`task:${task.id}`" testid="task-backlinks" />
+        </aside>
+      </div>
 
       <TaskEditSheet
         v-if="sheet === 'edit'"
@@ -444,6 +449,16 @@ onMounted(() => { ensureProjects(); load() })
 
 <style scoped>
 .td-page.is-editor-focus > :deep(:not(:has(.md-editor.is-focus))) { display: none; }
+.td-page.is-editor-focus .td-aside,
+.td-page.is-editor-focus .td-main > :deep(:not(:has(.md-editor.is-focus))) { display: none; }
+.td-page.is-editor-focus .td-layout { grid-template-columns: minmax(0, 1fr); }
+/* Content on the left, the task's properties and run controls on the right.
+   Narrow, the sidebar follows the content as one column. */
+.td-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.td-main, .td-aside { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+@media (min-width: 1024px) {
+    .td-layout { grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); }
+}
 .td-open-session {
     display: flex;
     flex-wrap: wrap;
@@ -499,8 +514,8 @@ onMounted(() => { ensureProjects(); load() })
 }
 .td-facts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.875rem;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.75rem;
 }
 .td-fact dt {
     font-size: 0.6875rem;
@@ -518,13 +533,14 @@ onMounted(() => { ensureProjects(); load() })
 .td-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .td-none { color: var(--color-fg-faint); }
 .td-defect { font-family: var(--font-mono, monospace); color: var(--color-primary); }
-.td-params {
+.td-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
     font-size: 0.75rem;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    color: var(--color-fg-muted);
-    background: var(--color-surface-2);
-    padding: 0.75rem;
-    border-radius: var(--radius-md);
-    overflow-x: auto;
+    color: var(--color-fg-faint);
 }
+.td-meta-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-meta-id { display: inline-flex; align-items: center; font-family: var(--font-mono, ui-monospace, monospace); }
 </style>

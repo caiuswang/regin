@@ -544,7 +544,15 @@
     "update": "Update schedule",
     "save": "Save schedule",
     "pause": "Pause",
-    "resume": "Resume"
+    "resume": "Resume",
+    "none": "No schedule",
+    "set": "Set schedule",
+    "edit": "Edit",
+    "more_aria": "More schedule actions",
+    "edit_title": "Edit schedule",
+    "set_title": "Set schedule",
+    "remove_title": "Remove schedule",
+    "remove_body": "The task will no longer start on its own. Its armed attempt is kept."
   },
   "task_schedule_repeat": {
     "repeats": "Repeats",
@@ -1014,13 +1022,14 @@
   },
   "task_feature": {
     "refused": "that feature was refused",
-    "title": "Feature",
     "move": "Move",
     "place": "Place",
     "none": "Under no feature. Its runs are attributed to nothing, and a defect reported here would have nothing to blame.",
     "id_placeholder": "feature id",
     "id_aria": "The id of the feature this task is a step of",
-    "detach": "Detach"
+    "detach": "Detach",
+    "none_short": "No feature",
+    "title_merged": "Feature & defects"
   },
   "task_comments": {
     "load_failed": "could not read comments",
@@ -1028,7 +1037,6 @@
     "not_sent": "the comment was not sent",
     "resolve_failed": "could not change the thread",
     "title": "Comments",
-    "empty": "No one has commented on this task.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "reply": "Reply here",
@@ -1050,7 +1058,9 @@
     "title": "Launch prompt",
     "error": "Could not build the preview: {error}",
     "building": "Building…",
-    "placeholder": "Not armed yet — the finish command's run id is filled in when it is."
+    "placeholder": "Not armed yet — the finish command's run id is filled in when it is.",
+    "blocks": "{n} block | {n} blocks",
+    "open": "View"
   },
   "run_all_report": {
     "head": "{started} started · {refused} refused",
@@ -1083,7 +1093,6 @@
     "idx": "image:{n}",
     "hint": "or paste / drop one onto this card",
     "title": "Images",
-    "empty": "None. Paste or drop a screenshot here, then name it from the body with an {ref} reference.",
     "lightbox": "Attached to this task. Embed it with {ref}"
   },
   "task_image_strip": {
@@ -1445,17 +1454,26 @@
     "close_session": "Close session",
     "copy_id": "task id",
     "fact": {
-      "id": "ID",
       "status": "Status",
       "priority": "Priority",
       "project": "Project",
       "fixes": "Fixes",
-      "source": "Source",
-      "created": "Created",
-      "updated": "Updated",
       "tags": "Tags"
     },
-    "next_attempt": "Next attempt"
+    "next_attempt": "Next attempt",
+    "meta_created": "created {when}",
+    "meta_updated": "updated {when}",
+    "facts_title": "Properties",
+    "next": {
+      "skill": "Skill",
+      "agent": "Model / agent",
+      "branch": "Branch",
+      "autorun": "Autorun",
+      "yes": "Yes",
+      "no": "No",
+      "raw": "Raw parameters",
+      "default": "default"
+    }
   },
   "task_body_images": {
     "ref_hint": "Embed an attachment with ![](image:0) — the index is on each thumbnail.",

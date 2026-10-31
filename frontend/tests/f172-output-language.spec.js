@@ -34,9 +34,8 @@ test('test_project_language_reaches_the_task_preview', async ({ page, playwright
   expect((await call('GET', `/projects/${project}/output-language`)).output_language).toBe('简体中文')
 
   await page.goto(`/tasks/${taskId}`)
-  const block = page.getByTestId('launch-prompt')
-  await expect(block).not.toHaveAttribute('open', /.*/)
-  await block.locator('summary').click()
+  await expect(page.getByTestId('launch-prompt-sheet')).toHaveCount(0)
+  await page.getByTestId('launch-prompt-open').click()
   await expect(page.getByTestId('launch-prompt-source')).toHaveText('project')
   await expect(page.getByTestId('launch-prompt-language')).toHaveText('简体中文')
   const preview = await call('GET', `/tasks/${taskId}/prompt-preview`)
@@ -60,7 +59,6 @@ test('test_preview_failure_is_shown_not_blank', async ({ page }) => {
     route => route.fulfill({ status: 500, json: { error: 'boom' } }))
 
   await page.goto(`/tasks/${taskId}`)
-  await page.getByTestId('launch-prompt').locator('summary').click()
   await expect(page.getByTestId('launch-prompt-error')).toContainText('boom')
 })
 

@@ -126,16 +126,11 @@ onMounted(load)
 </script>
 
 <template>
-  <Card data-testid="task-comments">
+  <Card v-if="threads.length || canWrite || error" data-testid="task-comments">
     <h2 class="card-header">{{ t('pipeline.task_comments.title') }}</h2>
 
     <p v-if="error" class="tc-error" role="alert">{{ error }}</p>
-
-    <p v-if="!threads.length" class="tc-empty" data-testid="task-comments-empty">
-      {{ t('pipeline.task_comments.empty') }}
-    </p>
-
-    <ul v-else class="tc-threads">
+    <ul v-if="threads.length" class="tc-threads">
       <li
         v-for="thread in threads"
         :key="thread.id"
@@ -237,7 +232,7 @@ onMounted(load)
     font-size: 11px; color: var(--color-fg-faint);
     font-variant-numeric: tabular-nums;
 }
-.tc-empty, .tc-error {
+.tc-error {
     margin: 0; font-size: 0.8125rem; color: var(--color-fg-subtle);
 }
 .tc-error { color: var(--color-danger-fg, var(--color-fg-muted)); }

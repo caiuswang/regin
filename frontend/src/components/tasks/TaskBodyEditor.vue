@@ -85,10 +85,24 @@ async function onDrop(e) {
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }
+
+// Read mode: the whole card takes a pasted or dropped image as an attachment,
+// with no reference written — there is no caret to write one at. While
+// editing, the editor's own handlers above take it instead.
+function attachFrom(e, source) {
+  if (editing.value || !props.canWrite || e.defaultPrevented || !imageFilesFrom(source).length) return
+  e.preventDefault()
+  props.attach(source)
+}
 </script>
 
 <template>
-  <Card>
+  <Card
+    data-testid="task-body"
+    @paste="e => attachFrom(e, e.clipboardData)"
+    @dragover.prevent
+    @drop="e => attachFrom(e, e.dataTransfer)"
+  >
     <div class="tbe-head">
       <h2 class="card-header tbe-title">{{ t('pipeline.task_composer_dialog.details') }}</h2>
       <div v-if="!editing && canWrite">
@@ -135,6 +149,7 @@ async function onDrop(e) {
     <p v-else class="tbe-empty" data-testid="task-body-empty">
       {{ emptyText || t('pipeline.task_body_editor.empty') }}
     </p>
+    <slot />
   </Card>
 </template>
 

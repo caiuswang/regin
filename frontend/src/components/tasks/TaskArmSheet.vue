@@ -13,7 +13,7 @@ import Select from '../ui/Select.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
 import PlSlot from '../pipeline/PlSlot.vue'
 import TaskArmSkills from './TaskArmSkills.vue'
-import LaunchPromptPreview from './LaunchPromptPreview.vue'
+import LaunchPromptDetails from './LaunchPromptDetails.vue'
 import { CUSTOM_MODEL, declares, useTaskArm } from '../../composables/useTaskArm.js'
 import api from '../../api'
 import {
@@ -372,8 +372,9 @@ async function submit() {
       </div>
 
       <!-- What the run is told under the parameters armed NOW; arming this
-           form re-reads it. -->
-      <LaunchPromptPreview
+           form re-reads it. Collapsed and inline here, not the page's sheet:
+           this form is already a dialog. -->
+      <LaunchPromptDetails
         v-if="task.id != null"
         :task-id="task.id"
         :refresh-key="previewKey"

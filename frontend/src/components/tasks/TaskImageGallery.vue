@@ -3,7 +3,7 @@
 //
 // Read-first, unlike `TaskImageStrip`: the detail page is where a task is
 // looked at, so a thumbnail opens full size rather than being a 4.5rem chip
-// beside a form. The write gestures are here too, though, and that is the
+// beside a form. Attach and remove are here too, though, and that is the
 // defect this closes — attaching and detaching used to live only on the edit
 // modal, so the page a task is read on could show a picture and offer no way
 // to replace it, while the feature page one level up could.
@@ -15,12 +15,10 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
-import Card from '../Card.vue'
 import Dialog from '../ui/Dialog.vue'
 import Icon from '../ui/Icon.vue'
-import { imageFilesFrom } from '../../utils/imageFiles'
 
-const props = defineProps({
+defineProps({
   items: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
@@ -36,32 +34,18 @@ function onPick(e) {
   emit('pick', e.target)
   e.target.value = ''
 }
-
-function onPaste(e) {
-  if (!props.canWrite || !imageFilesFrom(e.clipboardData).length) return
-  e.preventDefault()
-  emit('pick', e.clipboardData)
-}
-
-function onDrop(e) {
-  if (!props.canWrite || !imageFilesFrom(e.dataTransfer).length) return
-  e.preventDefault()
-  emit('pick', e.dataTransfer)
-}
 </script>
 
 <template>
-  <!-- The gestures ride the Card, not an inner div: the whole card is the drop
-       target, and a plain div carrying a listener reads to the convention
-       checker as a clickable surface with no affordance. -->
-  <Card
+  <!-- Drawn at the foot of the body card, not as a card of its own: an empty
+       attachment list is one button, not a block. Paste and drop belong to
+       the body card around it, so the whole card is the drop target. -->
+  <section
     v-if="items.length || canWrite"
     class="tig-zone"
-    @paste="onPaste"
-    @dragover.prevent
-    @drop="onDrop"
+    :aria-label="t('pipeline.task_image_gallery.title')"
+    data-testid="task-image-zone"
   >
-    <h2 class="card-header">{{ t('pipeline.task_image_gallery.title') }}</h2>
     <div v-if="items.length" class="tig-grid" data-testid="task-image-gallery">
       <span v-for="img in items" :key="img.key" class="tig-chip">
         <Button
@@ -88,9 +72,6 @@ function onDrop(e) {
         >&times;</Button>
       </span>
     </div>
-    <i18n-t v-else keypath="pipeline.task_image_gallery.empty" tag="p" class="tig-empty" scope="global" data-testid="task-images-empty">
-      <template #ref><code>![](image:N)</code></template>
-    </i18n-t>
 
     <div v-if="canWrite" class="tig-actions">
       <input
@@ -120,7 +101,7 @@ function onDrop(e) {
     <p v-if="error" class="tig-error" role="alert" data-testid="task-gallery-error">
       {{ error }}
     </p>
-  </Card>
+  </section>
 
   <Dialog
     v-if="zoomed"
@@ -135,9 +116,15 @@ function onDrop(e) {
 </template>
 
 <style scoped>
+.tig-zone {
+    margin-top: 0.875rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    min-width: 0;
+}
 .tig-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
     gap: 0.5rem;
     min-width: 0;
 }
@@ -158,7 +145,7 @@ function onDrop(e) {
 .tig-thumb {
     display: block;
     width: 100%;
-    height: 7rem;
+    height: 5.5rem;
     object-fit: cover;
 }
 .tig-idx {
@@ -188,11 +175,6 @@ function onDrop(e) {
     min-width: 0;
 }
 .tig-hint { font-size: 0.6875rem; color: var(--color-fg-faint); }
-.tig-empty { font-size: 0.8125rem; color: var(--color-fg-faint); }
-.tig-empty code {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.75rem;
-}
 .tig-error {
     margin-top: 0.4rem;
     font-size: 0.8125rem;

@@ -544,7 +544,15 @@
     "update": "更新定时",
     "save": "保存定时",
     "pause": "暂停",
-    "resume": "恢复"
+    "resume": "恢复",
+    "none": "未设置定时",
+    "set": "设置定时",
+    "edit": "编辑",
+    "more_aria": "更多定时操作",
+    "edit_title": "编辑定时",
+    "set_title": "设置定时",
+    "remove_title": "移除定时",
+    "remove_body": "此任务将不再按定时自动开始；已就绪的尝试保留。"
   },
   "task_schedule_repeat": {
     "repeats": "重复",
@@ -1014,13 +1022,14 @@
   },
   "task_feature": {
     "refused": "该功能被拒绝",
-    "title": "功能",
     "move": "移动",
     "place": "归入",
     "none": "未归入任何功能。它的运行不归属于任何对象，在此报告的缺陷也无从追责。",
     "id_placeholder": "功能 id",
     "id_aria": "此任务所属功能的 id",
-    "detach": "解除归属"
+    "detach": "解除归属",
+    "none_short": "未归属 feature",
+    "title_merged": "Feature 与缺陷"
   },
   "task_comments": {
     "load_failed": "无法读取评论",
@@ -1028,7 +1037,6 @@
     "not_sent": "评论未发送",
     "resolve_failed": "无法更改该讨论串",
     "title": "评论",
-    "empty": "还没有人评论此任务。",
     "reopen": "重新打开",
     "resolve": "标记已解决",
     "reply": "在此回复",
@@ -1047,10 +1055,12 @@
       "none": "未设置"
     },
     "no_language": "无输出语言",
-    "title": "启动提示词",
+    "title": "运行提示词",
     "error": "无法生成预览：{error}",
     "building": "生成中…",
-    "placeholder": "尚未设为就绪 — 完成命令中的运行 id 会在设为就绪时填入。"
+    "placeholder": "尚未设为就绪 — 完成命令中的运行 id 会在设为就绪时填入。",
+    "blocks": "{n} 段",
+    "open": "查看"
   },
   "run_all_report": {
     "head": "已启动 {started} 个 · 被拒绝 {refused} 个",
@@ -1079,11 +1089,10 @@
     "remove": "移除 {name}",
     "attach_aria": "为此任务附加图片",
     "attaching": "附加中…",
-    "attach": "附加图片",
+    "attach": "添加图片",
     "idx": "image:{n}",
     "hint": "或将图片粘贴 / 拖放到此卡片",
     "title": "图片",
-    "empty": "暂无。将截图粘贴或拖放到此处，然后在正文中用 {ref} 引用它。",
     "lightbox": "已附加到此任务。用 {ref} 嵌入它"
   },
   "task_image_strip": {
@@ -1445,17 +1454,26 @@
     "close_session": "关闭会话",
     "copy_id": "任务 ID",
     "fact": {
-      "id": "ID",
       "status": "状态",
       "priority": "优先级",
       "project": "项目",
       "fixes": "修复",
-      "source": "来源",
-      "created": "创建时间",
-      "updated": "更新时间",
       "tags": "标签"
     },
-    "next_attempt": "下一次尝试"
+    "next_attempt": "下一次尝试",
+    "meta_created": "创建于 {when}",
+    "meta_updated": "更新于 {when}",
+    "facts_title": "属性",
+    "next": {
+      "skill": "技能",
+      "agent": "模型 / agent",
+      "branch": "分支",
+      "autorun": "自动运行",
+      "yes": "是",
+      "no": "否",
+      "raw": "原始参数",
+      "default": "默认"
+    }
   },
   "task_body_images": {
     "ref_hint": "用 ![](image:0) 嵌入附件——索引显示在每个缩略图上。",
