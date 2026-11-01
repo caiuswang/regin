@@ -1,30 +1,27 @@
 <script setup>
-// The parameters the task's next launch spends, read as the answers an
-// operator looks for. `source` is the attempt they come from: the pending
-// armed one, or — with nothing armed — the newest attempt, whose parameters a
-// rerun or a repeating schedule reuses. So the card stays across the whole
-// lifecycle instead of vanishing once the armed attempt launches.
+// The task's current launch parameters, read as the answers an operator looks
+// for. One card, one title across the whole lifecycle: armed, running or
+// settled, these are what the next launch spends.
 //
 // The raw object stays one click away: it is what to paste into a bug report,
 // and a field this summary does not name yet still shows there.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
 import { agentLabel, branchLabel, skillLabel } from '../../utils/runParams.js'
 
 const props = defineProps({
   source: { type: Object, required: true },
+  // Arming is the one write that changes launch parameters, so editing them
+  // is the arm sheet, offered only where the server accepts an arm.
+  editable: { type: Boolean, default: false },
 })
+const emit = defineEmits(['edit'])
 const { t } = useI18n()
 const k = (key, args) => t(`pipeline.task_detail_view.next.${key}`, args || {})
 
 const params = computed(() => props.source.params || {})
-
-const phase = computed(() => {
-  const status = props.source.status
-  if (status === 'armed') return 'armed'
-  return ['starting', 'running'].includes(status) ? 'current' : 'previous'
-})
 
 const rows = computed(() => {
   const p = params.value
@@ -43,11 +40,13 @@ const raw = computed(() => JSON.stringify({ ...params.value, autorun: props.sour
 </script>
 
 <template>
-  <Card data-testid="task-next-attempt" :data-phase="phase">
-    <h2 class="card-header">{{ k(`title_${phase}`) }}</h2>
-    <p v-if="phase !== 'armed'" class="tna-note" data-testid="task-next-note">
-      {{ k(`note_${phase}`, { n: source.attempt }) }}
-    </p>
+  <Card data-testid="task-next-attempt">
+    <div class="tna-head">
+      <h2 class="card-header">{{ k('title') }}</h2>
+      <Button v-if="editable" variant="ghost" size="sm" data-testid="task-next-edit" @click="emit('edit')">
+        {{ k('edit') }}
+      </Button>
+    </div>
     <dl class="tna-rows">
       <div v-for="row in rows" :key="row.key" class="tna-row" :data-testid="`task-next-${row.key}`">
         <dt>{{ k(row.key) }}</dt>
@@ -62,7 +61,7 @@ const raw = computed(() => JSON.stringify({ ...params.value, autorun: props.sour
 </template>
 
 <style scoped>
-.tna-note { margin: -0.25rem 0 0.5rem; font-size: 0.75rem; color: var(--color-fg-subtle); }
+.tna-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .tna-rows { display: flex; flex-direction: column; gap: 0.375rem; }
 .tna-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.8125rem; }
 .tna-row dt { color: var(--color-fg-subtle); }

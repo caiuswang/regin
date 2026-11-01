@@ -324,7 +324,7 @@ def _detail(task: dict, task_id: int) -> dict:
     task_rows.next_step_facts([task])
     return {"task": _one_with_images(task),
             "armed": runs.armed_attempt(task_id),
-            "params_source": runs.params_source(task_id),
+            "launch_params": runs.launch_params(task_id),
             "feature": None if feature is None else {
                 "id": feature.id, "title": feature.title,
                 "origin": feature.origin,

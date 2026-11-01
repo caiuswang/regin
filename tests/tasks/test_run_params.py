@@ -41,7 +41,7 @@ def _settle(run_id: int, status: str) -> None:
         session.commit()
 
 
-def test_params_source_spans_the_whole_lifecycle(flask_client, native_task):
+def test_launch_params_span_the_whole_lifecycle(flask_client, native_task):
     """D370: the parameters stay readable after the armed attempt launches —
     they are what a rerun or a repeat fire spends next (`open_attempt`)."""
     task_id = native_task(title="a task")
@@ -49,26 +49,23 @@ def test_params_source_spans_the_whole_lifecycle(flask_client, native_task):
     def source():
         res = flask_client.get(f"/api/tasks/{task_id}")
         assert res.status_code == 200
-        return res.get_json()["params_source"]
+        return res.get_json()["launch_params"]
 
     assert source() is None
 
     runs.arm(task_id, params={"model": "opus"}, autorun=1)
-    armed = source()
-    assert (armed["status"], armed["params"]["model"]) == ("armed", "opus")
+    assert source() == {"params": {"model": "opus"}, "autorun": True}
 
     started = runs.open_attempt(task_id)
-    assert (source()["id"], source()["status"]) == (started["id"], "starting")
+    assert source()["params"]["model"] == "opus"
 
     _settle(started["id"], "done")
-    settled = source()
-    assert (settled["id"], settled["status"], settled["params"]["model"]) == (
-        started["id"], "done", "opus")
+    assert source()["params"]["model"] == "opus"
     assert flask_client.get(f"/api/tasks/{task_id}").get_json()["armed"] is None
 
     rerun = runs.open_attempt(task_id)
-    assert rerun["params"]["model"] == settled["params"]["model"]
+    assert rerun["params"]["model"] == source()["params"]["model"]
 
     _settle(rerun["id"], "done")
     runs.arm(task_id, params={"model": "haiku"}, autorun=0)
-    assert (source()["status"], source()["params"]["model"]) == ("armed", "haiku")
+    assert source() == {"params": {"model": "haiku"}, "autorun": False}

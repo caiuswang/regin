@@ -1473,11 +1473,8 @@
       "no": "否",
       "raw": "原始参数",
       "default": "默认",
-      "title_armed": "下一次尝试",
-      "title_current": "当前尝试",
-      "title_previous": "上一次尝试的参数",
-      "note_current": "第 {n} 次尝试正在用这些参数运行。",
-      "note_previous": "第 {n} 次尝试用的是这些参数。当前未重新 arm，再次运行或定时重复都会沿用它们；要换参数请重新 arm。",
+      "title": "启动参数",
+      "edit": "修改",
       "effort": "推理强度",
       "permission": "权限模式",
       "launch": "启动方式"

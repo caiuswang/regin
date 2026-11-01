@@ -169,7 +169,7 @@ test('test_next_attempt_readable_summary', async ({ page, request }) => {
       id: 9001, attempt: 1, status: 'armed', autorun: true,
       params: { skill: { name: 'goal-verified', args: '', also: [] }, model: 'opus', worktree: { branch: 'f193/s5', base: 'master' } },
     }
-    json.params_source = json.armed
+    json.launch_params = { params: json.armed.params, autorun: json.armed.autorun }
     await route.fulfill({ response: res, json })
   })
   await zh(page)
@@ -195,8 +195,8 @@ test('test_params_shown_after_launch_for_repeat', async ({ page, request }) => {
     const res = await route.fetch()
     const json = await res.json()
     json.armed = null
-    json.params_source = {
-      id: 9002, attempt: 3, status: 'done', autorun: false,
+    json.launch_params = {
+      autorun: false,
       params: { provider: 'claude', model: 'opus', effort: 'high', skill: { name: 'goal-verified', args: '', also: [] } },
     }
     await route.fulfill({ response: res, json })
@@ -205,9 +205,8 @@ test('test_params_shown_after_launch_for_repeat', async ({ page, request }) => {
   await page.goto(`/tasks/${id}`)
 
   const card = page.getByTestId('task-next-attempt')
-  await expect(card.getByRole('heading')).toHaveText('上一次尝试的参数')
-  await expect(card.getByTestId('task-next-note')).toContainText('第 3 次尝试')
-  await expect(card.getByTestId('task-next-note')).toContainText('定时重复')
+  await expect(card.getByRole('heading')).toHaveText('启动参数')
+  await expect(card.getByTestId('task-next-note')).toHaveCount(0)
   await expect(card.getByTestId('task-next-agent').locator('dd')).toHaveText('claude · opus')
   await expect(card.getByTestId('task-next-effort').locator('dd')).toHaveText('high')
   await expect(card.locator('.td-params')).toBeHidden()
@@ -262,4 +261,48 @@ test('a refused resolve keeps the threads on screen', async ({ page, request }) 
   await page.getByTestId(`task-thread-resolve-${thread}`).click()
   await expect(page.getByTestId('task-comments').getByRole('alert')).toContainText('nope')
   await expect(page.getByTestId(`task-thread-${thread}`)).toContainText('first note')
+})
+
+test('test_launch_params_edit_opens_arm_sheet', async ({ page, request }) => {
+  const id = await newTask(request, 'd370 edit params')
+  const params = { provider: 'claude', model: 'opus', effort: 'high' }
+  // A settled attempt and nothing armed: the arm sheet seeds from that
+  // attempt, so editing starts from the parameters the card shows.
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const res = await route.fetch()
+    const json = await res.json()
+    json.task.status = 'done'
+    json.armed = null
+    json.launch_params = { params, autorun: false }
+    await route.fulfill({ response: res, json })
+  })
+  await page.route(`**/api/tasks/${id}/runs`, route => route.fulfill({
+    json: { runs: [{ id: 9003, attempt: 1, status: 'done', autorun: false, params }] },
+  }))
+  await zh(page)
+  await page.goto(`/tasks/${id}`)
+
+  const edit = page.getByTestId('task-next-attempt').getByTestId('task-next-edit')
+  await expect(edit).toHaveText('修改')
+  await edit.click()
+  await expect(page.getByTestId('task-arm-form')).toBeVisible()
+  await expect(page.getByTestId('task-arm-model')).toContainText('opus')
+})
+
+test('test_launch_params_not_editable_while_running', async ({ page, request }) => {
+  const id = await newTask(request, 'd370 running params')
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const res = await route.fetch()
+    const json = await res.json()
+    json.task.status = 'running'
+    json.launch_params = { params: { model: 'opus' }, autorun: false }
+    await route.fulfill({ response: res, json })
+  })
+  await zh(page)
+  await page.goto(`/tasks/${id}`)
+
+  await expect(page.getByTestId('task-next-attempt')).toBeVisible()
+  await expect(page.getByTestId('task-next-edit')).toHaveCount(0)
 })
