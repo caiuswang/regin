@@ -103,9 +103,10 @@ async function submit() {
       @drop="onDrop"
     >
       <div>
-        <label class="field-label" for="task-edit-title">{{ t('pipeline.task_composer_dialog.title_label') }}</label>
+        <label class="field-label" data-pl-part="field-label" for="task-edit-title">{{ t('pipeline.task_composer_dialog.title_label') }}</label>
         <Input
           id="task-edit-title"
+          data-pl-part="input"
           v-model="draft.title"
           type="text"
           :error="!!editError"
@@ -113,9 +114,10 @@ async function submit() {
         />
       </div>
       <div>
-        <label class="field-label" for="task-edit-body">{{ t('pipeline.task_composer_dialog.details') }}</label>
+        <label class="field-label" data-pl-part="field-label" for="task-edit-body">{{ t('pipeline.task_composer_dialog.details') }}</label>
         <RefTextarea
           id="task-edit-body"
+          data-pl-part="input"
           ref="bodyArea"
           v-model="draft.body"
           :project="draft.project_id"
@@ -125,11 +127,12 @@ async function submit() {
         />
       </div>
       <div>
-        <label class="field-label" for="task-edit-tags">
+        <label class="field-label" data-pl-part="field-label" for="task-edit-tags">
           {{ t('pipeline.task_composer_dialog.tags') }} <span class="font-normal text-slate-400">{{ t('pipeline.task_composer_dialog.comma_separated') }}</span>
         </label>
         <Input
           id="task-edit-tags"
+          data-pl-part="input"
           v-model="draft.tags"
           type="text"
           :aria-label="t('pipeline.task_edit_sheet.tags_aria')"
@@ -137,8 +140,9 @@ async function submit() {
       </div>
       <div class="task-edit-row">
         <div class="task-edit-col">
-          <span class="field-label">{{ t('pipeline.task_composer_dialog.priority') }}</span>
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.priority') }}</span>
           <Select
+            data-pl-part="input"
             v-model="draft.priority"
             block
             :options="PRIORITIES.map(p => ({ value: p.value, label: t(`pipeline.task_composer_dialog.priority_option.${p.value}`) }))"
@@ -147,10 +151,11 @@ async function submit() {
           />
         </div>
         <div class="task-edit-col">
-          <span class="field-label">{{ t('pipeline.task_composer_dialog.project') }}
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.project') }}
             <AddProjectLink v-if="!projects.length" testid="task-edit-add-project" @added="a => { if (a.project) draft.project_id = String(a.project.id) }" />
           </span>
           <Select
+            data-pl-part="input"
             v-model="draft.project_id"
             block
             :options="[{ value: '', label: t('pipeline.task_edit_sheet.no_project') },
@@ -163,8 +168,9 @@ async function submit() {
       </div>
       <div class="task-edit-row">
         <div class="task-edit-col">
-          <span class="field-label">{{ t('pipeline.task_edit_sheet.kind') }}</span>
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_edit_sheet.kind') }}</span>
           <Select
+            data-pl-part="input"
             v-model="draft.kind"
             block
             :options="KIND_OPTIONS"
@@ -174,8 +180,9 @@ async function submit() {
           />
         </div>
         <div class="task-edit-col">
-          <span class="field-label">{{ t('pipeline.task_edit_sheet.assignee') }}</span>
+          <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_edit_sheet.assignee') }}</span>
           <Select
+            data-pl-part="input"
             v-model="draft.assignee"
             block
             :options="[{ value: '', label: t('pipeline.task_edit_sheet.unassigned') },
@@ -186,7 +193,7 @@ async function submit() {
         </div>
       </div>
       <div>
-        <span class="field-label">{{ t('pipeline.task_composer_dialog.feature') }}</span>
+        <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.feature') }}</span>
         <FeaturePicker
           v-model="draft.feature_id"
           :current="currentFeature"
@@ -196,7 +203,7 @@ async function submit() {
         />
       </div>
       <div>
-        <span class="field-label">{{ t('pipeline.task_composer_dialog.images') }}</span>
+        <span class="field-label" data-pl-part="field-label">{{ t('pipeline.task_composer_dialog.images') }}</span>
         <TaskImageStrip
           :items="imageItems"
           :busy="imageBusy"

@@ -98,6 +98,19 @@ test.describe('task page under pixel', () => {
         expect(grounds.sheet).toBe(grounds.page)
       }
       await shoot(page, `task-${appearance}`)
+
+      // The page's own sheets wear the shell's dialog: the schedule editor and
+      // the launch prompt, which no shell tab opens.
+      for (const [opener, testid] of [['task-schedule-set', 'task-schedule-editor'], ['launch-prompt-open', 'launch-prompt-sheet']]) {
+        await page.getByTestId(opener).click()
+        const box = page.getByTestId(testid)
+        await expect(box).toBeVisible()
+        await expect(box).toHaveAttribute('data-pl-part', 'dialog')
+        expect(await box.evaluate(el => getComputedStyle(el).borderRadius)).toBe('0px')
+        await shoot(page, `task-${appearance}-${testid}`)
+        await page.keyboard.press('Escape')
+        await expect(box).toHaveCount(0)
+      }
     })
   }
 })
@@ -134,6 +147,10 @@ test.describe('task page under classic', () => {
     const audit = await typeAudit(page)
     expect(audit.silkscreen).toBe(0)
     for (const radius of audit.sheets) expect(radius).not.toBe('0px')
+    await page.getByTestId('task-schedule-set').click()
+    const box = page.getByTestId('task-schedule-editor')
+    await expect(box).toBeVisible()
+    expect(await box.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe('0px')
     await shoot(page, 'task-classic')
   })
 })

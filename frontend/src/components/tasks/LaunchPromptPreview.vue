@@ -56,6 +56,7 @@ const localeName = computed(() => (preview.value?.locale ? promptLocaleLabel(pre
     v-if="open" v-model:open="open" wide
     :title="t('pipeline.launch_prompt_preview.title')"
     data-testid="launch-prompt-sheet"
+    data-pl-part="dialog"
   >
     <p v-if="error" class="lpp-error" role="alert">
       {{ t('pipeline.launch_prompt_preview.error', { error }) }}

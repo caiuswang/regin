@@ -53,11 +53,11 @@ async function copy() {
 <template>
   <div ref="host" class="ps" data-testid="prompt-segments">
     <div class="ps-bar">
-      <Button size="sm" variant="ghost" :aria-pressed="raw" data-testid="prompt-segments-raw-toggle"
+      <Button size="sm" variant="ghost" :aria-pressed="raw" data-pl-part="key" data-testid="prompt-segments-raw-toggle"
               @click="raw = !raw">
         {{ raw ? t('pipeline.prompt_segments.show_blocks') : t('pipeline.prompt_segments.show_raw') }}
       </Button>
-      <Button size="sm" variant="ghost" data-testid="prompt-segments-copy" @click="copy">
+      <Button size="sm" variant="ghost" data-pl-part="key" data-testid="prompt-segments-copy" @click="copy">
         {{ copied ? t('pipeline.prompt_segments.copied') : t('pipeline.prompt_segments.copy') }}
       </Button>
     </div>

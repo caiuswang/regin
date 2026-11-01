@@ -58,13 +58,14 @@ onMounted(preview)
     :open="true"
     :title="saved ? t('pipeline.task_schedule_card.edit_title') : t('pipeline.task_schedule_card.set_title')"
     data-testid="task-schedule-editor"
+    data-pl-part="dialog"
     @update:open="v => !v && emit('cancel')"
   >
     <fieldset class="tsk-form" :disabled="busy">
       <div class="segmented tsk-modes" role="group" :aria-label="t('pipeline.task_schedule_card.type_aria')">
         <Button
           v-for="m in MODES" :key="m.value" variant="ghost" size="sm"
-          class="segmented-item" :class="{ 'is-active': draft.mode === m.value }"
+          class="segmented-item" :class="{ 'is-active': draft.mode === m.value }" data-pl-part="key"
           :aria-pressed="draft.mode === m.value" :data-testid="`task-schedule-mode-${m.value}`"
           @click="draft.mode = m.value"
         >{{ t(`pipeline.task_schedule.mode.${m.value}`) }}</Button>
@@ -72,13 +73,13 @@ onMounted(preview)
 
       <template v-if="draft.mode === 'once'">
         <div class="tsk-row">
-          <span class="tsk-field">{{ t('pipeline.task_schedule_card.start_at') }}</span>
-          <Input v-model="draft.date" type="date" class="tsk-date" :aria-label="t('pipeline.task_schedule_card.date_aria')" data-testid="task-schedule-date" />
-          <Input v-model="draft.time" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.time_aria')" data-testid="task-schedule-time" />
+          <span class="tsk-field" data-pl-part="field-label">{{ t('pipeline.task_schedule_card.start_at') }}</span>
+          <Input v-model="draft.date" type="date" class="tsk-date" data-pl-part="input" :aria-label="t('pipeline.task_schedule_card.date_aria')" data-testid="task-schedule-date" />
+          <Input v-model="draft.time" type="time" class="tsk-time" data-pl-part="input" :aria-label="t('pipeline.task_schedule_card.time_aria')" data-testid="task-schedule-time" />
         </div>
         <div class="tsk-row">
-          <span class="tsk-field" />
-          <Button v-for="p in presets" :key="p.label" variant="ghost" size="sm" @click="patch({ date: p.date, time: p.time })">
+          <span class="tsk-field" data-pl-part="field-label" />
+          <Button v-for="p in presets" :key="p.label" variant="ghost" size="sm" data-pl-part="key" @click="patch({ date: p.date, time: p.time })">
             {{ p.label }}
           </Button>
         </div>
@@ -88,11 +89,11 @@ onMounted(preview)
 
       <template v-else>
         <div class="tsk-row">
-          <span class="tsk-field">{{ t('pipeline.task_schedule_card.between') }}</span>
-          <Input v-model="draft.window_start" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.window_start_aria')" data-testid="task-schedule-start" />
+          <span class="tsk-field" data-pl-part="field-label">{{ t('pipeline.task_schedule_card.between') }}</span>
+          <Input v-model="draft.window_start" type="time" class="tsk-time" data-pl-part="input" :aria-label="t('pipeline.task_schedule_card.window_start_aria')" data-testid="task-schedule-start" />
           <span>{{ t('pipeline.task_schedule_card.and') }}</span>
-          <Input v-model="draft.window_end" type="time" class="tsk-time" :aria-label="t('pipeline.task_schedule_card.window_end_aria')" data-testid="task-schedule-end" />
-          <Button variant="ghost" size="sm" @click="patch({ window_start: NIGHT_WINDOW.window_start, window_end: NIGHT_WINDOW.window_end })">
+          <Input v-model="draft.window_end" type="time" class="tsk-time" data-pl-part="input" :aria-label="t('pipeline.task_schedule_card.window_end_aria')" data-testid="task-schedule-end" />
+          <Button variant="ghost" size="sm" data-pl-part="key" @click="patch({ window_start: NIGHT_WINDOW.window_start, window_end: NIGHT_WINDOW.window_end })">
             {{ t('pipeline.task_schedule_card.overnight') }}
           </Button>
         </div>
@@ -102,7 +103,7 @@ onMounted(preview)
       </template>
 
       <label v-if="draft.mode !== 'once'" class="tsk-row">
-        <span class="tsk-field">{{ t('pipeline.task_schedule.time_zone') }}</span>
+        <span class="tsk-field" data-pl-part="field-label">{{ t('pipeline.task_schedule.time_zone') }}</span>
         <Select v-model="draft.tz" :options="zones" :aria-label="t('pipeline.task_schedule.time_zone')" data-testid="task-schedule-tz" />
       </label>
     </fieldset>
@@ -115,12 +116,12 @@ onMounted(preview)
     <p v-if="error" class="tsk-error" role="alert" data-testid="task-schedule-error">{{ error }}</p>
 
     <template #footer>
-      <Button variant="secondary" size="sm" :disabled="busy" data-testid="task-schedule-cancel" @click="emit('cancel')">
+      <Button variant="secondary" size="sm" :disabled="busy" data-pl-part="key" data-testid="task-schedule-cancel" @click="emit('cancel')">
         {{ t('common.actions.cancel') }}
       </Button>
       <Button
         variant="primary" size="sm" :disabled="busy || incomplete || !!previewError"
-        data-testid="task-schedule-save" @click="save"
+        data-pl-part="key--primary" data-testid="task-schedule-save" @click="save"
       >{{ saved ? t('pipeline.task_schedule_card.update') : t('pipeline.task_schedule_card.save') }}</Button>
     </template>
   </Dialog>

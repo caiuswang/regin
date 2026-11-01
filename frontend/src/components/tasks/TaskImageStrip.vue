@@ -75,7 +75,7 @@ function onPick(e) {
         @change="onPick"
       >
       <Button
-        variant="secondary"
+        variant="secondary" data-pl-part="key"
         size="sm"
         :disabled="busy"
         :aria-label="t('pipeline.task_image_strip.attach_aria')"
