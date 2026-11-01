@@ -91,14 +91,14 @@ function onChanged(message, info) {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="space-y-4" data-pl-part="defect-page">
     <Teleport v-if="canWrite" defer to="#pipeline-actions">
       <PipelineCreateButton kind="defect" testid="defect-new" :prefill="createPrefill" />
     </Teleport>
 
     <p class="back">
       <router-link v-slot="{ href }" :to="back.to.value" custom>
-        <a :href="href" class="focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="defect-back" @click="back.go">← {{ back.label.value }}</a>
+        <a :href="href" class="focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="defect-back" data-pl-part="ledger-back" @click="back.go">← {{ back.label.value }}</a>
       </router-link>
     </p>
 
@@ -117,7 +117,7 @@ function onChanged(message, info) {
                  @changed="onChanged" />
     </ul>
 
-    <RefBacklinks v-if="defect" :target="`defect:${defect.id}`" testid="defect-backlinks" />
+    <RefBacklinks v-if="defect" :target="`defect:${defect.id}`" testid="defect-backlinks" data-pl-part="sheet" />
   </div>
 </template>
 

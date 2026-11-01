@@ -1,6 +1,6 @@
 /**
  * Feature #139, slice S12 — All defects under the pixel theme: R3's
- * scope widened to /defects (never /defects/:id), the DefectsHead slot, the
+ * scope widened to /defects and /defects/:id, the DefectsHead slot, the
  * toolbar's MenuFields against the API, the card hooks and the colour budget.
  */
 import { test, expect } from './auth-fixture.js'
@@ -40,6 +40,8 @@ async function stubDefects(page) {
         extras: { stage_counts: { all: 0 }, unattributed_defects: 2 },
       })
     }
+    const one = p.match(/^\/api\/defects\/(\d+)$/)
+    if (one) return json(route, { defect: DEFECTS.find(d => d.id === Number(one[1])) })
     if (p === '/api/defects') {
       const q = url.searchParams
       if (q.get('scope') === 'triage') {
@@ -140,7 +142,7 @@ function colourBudget() {
 }
 
 test.describe('pixel theme — All defects', () => {
-  test('test_all_defects_is_themed_a_defect_detail_is_not', async ({ page }) => {
+  test('test_all_defects_and_a_defect_detail_are_themed', async ({ page }) => {
     await stubDefects(page)
     await usePixel(page)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -166,7 +168,24 @@ test.describe('pixel theme — All defects', () => {
 
     await page.getByTestId('defect-permalink-97').click()
     await expect(page).toHaveURL(/\/defects\/97$/)
-    await expect.poll(() => plTheme(page)).toBeNull()
+    await expect(page.getByTestId('defect-detail')).toBeVisible()
+    expect(await plTheme(page)).toBe('pixel')
+  })
+
+  // Loaded cold, the page must wear the same card as the list's, not classic.
+  test('a defect detail opened by URL is themed', async ({ page }) => {
+    await stubDefects(page)
+    await usePixel(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/defects/97')
+    await expect(page.getByTestId('defect-detail')).toBeVisible()
+    await expect.poll(() => plTheme(page)).toBe('pixel')
+    const card = page.getByTestId('defect-detail').locator('[data-pl-part="card"]')
+    await expect.poll(() => card.evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe('0px')
+    const id = card.locator('[data-pl-part="row-id"]')
+    expect(await id.evaluate(el => getComputedStyle(el).fontSize)).toBe('11px')
+    const tag = card.locator('[data-pl-part="tag"][data-tone="warn"]')
+    expect(await tag.evaluate(el => getComputedStyle(el).fontSize)).toBe('9px')
   })
 
   test('classic draws no head and keeps the toolbar count', async ({ page }) => {

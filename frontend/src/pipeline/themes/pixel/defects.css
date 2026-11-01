@@ -6,6 +6,8 @@
  * Several selectors chain [data-pl-part="sheet"]: DefectRow and its toolbar
  * carry global classes (.ledger-tag, .card) whose fills a bare hook rule would
  * tie with, and the sheet is the one ancestor that exists only on this page.
+ * The card rules also chain [data-pl-part="defect-page"], so the same card
+ * reads the same on a defect's own page.
  */
 
 /* ── Sheet: the page's one framed panel ──────────────────────────────── */
@@ -83,52 +85,52 @@ html[data-pl-theme="pixel"] [data-pl-part="toolbar"] [data-pl-part="tag"] {
 }
 
 /* ── Cards ───────────────────────────────────────────────────────────── */
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] {
     border-color: var(--pl-rule);
     background: var(--pl-paper);
 }
 
 /* An open report nobody has blamed: a 2px ink frame, the list's call to act. */
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"][data-pl-unblamed] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"][data-pl-unblamed] {
     border-color: var(--pl-frame);
     box-shadow: 0 0 0 1px var(--pl-frame);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"][data-expanded] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"][data-expanded] {
     border-color: var(--pl-frame);
     box-shadow: 0 0 0 1px var(--pl-frame), 3px 3px 0 1px var(--pl-drop);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="card-head"] [data-pl-glyph] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="card-head"] [data-pl-glyph] {
     width: 22px;
     height: 18px;
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="row-id"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="row-id"] {
     font-size: 11px;
 }
 
 /* ── Tags ────────────────────────────────────────────────────────────── */
 /* Status is an outline in its hue, a mark (R7); held-out and reopened are
    quiet dashed outlines. */
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="tag"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="tag"] {
     padding: 0 0.4rem;
     border-radius: 0;
     background: var(--pl-paper);
     font-size: 9px;
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="tag"][data-tone="warn"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="tag"][data-tone="warn"] {
     box-shadow: inset 0 0 0 1px var(--pl-warn-line);
     color: var(--pl-warn);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="tag"][data-tone="ship"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="tag"][data-tone="ship"] {
     box-shadow: inset 0 0 0 1px var(--pl-ship);
     color: var(--pl-ship);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="tag"][data-pl-dashed] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="tag"][data-pl-dashed] {
     box-shadow: none;
     outline: 1px dashed var(--pl-rule);
     outline-offset: -1px;
@@ -136,7 +138,7 @@ html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="tag"][data-pl-
 }
 
 /* The blamed feature is a title, so it keeps the sans (R8). */
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card-head"] [data-pl-part="feature-link"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card-head"] [data-pl-part="feature-link"] {
     font-family: var(--font-sans, inherit);
     font-size: 13px;
     font-weight: 500;
@@ -145,48 +147,48 @@ html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card-head"] [d
     color: var(--pl-action-text);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card-head"] [data-pl-part="state"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card-head"] [data-pl-part="state"] {
     font-size: 9px;
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card-head"] [data-pl-part="key"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card-head"] [data-pl-part="key"] {
     font-size: 9px;
 }
 
 /* ── Body ────────────────────────────────────────────────────────────── */
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="symptom"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="symptom"] {
     color: var(--pl-text);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="facts"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="facts"] {
     padding: 0.55rem 0.75rem;
     background: var(--pl-paper-2);
     box-shadow: inset 0 0 0 1px var(--pl-hair);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="facts"] dt {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="facts"] dt {
     font-family: var(--pl-font);
     font-size: 9px;
     letter-spacing: 0.1em;
     color: var(--pl-muted);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="facts"] dd {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="facts"] dd {
     color: var(--pl-text);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="verbs"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="verbs"] {
     padding-top: 0.5rem;
     border-top: 1px dashed var(--pl-hair);
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="verbs"] [data-pl-part="key"],
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="verbs"] [data-pl-part="key--primary"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="verbs"] [data-pl-part="key"],
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="verbs"] [data-pl-part="key--primary"] {
     font-size: 10px;
     opacity: 1;
 }
 
-html[data-pl-theme="pixel"] [data-pl-part="sheet"] [data-pl-part="card"] [data-pl-part="hint"] {
+html[data-pl-theme="pixel"] :is([data-pl-part="sheet"], [data-pl-part="defect-page"]) [data-pl-part="card"] [data-pl-part="hint"] {
     color: var(--pl-muted);
 }
 
