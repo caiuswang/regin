@@ -1460,7 +1460,6 @@
       "fixes": "Fixes",
       "tags": "Tags"
     },
-    "next_attempt": "Next attempt",
     "meta_created": "created {when}",
     "meta_updated": "updated {when}",
     "facts_title": "Properties",

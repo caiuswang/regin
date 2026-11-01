@@ -76,7 +76,7 @@ async function place(featureId) {
     <div v-if="feature" class="tf-row">
       <router-link class="tf-title" :to="`/features/${feature.id}`"
       >{{ feature.title }}</router-link>
-      <Badge :color="stageColor" :label="stageWord(feature.stage, t)" />
+      <Badge :color="stageColor" :label="stageWord(feature.stage, t)" data-pl-part="tag" />
       <span v-if="feature.external_ref" class="tf-ref"
       >{{ feature.external_ref }}</span>
     </div>

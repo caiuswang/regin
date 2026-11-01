@@ -1460,7 +1460,6 @@
       "fixes": "修复",
       "tags": "标签"
     },
-    "next_attempt": "下一次尝试",
     "meta_created": "创建于 {when}",
     "meta_updated": "更新于 {when}",
     "facts_title": "属性",

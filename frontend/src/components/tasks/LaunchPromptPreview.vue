@@ -32,7 +32,7 @@ const localeName = computed(() => (preview.value?.locale ? promptLocaleLabel(pre
 </script>
 
 <template>
-  <Card data-testid="launch-prompt-entry">
+  <Card data-testid="launch-prompt-entry" data-pl-part="sheet">
     <div class="lpp-row">
       <p class="lpp-line">
         <span class="lpp-title">{{ t('pipeline.launch_prompt_preview.title') }}</span>

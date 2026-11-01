@@ -86,6 +86,7 @@ const routes = [
     children: [
       { path: '/overview', name: 'overview', component: OverviewView },
       { path: '/tasks', name: 'tasks', component: TasksView },
+      { path: '/tasks/:id', name: 'task-detail', component: TaskDetailView },
       { path: '/features', name: 'features', component: FeaturesView },
       {
         path: '/features/:id',
@@ -148,7 +149,6 @@ const routes = [
   { path: '/files', name: 'files', component: FilesView, meta: { fixedViewport: true } },
   { path: '/ds', name: 'design-system', component: DesignSystemView },
   { path: '/account', name: 'account', component: UsersView },
-  { path: '/tasks/:id', name: 'task-detail', component: TaskDetailView },
   // Minting a machine credential is a settings act, not a page of its own.
   { path: '/api-keys', redirect: { path: '/settings', query: { section: 'api-keys' } } },
   // Catch-all: App.vue only mounts the shell for matched routes, so an

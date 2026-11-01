@@ -126,7 +126,7 @@ onMounted(load)
 </script>
 
 <template>
-  <Card v-if="threads.length || canWrite || error" data-testid="task-comments">
+  <Card v-if="threads.length || canWrite || error" data-testid="task-comments" data-pl-part="sheet">
     <h2 class="card-header">{{ t('pipeline.task_comments.title') }}</h2>
 
     <p v-if="error" class="tc-error" role="alert">{{ error }}</p>

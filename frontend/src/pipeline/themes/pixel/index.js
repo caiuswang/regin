@@ -19,6 +19,7 @@ import './menus.css'
 import './defects.css'
 import './projects.css'
 import './feature-page.css'
+import './task-page.css'
 
 // A glyph is a sprite drawn where <PlGlyph kind="…"> sits; PlGlyph's own
 // `kind` prop is dropped so it does not land on the <svg> as an attribute.

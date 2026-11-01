@@ -24,6 +24,7 @@ import TaskEditSheet from '../components/tasks/TaskEditSheet.vue'
 import TaskFeature from '../components/tasks/TaskFeature.vue'
 import TaskKindChip from '../components/tasks/TaskKindChip.vue'
 import TaskPriorityIcon from '../components/tasks/TaskPriorityIcon.vue'
+import PlGlyph from '../components/pipeline/PlGlyph.vue'
 import TaskRefusal from '../components/tasks/TaskRefusal.vue'
 import FeatureDefects from '../components/features/FeatureDefects.vue'
 import NewDefectDialog from '../components/defects/NewDefectDialog.vue'
@@ -34,7 +35,7 @@ import TaskRunHistory from '../components/tasks/TaskRunHistory.vue'
 import TaskScheduleCard from '../components/tasks/TaskScheduleCard.vue'
 import LaunchPromptPreview from '../components/tasks/LaunchPromptPreview.vue'
 import TaskNextAttempt from '../components/tasks/TaskNextAttempt.vue'
-import { priorityMeta, taskRef } from '../utils/taskMeta.js'
+import { priorityMeta, statusGlyph, taskRef } from '../utils/taskMeta.js'
 import { localStamp, utcTitle } from '../utils/time.js'
 import { taskStatusColor } from '../composables/useBadgeColor.js'
 import { useConfirm } from '../composables/useConfirm.js'
@@ -91,8 +92,8 @@ const canWrite = computed(() => user?.role !== 'viewer')
 const feature = ref(null)
 const featureTitle = computed(() => feature.value?.title || task.value?.feature_title || '')
 
-// This page sits outside the Pipeline shell, whose dialogs it cannot reach,
-// so it owns its own report dialog — opened on the task's feature, if any.
+// The shell's create dialogs prefill from the strip's scope, not from a row,
+// so the page owns its own report dialog — opened on the task's feature, if any.
 const reporting = ref(false)
 const reportFeature = computed(() => {
   const id = task.value?.feature_id
@@ -184,6 +185,11 @@ const metaTitle = computed(() => [
   t('pipeline.task_detail_view.meta_updated', { when: utcTitle(task.value.updated_at) }),
 ].join('\n'))
 
+// The pixel theme's tag tones (tasks.css): a hue only where the status is
+// one the operator must act on or watch.
+const STATUS_TONE = { running: 'run', failed: 'fail', queued: 'warn' }
+const statusTone = computed(() => STATUS_TONE[task.value?.status])
+
 const statusLabel = computed(() => {
   const key = `pipeline.task_status.${task.value?.status}`
   return te(key) ? t(key) : task.value?.status
@@ -236,30 +242,30 @@ onMounted(() => { ensureProjects(); load() })
 </script>
 
 <template>
-  <div :class="['space-y-4 td-page', { 'is-editor-focus': editorFocus }]">
-    <header class="page-header td-header">
+  <div :class="['space-y-4 td-page', { 'is-editor-focus': editorFocus }]" data-pl-part="task-page">
+    <header class="page-header td-header" data-pl-part="page-head">
       <div class="page-header-text">
         <div class="page-eyebrow">
           <router-link v-slot="{ href }" :to="back.to.value" custom>
-            <a :href="href" class="td-back focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="detail-back" @click="back.go">
+            <a :href="href" class="td-back focus-visible:outline-2 focus-visible:outline-blue-500" data-testid="detail-back" data-pl-part="ledger-back" @click="back.go">
               <Icon name="chevron-left" :size="12" />
               {{ back.label.value }}
             </a>
           </router-link>
         </div>
-        <h1 class="page-title">
-          <span class="td-ref">{{ taskRef({ id }) }}</span>
+        <h1 class="page-title" data-pl-part="page-title">
+          <span class="td-ref" data-pl-part="row-id">{{ taskRef({ id }) }}</span>
           {{ task ? taskTitle(task, featureTitle) : '…' }}
         </h1>
-        <div v-if="task && (task.feature_id || deliverable)" class="td-kind">
+        <div v-if="task && (task.feature_id || deliverable)" class="td-kind" data-pl-part="kind-row">
           <TaskKindChip :kind="task.kind" />
           <router-link
             v-if="task.feature_id" class="td-feature" :to="`/features/${task.feature_id}`"
-            data-testid="task-detail-feature"
+            data-testid="task-detail-feature" data-pl-part="feature-link"
           >#{{ task.feature_id }} {{ featureTitle }}</router-link>
         </div>
       </div>
-      <div v-if="task" class="td-actions" data-testid="task-detail-actions">
+      <div v-if="task" class="td-actions" data-testid="task-detail-actions" data-pl-part="page-actions">
         <TaskPrimaryAction
           :task="task"
           :liveness="liveness[task.id] || null"
@@ -306,7 +312,7 @@ onMounted(() => { ensureProjects(); load() })
     </div>
 
     <template v-else-if="task">
-      <div v-if="openSession" class="td-open-session" role="status" data-testid="task-open-session">
+      <div v-if="openSession" class="td-open-session" role="status" data-testid="task-open-session" data-pl-part="notice" data-tone="warn">
         <span>{{ t('pipeline.task_detail_view.session_open', { phase: openSession.phase }) }}</span>
         <Button
           v-if="canWrite && openSession.phase === 'idle'" variant="secondary" size="sm"
@@ -331,7 +337,7 @@ onMounted(() => { ensureProjects(); load() })
                literal a renderer would eat. -->
           <TaskBodyEditor
             :task="task" :images="imageItems" :can-write="canWrite" :attach="addImages"
-            :empty-text="deliverable" @saved="load"
+            :empty-text="deliverable" data-pl-part="sheet" @saved="load"
           >
             <TaskImageGallery
               :items="imageItems"
@@ -350,16 +356,19 @@ onMounted(() => { ensureProjects(); load() })
         </div>
 
         <aside class="td-aside" data-testid="task-aside" :aria-label="t('pipeline.task_detail_view.facts_title')">
-          <Card data-testid="task-facts">
-            <dl class="td-facts">
+          <Card data-testid="task-facts" data-pl-part="sheet">
+            <dl class="td-facts" data-pl-part="task-facts">
               <div class="td-fact">
                 <dt>{{ t('pipeline.task_detail_view.fact.status') }}</dt>
                 <!-- The execution lifecycle, and only that. The done-claim moved
                      to the feature's own page: a task's status is what a run
                      settling writes, and one control carrying both axes is what
                      let a settling run ship a feature nobody claimed. -->
-                <dd><Badge :color="taskStatusColor(task.status)"
-                           :label="statusLabel" /></dd>
+                <dd class="td-status">
+                  <PlGlyph :kind="statusGlyph(task.status)" :scale="2" data-testid="task-status-glyph" />
+                  <Badge :color="taskStatusColor(task.status)" :label="statusLabel"
+                         data-pl-part="tag" :data-tone="statusTone" />
+                </dd>
               </div>
               <div class="td-fact">
                 <dt>{{ t('pipeline.task_detail_view.fact.priority') }}</dt>
@@ -371,14 +380,14 @@ onMounted(() => { ensureProjects(); load() })
               <div class="td-fact">
                 <dt>{{ t('pipeline.task_detail_view.fact.project') }}</dt>
                 <dd>
-                  <Badge v-if="project" color="cyan" :label="project.name" />
+                  <Badge v-if="project" color="cyan" :label="project.name" data-pl-part="tag" />
                   <span v-else class="td-none">{{ t('pipeline.task_meta.no_project') }}</span>
                 </dd>
               </div>
               <div v-if="task.tags.length" class="td-fact">
                 <dt>{{ t('pipeline.task_detail_view.fact.tags') }}</dt>
                 <dd class="td-tags">
-                  <Badge v-for="tag in task.tags" :key="tag" color="purple" :label="tag" />
+                  <Badge v-for="tag in task.tags" :key="tag" color="purple" :label="tag" data-pl-part="tag" />
                 </dd>
               </div>
               <div v-if="task.fixes_defects?.length" class="td-fact">
@@ -392,7 +401,7 @@ onMounted(() => { ensureProjects(); load() })
             </dl>
             <!-- Audit facts, not working ones: one quiet line instead of a row
                  each beside status and priority. -->
-            <p class="td-meta" data-testid="task-meta">
+            <p class="td-meta" data-testid="task-meta" data-pl-part="task-meta">
               <span class="td-meta-id">#<CopyId :value="String(task.id)" :label="t('pipeline.task_detail_view.copy_id')" /></span>
               <span class="td-meta-text" :title="metaTitle">· {{ metaLine }}</span>
             </p>
@@ -400,7 +409,7 @@ onMounted(() => { ensureProjects(); load() })
 
           <TaskScheduleCard
             v-if="task.status !== 'archived'" :key="task.id" :task="task"
-            :armed="armed" :can-write="canWrite" @changed="load({ quiet: true })"
+            :armed="armed" :can-write="canWrite" data-pl-part="sheet" @changed="load({ quiet: true })"
             @arm="sheet = 'arm'"
           />
 
@@ -409,14 +418,14 @@ onMounted(() => { ensureProjects(); load() })
                "a sub-task is a rerun". -->
           <TaskNextAttempt
             v-if="launchParams" :source="launchParams"
-            :editable="canEditLaunchParams" @edit="sheet = 'arm'"
+            :editable="canEditLaunchParams" data-pl-part="sheet" @edit="sheet = 'arm'"
           />
 
           <LaunchPromptPreview :task-id="task.id" :refresh-key="previewKey" />
 
           <TaskFeature
             :task-id="task.id" :feature="feature" :can-write="canWrite"
-            @changed="load"
+            data-pl-part="sheet" @changed="load"
           >
             <FeatureDefects
               :feature="feature" :fix-task-id="task.id" :can-write="canWrite" bare
@@ -424,7 +433,7 @@ onMounted(() => { ensureProjects(); load() })
             />
           </TaskFeature>
 
-          <RefBacklinks :target="`task:${task.id}`" testid="task-backlinks" />
+          <RefBacklinks :target="`task:${task.id}`" testid="task-backlinks" data-pl-part="sheet" />
         </aside>
       </div>
 
@@ -540,7 +549,7 @@ onMounted(() => { ensureProjects(); load() })
     color: var(--color-fg);
     overflow-wrap: anywhere;
 }
-.td-priority { display: flex; align-items: center; gap: 0.375rem; }
+.td-priority, .td-status { display: flex; align-items: center; gap: 0.375rem; }
 .td-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .td-none { color: var(--color-fg-faint); }
 .td-defect { font-family: var(--font-mono, monospace); color: var(--color-primary); }

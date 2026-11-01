@@ -1,0 +1,154 @@
+/*
+ * Pixel theme — a task's page. "Pixel lite", as feature-page.css is: the
+ * shell's geometry — square sheets with hard drops, Silkscreen labels at
+ * 10px, the status sprite — on a page whose title, body and comments keep
+ * their reading faces. Keys share feature-page.css's detail-page rules;
+ * tags, the LIVE mark and the refusal are tasks.css's. Same rules as
+ * tokens.css: html[data-pl-theme="pixel"] first, hooks only, --pl-* only.
+ * Enforced by tests/pipeline-theme-pixel.spec.js and
+ * tests/f194-task-pixel.spec.js.
+ */
+
+/* In dark the sheets sit on the ground itself, as the feature page's do. */
+html[data-pl-theme="pixel"][data-theme="dark"] [data-pl-part="task-page"] {
+    --pl-paper: var(--pl-page);
+}
+
+/* ── Head: back link, ref, title, kind ───────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="page-head"] {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--pl-frame);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="page-title"] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: clamp(22px, 2.4vw, 30px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="row-id"] {
+    color: var(--pl-action-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="kind-row"] {
+    gap: 10px;
+    margin-top: 6px;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="feature-link"] {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="feature-link"]:hover {
+    color: var(--pl-action-text);
+    box-shadow: inset 0 -1px 0 currentColor;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="page-actions"] {
+    gap: 8px;
+}
+
+/* The primary action is the shell's key at the shell head's 12px; here it
+   stands among the page's 10px keys. */
+html[data-pl-theme="pixel"] [data-pl-part="page-actions"] [data-pl-part="key"],
+html[data-pl-theme="pixel"] [data-pl-part="page-actions"] [data-pl-part="key--primary"] {
+    font-size: 10px;
+}
+
+/* ── Sheets: every card on the page. The chain outranks the app's own dark
+   card surface. ─────────────────────────────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="sheet"] {
+    border: 1px solid var(--pl-frame);
+    border-radius: 0;
+    background: var(--pl-paper);
+    box-shadow: 3px 3px 0 var(--pl-drop);
+}
+
+/* A sheet's heading is the mono face in small caps, never Silkscreen: it
+   names what is under it, and is read, not scanned. */
+html[data-pl-theme="pixel"] [data-pl-part="sheet"] h2 {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pl-text);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="sheet"] dt,
+html[data-pl-theme="pixel"] [data-pl-part="sheet"] summary {
+    font-family: var(--pl-font);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="sheet"] pre {
+    border-radius: 0;
+    border: 1px solid var(--pl-hair);
+    background: var(--pl-paper-2);
+}
+
+/* ── Facts ───────────────────────────────────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="task-facts"] {
+    gap: 12px 16px;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="task-facts"] dd {
+    font-size: 13px;
+    color: var(--pl-text-2);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="task-facts"] [data-pl-glyph] {
+    flex: none;
+}
+
+/* Priority bars as square cells, as on a row. */
+html[data-pl-theme="pixel"] [data-pl-part="task-facts"] svg rect {
+    rx: 0;
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="task-meta"] {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--pl-rule);
+    font-family: var(--pl-font);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--pl-muted);
+}
+
+/* ── The open-session notice ─────────────────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="notice"][data-tone="warn"] {
+    border-color: var(--pl-warn-line);
+    background: var(--pl-warn-tint);
+    box-shadow: inset 3px 0 0 var(--pl-warn-line);
+    color: var(--pl-text);
+}
+
+/* The refusal is tasks.css's left-ruled line; on this page it is a sheet's
+   neighbour, so it takes the sheet's paper too. */
+html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="refusal"] {
+    padding: 10px 12px;
+    border: 1px solid var(--pl-fail-line);
+    border-left-width: 3px;
+    background: var(--pl-paper);
+}
+
+/* A phone: the drops stay, the head's rule tightens. */
+@media (max-width: 767.98px) {
+    html[data-pl-theme="pixel"] [data-pl-part="task-page"] [data-pl-part="page-head"] {
+        padding-bottom: 8px;
+    }
+
+    html[data-pl-theme="pixel"] [data-pl-part="sheet"] {
+        box-shadow: 2px 2px 0 var(--pl-drop);
+    }
+}
