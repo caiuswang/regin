@@ -93,6 +93,10 @@ async function clear() {
   field.value?.focus()
 }
 
+function onFocusout(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) open.value = false
+}
+
 function onKeydown(event) {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
@@ -125,7 +129,7 @@ defineExpose({ focus: () => field.value?.focus() })
 </script>
 
 <template>
-  <div class="fp">
+  <div class="fp" @focusout="onFocusout">
     <div v-if="chosen && model" class="fp-chosen" :data-testid="`${testid}-chosen`" data-pl-part="input">
       <span class="fp-chosen__label">#{{ chosen.id }} {{ chosen.title }}</span>
       <Button
@@ -160,6 +164,7 @@ defineExpose({ focus: () => field.value?.focus() })
         :id="listId"
         class="fp-list"
         role="listbox"
+        tabindex="-1"
         :aria-label="labelText"
         :data-testid="`${testid}-list`"
         data-pl-part="picker"

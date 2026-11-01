@@ -183,3 +183,24 @@ test('test_follow_up_prefill_replaceable', async ({ page }) => {
   await expect.poll(() => sent.posts.length).toBe(1)
   expect(sent.posts[0]).toMatchObject({ follows: 300 })
 })
+
+test('test_declare_follows_list_closes_on_outside_click', async ({ page }) => {
+  const sent = await stub(page)
+  const dialog = await openFromIndex(page)
+  const list = dialog.getByTestId('declare-follows-picker-list')
+
+  await dialog.getByTestId('declare-follows-picker').click()
+  await expect(list).toBeVisible()
+  await dialog.getByTestId('declare-title').click()
+  await expect(list).toHaveCount(0)
+
+  await dialog.getByTestId('declare-follows-picker').click()
+  await expect(list).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(list).toHaveCount(0)
+
+  await dialog.getByTestId('declare-title').fill('standalone')
+  await dialog.getByTestId('declare-submit').click()
+  await expect.poll(() => sent.posts.length).toBe(1)
+  expect(sent.posts[0]).not.toHaveProperty('follows')
+})
