@@ -189,6 +189,21 @@ def armed_attempt(task_id: int) -> Optional[dict]:
         return _serialize(row) if row is not None else None
 
 
+def params_source(task_id: int) -> Optional[dict]:
+    """The attempt whose parameters the task's next launch spends.
+
+    The same choice `open_attempt` makes: the pending `armed` row, else the
+    newest attempt — a rerun or a repeat fire with nothing armed reuses its
+    parameters. None for a task that has never been armed.
+    """
+    with SessionLocal() as session:
+        row = session.exec(
+            select(AgentTaskRun).where(AgentTaskRun.task_id == task_id)
+            .order_by((AgentTaskRun.status == RUN_STATUS_ARMED).desc(),
+                      AgentTaskRun.attempt.desc())).first()
+        return _serialize(row) if row is not None else None
+
+
 def drop_armed(task_id: int) -> Optional[int]:
     """Delete the pending attempt, returning its id; None when there was none.
 

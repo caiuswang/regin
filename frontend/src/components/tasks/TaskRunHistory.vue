@@ -13,6 +13,7 @@ import Dialog from '../ui/Dialog.vue'
 import { useTaskRuns } from '../../composables/useTaskRuns.js'
 import { localStamp, utcTitle } from '../../utils/time.js'
 import { taskTitle } from '../../utils/taskTitle.js'
+import { agentLabel, skillLabel } from '../../utils/runParams.js'
 
 const props = defineProps({
   task: { type: Object, required: true },
@@ -43,6 +44,14 @@ const RUN_COLOR = { done: 'green', failed: 'red', running: 'purple', starting: '
 
 function runColor(status) {
   return RUN_COLOR[status] || 'gray'
+}
+
+// What this attempt was launched with, so a settled row still says which
+// model ran it.
+function spentLabel(run) {
+  const p = run.params || {}
+  return [agentLabel(p, t('pipeline.task_detail_view.next.default')), p.effort, skillLabel(p)]
+    .filter(Boolean).join(' · ')
 }
 
 function liveLabel(run) {
@@ -97,6 +106,7 @@ onMounted(() => load(props.task.id))
           <span :title="utcTitle(run.started_at)">{{ localStamp(run.started_at) }}</span>
           <span v-if="run.ended_at" :title="utcTitle(run.ended_at)">→ {{ localStamp(run.ended_at) }}</span>
         </div>
+        <div class="task-run-spent" :data-testid="`task-run-params-${run.attempt}`">{{ spentLabel(run) }}</div>
         <p v-if="run.exit_reason" class="task-run-reason">{{ run.exit_reason }}</p>
         <RouterLink
           v-if="run.trace_id"
@@ -162,6 +172,12 @@ onMounted(() => load(props.task.id))
     font-size: 0.6875rem;
     color: var(--color-fg-faint);
     font-variant-numeric: tabular-nums;
+}
+.task-run-spent {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--color-fg-muted);
+    overflow-wrap: anywhere;
 }
 .task-run-reason {
     margin-top: 0.25rem;

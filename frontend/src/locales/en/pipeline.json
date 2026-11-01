@@ -1472,7 +1472,15 @@
       "yes": "Yes",
       "no": "No",
       "raw": "Raw parameters",
-      "default": "default"
+      "default": "default",
+      "title_armed": "Next attempt",
+      "title_current": "Current attempt",
+      "title_previous": "Last attempt's parameters",
+      "note_current": "Attempt #{n} is running with these.",
+      "note_previous": "Attempt #{n} ran with these. Nothing is armed, so Run again or the next repeat of the schedule reuses them; re-arm to change them.",
+      "effort": "Effort",
+      "permission": "Permissions",
+      "launch": "Launch"
     }
   },
   "task_body_images": {

@@ -166,9 +166,10 @@ test('test_next_attempt_readable_summary', async ({ page, request }) => {
     const res = await route.fetch()
     const json = await res.json()
     json.armed = {
-      id: 9001, autorun: true,
+      id: 9001, attempt: 1, status: 'armed', autorun: true,
       params: { skill: { name: 'goal-verified', args: '', also: [] }, model: 'opus', worktree: { branch: 'f193/s5', base: 'master' } },
     }
+    json.params_source = json.armed
     await route.fulfill({ response: res, json })
   })
   await zh(page)
@@ -183,6 +184,33 @@ test('test_next_attempt_readable_summary', async ({ page, request }) => {
   await expect(card.locator('.td-params')).toBeHidden()
   await card.getByTestId('task-next-raw').locator('summary').click()
   await expect(card.locator('.td-params')).toContainText('"name": "goal-verified"')
+})
+
+test('test_params_shown_after_launch_for_repeat', async ({ page, request }) => {
+  const id = await newTask(request, 'd370 params')
+  // Nothing armed, one settled attempt: what a repeating schedule's next fire
+  // reuses (`runs.open_attempt`), so the card must still say which model.
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const res = await route.fetch()
+    const json = await res.json()
+    json.armed = null
+    json.params_source = {
+      id: 9002, attempt: 3, status: 'done', autorun: false,
+      params: { provider: 'claude', model: 'opus', effort: 'high', skill: { name: 'goal-verified', args: '', also: [] } },
+    }
+    await route.fulfill({ response: res, json })
+  })
+  await zh(page)
+  await page.goto(`/tasks/${id}`)
+
+  const card = page.getByTestId('task-next-attempt')
+  await expect(card.getByRole('heading')).toHaveText('上一次尝试的参数')
+  await expect(card.getByTestId('task-next-note')).toContainText('第 3 次尝试')
+  await expect(card.getByTestId('task-next-note')).toContainText('定时重复')
+  await expect(card.getByTestId('task-next-agent').locator('dd')).toHaveText('claude · opus')
+  await expect(card.getByTestId('task-next-effort').locator('dd')).toHaveText('high')
+  await expect(card.locator('.td-params')).toBeHidden()
 })
 
 test('test_launch_prompt_opens_in_sheet', async ({ page, request }) => {

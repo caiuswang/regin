@@ -122,6 +122,9 @@ const deliverable = computed(
 // the task; an attempt is what spends them, so they live on an `armed` run row
 // and this is that row.
 const armed = ref(null)
+// Where the parameters card reads from: `armed`, else the newest attempt —
+// what a rerun or a repeating schedule spends when nothing is armed.
+const paramsSource = ref(null)
 const previewKey = computed(() => JSON.stringify([
   task.value?.updated_at, task.value?.status, armed.value?.id, armed.value?.params]))
 
@@ -201,6 +204,7 @@ async function load({ quiet = false } = {}) {
     // something the row's own route already knows.
     feature.value = data.feature || null
     armed.value = data.armed || null
+    paramsSource.value = data.params_source || null
     await Promise.all([syncLiveness([data.task]),
       ['done', 'failed'].includes(data.task.status) ? loadSlots() : null])
   } catch (e) {
@@ -396,10 +400,10 @@ onMounted(() => { ensureProjects(); load() })
             @arm="sheet = 'arm'"
           />
 
-          <!-- The pending attempt's parameters, not the task's: a rerun under
+          <!-- An attempt's parameters, not the task's: a rerun under
                different ones is a second run row, which is what retired
                "a sub-task is a rerun". -->
-          <TaskNextAttempt v-if="armed" :armed="armed" />
+          <TaskNextAttempt v-if="paramsSource" :source="paramsSource" />
 
           <LaunchPromptPreview :task-id="task.id" :refresh-key="previewKey" />
 
