@@ -1715,5 +1715,42 @@
     "download": "Download {name}",
     "remove": "Remove {name}",
     "download_failed": "download failed"
+  },
+  "feature_archive": {
+    "action": "Archive…",
+    "dialog_title": "Archive \"{title}\"?",
+    "dialog_body": "Archiving takes this feature and what only it owns out of the default lists. Nothing is deleted or rewritten; unarchive puts it back.",
+    "loading": "Checking what archiving would hide…",
+    "counts": "{tasks} tasks · {defects} defects · {exclusive} sessions hidden · {shared} shared sessions stay visible",
+    "blocked_heading": "Archiving is blocked by:",
+    "ready": "Nothing blocks it.",
+    "confirm": "Archive",
+    "archiving": "Archiving…",
+    "cancel": "Cancel",
+    "preview_failed": "Could not load the preview: {error}",
+    "refused": "Archive refused",
+    "unsent": "Archive not sent: {error}",
+    "banner": "Archived {time}. Hidden from the default lists; unarchive before editing, shipping or starting work here.",
+    "unarchive": "Unarchive",
+    "unarchiving": "Unarchiving…",
+    "unarchive_failed": "Unarchive failed: {error}",
+    "chip": "archived",
+    "filter_head": "ARCHIVE",
+    "filter_aria": "Which features to list: working set, archived, or all",
+    "filter": {
+      "hide": "Working set",
+      "only": "Archived",
+      "show": "All"
+    },
+    "hidden_count": "{n} archived hidden · show",
+    "kind": {
+      "feature": "Feature",
+      "task": "Task",
+      "defect": "Defect",
+      "session": "Session",
+      "run": "Run",
+      "schedule": "Schedule",
+      "dependency": "Dependent task"
+    }
   }
 }

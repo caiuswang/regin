@@ -49,7 +49,14 @@ from cli.app import app  # noqa: E402
 
 
 def main() -> None:
-    app()
+    from lib.features.archive import (
+        ArchiveBlocked, FeatureArchived, ProtectedByArchive,
+    )
+    try:
+        app()
+    except (FeatureArchived, ArchiveBlocked, ProtectedByArchive) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == '__main__':

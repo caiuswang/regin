@@ -103,6 +103,10 @@ class DefectQuery:
     project_id: Optional[ws_scope.ProjectId] = None
     project_none: bool = False
     sort: Sort = field(default_factory=Sort)
+    #: The feature-archive axis. `show` here so a lookup (reference search, a
+    #: feature's own context) sees everything; `from_args` — the list a person
+    #: browses — defaults to `hide` unless a feature is named.
+    archive: str = "show"
 
     @property
     def scope(self) -> str:
@@ -211,4 +215,14 @@ def from_args(args) -> DefectQuery:
         q=(args.get("q") or "").strip()[:Q_MAX],
         project_id=project_id,
         project_none=project_none,
-        sort=parse_sort(args.get("sort")))
+        sort=parse_sort(args.get("sort")),
+        archive=parse_archive(args.get("archive"),
+                              "show" if feature_id is not None else "hide"))
+
+
+def parse_archive(raw, default: str) -> str:
+    from lib.features import archive  # noqa: PLC0415  (features imports defects)
+    try:
+        return archive.parse_filter(raw, default)
+    except archive.ArchiveFilterRejected as exc:
+        raise QueryError(str(exc)) from None

@@ -45,6 +45,7 @@ from sqlmodel import select
 
 from lib.activity_log import get_activity_logger
 from lib.agent_sdk import store as sdk_store, supervisor, worktree
+from lib.features import archive
 from lib.orm import SessionLocal
 from lib.orm.models.agent_runs import AgentRun
 from lib.orm.models.tasks import (
@@ -162,6 +163,7 @@ def arm(task_id: int, *, params: dict, autorun: int) -> dict:
     a question with two answers.
     """
     with SessionLocal() as session:
+        archive.require_live_task(session, task_id)
         row = session.exec(
             select(AgentTaskRun)
             .where(AgentTaskRun.task_id == task_id,
@@ -238,6 +240,7 @@ def open_attempt(task_id: int, *, params: Optional[dict] = None,
     resolves a redelivered capture, and never a lock or a retry.
     """
     with SessionLocal() as session:
+        archive.require_live_task(session, task_id)
         row = session.exec(
             select(AgentTaskRun)
             .where(AgentTaskRun.task_id == task_id,

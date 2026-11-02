@@ -117,7 +117,26 @@ def parse_filters(args) -> dict:
         "project_id": project_id,
         "unassigned": unassigned,
         "include_archived": _flag(args, "include_archived"),
+        # The feature-archive axis — orthogonal to `status=archived`, which is
+        # the task's own lifecycle. A followed `feature_id` link shows that
+        # feature's tasks whatever its archive state.
+        "archive": _archive_arg(args, default="show" if _arg(args, "feature_id")
+                                else "hide"),
     }
+
+
+def _archive_arg(args, default: str) -> str:
+    from lib.features import archive  # noqa: PLC0415  (features imports tasks)
+    try:
+        return archive.parse_filter(args.get("archive"), default)
+    except archive.ArchiveFilterRejected as exc:
+        raise FilterRejected(str(exc), "archive") from None
+
+
+def _by_archive(stmt, mode: str):
+    from lib.features import archive  # noqa: PLC0415
+    clause = archive.owned_clause(AgentTask.feature_id, mode)
+    return stmt if clause is None else stmt.where(clause)
 
 
 def _arg(args, field: str) -> str:
@@ -154,7 +173,7 @@ def ordered(stmt, sort: str):
 
 
 def population_stmt(stmt, project_id: Optional[ws_scope.ProjectId],
-                    unassigned: bool):
+                    unassigned: bool, archive: str = "hide"):
     """The tab's unnarrowed population under one project scope.
 
     What `/tasks` shows with no control touched: archived is a world you ask
@@ -164,6 +183,7 @@ def population_stmt(stmt, project_id: Optional[ws_scope.ProjectId],
     numbers cannot disagree.
     """
     stmt = stmt.where(AgentTask.status != TASK_STATUS_ARCHIVED)
+    stmt = _by_archive(stmt, archive)
     if unassigned:
         return stmt.where(AgentTask.project_id.is_(None))
     if project_id is not None:
@@ -214,6 +234,7 @@ def apply_filters(stmt, filters: dict, *, ignore_status: bool = False):
             AgentTask.priority.in_(filters["priority"].split(",")))
     if filters.get("assignee") is not None:
         stmt = stmt.where(AgentTask.assignee == filters["assignee"])
+    stmt = _by_archive(stmt, filters.get("archive", "show"))
     return _by_grain(_by_project(stmt, filters), filters)
 
 

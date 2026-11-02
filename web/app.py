@@ -565,6 +565,28 @@ def _install_request_logging(app: Flask) -> None:
     def _refuse_unrecorded_skill_dir(exc):
         return jsonify({"ok": False, "msg": str(exc), "path": exc.path}), 409
 
+    from lib.features import archive as archive_module
+
+    @app.errorhandler(archive_module.FeatureArchived)
+    def _refuse_archived_write(exc):
+        return jsonify({"error": str(exc), "feature_id": exc.feature_id,
+                        "archived": True}), 409
+
+    @app.errorhandler(archive_module.ArchiveBlocked)
+    def _refuse_blocked_archive(exc):
+        return jsonify({"error": str(exc),
+                        "preview": exc.preview.to_dict()}), 409
+
+    @app.errorhandler(archive_module.ProtectedByArchive)
+    def _refuse_protected_delete(exc):
+        return jsonify({"ok": False, "error": str(exc),
+                        "blockers": [{"kind": "session", "id": t}
+                                     for t in exc.trace_ids]}), 409
+
+    @app.errorhandler(archive_module.ArchiveFilterRejected)
+    def _refuse_archive_filter(exc):
+        return jsonify({"error": str(exc), "field": exc.field}), 400
+
     @app.errorhandler(Exception)
     def _emit_unhandled(exc):
         log.error(

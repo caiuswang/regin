@@ -193,6 +193,9 @@ def resume_refusal(session_id: str) -> str:
         return 'synthetic'
     if not settings.agent_sdk.enabled:
         return 'tier_off'
+    from lib.features import archive
+    if archive.archived_session_owner(session_id) is not None:
+        return 'archived'
     from lib.agent_sdk import store
 
     provider = provider_for_trace(session_id)

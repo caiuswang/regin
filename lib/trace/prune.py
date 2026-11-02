@@ -125,6 +125,28 @@ def _delete_for(conn, tables: tuple, where_expr: str, params: tuple,
     return deleted
 
 
+def _protected_hits(conn, ops, existing: set[str]) -> list[str]:
+    """Trace ids an archived feature owns that some planned delete would hit.
+
+    Archived history is recoverable only while its rows exist, so a prune that
+    reaches any of it is refused whole rather than trimmed: a retention run
+    that silently skipped some rows would report a total nobody asked for.
+    """
+    from lib.features.archive import protected_traces_sql  # noqa: PLC0415
+
+    protected = protected_traces_sql()
+    hits: set[str] = set()
+    for _label, tables, where_expr, params in ops:
+        for table in tables:
+            if table not in existing:
+                continue
+            rows = conn.execute(
+                f"SELECT DISTINCT trace_id FROM {table} WHERE ({where_expr})"
+                f" AND trace_id IN ({protected})", params).fetchall()
+            hits.update(r["trace_id"] for r in rows)
+    return sorted(hits)
+
+
 def _vacuum() -> bool:
     """Reclaim freed pages to the OS. Runs on its own autocommit connection
     (VACUUM cannot run inside a transaction). Returns False if the DB is busy
@@ -159,6 +181,11 @@ def prune_trace_data(*, purge_test: bool = False, orphans: bool = False,
     conn = get_connection()
     try:
         existing = _existing_tables(conn)
+        blocked = _protected_hits(conn, ops, existing)
+        if blocked and not dry_run:
+            from lib.features.archive import ProtectedByArchive  # noqa: PLC0415
+            log.read("trace_prune_refused", sessions=len(blocked))
+            raise ProtectedByArchive(blocked, "prune")
         by_table: dict[str, int] = {}
         for _label, tables, where_expr, params in ops:
             step = (_rows_for if dry_run else _delete_for)(
@@ -184,4 +211,5 @@ def prune_trace_data(*, purge_test: bool = False, orphans: bool = False,
         "rows": total,
         "dry_run": dry_run,
         "vacuumed": vacuumed,
+        "blocked": blocked,
     }

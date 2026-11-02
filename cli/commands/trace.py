@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import glob
 import os
+import sys
 from datetime import datetime, timedelta
 
 import typer
@@ -703,10 +704,19 @@ def cmd_prune(
               "to preview, or add --yes to commit the deletion.")
         dry_run = True
 
-    result = prune_trace_data(
-        purge_test=purge_test, orphans=orphans, days=days,
-        drop_sessions=drop_sessions, dry_run=dry_run, vacuum=vacuum)
+    from lib.features.archive import ProtectedByArchive
+
+    try:
+        result = prune_trace_data(
+            purge_test=purge_test, orphans=orphans, days=days,
+            drop_sessions=drop_sessions, dry_run=dry_run, vacuum=vacuum)
+    except ProtectedByArchive as exc:
+        print(str(exc), file=sys.stderr)
+        raise typer.Exit(1) from None
     _print_prune_result(result, dry_run)
+    if result.get("blocked"):
+        print(f"{len(result['blocked'])} session(s) belong to an archived "
+              "feature — a real run would be refused until it is unarchived")
 
 
 # Each provider's ended-session repair path: the module holding its

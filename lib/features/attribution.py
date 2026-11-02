@@ -264,7 +264,9 @@ def unattribute(feature_id: int, trace_id: str) -> bool:
     """
     target = _checked(feature_id, trace_id)
     canonical = canonical_trace(target)
+    from lib.features import archive  # noqa: PLC0415  (archive imports LANE)
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its sessions")
         row = session.exec(
             select(SessionFeature).where(
                 SessionFeature.trace_id == canonical,
@@ -354,7 +356,9 @@ def attribute(feature_id: int, trace_id: str, *, primary: bool = False,
     canonical = canonical_trace(target)
     provenance = _provenance_for(target, attributing_trace)
 
+    from lib.features import archive  # noqa: PLC0415  (archive imports LANE)
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its sessions")
         siblings, row = _row_for(session, canonical, feature_id)
         row.provenance = provenance
         row.round = _round_at_claim(feature_id) if provenance == DECLARED \

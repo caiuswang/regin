@@ -428,6 +428,68 @@ def abandon_cmd(
     typer.echo(f"#{feature_id}  {events.stage(feature_id)}")
 
 
+@feature_app.command("archive")
+def archive_cmd(
+    key: str = typer.Argument(..., help="Feature id"),
+    ref: Optional[str] = typer.Option(
+        None, "--ref", help="Name the feature by its tracker reference"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Print the preview and blockers; write nothing"),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON"),
+) -> None:
+    """Hide a shipped feature and what only it owns from the default lists.
+
+    Nothing is moved or deleted; `regin feature unarchive` restores it. Refused
+    — with every blocker named — while anything under it is still open.
+    """
+    from lib.features import archive  # noqa: PLC0415
+    feature_id = _resolve(key, ref)
+    if dry_run:
+        _echo_preview(archive.preview(feature_id), as_json)
+        return
+    try:
+        result = archive.archive(feature_id)
+    except archive.ArchiveBlocked as exc:
+        _echo_preview(exc.preview, as_json, err=True)
+        raise typer.Exit(1) from None
+    _echo_state(result, as_json)
+
+
+@feature_app.command("unarchive")
+def unarchive_cmd(
+    key: str = typer.Argument(..., help="Feature id"),
+    ref: Optional[str] = typer.Option(
+        None, "--ref", help="Name the feature by its tracker reference"),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON"),
+) -> None:
+    """Return an archived feature to the working set."""
+    from lib.features import archive  # noqa: PLC0415
+    _echo_state(archive.unarchive(_resolve(key, ref)), as_json)
+
+
+def _echo_state(result: dict, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(result))
+        return
+    stamp = f"  {result['archived_at']}" if result["archived_at"] else ""
+    typer.echo(f"#{result['feature_id']}  {result['state']}{stamp}")
+
+
+def _echo_preview(preview, as_json: bool, err: bool = False) -> None:
+    if as_json:
+        typer.echo(json.dumps(preview.to_dict()), err=err)
+        return
+    typer.echo(f"#{preview.feature_id}  tasks={preview.tasks}  "
+               f"defects={preview.defects}  "
+               f"sessions={preview.exclusive_sessions} exclusive / "
+               f"{preview.shared_sessions} shared", err=err)
+    if not preview.blockers:
+        typer.echo("eligible — nothing blocks archiving", err=err)
+    for blocker in preview.blockers:
+        typer.echo(f"  blocked by {blocker['kind']} {blocker['id']}: "
+                   f"{blocker['reason']}", err=err)
+
+
 @feature_app.command("refresh")
 def refresh_cmd(
     key: str = typer.Argument(..., help="Feature id"),

@@ -139,6 +139,16 @@ def _union_paths(row: Defect, extra: Iterable[str]) -> Optional[str]:
     return json.dumps(merged) if merged else None
 
 
+def _archive():
+    from lib.features import archive  # noqa: PLC0415  (features imports defects)
+    return archive
+
+
+def _require_live_defect(session, defect_id: int) -> None:
+    """Refuse a write to a defect its archived feature owns."""
+    _archive().require_live_defect(session, defect_id)
+
+
 def _require_feature(feature_id: Optional[int]) -> None:
     """Refuse a feature that does not exist, rather than letting the foreign
     key surface as a 500.
@@ -204,6 +214,7 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
     key = symptom_key(symptom)
     paths = list(suspect_paths)
     with SessionLocal() as session:
+        _archive().require_live(session, feature_id, "its defects")
         found = None
         if feature_id is not None:
             found = _existing(session, feature_id, key)
@@ -259,6 +270,7 @@ def reopen(defect_id: int) -> Defect:
     leave the ledger holding a claim it has disproven.
     """
     with SessionLocal() as session:
+        _require_live_defect(session, defect_id)
         row = _get(session, defect_id)
         if row.status == STATUS_OPEN:
             raise DefectError(
@@ -445,6 +457,8 @@ def attribute(defect_id: int, feature_id: int, *,
         raise DefectError("attribution needs a feature")
     _require_feature(feature_id)
     with SessionLocal() as session:
+        _archive().require_live(session, feature_id, "its defects")
+        _require_live_defect(session, defect_id)
         row = _get(session, defect_id)
         if only_if_unattributed and row.feature_id is not None:
             raise DefectError(
@@ -501,6 +515,7 @@ def edit(defect_id: int, *, symptom: Optional[str] = None,
     if symptom is None and suspect_paths is None:
         raise DefectError("nothing to edit")
     with SessionLocal() as session:
+        _require_live_defect(session, defect_id)
         row = _get(session, defect_id)
         if symptom is not None:
             _reword(session, row, symptom)
@@ -599,6 +614,8 @@ def merge_many(duplicate_ids: Iterable[int], *, into: int) -> Defect:
     if into in ids:
         raise DefectError("a defect cannot be merged into itself")
     with SessionLocal() as session:
+        for defect_id in (into, *ids):
+            _require_live_defect(session, defect_id)
         keeper = _get(session, into)
         dups = [_get(session, i) for i in ids]
         refusal = _merge_refusal(dups, keeper)
@@ -968,7 +985,16 @@ def _narrowed(stmt, query):
     if query.q:
         stmt = stmt.where(Defect.symptom.like(like_pattern(query.q),
                                               escape="\\"))
-    return _by_project(stmt, query)
+    return _by_archive(_by_project(stmt, query), query.archive)
+
+
+def _by_archive(stmt, mode: str):
+    """Every statement `_narrowed` sees outer-joins `Feature`, so an
+    unattributed defect reads live through the NULL join."""
+    from lib.orm.models.features import Feature  # noqa: PLC0415
+
+    clause = _archive().feature_clause(Feature.archived_at, mode)
+    return stmt if clause is None else stmt.where(clause)
 
 
 def listing_stmt(query):
@@ -994,7 +1020,23 @@ def population(query) -> int:
     else:
         scope = counts_module.SCOPE_ALL
     with SessionLocal() as session:
-        return int(session.exec(counts_module.defects_stmt(scope)).one())
+        return int(session.exec(
+            counts_module.defects_stmt(scope, query.archive)).one())
+
+
+def archived_hidden(query) -> Optional[int]:
+    """Rows `query` matches among archived features' defects, when hiding."""
+    from dataclasses import replace  # noqa: PLC0415
+    from sqlalchemy import func  # noqa: PLC0415
+    from lib.orm.models.features import Feature  # noqa: PLC0415
+
+    if query.archive != "hide":
+        return None
+    stmt = (select(func.count(Defect.id))
+            .join(Feature, Feature.id == Defect.feature_id, isouter=True))
+    with SessionLocal() as session:
+        return int(session.exec(
+            _narrowed(stmt, replace(query, archive="only"))).one())
 
 
 def listing(query=None, *, page: int = 0,

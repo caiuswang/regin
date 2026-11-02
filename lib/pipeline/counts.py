@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from sqlmodel import func, select, text
 
+from lib.features import archive as archive_module
 from lib.orm import SessionLocal
 from lib.orm.models.defects import Defect
 from lib.orm.models.features import Feature
@@ -68,11 +69,16 @@ def _scoped(stmt, column, scope):
     return stmt.where(ws_scope.project_clause(column, scope))
 
 
-def defects_stmt(scope):
-    stmt = select(func.count(Defect.id)).select_from(Defect)
+def defects_stmt(scope, archive: str = archive_module.HIDE):
+    """The Defects tab's population; archived features' defects are hidden
+    by default, exactly as the list hides them."""
+    stmt = (select(func.count(Defect.id)).select_from(Defect)
+            .outerjoin(Feature, Defect.feature_id == Feature.id))
+    archived = archive_module.feature_clause(Feature.archived_at, archive)
+    if archived is not None:
+        stmt = stmt.where(archived)
     if scope == SCOPE_ALL:
         return stmt
-    stmt = stmt.outerjoin(Feature, Defect.feature_id == Feature.id)
     if scope == SCOPE_NONE:
         # An unattributed defect belongs to no project, so it belongs here —
         # dropping it would make it invisible under every scope.
@@ -80,12 +86,12 @@ def defects_stmt(scope):
     return stmt.where(ws_scope.project_clause(Feature.project_id, scope))
 
 
-def tasks_stmt(scope):
+def tasks_stmt(scope, archive: str = archive_module.HIDE):
     """The Tasks tab's population: the same statement the list reports as
     `population`, so the strip and the toolbar count cannot disagree."""
     return task_query.population_stmt(
         select(func.count(AgentTask.id)),
-        project_of(scope), scope == SCOPE_NONE)
+        project_of(scope), scope == SCOPE_NONE, archive=archive)
 
 
 def features_stmt(scope):
@@ -93,7 +99,8 @@ def features_stmt(scope):
     is not counted on it either, and the four stage tabs sum to this."""
     from lib.features.index import LIVE_SQL  # noqa: PLC0415
 
-    return _scoped(select(func.count(Feature.id)).where(text(LIVE_SQL)),
+    return _scoped(select(func.count(Feature.id)).where(text(LIVE_SQL))
+                   .where(Feature.archived_at.is_(None)),
                    Feature.project_id, scope)
 
 

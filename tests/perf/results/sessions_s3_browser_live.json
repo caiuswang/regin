@@ -1,0 +1,69 @@
+{
+ "environment": {
+  "git": "dea5fd61",
+  "python": "3.14.5",
+  "sqlite": "3.53.4",
+  "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "cpu": "arm",
+  "dataset": {
+   "sessions": 10000,
+   "spans": 1000000,
+   "big_session_spans": 10000,
+   "features": 100,
+   "seed": 198
+  },
+  "dataset_version": 1,
+  "concurrency": 1,
+  "dataset_file": "sessions-v1-s198-n10000-p1000000-b10000-8dfe2f2ee4.db",
+  "session_indexes": [
+   "idx_sessions_last_seen_trace",
+   "idx_sessions_title_nocase"
+  ],
+  "browser": "chromium (playwright), 1440x900, fresh context per cold sample"
+ },
+ "runs": 30,
+ "scenarios": {
+  "list_first_readable": {
+   "cold": {
+    "n": 30,
+    "p50": 371,
+    "p95": 865,
+    "mean": 558.57
+   },
+   "warm": {
+    "n": 30,
+    "p50": 301,
+    "p95": 313,
+    "mean": 302.93
+   }
+  },
+  "detail_first_readable": {
+   "cold": {
+    "n": 30,
+    "p50": 296,
+    "p95": 792,
+    "mean": 329.3
+   },
+   "warm": {
+    "n": 30,
+    "p50": 208,
+    "p95": 793,
+    "mean": 288.4
+   }
+  },
+  "detail_expand": {
+   "cold": {
+    "n": 30,
+    "p50": 404,
+    "p95": 420,
+    "mean": 346.93
+   },
+   "warm": {
+    "n": 30,
+    "p50": 280,
+    "p95": 434,
+    "mean": 268.97
+   }
+  }
+ }
+}

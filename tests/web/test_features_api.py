@@ -126,6 +126,7 @@ def test_the_index_carries_its_header_counters(flask_client, tmp_db,
     assert set(body) == {"items", "pagination", "population", "applied",
                          "extras"}
     assert set(body["extras"]) == {"coverage", "attribution", "stage_counts",
+                                   "archived_hidden_count",
                                    "unattributed_defects"}
 
 

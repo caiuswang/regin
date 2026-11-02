@@ -9,6 +9,7 @@ from lib.trace.session_tags import (
     builtin_tag_for_origin, builtin_meta, is_builtin, normalize_custom_slug,
     origins_for_builtin, system_origins, BUILTIN_TAGS,
 )
+from lib.features import archive as archive_module
 from lib.orm import SessionLocal
 from lib.orm.models import (
     PlanSession, Session as SessionModel, SessionRepo,
@@ -561,7 +562,21 @@ class _SessionListQuery:
             self.empty = 'show'
         self.tag_slugs = _parse_tag_filter()
         self.feature_id = _parse_feature_id()
+        # A followed feature link or a trace-id deep link reads that history
+        # whatever its archive state; browsing hides archived work.
+        self.archive = archive_module.parse_filter(
+            request.args.get('archive'),
+            archive_module.SHOW if (self.feature_id is not None
+                                    or self.trace_id_q)
+            else archive_module.HIDE)
         self.hidden_alias_ids = ()
+        self.archived_ids = None
+
+    def load_archived_ids(self, session):
+        """Derive the archived set once for the page and every count query;
+        inlined, each of them re-ran the owners CTE."""
+        if self.archive != archive_module.SHOW:
+            self.archived_ids = archive_module.archived_trace_ids(session)
 
     @property
     def status_expr(self):
@@ -620,6 +635,7 @@ class _SessionListQuery:
         if not skip_date:
             s = self._apply_dates(s)
         s = _apply_feature_filter(s, self.feature_id)
+        s = _apply_archive(s, self.archive, self.archived_ids)
         if skip_repo:
             return s
         return _filter_sessions_by_repo(s, self.repo)
@@ -647,6 +663,24 @@ class _SessionListQuery:
                 s, skip_repo=skip_repo, skip_status=skip_status)),
                          self.empty),
             self.tag_slugs)
+
+
+def _apply_archive(stmt, mode, archived_ids=None):
+    clause = archive_module.session_clause(SessionModel.trace_id, mode,
+                                           archived_ids)
+    return stmt if clause is None else stmt.where(clause)
+
+
+def _archived_hidden_count(session, q):
+    """Rows the request's complete filter set would match among archived
+    sessions — the "N archived hidden" pivot. None unless hiding."""
+    if q.archive != archive_module.HIDE:
+        return None
+    q.archive = archive_module.ONLY
+    try:
+        return session.exec(q.narrow(_count_stmt())).one()
+    finally:
+        q.archive = archive_module.HIDE
 
 
 def _parse_feature_id():
@@ -733,6 +767,7 @@ def _session_list_envelope_extras(session, q):
         'workflow_hidden_count': _hidden_workflow_count(session, q),
         'empty_hidden_count': _empty_hidden_count(session, q),
         'workflow_date_hidden_count': _workflow_date_hidden_count(session, q),
+        'archived_hidden_count': _archived_hidden_count(session, q),
         # Per-tag counts for the facet, over the shared filters but NOT the
         # tag selection itself (so a selected facet still shows sibling counts).
         'tag_counts': _tag_counts(session, q.apply_filters),
@@ -823,7 +858,8 @@ def api_sessions():
 
     with SessionLocal() as session:
         q.hidden_alias_ids = aliased_run_ids(session)
-        stmt = q.narrow(q.apply_filters(_select(*_session_list_columns())))
+        q.load_archived_ids(session)
+        stmt = q.narrow(_select(*_session_list_columns()))
         extras, facets = _session_list_envelope_extras(session, q)
         page = keyset_page_stmt(
             session, stmt,

@@ -112,10 +112,12 @@ def api_list_defects():
                  "feature_id": query.feature_id,
                  "fix_item": query.fix_task_id,
                  "project": "none" if query.project_none
-                 else ws_scope.echo(query.project_id)},
+                 else ws_scope.echo(query.project_id),
+                 "archive": query.archive},
         # Over the whole filtered population, not this page — the I-B2 count.
         extras={"scope": query.scope,
-                "fix_drift": store.fix_drift_count(query)}))
+                "fix_drift": store.fix_drift_count(query),
+                "archived_hidden_count": store.archived_hidden(query)}))
 
 
 @defects_bp.route("/api/defects/<int:defect_id>", methods=["GET"])

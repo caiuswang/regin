@@ -98,16 +98,18 @@ def _merged_attributions(session, wanted: list[str]) -> dict[str, dict[int, int]
     return merged
 
 
-def _feature_titles(session, fids: list[int]) -> dict[int, str]:
+def _feature_titles(session, fids: list[int]) -> dict[int, tuple]:
+    """`{id: (title, archived_at)}`."""
     if not fids:
         return {}
-    return dict(session.exec(text(
-        "SELECT id, title FROM features WHERE id IN :f"
-    ).bindparams(bindparam("f", fids, expanding=True))).all())
+    return {fid: (title, archived_at) for fid, title, archived_at in
+            session.exec(text(
+                "SELECT id, title, archived_at FROM features WHERE id IN :f"
+            ).bindparams(bindparam("f", fids, expanding=True))).all()}
 
 
 def features_for_sessions(trace_ids: Iterable[str]) -> dict[str, list[dict]]:
-    """`{trace_id: [{id, title, is_primary}]}`, primary first.
+    """`{trace_id: [{id, title, is_primary, archived}]}`, primary first.
 
     The bulk twin of `attribution.attributions_for_session`: declared
     `session_features` rows merged with the run lane, a lane-only feature
@@ -122,7 +124,9 @@ def features_for_sessions(trace_ids: Iterable[str]) -> dict[str, list[dict]]:
         titles = _feature_titles(
             session, sorted({f for per in merged.values() for f in per}))
     by_canonical = {
-        trace: [{"id": fid, "title": titles.get(fid), "is_primary": bool(p)}
+        trace: [{"id": fid, "title": titles.get(fid, (None, None))[0],
+                 "is_primary": bool(p),
+                 "archived": bool(titles.get(fid, (None, None))[1])}
                 for fid, p in sorted(per.items(), key=lambda kv: (-kv[1], kv[0]))]
         for trace, per in merged.items()}
     return {t: by_canonical[c] for t, c in canon.items() if c in by_canonical}

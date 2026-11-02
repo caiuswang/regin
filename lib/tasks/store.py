@@ -281,6 +281,8 @@ def capture_task(*, title: str, source: str, body: Optional[str] = None,
     """
     with SessionLocal() as session:
         existing = _find_existing(session, source, external_id)
+        if existing is None:
+            _archive().require_live(session, feature_id, "which tasks it holds")
         if existing is not None:
             view = _touch(session, existing)
             log.write("task_capture_replayed", task_id=view["id"],
@@ -382,6 +384,11 @@ def _after_status(task_id: int, left: Optional[str], now: str) -> None:
     runs.fire_ready_dependents(task_id)
 
 
+def _archive():
+    from lib.features import archive  # noqa: PLC0415  (features imports tasks)
+    return archive
+
+
 def update_task(task_id: int, fields: dict) -> Optional[dict]:
     """Edit an existing task. Returns the updated view, or None if unknown.
 
@@ -390,6 +397,7 @@ def update_task(task_id: int, fields: dict) -> Optional[dict]:
     `TransitionRejected`; nothing else about the row changes.
     """
     with SessionLocal() as session:
+        _archive().require_live_task(session, task_id)
         row = session.get(AgentTask, task_id)
         if row is None:
             return None
@@ -586,6 +594,7 @@ def delete_task(task_id: int) -> Optional[dict]:
     deletion is not what the operator asked for.
     """
     with SessionLocal() as session:
+        _archive().require_live_task(session, task_id)
         row = session.get(AgentTask, task_id)
         if row is None:
             return None
@@ -609,7 +618,7 @@ def bulk_delete(task_ids: list[int]) -> dict:
     for task_id in task_ids[:BULK_MAX]:
         try:
             view = delete_task(task_id)
-        except DeleteRefused as exc:
+        except (DeleteRefused, _archive().FeatureArchived) as exc:
             rejected.append({"id": task_id, "reason": str(exc)})
             continue
         if view is None:
@@ -672,8 +681,10 @@ def bulk_update(task_ids: list[int], fields: dict) -> dict:
                 rejected.append({"id": task_id, "reason": "unknown task"})
                 continue
             try:
+                _archive().require_live(session, row.feature_id)
                 left = _apply_bulk_fields(session, row, fields)
-            except (TransitionRejected, UnknownProject) as exc:
+            except (TransitionRejected, UnknownProject,
+                    _archive().FeatureArchived) as exc:
                 rejected.append({"id": task_id, "reason": str(exc)})
                 continue
             row.updated_at = _now()
@@ -700,6 +711,7 @@ def _require_bulk_feature(fields: dict) -> None:
 
     if fields.get("feature_id") is not None:
         feature_store.require(fields["feature_id"])
+        _archive().check_live(fields["feature_id"], "which tasks it holds")
 
 
 def _apply_bulk_fields(session, row: AgentTask,

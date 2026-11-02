@@ -127,7 +127,7 @@ def test_run_placeholder_collapses_to_child_session(client, db):
     assert 'sdk-x' not in rows
     assert rows['cli-c']['task'] == {'id': 9, 'title': 'Build F7'}
     assert rows['cli-c']['features'] == [
-        {'id': 7, 'title': 'F seven', 'is_primary': True}]
+        {'id': 7, 'title': 'F seven', 'is_primary': True, 'archived': False}]
 
 
 def test_features_merge_declared_and_lane_primary_first(client, db):

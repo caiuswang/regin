@@ -26,7 +26,7 @@ import { useLedger } from './ledgerContext.js'
 
 const {
   ledger, canWrite, offers, busyAction, refreshing, refreshFailed, writeFailed,
-  setLedger, refreshStage, ship, reopen, abandon,
+  setLedger, refreshStage, ship, reopen, abandon, archive,
 } = useLedger()
 const { t } = useI18n()
 
@@ -53,6 +53,12 @@ const menu = computed(() => [
       ? t('misc.feature_stage_line.abandoning')
       : t('pipeline.feature_ledger_view.workbench.abandon'),
     danger: true, disabled: busy.value, testid: 'abandon-feature', onSelect: abandon,
+  }] : []),
+  // Offered at every stage: the confirm names what blocks it, which is more
+  // use than a control that appears only once nothing does.
+  ...(canWrite.value ? [{
+    label: t('pipeline.feature_archive.action'),
+    disabled: busy.value, testid: 'archive-feature', onSelect: archive,
   }] : []),
 ])
 </script>

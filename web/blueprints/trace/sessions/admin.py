@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from flask import request, jsonify
 from lib.trace.session_tags import is_builtin, normalize_custom_slug
+from lib.features import archive as archive_module
 from lib.orm import SessionLocal
 from lib.orm.models import (
     PlanSession, PromptImage, RuleTrigger, Session as SessionModel,
@@ -92,6 +93,7 @@ def api_session_batch_delete():
     if error:
         return jsonify({'ok': False, 'error': error}), 400
 
+    archive_module.refuse_protected(_expand_alias_groups(trace_ids))
     try:
         totals = _delete_session_batch(trace_ids)
     except Exception as exc:
@@ -119,6 +121,7 @@ def api_session_delete(trace_id):
     into the sessions list with a missing title or zero spans) or strand
     trace_map/turn_usage/repo rows that no reader can ever reach again.
     """
+    archive_module.refuse_protected(_alias_group_ids(trace_id))
     try:
         with SessionLocal() as session:
             deleted = {key: 0 for key, _, _ in _SESSION_DELETE_TARGETS}
@@ -412,13 +415,21 @@ def api_session_features(trace_id):
     # The title rides along resolved, and it is `features.title` — the
     # authority for what a feature is called. No surface falls back to the
     # title of whichever task happens to sit under it.
-    titles = {f.id: f.title for f in feature_store.population()}
+    population = {f.id: f for f in feature_store.population()}
+    archived = [bool(getattr(population.get(row.feature_id), "archived_at",
+                             None)) for row in rows]
     return jsonify({
         "trace_id": trace_id,
+        # Derived, never stored: archived only when every owner is.
+        "archive_state": ("archived" if archived and all(archived)
+                          else "live"),
         "features": [{"feature_id": row.feature_id,
-                      "title": titles.get(row.feature_id),
+                      "title": getattr(population.get(row.feature_id),
+                                       "title", None),
+                      "archived": flag,
                       "provenance": row.provenance,
                       "is_primary": bool(row.is_primary),
                       "round": row.round,
-                      "task_id": row.task_id} for row in rows],
+                      "task_id": row.task_id}
+                     for row, flag in zip(rows, archived)],
     })

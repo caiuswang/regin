@@ -1715,5 +1715,42 @@
     "download": "下载 {name}",
     "remove": "移除 {name}",
     "download_failed": "下载失败"
+  },
+  "feature_archive": {
+    "action": "归档…",
+    "dialog_title": "归档「{title}」？",
+    "dialog_body": "归档后，此 feature 及仅由它拥有的记录从默认列表隐藏。不删除也不改写任何内容，取消归档即可恢复。",
+    "loading": "正在检查归档会隐藏哪些记录…",
+    "counts": "{tasks} 个任务 · {defects} 个缺陷 · 隐藏 {exclusive} 个会话 · {shared} 个共享会话保持可见",
+    "blocked_heading": "以下对象阻止归档：",
+    "ready": "没有阻塞项。",
+    "confirm": "归档",
+    "archiving": "归档中…",
+    "cancel": "取消",
+    "preview_failed": "无法加载预览：{error}",
+    "refused": "归档被拒绝",
+    "unsent": "归档未发送：{error}",
+    "banner": "已于 {time} 归档。默认列表已隐藏；在此编辑、发布或启动工作前需先取消归档。",
+    "unarchive": "取消归档",
+    "unarchiving": "取消归档中…",
+    "unarchive_failed": "取消归档失败：{error}",
+    "chip": "已归档",
+    "filter_head": "归档",
+    "filter_aria": "列出哪些 feature：工作集、已归档或全部",
+    "filter": {
+      "hide": "工作集",
+      "only": "已归档",
+      "show": "全部"
+    },
+    "hidden_count": "另有 {n} 个已归档 · 查看",
+    "kind": {
+      "feature": "Feature",
+      "task": "任务",
+      "defect": "缺陷",
+      "session": "会话",
+      "run": "运行",
+      "schedule": "调度",
+      "dependency": "依赖任务"
+    }
   }
 }

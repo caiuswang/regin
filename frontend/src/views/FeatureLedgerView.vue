@@ -29,6 +29,8 @@ import { reopenMessage, shipMessage } from '../utils/featureConfirm'
 import Icon from '../components/ui/Icon.vue'
 import PipelineCreateButton from '../components/pipeline/PipelineCreateButton.vue'
 import DeclareSessionDialog from '../components/features/DeclareSessionDialog.vue'
+import FeatureArchiveBanner from '../components/features/FeatureArchiveBanner.vue'
+import FeatureArchiveDialog from '../components/features/FeatureArchiveDialog.vue'
 import { LEDGER_KEY, WORKBENCH_ANCHORS } from '../components/features/ledgerContext.js'
 
 // The spec editor's focus layout leaves the page to the spec: set by the
@@ -78,7 +80,12 @@ const user = api.getStoredUser()
 // Both are read off the stored role in the component — never off a field in
 // the payload, which would make the payload vary by role.
 const canOpenTrace = computed(() => user?.role === 'admin')
-const canWrite = computed(() => user?.role !== 'viewer')
+const roleCanWrite = user?.role !== 'viewer'
+// An archived feature refuses every write but unarchive server-side, so the
+// page reads it as read-only rather than drawing controls that answer 409.
+const archived = computed(() => ledger.value?.archive_state === 'archived')
+const canWrite = computed(() => roleCanWrite && !archived.value)
+const archiving = ref(false)
 // `verbs` is the server's R2 table for this stage; the page only draws it.
 const offers = (verb) => canWrite.value && (ledger.value?.verbs || []).includes(verb)
 
@@ -103,7 +110,9 @@ async function load({ quiet = false } = {}) {
     if (want === featureId.value) loading.value = false
   }
 }
-watch(featureId, () => load(), { immediate: true })
+// The archive confirm answers for one feature; a route to another closes it
+// rather than leaving the first one's preview under the second one's title.
+watch(featureId, () => { archiving.value = false; load() }, { immediate: true })
 
 // The sections read their own lists, so a write made through the shell's
 // dialogs (or anywhere else) reaches them only through this frame. Each
@@ -265,6 +274,10 @@ function onDeclared() {
   load()
 }
 
+// The verbs answer a state, not a ledger; a re-read brings the page, its
+// lists and its controls back in line with it.
+const onArchiveChanged = () => reread()
+
 provide(LEDGER_KEY, {
   ledger, featureId, canWrite, canOpenTrace, offers, busyAction,
   refreshing, refreshFailed, writeFailed, undeclareFailed, editorFocus,
@@ -273,6 +286,7 @@ provide(LEDGER_KEY, {
   onReload, reread, onSlicesChanged,
   create, newFollowUp, refreshStage, ship, reopen, abandon, undeclare,
   declare: () => { declaring.value = true },
+  archive: () => { archiving.value = true },
 })
 </script>
 
@@ -310,7 +324,16 @@ provide(LEDGER_KEY, {
       role="alert"
     >{{ loadError }}</p>
 
-    <router-view v-else-if="ledger" />
+    <template v-else-if="ledger">
+      <FeatureArchiveBanner
+        v-if="archived"
+        :feature-id="ledger.id"
+        :archived-at="ledger.archived_at"
+        :can-write="roleCanWrite"
+        @unarchived="onArchiveChanged"
+      />
+      <router-view />
+    </template>
 
     <DeclareSessionDialog
       v-if="declaring && ledger"
@@ -318,6 +341,14 @@ provide(LEDGER_KEY, {
       :declared="ledger.sessions.rows"
       @close="declaring = false"
       @declared="onDeclared"
+    />
+    <FeatureArchiveDialog
+      v-if="ledger"
+      v-model:open="archiving"
+      :feature-id="ledger.id"
+      :title="ledger.title"
+      :can-open-trace="canOpenTrace"
+      @archived="onArchiveChanged"
     />
   </div>
 </template>

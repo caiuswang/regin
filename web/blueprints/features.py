@@ -23,6 +23,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from lib.auth import require_auth, require_editor
+from lib.features import archive as archive_module
 from lib.features import attribution, attachments as attachments_module
 from lib.features import branches as branches_module
 from lib.features import index as index_module
@@ -120,6 +121,8 @@ def _ledger_body(feature_id: int) -> dict:
     feature = feature_store.require(feature_id)
     body["synced_at"] = feature.synced_at
     body["branch"] = feature.branch
+    body["archived_at"] = feature.archived_at
+    body["archive_state"] = "archived" if feature.archived_at else "live"
     body["stage_live"] = not sync_module.is_remote(feature)
     # Summaries, never the bytes: a spec with four screenshots on it would
     # otherwise put megabytes of base64 into every read of the ledger.
@@ -139,6 +142,36 @@ def api_feature_ledger(feature_id):
     """One feature's ledger, computed entirely from local tables."""
     try:
         return jsonify(_ledger_body(feature_id))
+    except feature_store.FeatureError:
+        return jsonify({"error": f"no feature {feature_id}"}), 404
+
+
+@features_bp.route("/api/features/<int:feature_id>/archive-preview")
+def api_feature_archive_preview(feature_id):
+    """What archiving would hide, and every blocker — the same rules the
+    archive itself re-runs under its lock."""
+    try:
+        return jsonify(archive_module.preview(feature_id).to_dict())
+    except feature_store.FeatureError:
+        return jsonify({"error": f"no feature {feature_id}"}), 404
+
+
+@features_bp.route("/api/features/<int:feature_id>/archive", methods=["POST"])
+@require_editor
+def api_feature_archive(feature_id):
+    """Archive; 409 with the preview when a blocker refuses it."""
+    try:
+        return jsonify(archive_module.archive(feature_id))
+    except feature_store.FeatureError:
+        return jsonify({"error": f"no feature {feature_id}"}), 404
+
+
+@features_bp.route("/api/features/<int:feature_id>/unarchive",
+                   methods=["POST"])
+@require_editor
+def api_feature_unarchive(feature_id):
+    try:
+        return jsonify(archive_module.unarchive(feature_id))
     except feature_store.FeatureError:
         return jsonify({"error": f"no feature {feature_id}"}), 404
 

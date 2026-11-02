@@ -88,6 +88,9 @@ def _resume_target(resume: str) -> tuple[str | None, str | None]:
     if not resume:
         return None, None
     from lib import agent_sdk
+    from lib.features import archive
+
+    archive.refuse_archived_session(resume)
 
     row = store.find_run(resume)
     if row is None:
@@ -166,6 +169,9 @@ def _channel_resume_target(resume: str) -> tuple[str | None, None]:
     if not resume:
         return None, None
     from lib import agent_sdk
+    from lib.features import archive
+
+    archive.refuse_archived_session(resume)
 
     if agent_sdk.is_sdk_owned(resume):
         raise _BadRequest("that session is still live — stop it before "

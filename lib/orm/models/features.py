@@ -126,6 +126,11 @@ class Feature(Base, table=True):
     #: `f{id}/integration` convention, resolved against git on read.
     branch: Optional[str] = Field(
         default=None, sa_column=Column("branch", Text))
+    #: `None` is live. The only stored archive state — tasks, defects and
+    #: sessions derive theirs from the feature — and display-only: never an
+    #: age cut-off, never a concurrency version.
+    archived_at: Optional[str] = Field(
+        default=None, sa_column=Column("archived_at", Text))
 
 
 class FeatureEvent(Base, table=True):

@@ -440,7 +440,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     cache_creation_1h_tokens INTEGER      -- 1h-TTL share of cache_creation_tokens
 );
-CREATE INDEX IF NOT EXISTS idx_sessions_last_seen ON sessions(last_seen DESC);
+-- The list's full keyset order. With last_seen alone the trace_id tie-breaker
+-- forced a temp B-tree sort of every row, and each row's correlated
+-- turn_state subqueries ran before LIMIT could stop it.
+CREATE INDEX IF NOT EXISTS idx_sessions_last_seen_trace ON sessions(last_seen DESC, trace_id DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_title_nocase ON sessions(title COLLATE NOCASE);
 
 -- Which registered repos a session touched (multi-repo join table).
@@ -1029,6 +1032,10 @@ CREATE TABLE IF NOT EXISTS features (
     -- f{id}/integration convention if that ref exists" — resolved on read
     -- against git, never written back here.
     branch       TEXT,
+    -- NULL = live; else when the operator archived it. The only stored
+    -- archive state: tasks, defects and sessions derive theirs from it. Display
+    -- only — never an age cut-off or a concurrency version.
+    archived_at  TEXT,
     CONSTRAINT uq_features_origin_ref UNIQUE (origin, external_ref)
 );
 CREATE INDEX IF NOT EXISTS idx_features_project ON features(project_id);

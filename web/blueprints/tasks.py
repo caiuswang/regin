@@ -189,15 +189,20 @@ def api_list_tasks():
             clamp_size(request.args.get("size")),
             row_to_dict=store.serialize)
         totals = query.counts(session, filters)
+        archived_hidden = (session.exec(query.apply_filters(
+            select(func.count(AgentTask.id)),
+            {**filters, "archive": "only"})).one()
+            if filters["archive"] == "hide" else None)
         population = session.exec(query.population_stmt(
             select(func.count(AgentTask.id)), filters["project_id"],
-            filters["unassigned"])).one()
+            filters["unassigned"], archive=filters["archive"])).one()
     envelope = page.to_envelope()
     _with_attachments(envelope["items"])
     task_rows.next_step_facts(envelope["items"])
     return jsonify(list_page(envelope, population=population,
                              sort=filters["sort"], filters=_applied(filters),
-                             extras={"counts": totals}))
+                             extras={"counts": totals,
+                                     "archived_hidden_count": archived_hidden}))
 
 
 def _applied(filters: dict) -> dict:
@@ -211,7 +216,7 @@ def _applied(filters: dict) -> dict:
 def _population(session, filters: dict) -> int:
     return session.exec(query.population_stmt(
         select(func.count(AgentTask.id)), filters["project_id"],
-        filters["unassigned"])).one()
+        filters["unassigned"], archive=filters["archive"])).one()
 
 
 def _grouped_read(read, only_field: str, allowed: tuple[str, ...]):
@@ -268,7 +273,7 @@ def api_task_counts():
         # The grouped list renders its toolbar count from this read alone.
         body["population"] = session.exec(query.population_stmt(
             select(func.count(AgentTask.id)), filters["project_id"],
-            filters["unassigned"])).one()
+            filters["unassigned"], archive=filters["archive"])).one()
         return jsonify(body)
 
 

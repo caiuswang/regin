@@ -369,6 +369,9 @@ def _refuse(session, task: Optional[AgentTask], spec: dict,
         raise UnknownTask("unknown task")
     if task.status == TASK_STATUS_ARCHIVED:
         raise ScheduleRejected("an archived task cannot be scheduled")
+    if spec.get("enabled"):
+        from lib.features import archive  # noqa: PLC0415
+        archive.require_live(session, task.feature_id, "its schedules")
     check_timing(spec, now)
     if spec["kind"] == SCHEDULE_KIND_CRON and not _has_attempt(session,
                                                                task.id):
@@ -407,6 +410,9 @@ def set_enabled(task_id: int, enabled: bool,
     """Turn the schedule off, or on with `next_fire_at` recomputed from now."""
     now = now or now_utc()
     with SessionLocal() as session:
+        if enabled:
+            from lib.features import archive  # noqa: PLC0415
+            archive.require_live_task(session, task_id, "its schedules")
         row = session.exec(select(AgentTaskSchedule)
                            .where(AgentTaskSchedule.task_id == task_id)).first()
         if row is None:

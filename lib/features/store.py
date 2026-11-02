@@ -26,6 +26,7 @@ from typing import Optional
 from sqlmodel import select
 
 from lib.activity_log import get_activity_logger
+from lib.features import archive
 from lib.features import events as events_module
 from lib.orm import SessionLocal
 from lib.orm.models.features import (
@@ -167,6 +168,7 @@ def rename(feature_id: int, title: str) -> Feature:
     if not name:
         raise FeatureError("a feature needs a title")
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its spec")
         row = session.get(Feature, feature_id)
         if row is None:
             raise FeatureError(f"no feature {feature_id}")
@@ -185,6 +187,7 @@ def set_body(feature_id: int, body: Optional[str]) -> Feature:
             f"a spec is at most {DESCRIPTION_MAX} characters; this one is "
             f"{len(body)}")
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its spec")
         row = session.get(Feature, feature_id)
         if row is None:
             raise FeatureError(f"no feature {feature_id}")
@@ -224,6 +227,7 @@ def set_project(feature_id: int, project_id: Optional[int]) -> Feature:
     """
     check_project(project_id)
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its spec")
         row = session.get(Feature, feature_id)
         if row is None:
             raise FeatureError(f"no feature {feature_id}")
@@ -284,6 +288,7 @@ def set_branch(feature_id: int, branch: Optional[str]) -> Feature:
     """
     branch = clean_branch(branch)
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "its spec")
         row = session.get(Feature, feature_id)
         if row is None:
             raise FeatureError(f"no feature {feature_id}")
@@ -382,7 +387,8 @@ def ship(feature_id: int, *, declared_by: str = OPERATOR,
     if refusal:
         raise VerbRefused(refusal.format(id=feature_id))
     return events_module.append(feature_id, events_module.SHIPPED,
-                                declared_by=declared_by, trace_id=trace_id)
+                                declared_by=declared_by, trace_id=trace_id,
+                                require_live=True)
 
 
 def reopen(feature_id: int, *, declared_by: str = OPERATOR,
@@ -396,7 +402,8 @@ def reopen(feature_id: int, *, declared_by: str = OPERATOR,
         raise VerbRefused(
             f"#{feature_id} is {current} — there is nothing to reopen")
     return events_module.append(feature_id, kind,
-                                declared_by=declared_by, trace_id=trace_id)
+                                declared_by=declared_by, trace_id=trace_id,
+                                require_live=True)
 
 
 def abandon(feature_id: int, *, declared_by: str = OPERATOR,
@@ -406,7 +413,8 @@ def abandon(feature_id: int, *, declared_by: str = OPERATOR,
     if events_module.stage(feature_id) == events_module.STAGE_ABANDONED:
         raise VerbRefused(f"#{feature_id} is already abandoned")
     return events_module.append(feature_id, events_module.ABANDONED,
-                                declared_by=declared_by, trace_id=trace_id)
+                                declared_by=declared_by, trace_id=trace_id,
+                                require_live=True)
 
 
 # ── tasks ─────────────────────────────────────────────────────
@@ -423,6 +431,8 @@ def adopt_task(feature_id: int, task_id: int) -> None:
     """
     require(feature_id)
     with SessionLocal() as session:
+        archive.require_live(session, feature_id, "which tasks it holds")
+        archive.require_live_task(session, task_id)
         row = session.get(AgentTask, task_id)
         if row is None:
             raise FeatureError(f"no task {task_id}")
@@ -435,6 +445,7 @@ def adopt_task(feature_id: int, task_id: int) -> None:
 def release_task(task_id: int) -> None:
     """Detach a task from whatever feature holds it."""
     with SessionLocal() as session:
+        archive.require_live_task(session, task_id)
         row = session.get(AgentTask, task_id)
         if row is None:
             raise FeatureError(f"no task {task_id}")
@@ -468,6 +479,7 @@ def start_run(feature_id: int, task_id: Optional[int] = None) -> dict:
     """
     from lib.tasks import runs  # noqa: PLC0415  (runs imports this module)
 
+    archive.check_live(feature_id, "its runs")
     tasks = tasks_of(feature_id)
     if not tasks:
         raise NotRunnable(

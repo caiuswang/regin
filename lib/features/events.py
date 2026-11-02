@@ -127,7 +127,8 @@ def kind_for_state(state_category: str) -> Optional[str]:
 
 
 def append(feature_id: int, kind: str, *, declared_by: str,
-           trace_id: Optional[str] = None) -> FeatureEvent:
+           trace_id: Optional[str] = None,
+           require_live: bool = False) -> FeatureEvent:
     """Record one step of a feature's life.
 
     `declared_by` has no default: every state change is attributable to
@@ -139,6 +140,9 @@ def append(feature_id: int, kind: str, *, declared_by: str,
     if not declared_by:
         raise ValueError("a feature event records who declared it")
     with SessionLocal() as session:
+        if require_live:
+            from lib.features import archive  # noqa: PLC0415
+            archive.require_live(session, feature_id, "its lifecycle")
         row = FeatureEvent(feature_id=feature_id, kind=kind,
                            declared_by=declared_by, trace_id=trace_id)
         session.add(row)

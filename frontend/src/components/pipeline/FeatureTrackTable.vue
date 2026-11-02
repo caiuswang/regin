@@ -15,6 +15,7 @@ import { defectTally } from '../../utils/pipelineFormat.js'
 import { money } from '../../utils/ledgerFormat'
 import { defectsLink, tasksLink } from '../../utils/featureLinks'
 import { useJustCreated } from '../../composables/useJustCreated.js'
+import ArchivedChip from '../features/ArchivedChip.vue'
 
 defineProps({
   rows: { type: Array, required: true },
@@ -79,6 +80,7 @@ function cost(row) {
             <span class="ftt-id" data-testid="feature-id" data-pl-part="row-id">#{{ row.id }}</span>
             <span class="ftt-name">
               <router-link :to="`/features/${row.id}`" class="ftt-title focus-visible:outline-2 focus-visible:outline-blue-500">{{ row.title }}</router-link>
+              <ArchivedChip v-if="row.archive_state === 'archived'" />
               <span class="ftt-meta">{{ row.external_ref || t('pipeline.feature_track_table.no_ref') }} · {{ cost(row) }}</span>
               <FeatureFollowsChips :ids="row.follows || []" />
               <FeatureNextStep :step="row.next_step" />

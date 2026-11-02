@@ -17,6 +17,7 @@ import { useTaskShortcuts } from '../composables/useTaskShortcuts'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { provideJustCreated } from '../composables/useJustCreated'
 import { DEFAULT_FEATURE_SORT, FEATURE_SORT_OPTIONS, FEATURE_SORT_STORAGE_KEY } from '../utils/featureSort'
+import { ARCHIVE_DEFAULT, ARCHIVE_OPTIONS } from '../utils/featureArchive'
 import api from '../api'
 import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
@@ -39,8 +40,8 @@ const publish = usePipelineHeaderPublisher()
 const { isMdUp } = useBreakpoint()
 
 const list = useListQuery({
-  defaults: { q: '', stage: '', sort: DEFAULT_FEATURE_SORT },
-  facets: ['stage'],
+  defaults: { q: '', stage: '', sort: DEFAULT_FEATURE_SORT, archive: ARCHIVE_DEFAULT },
+  facets: ['stage', 'archive'],
   kept: ['triage'],
   rememberSort: {
     key: FEATURE_SORT_STORAGE_KEY,
@@ -58,11 +59,13 @@ const {
     q: state.value.q,
     stage: state.value.stage,
     sort: state.value.sort,
+    archive: state.value.archive,
     project_id: scopeParam(route.query.project),
   }),
 })
 
 const appliedSort = computed(() => applied.value?.sort || state.value.sort)
+const archivedHidden = computed(() => extras.value.archived_hidden_count || 0)
 const status = computed(() => listStatusState({
   loaded: loaded.value, error: error.value, items: items.value,
   total: total.value, population: population.value,
@@ -155,7 +158,7 @@ const root = ref(null)
 const justCreated = provideJustCreated({
   root,
   noun: 'feature',
-  reveal: () => list.patch({ q: '', stage: '', sort: DEFAULT_FEATURE_SORT }),
+  reveal: () => list.patch({ q: '', stage: '', sort: DEFAULT_FEATURE_SORT, archive: ARCHIVE_DEFAULT }),
   reload,
 })
 watch(created, (made) => {
@@ -214,7 +217,27 @@ useTaskShortcuts({
               testid="features-sort"
               @update:model-value="list.chooseSort"
             />
+            <PlSlot
+              name="MenuField"
+              :model-value="state.archive"
+              :options="ARCHIVE_OPTIONS"
+              field="ARCHIVE"
+              :head="t('pipeline.feature_archive.filter_head')"
+              bare
+              :aria-label="t('pipeline.feature_archive.filter_aria')"
+              testid="features-archive"
+              @update:model-value="v => list.patch({ archive: v })"
+            />
           </template>
+          <!-- Out of the md-only block: on a phone this link is the way into
+               the archive. -->
+          <button
+            v-if="archivedHidden"
+            type="button"
+            class="fv-archived focus-visible:outline-2 focus-visible:outline-blue-500"
+            data-testid="features-archived-hidden"
+            @click="list.patch({ archive: 'only' })"
+          >{{ t('pipeline.feature_archive.hidden_count', { n: archivedHidden }) }}</button>
         </div>
 
         <ListStatus
@@ -305,6 +328,11 @@ useTaskShortcuts({
 .fv-main { min-width: 0; display: flex; flex-direction: column; gap: 0.9rem; }
 .fv-toolbar { display: flex; align-items: center; gap: 0.6rem; min-width: 0; flex-wrap: wrap; }
 .fv-spacer { flex: 1; }
+.fv-archived {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    font-size: 12px; color: var(--color-fg-muted); text-decoration: underline;
+}
+.fv-archived:hover { color: var(--color-fg); }
 .fv-search {
     display: flex; align-items: center; gap: 0.45rem; flex: 0 1 12rem; min-width: 8rem;
     border: 1px solid var(--color-border); border-radius: var(--radius-lg);

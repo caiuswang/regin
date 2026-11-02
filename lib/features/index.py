@@ -28,6 +28,7 @@ from sqlmodel import text
 
 from lib.activity_log import get_activity_logger
 from lib.defects import store as defect_store
+from lib.features import archive as archive_module
 from lib.features import attribution as attribution_module
 from lib.features import cost as cost_module
 from lib.features import events as events_module
@@ -76,6 +77,7 @@ class FeatureRow:
     blamed_now: int = 0
     #: The ids this feature follows, attached per page by `_with_follows`.
     follows: tuple[int, ...] = ()
+    archived_at: Optional[str] = None
 
     def to_dict(self) -> dict:
         return {"id": self.id, "title": self.title, "origin": self.origin,
@@ -90,6 +92,8 @@ class FeatureRow:
                             "escapes": self.escapes},
                 "last_activity": self.last_activity,
                 "follows": list(self.follows),
+                "archived_at": self.archived_at,
+                "archive_state": "archived" if self.archived_at else "live",
                 **({"next_step": self.next_step} if self.next_step else {})}
 
 
@@ -118,6 +122,9 @@ class Page:
     sort: str = ""
     filters: Optional[dict] = None
     stage_counts: Optional[dict] = None
+    #: Rows the same filters match but `archive=hide` keeps off the page;
+    #: None under `show`/`only`, where nothing is hidden by that axis.
+    archived_hidden: Optional[int] = None
 
     def to_dict(self) -> dict:
         body = offset.Page(
@@ -131,6 +138,7 @@ class Page:
             extras={"coverage": self.coverage.to_dict(),
                     "attribution": attribution_header(self.coverage),
                     "stage_counts": self.stage_counts,
+                    "archived_hidden_count": self.archived_hidden,
                     "unattributed_defects": self.unattributed_defects})
 
 
@@ -261,6 +269,7 @@ rows AS (
            f.external_ref AS external_ref,
            f.project_id AS project_id,
            f.created_at AS created_at,
+           f.archived_at AS archived_at,
            1 + (SELECT COUNT(*) FROM feature_events e
                 WHERE e.feature_id = f.id AND e.kind = 'restarted') AS rounds,
            COALESCE(sf.sessions, 0) AS sessions,
@@ -293,7 +302,7 @@ rows AS (
 _OUTER = """
 SELECT id, title, origin, external_ref, stage, rounds, sessions, tasks,
        tasks_done, cost_usd, no_usage, total_defects, open_defects, escapes, activity,
-       body, blamed_now,
+       body, blamed_now, archived_at,
        COUNT(*) OVER () AS matched
 FROM rows"""
 
@@ -354,7 +363,7 @@ def _order_by(key: str, direction: str) -> str:
 
 #: What `page()` reads when a caller names no filters.
 NO_FILTERS: dict = {"q": "", "stage": "", "project_id": None,
-                    "unassigned": False, "sort": ""}
+                    "unassigned": False, "sort": "", "archive": "hide"}
 
 
 def parse_filters(args) -> dict:
@@ -383,7 +392,15 @@ def parse_filters(args) -> dict:
         "project_id": project_id,
         "unassigned": unassigned,
         "sort": (args.get("sort") or "").strip(),
+        "archive": _archive_mode(args.get("archive")),
     }
+
+
+def _archive_mode(raw) -> str:
+    try:
+        return archive_module.parse_filter(raw)
+    except archive_module.ArchiveFilterRejected as exc:
+        raise FilterRejected(str(exc), "archive") from None
 
 
 #: A feature whose last event is `abandoned` was taken down, and the Features
@@ -427,6 +444,10 @@ def _where(spec: dict) -> tuple[str, dict]:
     elif spec["project_id"] is not None:
         clauses.append(ws_scope.project_sql("project_id", spec["project_id"],
                                             binds))
+    archived = archive_module.feature_sql(
+        "archived_at", spec.get("archive", archive_module.SHOW))
+    if archived:
+        clauses.append(archived)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", binds
 
 
@@ -441,7 +462,7 @@ def _row_from(record) -> FeatureRow:
     """One database record as the index renders it."""
     (feature_id, title, origin, external_ref, stage, rounds, sessions, tasks,
      tasks_done, cost_usd, no_usage, total, open_count, escapes, activity,
-     body, blamed_now, _matched) = record
+     body, blamed_now, archived_at, _matched) = record
     return FeatureRow(
         id=feature_id, title=title, origin=origin, external_ref=external_ref,
         stage=stage,
@@ -453,7 +474,7 @@ def _row_from(record) -> FeatureRow:
         no_usage_captured=_count(no_usage),
         total_defects=_count(total), open_defects=_count(open_count),
         escapes=_count(escapes), last_activity=activity,
-        body=body, blamed_now=_count(blamed_now))
+        body=body, blamed_now=_count(blamed_now), archived_at=archived_at)
 
 
 def _count(value, default: int = 0) -> int:
@@ -520,8 +541,10 @@ def page(q: str = "", *, filters: Optional[dict] = None,
                     defect_store.unattributed(status=STATUS_OPEN)),
                 matched=matched, page=page_index, size=size,
                 stage_counts=stage_counts(spec),
+                archived_hidden=_archived_hidden(spec),
                 sort=f"{sort_key}:{sort_dir.lower()}",
                 filters={"q": spec["q"], "stage": spec["stage"],
+                         "archive": spec["archive"],
                          "project_id": "none" if spec["unassigned"]
                          else ws_scope.echo(spec["project_id"])})
 
@@ -561,7 +584,8 @@ def _population_total(spec: dict) -> int:
     predicate `lib.pipeline.counts` counts the Features tab with, so the
     toolbar and the tab strip cannot disagree."""
     scope = {**NO_FILTERS, "project_id": spec["project_id"],
-             "unassigned": spec["unassigned"], "any_stage": True}
+             "unassigned": spec["unassigned"], "any_stage": True,
+             "archive": spec.get("archive", archive_module.SHOW)}
     where, binds = _where(scope)
     where = f"{where} AND {LIVE_SQL}" if where else f" WHERE {LIVE_SQL}"
     with SessionLocal() as session:
@@ -569,6 +593,13 @@ def _population_total(spec: dict) -> int:
             f"SELECT COUNT(*) FROM {ROW_SOURCE}{where}"
         ).bindparams(**binds)).first()
     return int(population[0]) if population else 0
+
+
+def _archived_hidden(spec: dict) -> Optional[int]:
+    """What the page's filters match among archived rows, when hiding them."""
+    if spec.get("archive") != archive_module.HIDE:
+        return None
+    return _matched_total({**spec, "archive": archive_module.ONLY})
 
 
 def stage_counts(spec: dict) -> dict[str, int]:
@@ -592,7 +623,7 @@ def spent(project_id: Optional[ws_scope.ProjectId], unassigned: bool = False) ->
     """What the features under one scope cost, summed the way each row's
     `cost_usd` is — `None` when no feature there has a declared cost."""
     spec = {**NO_FILTERS, "project_id": project_id, "unassigned": unassigned,
-            "any_stage": True}
+            "any_stage": True, "archive": archive_module.SHOW}
     where, binds = _where(spec)
     with SessionLocal() as session:
         total = session.exec(text(
