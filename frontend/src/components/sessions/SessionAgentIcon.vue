@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import codexIcon from '../../assets/providers/codex.png'
 import { agentTypeLabel, agentTypeTone } from '../../utils/sessionRowFormat.js'
 
 const props = defineProps({
@@ -39,9 +40,7 @@ const BUDDY_MARK_PATH =
     <svg v-else-if="tone === 'claude'" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M8 2.2 9.5 6.5 13.8 8 9.5 9.5 8 13.8 6.5 9.5 2.2 8 6.5 6.5 8 2.2Z" />
     </svg>
-    <svg v-else-if="tone === 'codex'" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3 3.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Zm2.2 3L7 8 5.2 9.5M8.2 10h3" />
-    </svg>
+    <img v-else-if="tone === 'codex'" :src="codexIcon" alt="" aria-hidden="true" />
     <svg v-else-if="tone === 'kimi'" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M5 3v10M5 8l5-5M5 8.5l5 4.5" />
     </svg>
@@ -75,7 +74,7 @@ const BUDDY_MARK_PATH =
 .agent-icon--size-sm svg { height: 0.8125rem; width: 0.8125rem; }
 
 .agent-icon--claude { background: var(--color-orange-50); color: var(--color-orange-700); }
-.agent-icon--codex { background: var(--color-indigo-50); color: var(--color-indigo-700); }
+.agent-icon--codex img { display: block; height: 100%; width: 100%; object-fit: contain; }
 .agent-icon--kimi { background: var(--color-purple-50); color: var(--color-purple-700); }
 .agent-icon--codebuddy { background: var(--color-blue-50); color: var(--color-blue-700); }
 .agent-icon--workbuddy { background: var(--color-cyan-50); color: var(--color-cyan-700); }

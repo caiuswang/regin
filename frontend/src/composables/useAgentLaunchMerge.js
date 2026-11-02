@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { readableCodexText } from '../utils/collaborationMessage.js'
 
 // ── Subagent launch merge ─────────────────────────────────────
 // `tool.Agent` (the launch — carries description + prompt) and
@@ -86,18 +87,18 @@ export function useAgentLaunchMerge(getSpans, childrenOf) {
   // an agent launched BY another agent has its `tool.Agent` among that agent's
   // delegated work, withheld from this trace (`projection.drop_delegated_spans`).
   function agentDescription(span) {
-    return launchForSubagent(span)?.attributes?.description
+    return readableCodexText(launchForSubagent(span)?.attributes?.description
       || span.attributes?.agent_launch_description
-      || span.attributes?.label || ''
+      || span.attributes?.label || '')
   }
   // A resumed agent's later run has its own prompt (the SendMessage turn, read
   // off the agent's transcript) and no launch of its own — the single
   // `tool.Agent` is claimed by the first run. Its own turn outranks both.
   function agentPrompt(span) {
-    return span.attributes?.agent_segment_prompt
+    return readableCodexText(span.attributes?.agent_segment_prompt
       || launchForSubagent(span)?.attributes?.prompt
       || span.attributes?.agent_launch_prompt
-      || span.attributes?.prompt || ''
+      || span.attributes?.prompt || '')
   }
   function agentPromptOwnerId(span) {
     return launchForSubagent(span)?.span_id || span.span_id

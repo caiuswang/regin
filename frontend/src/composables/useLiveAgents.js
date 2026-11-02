@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue'
 import { formatter } from '../i18n/active.js'
+import { readableCodexText } from '../utils/collaborationMessage.js'
 import { fmtTime } from '../utils/traceFormatters.js'
 
 // One roster entry from the server's whole-session snapshot. startSpan is
@@ -16,8 +17,9 @@ function fromServerEntry(e, spans) {
     startSpan,
     agentId: e.agent_id,
     agentType: e.agent_type || formatter().t('sessions.use_live_agents.agent'),
-    description: e.description || '',
-    promptPreview: e.prompt_preview || '',
+    description: readableCodexText(e.description),
+    promptPreview: readableCodexText(e.prompt_preview),
+    promptUnavailable: !!e.prompt_unavailable,
     resultPreview: e.result_preview || '',
     durationMs: e.duration_ms || 0,
     startTime: e.started_at || '',

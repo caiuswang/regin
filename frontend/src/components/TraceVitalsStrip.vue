@@ -33,7 +33,9 @@ const EMPTY = '—'
 const toolCalls = computed(() => {
   const rows = props.rollupData?.rollup
   if (!Array.isArray(rows)) return null
-  return rows.reduce((n, r) => n + (r.calls || 0), 0)
+  return rows
+    .filter(r => !['assistant_text', 'assistant_thinking'].includes(r.name))
+    .reduce((n, r) => n + (r.calls || 0), 0)
 })
 
 // True spend = main-model bill + server-side sub-model (advisor) spend.

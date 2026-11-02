@@ -180,6 +180,7 @@ const {
       startSpanId: props.scopeAgent.spanId,
       agentId: props.scopeAgent.agentId,
       promptText: props.scopeAgent.promptPreview || props.scopeAgent.description || '',
+      promptUnavailable: props.scopeAgent.promptUnavailable,
       spanCount: props.scopeAgent.spanCount,
       running: props.scopeAgent.running,
       // The marker stays in the PARENT conversation while `spans` here is the

@@ -5,6 +5,7 @@ import Button from './ui/Button.vue'
 import ClampedText from './ui/ClampedText.vue'
 import Icon from './ui/Icon.vue'
 import { useSpanImages } from '../composables/useSpanImages.js'
+import { readableCodexText } from '../utils/collaborationMessage.js'
 import { imageSegments, unreferencedImages } from '../utils/promptImages.js'
 
 const props = defineProps({
@@ -32,7 +33,7 @@ const { blobUrls } = useSpanImages(() => ({
   indices: props.imageIndices,
 }))
 
-const segments = computed(() => imageSegments(props.text, props.imageIndices))
+const segments = computed(() => imageSegments(readableCodexText(props.text), props.imageIndices))
 const trailingImages = computed(() => unreferencedImages(segments.value, props.imageIndices))
 
 const lightboxIdx = ref(null)

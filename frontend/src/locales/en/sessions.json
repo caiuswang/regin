@@ -124,7 +124,8 @@
     "show_full": "Show full prompt",
     "image_cost_title": "Estimated image cost: ~{tokens} tokens (rolled into the next turn's input_tokens / cache_creation_input_tokens by Anthropic)",
     "images": "{n} image | {n} images",
-    "image_tokens": "· ~{n} tok"
+    "image_tokens": "· ~{n} tok",
+    "prompt_unavailable": "Codex did not provide a readable task prompt."
   },
   "conversation_turn_flyout": {
     "expanded": "Expanded",
@@ -872,6 +873,7 @@
     "git_status": "Git status",
     "arguments": "Arguments",
     "output": "Output",
+    "encrypted_collaboration": "Message unavailable: Codex recorded encrypted text; regin has no decryption key.",
     "message_body": "Message body",
     "result": "Result"
   },

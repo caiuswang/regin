@@ -1,3 +1,4 @@
+import { readableCodexText } from './collaborationMessage.js'
 import { plainText, searchText } from './plainText.js'
 // Pure formatters extracted from SessionConversationView (PR 2.3a). All
 // functions in this module are stateless: given the same input they
@@ -1052,7 +1053,7 @@ const PROMPT_PREVIEW_MAX_LINES = 16
 export function promptPreviewText(prompt) {
   const raw = prompt?.attributes?.expanded_text || prompt?.attributes?.text || ''
   if (!raw) return ''
-  let preview = plainText(raw)
+  let preview = plainText(readableCodexText(raw))
   if (preview.length > PROMPT_PREVIEW_MAX_CHARS) {
     preview = preview.slice(0, PROMPT_PREVIEW_MAX_CHARS).trimEnd() + '…'
   }

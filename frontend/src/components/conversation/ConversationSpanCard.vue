@@ -17,6 +17,7 @@ import WorkflowPhaseBand from './cards/WorkflowPhaseBand.vue'
 import SubagentCard from './cards/SubagentCard.vue'
 import AgentResultCard from './cards/AgentResultCard.vue'
 import WorkflowLaunchRow from './cards/WorkflowLaunchRow.vue'
+import CollaborationCard from './cards/CollaborationCard.vue'
 import InlineToolRow from './cards/InlineToolRow.vue'
 import TaskListCard from './cards/TaskListCard.vue'
 import { isAskSpan } from '../../utils/liveRows.js'
@@ -139,6 +140,11 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
   <TaskListCard
     v-else-if="snapshotFor(span)?.tasks?.length"
     :span="span" :selected-span="selectedSpan" :snapshot="snapshotFor(span)"
+    @activate="$emit('activate', $event)"
+  />
+  <CollaborationCard
+    v-else-if="span.attributes?.collaboration_operation"
+    :span="span" :selected-span="selectedSpan"
     @activate="$emit('activate', $event)"
   />
   <InlineToolRow

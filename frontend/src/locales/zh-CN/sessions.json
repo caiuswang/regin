@@ -124,7 +124,8 @@
     "show_full": "显示完整提示词",
     "image_cost_title": "图片估算成本：约 {tokens} token（由 Anthropic 计入下一轮的 input_tokens / cache_creation_input_tokens）",
     "images": "{n} 张图片",
-    "image_tokens": "· 约 {n} 个 token"
+    "image_tokens": "· 约 {n} 个 token",
+    "prompt_unavailable": "Codex 未提供可读取的任务正文。"
   },
   "conversation_turn_flyout": {
     "expanded": "已展开",
@@ -872,6 +873,7 @@
     "git_status": "Git 状态",
     "arguments": "参数",
     "output": "输出",
+    "encrypted_collaboration": "Message unavailable: Codex recorded encrypted text; regin has no decryption key.",
     "message_body": "消息正文",
     "result": "结果"
   },

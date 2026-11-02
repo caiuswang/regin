@@ -598,3 +598,22 @@ def test_bash_edit_diff_leaves_file_path_unset(captured):
     # I4: `tool.Bash` must stay invisible to every consumer keyed on file_path.
     ptt.handle(_bash_edit_payload(_one_file_diff()))
     assert 'file_path' not in captured[0][2]
+
+
+@pytest.mark.parametrize('provider', ['codex', 'claude'])
+def test_codex_collaboration_hook_keeps_message_route(captured, monkeypatch, provider):
+    from lib.providers.registry import build_provider
+    monkeypatch.setattr(HookPayload, 'resolved_provider', property(lambda self: build_provider(provider)))
+    payload = _make_payload('collaboration.send_message', {
+        'target': 'reviewer', 'message': 'Review **literal** instructions.',
+    }, raw_extras={'tool_use_id': 'message-1'})
+    ptt.handle(payload)
+    _, name, attrs = captured[0]
+    assert name == 'tool.collaboration.send_message'
+    assert attrs['tool_use_id'] == 'message-1'
+    if provider == 'codex':
+        assert attrs['collaboration_operation'] == 'send_message'
+        assert attrs['collaboration_recipients'] == ['reviewer']
+        assert attrs['collaboration_message'] == 'Review **literal** instructions.'
+    else:
+        assert 'collaboration_operation' not in attrs

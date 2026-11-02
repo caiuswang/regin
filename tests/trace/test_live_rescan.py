@@ -327,3 +327,17 @@ def test_an_ordinary_session_never_pays_for_the_alias_lookup(monkeypatch):
     lr._running.clear()
 
     assert asked == ['sdk-abc']
+
+
+def test_first_codex_rescan_finishes_before_return(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    main = tmp_path / 'rollout.jsonl'
+    main.write_text('{}\n')
+    monkeypatch.setattr(lr, '_find_main_transcript', lambda tid: str(main))
+    monkeypatch.setattr(lr, '_session_provider', lambda tid: SimpleNamespace(transcript_format='codex'))
+    monkeypatch.setattr(lr, '_rescan_gate', {})
+    monkeypatch.setattr(lr, '_running', set())
+    calls = []
+    monkeypatch.setattr(lr, '_do_rescan', calls.append)
+    lr.trigger_rescan('codex-first')
+    assert calls == ['codex-first']

@@ -41,6 +41,7 @@
 // it through the markdown pipeline eats its indentation and swallows anything
 // that looks like a mark.
 import { isSendToUserSpan } from './spanAttributes.js'
+import { collaborationMessage, readableCodexText } from './collaborationMessage.js'
 import { prettyJson } from './jsonBody.js'
 import { formatter } from '../i18n/active.js'
 
@@ -127,13 +128,17 @@ export function spanBody(span) {
   if (isSendToUserSpan(span)) {
     return { label: formatter().t('sessions.span_body.message_body'), key: 'user_message', text: a.user_message || '', verbatim: false }
   }
+  if (a.collaboration_operation && typeof a.collaboration_message === 'string' && a.collaboration_message) {
+    const route = [a.collaboration_sender, (a.collaboration_recipients || []).join(', ')].filter(Boolean).join(' → ')
+    return { label: formatter().t('sessions.span_body.message_body'), key: 'collaboration_message', text: [route, collaborationMessage(a)].filter(Boolean).join('\n\n'), verbatim: true }
+  }
   const spec = SPAN_BODY_SPEC[span?.name]
   if (spec) {
     const key = spec.keys.find(k => typeof a[k] === 'string' && a[k])
     return asJsonBody({
       label: formatter().t((key && spec.labelKeys?.[key]) || spec.labelKey),
       key: key || spec.keys[spec.keys.length - 1],
-      text: key ? a[key] : '',
+      text: key ? readableCodexText(a[key]) : '',
       verbatim: !!spec.verbatim || !!(key && spec.verbatimKeys?.includes(key)),
     })
   }

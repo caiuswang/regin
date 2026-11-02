@@ -40,6 +40,7 @@ import json
 import re
 from datetime import datetime, timezone
 
+from lib.trace.codex_collaboration import collaboration_attrs
 from lib.trace.tool_input_summary import summarize_tool_input
 from lib.trace.transcript_models import TranscriptUsage, TurnUsage
 from lib.trace.transcript_parsers import _truncate_utf8
@@ -368,7 +369,10 @@ class _Scan:
 
     def _on_tool_item(self, item: dict, payload: dict, completed: bool, ts: str | None) -> None:
         start = _ms_iso(payload.get('started_at_ms')) or ts
-        call = self._call(item['id'], _item_tool_name(item), _item_tool_input(item), start)
+        args = _item_tool_input(item)
+        call = self._call(item['id'], _item_tool_name(item), args, start)
+        if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity') and args:
+            call.args = {**(call.args or {}), **args}
         if completed:
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
@@ -378,6 +382,8 @@ class _Scan:
         if existing is not None:
             return existing
         owner = self._owner_step()
+        if owner is None or owner.prompt_uuid != self.current_prompt:
+            owner = self._step(start, call_id)
         call = {
             'id': call_id,
             'name': name,
@@ -463,6 +469,7 @@ _ITEM_TOOL_NAMES = {
     'McpToolCall': _mcp_name,
     'CollabAgentToolCall': lambda item: _str(item.get('tool')) or 'CollabAgentToolCall',
     'WebSearch': lambda item: 'web_search',
+    'SubAgentActivity': lambda item: 'spawn_agent' if item.get('kind') == 'started' else 'send_message',
 }
 
 
@@ -505,8 +512,10 @@ _ITEM_TOOL_INPUTS = {
     'FileChange': _file_change_input,
     'McpToolCall': _mcp_input,
     'CollabAgentToolCall': lambda item: {
-        k: item[k] for k in ('prompt', 'model', 'receiver_thread_ids') if k in item},
+        k: item[k] for k in ('prompt', 'message', 'model', 'sender_thread_id', 'receiver_thread_ids', 'receiver_agents') if k in item},
     'WebSearch': lambda item: {'query': item['query']} if item.get('query') else {},
+    'SubAgentActivity': lambda item: {
+        k: item[k] for k in ('agent_thread_id', 'agent_path', 'model', 'reasoning_effort', 'message', 'prompt') if k in item},
 }
 
 
@@ -517,6 +526,9 @@ def _item_tool_input(item: dict) -> dict | None:
 
 def _item_output(item: dict) -> str | None:
     kind = item.get('type')
+    if kind == 'SubAgentActivity':
+        return json.dumps({'agent_id': item.get('agent_thread_id'),
+                           'agent_path': item.get('agent_path')}, ensure_ascii=False)
     if kind == 'CommandExecution':
         return _str(item.get('aggregated_output'))
     if kind == 'FileChange':
@@ -529,6 +541,9 @@ def _item_output(item: dict) -> str | None:
 
 
 def _receiver_ids(item: dict) -> list[str]:
+    if item.get('type') == 'SubAgentActivity' and item.get('kind') == 'started':
+        agent = _str(item.get('agent_thread_id'))
+        return [agent] if agent else []
     if item.get('type') != 'CollabAgentToolCall' or item.get('tool') not in _SPAWN_TOOLS:
         return []
     ids = item.get('receiver_thread_ids')
@@ -575,6 +590,7 @@ def _turn(step: _Step, max_text_bytes: int | None) -> TurnUsage:
     think, think_trunc = _cap('\n\n'.join(step.think), max_text_bytes)
     return TurnUsage(
         model=step.model,
+        usage_complete=step.usage is not None,
         # `input_tokens` counts the cached prefix too; regin's input_tokens is
         # the uncached part, so input + cache_read is the prompt total.
         input_tokens=max(0, int(u.get('input_tokens') or 0) - cached),
@@ -609,6 +625,7 @@ def _tool_attrs(c: _Call) -> dict:
     if summary:
         attrs.update(summary)
         attrs['tool_input'] = summary
+    attrs.update(collaboration_attrs(c.call['name'], c.args))
     if c.agent_ids:
         attrs['agent_ids'] = list(c.agent_ids)
     if c.call['name'] == 'Bash' and isinstance((c.args or {}).get('command'), str):
@@ -669,6 +686,9 @@ def _scan(path: str) -> _Scan | None:
     tid = _str(meta.get('id'))
     if tid is None:
         return None
+    boundary = meta.get('subagent_history_start_ordinal')
+    if parent_thread_id(meta) and isinstance(boundary, int):
+        records = [r for r in records if r.get('ordinal', -1) >= boundary]
     scan = _Scan(tid, _is_item_model(records))
     for rec in records:
         scan.feed(rec)

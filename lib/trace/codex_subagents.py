@@ -47,7 +47,52 @@ def _post_stream(trace_id: str, provider, agent_id: str, path: str, seen) -> obj
     usage = provider.parse_transcript(path, max_text_bytes=read_cap)
     if usage is not None and capture:
         _post_subagent_turns(trace_id, usage, agent_id, seen)
+    if usage is not None:
+        from hook_manager.handlers.turn_trace.transcript_tool_spans import post_transcript_tool_spans
+        post_transcript_tool_spans(trace_id, usage, seen or set(), capture, agent_id=agent_id)
     return usage
+
+
+def _identity_title(meta: dict) -> str | None:
+    from lib.trace.codex_transcript import _dict
+    spawn = _dict(_dict(_dict(meta.get('source')).get('subagent')).get('thread_spawn'))
+    agent_path = meta.get('agent_path') or spawn.get('agent_path')
+    if agent_path:
+        return agent_path.rstrip('/').rsplit('/', 1)[-1]
+    return meta.get('agent_nickname') or spawn.get('agent_nickname')
+
+
+def _launch_prompt(conn, trace_id: str, tool_use_id: str) -> str | None:
+    import json
+    rows = conn.execute(
+        "SELECT attributes FROM session_spans WHERE trace_id = ? "
+        "AND name LIKE 'tool.%' AND json_extract(attributes, '$.tool_use_id') = ?",
+        (trace_id, tool_use_id)).fetchall()
+    for row in rows:
+        attrs = json.loads(row['attributes'] or '{}')
+        prompt = attrs.get('collaboration_message')
+        if isinstance(prompt, str) and prompt.strip():
+            return prompt
+    return None
+
+
+def _stamp_identity(conn, trace_id: str, agent_id: str, path: str,
+                    tool_use_id: str) -> None:
+    from lib.trace.codex_transcript import session_meta, user_prompts
+    meta = session_meta(path)
+    title = _identity_title(meta)
+    prompts = user_prompts(path)
+    prompt = prompts[0][0] if prompts else _launch_prompt(conn, trace_id, tool_use_id)
+    preview = prompt[:500] if prompt else None
+    values = {'description': title or (preview[:80] if preview else None),
+              'prompt': prompt,
+              'prompt_preview': preview, 'prompt_unavailable': not bool(preview)}
+    import json
+    conn.execute(
+        "UPDATE session_spans SET attributes = json_patch(attributes, ?) "
+        "WHERE trace_id = ? AND name IN ('subagent.start', 'subagent.stop') "
+        "AND json_extract(attributes, '$.agent_id') = ?",
+        (json.dumps({k: v for k, v in values.items() if v is not None}), trace_id, agent_id))
 
 
 def _stamp(trace_id: str, agents, usages: dict) -> int:
@@ -58,7 +103,8 @@ def _stamp(trace_id: str, agents, usages: dict) -> int:
     conn = get_connection()
     try:
         linked = 0
-        for agent_id, tool_use_id, _path in agents:
+        for agent_id, tool_use_id, path in agents:
+            _stamp_identity(conn, trace_id, agent_id, path, tool_use_id)
             if _stamp_launch_link(conn, trace_id, agent_id, tool_use_id):
                 linked += 1
             usage = usages.get(agent_id)

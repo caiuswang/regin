@@ -68,7 +68,6 @@ def _emit_span(payload: HookPayload) -> None:
     provider = payload.resolved_provider
     # Reshape provider-specific result envelopes (Kimi wraps every tool result
     # in `{output, isError}`) onto the Claude-shaped keys the builders read.
-    # Claude/Codex pass through unchanged.
     tool_response = provider.normalize_tool_response(
         tool, tool_input, tool_response
     )
@@ -104,6 +103,9 @@ def _emit_span(payload: HookPayload) -> None:
 def _call_identity_attrs(payload: HookPayload, provider, tool: str,
                          tool_input: dict, raw: dict) -> dict:
     attrs: dict = {'tool_name': tool}
+    if provider.provider_id == 'codex':
+        from lib.trace.codex_collaboration import collaboration_attrs
+        attrs.update(collaboration_attrs(tool, tool_input))
     # `tool_use_id` is the `toolu_…` Anthropic assigns to this call.
     # Without it the tool-attribution backfill can't match the span to
     # the transcript's tool_use block when it later assigns token costs.

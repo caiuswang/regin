@@ -321,8 +321,8 @@ class AgentProvider:
         `tool_response` the shared per-tool span builders expect.
 
         regin's `post_tool_trace` builders are written against Claude's keys
-        (`stdout`/`stderr` for Bash, `file.content` for Read, …). Claude/Codex
-        already send those, so the default is a pass-through. A provider whose
+        (`stdout`/`stderr` for Bash, `file.content` for Read, …). Claude
+        already sends those, so the default is a pass-through. A provider whose
         CLI returns a different result shape (Kimi wraps every tool result in a
         single ``{output, isError}`` text envelope) overrides this to map the
         envelope onto the keys the builders read — keeping the per-provider

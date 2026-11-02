@@ -11,7 +11,7 @@ from .span_posters import _resolve_server_parent_id
 
 
 def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
-                               capture_text: bool) -> None:
+                               capture_text: bool, *, agent_id: str | None = None) -> None:
     """A terminal span is cached as seen once it lands; a PENDING one is
     re-posted every scan (a duplicate id is a no-op) until its result shows
     up and the terminal span supersedes it."""
@@ -26,15 +26,27 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
             continue
         turn = turns.get(spec.get('turn_uuid'))
         parent = _resolve_server_parent_id(turn, capture_text) if turn else None
+        attributes = dict(spec['attributes'])
+        if agent_id:
+            attributes['agent_id'] = agent_id
+            parent = _subagent_parent(turn, agent_id, usage.model) if capture_text else None
         ok = post_span(
             trace_id=trace_id, span_id=span_id, name=spec['name'],
             parent_id=parent, start_time=spec['start_time'],
             end_time=spec['end_time'], duration_ms=spec['duration_ms'],
-            attributes=dict(spec['attributes']), status_code=spec['status_code'],
+            attributes=attributes, status_code=spec['status_code'],
         )
         if ok and spec['status_code'] != 'PENDING':
             landed.append(span_id)
     _mark_seen(trace_id, landed)
+
+
+def _subagent_parent(turn, agent_id: str, model: str | None) -> str | None:
+    if turn is None:
+        return None
+    from hook_manager.handlers.subagent_lifecycle import subagent_turn_spans
+    spans = subagent_turn_spans(turn, 0, agent_id, model)
+    return spans[-1]['span_id'] if spans else None
 
 
 def post_transcript_title(trace_id: str, title: str | None,

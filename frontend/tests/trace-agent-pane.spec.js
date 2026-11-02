@@ -46,7 +46,7 @@ async function post(page, spans) {
 // finished agent (terminal-empty state), a second agent (switch test), filler.
 async function seedScoped(page, {
   realPrompt = false, emptyAgent = false, secondAgent = false, filler = 0,
-  agentTurn = false, doneAgent = false, desc = 'Map the breakpoints',
+  agentTurn = false, doneAgent = false, unavailable = false, desc = 'Map the breakpoints',
 } = {}) {
   const traceId = randomUUID()
   const sfx = traceId.slice(0, 8)
@@ -63,7 +63,8 @@ async function seedScoped(page, {
       start_time: now, attributes: { subagent_type: 'explorer',
         description: desc, tool_use_id: `tu-${sfx}`, agent_id: agId, is_test: true } },
     { trace_id: traceId, span_id: startId, parent_id: `prompt-${sfx}`, name: 'subagent.start',
-      start_time: now, attributes: { agent_type: 'explorer', agent_id: agId, is_test: true } },
+      start_time: now, attributes: { agent_type: 'explorer', agent_id: agId, is_test: true,
+        ...(unavailable ? { description: desc, prompt_unavailable: true } : {}) } },
     { trace_id: traceId, span_id: `int-read-${sfx}`, parent_id: startId, name: 'tool.Read',
       start_time: later, attributes: { file_path: INT_FILE, agent_id: agId, is_test: true } },
   ]
@@ -647,3 +648,18 @@ test.describe('Pane row selection (≥xl)', () => {
     await expect(mainMarker(page)).toBeVisible()
   })
 })
+
+for (const width of [1440, 390]) {
+  test(`running Codex agent names its task and explains unavailable prompt at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const { traceId, agId } = await seedScoped(page, {
+      unavailable: true, agentTurn: true, desc: 'audit',
+    })
+    await page.goto(`/trace/sessions/${traceId}?agent=${agId}`)
+    const hint = page.getByTestId('agent-prompt-unavailable')
+    await expect(hint).toBeVisible()
+    await expect(hint).toHaveText('Codex did not provide a readable task prompt.')
+    await expect(page.getByText('audit', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(AGENT_LAST_ANSWER).first()).toBeVisible()
+  })
+}

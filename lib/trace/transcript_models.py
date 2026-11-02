@@ -101,6 +101,8 @@ class TurnUsage:
     # Reasoning tokens inside `output_tokens`, for formats that report them
     # separately. None when the format does not.
     reasoning_tokens: int | None = None
+    # Split-event formats can emit the reply before its usage record arrives.
+    usage_complete: bool = True
 
     @property
     def context_used(self) -> int:

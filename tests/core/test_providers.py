@@ -267,7 +267,7 @@ def test_kimi_normalizes_tool_response_envelope():
 
 
 def test_base_normalize_tool_response_is_passthrough():
-    # Claude/Codex already send Claude-shaped keys; the base is identity.
+    # Structured responses pass through unchanged.
     for pid in ("claude", "codex", "generic"):
         p = build_provider(pid)
         tr = {"stdout": "out", "stderr": ""}

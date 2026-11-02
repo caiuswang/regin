@@ -195,10 +195,7 @@ def _post_transcript_usage(
     if usage is None:
         return
     seen = _load_seen(trace_id)
-    # Tool spans from the transcript only on an explicit import: on the hook
-    # and live-rescan paths the hooks own them, and a second row per call
-    # would double every ingest-time aggregate. Posted before the turn data,
-    # whose tool_attribution event updates tool spans by tool_use_id.
+    # Post before attribution, which updates tool spans by tool_use_id.
     if with_tool_spans:
         post_transcript_tool_spans(trace_id, usage, seen, capture_text)
     post_transcript_title(trace_id, usage.title, usage.title_timestamp)
@@ -242,10 +239,20 @@ def _ingest_transcript_usage(
     one, and whether the transcript itself says the main turn closed."""
     capture_text, max_text_bytes, read_cap = _text_capture_config()
     usage = provider.parse_transcript(transcript_path, max_text_bytes=read_cap)
+    codex_tools = getattr(provider, 'transcript_format', 'claude') == 'codex'
+    if codex_tools and usage is not None:
+        from lib.trace.transcript_import import _without_hooked_calls
+        usage = _without_hooked_calls(usage, trace_id)
+        from types import SimpleNamespace
+        _post_prompt_anchor_spans(
+            trace_id, [SimpleNamespace(prompt_uuid=key) for key in usage.prompt_texts],
+            usage.prompt_texts, usage.prompt_timestamps, usage.prompt_image_parts,
+            _load_seen(trace_id), usage.prompt_ids)
+
     _post_transcript_usage(
         trace_id, usage, fallback_model,
         capture_text=capture_text, max_text_bytes=max_text_bytes,
-        effort_level=effort_level,
+        effort_level=effort_level, with_tool_spans=codex_tools,
     )
     if usage is None:
         return None, None, None

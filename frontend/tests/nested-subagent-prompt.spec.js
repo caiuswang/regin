@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect } from './auth-fixture.js'
 
-async function seed(page) {
+async function seed(page, encrypted = false) {
   const traceId = randomUUID()
   const p8 = traceId.slice(0, 8)
   const parentAgent = `a${p8}aaaaaaaa`
@@ -46,6 +46,13 @@ async function seed(page) {
       start_time: at(6),
       attributes: { agent_id: parentAgent, result_preview: 'done', is_test: true } },
   ]
+  if (encrypted) {
+    for (const span of spans) {
+      if (span.attributes.description) span.attributes.description = ('gAAAA' + 'A'.repeat(120)).slice(0, 80)
+      if (span.attributes.prompt) span.attributes.prompt = 'Task: gAAAA' + 'A'.repeat(120) + '=='
+      if (span.name === 'prompt') span.attributes.text = 'gAAAA' + 'A'.repeat(120) + '=='
+    }
+  }
   await page.goto('/trace/sessions')
   const token = await page.evaluate(() => localStorage.getItem('regin_auth_token'))
   expect((await page.request.post('/api/session-spans', {
@@ -69,4 +76,13 @@ test('a nested agent card shows its own brief, not an empty one', async ({ page 
   await expect(nestedCard).toContainText('Read CHANGELOG.md and list every entry')
   // Each card keeps the brief of ITS OWN launch.
   await expect(nestedCard).not.toContainText('Survey every doc under docs/')
+})
+
+
+test('encrypted task and subagent prompts show an unavailable notice', async ({ page }) => {
+  const { first, nested } = await seed(page, true)
+  const notice = 'Message unavailable: Codex recorded encrypted text; regin has no decryption key.'
+  await expect(page.locator(`.event-spine-row[data-span-id="${first}"]`)).toContainText(notice)
+  await expect(page.locator(`.event-spine-row[data-span-id="${nested}"]`)).toContainText(notice)
+  await expect(page.locator('.event-spine')).not.toContainText('gAAAA' + 'A'.repeat(60))
 })

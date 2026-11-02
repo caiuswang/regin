@@ -361,11 +361,23 @@ def launch_run(prompt: str, *, cwd: str | None = None,
                       "item/tool/requestUserInput": handle.on_user_input})
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
+    _record_session_start(thread_id, cwd, model)
     items = (_launch_items(server, cwd, prompt, images, skill)
              if prompt.strip() else None)
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
                      args=(handle, items, one_shot)).start()
     return handle
+
+
+def _record_session_start(trace_id: str, cwd: str, model: str) -> None:
+    from lib.trace.trace_service import ingest_session_spans
+
+    now = datetime.now().isoformat()
+    attrs = {"agent_type": "codex", "cwd": cwd, "model": model}
+    span = {"trace_id": trace_id, "span_id": f"codex-start-{trace_id}",
+            "name": "session.start", "start_time": now, "end_time": now,
+            "duration_ms": 0, "status_code": "OK", "attributes": attrs}
+    ingest_session_spans([(span, attrs)])
 
 
 def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> None:

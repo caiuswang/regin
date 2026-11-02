@@ -256,7 +256,7 @@ def test_failed_command_and_aborted_turn_are_errors(tmp_path):
     assert usage.main_turn_open is False
 
 
-def test_live_hook_path_leaves_tool_spans_to_the_hooks(codex_home):
+def test_live_hook_path_recovers_codex_tools(codex_home):
     from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
     from lib import hook_plugin
     from lib.providers.codex import CodexProvider
@@ -270,7 +270,7 @@ def test_live_hook_path_leaves_tool_spans_to_the_hooks(codex_home):
     finally:
         hook_plugin.set_active_agent_type(None)
     assert errors == []
-    assert _tools(ITEM_SID) == []
+    _assert_item_tools(ITEM_SID)
     assert len(_named(ITEM_SID, "prompt")) == 1
 
 
@@ -311,3 +311,87 @@ def test_legacy_shell_and_apply_patch_keep_their_command_and_path(tmp_path):
     spans = {s["attributes"]["tool_use_id"]: s["attributes"] for s in read_usage_codex(path).tool_spans}
     assert (spans["c1"]["command"], spans["c1"]["command_preview"]) == ("ls -la", "ls -la")
     assert spans["c2"]["file_path"] == "lib/x.py"
+
+
+def test_live_codex_ingest_includes_tools(codex_home):
+    from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+
+    provider = CodexProvider()
+    path = provider.find_session_transcript(ITEM_SID)
+    with in_process_ingest() as errors:
+        _ingest_transcript_usage(ITEM_SID, path, None, provider)
+    assert not errors
+    _assert_item_tools(ITEM_SID)
+
+
+def test_live_codex_prompt_visible_before_first_reply(codex_home):
+    from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+    provider = CodexProvider()
+    path = Path(provider.find_session_transcript(ITEM_SID))
+    records = []
+    for line in path.read_text().splitlines():
+        records.append(line)
+        if json.loads(line).get('payload', {}).get('item', {}).get('type') == 'UserMessage':
+            break
+    path.write_text('\n'.join(records) + '\n')
+    with in_process_ingest() as errors:
+        _ingest_transcript_usage(ITEM_SID, str(path), None, provider)
+    assert not errors
+    assert len(_named(ITEM_SID, 'prompt')) == 1
+    assert not _named(ITEM_SID, 'assistant_response')
+
+
+def test_incremental_usage_arrives_after_reply(codex_home):
+    from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
+    from lib import hook_plugin
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+
+    provider = CodexProvider()
+    path = Path(provider.find_session_transcript(ITEM_SID))
+    complete = path.read_text()
+    records = complete.splitlines(keepends=True)
+    cutoff = next(i for i, line in enumerate(records)
+                  if json.loads(line)['type'] == 'token_usage_record')
+    path.write_text(''.join(records[:cutoff]))
+    hook_plugin.set_active_agent_type('codex')
+    try:
+        with in_process_ingest() as errors:
+            _ingest_transcript_usage(ITEM_SID, str(path), None, provider)
+            path.write_text(complete)
+            _ingest_transcript_usage(ITEM_SID, str(path), None, provider)
+    finally:
+        hook_plugin.set_active_agent_type(None)
+    assert errors == []
+    usage = _usage_totals(ITEM_SID)
+    assert usage['o'] == 95 + 47 + 5
+    assert usage['i'] + usage['c'] == 13925 + 14045 + 14116
+
+
+@pytest.mark.parametrize('hook_finished', [False, True])
+def test_codex_hook_pending_and_rollout_result_render_once(hook_finished):
+    from lib.trace.merge import merge_spans
+    from lib.trace.pending_spans import tool_pending_id
+
+    def row(sid, status, transcript=False, trace_id=ITEM_SID):
+        return {'trace_id': trace_id, 'span_id': sid, 'name': 'tool.Bash',
+                'status_code': status, 'start_time': '2026-11-02T10:00:00',
+                'attributes': {'tool_use_id': BASH_ITEM_ID,
+                               **({'transcript_source': True} if transcript else {})}}
+
+    pending = row(tool_pending_id(BASH_ITEM_ID), 'PENDING')
+    result = row('trtool-result', 'OK', True)
+    rows = [pending, result]
+    if hook_finished:
+        rows.append(row('hook-result', 'OK'))
+    other = row('pending-other-session', 'PENDING', trace_id=LEGACY_SID)
+    merged = merge_spans([*rows, other])
+    own = [s for s in merged if s['trace_id'] == ITEM_SID]
+    assert len(own) == 1
+    assert own[0]['status_code'] == 'OK'
+    assert own[0]['span_id'] == ('hook-result' if hook_finished else 'trtool-result')
+    assert other in merged

@@ -51,6 +51,13 @@ class CodexProvider(AgentProvider):
             "PostCompact",
         )
 
+    def normalize_tool_response(
+        self, tool_name: str, tool_input: dict, tool_response: dict | str
+    ) -> dict:
+        if isinstance(tool_response, str):
+            return {"stdout": tool_response}
+        return tool_response
+
     def permission_request_events(self) -> tuple[str, ...]:
         return ("PermissionRequest",)
 

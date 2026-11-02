@@ -265,3 +265,20 @@ def test_skill_invocation_leaves_the_skill_to_the_input_item():
     assert not text.startswith("/")
     assert text.startswith("--fast\n\n")
     assert "`other`" in text
+
+
+def test_codex_start_assigns_primary_repo(tmp_path):
+    from lib.orm import SessionLocal
+    from lib.orm.models import Repo, SessionRepo
+    from sqlmodel import select
+    with SessionLocal() as session:
+        repo = Repo(name='codex-start-repo', path=str(tmp_path), is_active=1)
+        session.add(repo)
+        session.commit()
+        repo_id = repo.id
+    launcher._record_session_start('codex-repo-session', str(tmp_path), 'gpt-test')
+    with SessionLocal() as session:
+        row = session.exec(select(SessionRepo).where(
+            SessionRepo.trace_id == 'codex-repo-session')).one()
+        assert row.repo_id == repo_id
+        assert row.is_primary == 1

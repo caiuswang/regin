@@ -408,6 +408,7 @@ def _entry_marker_facts(latest, stop) -> dict:
         'start_span_id': latest['span_id'] if latest else None,
         'description': attrs.get('description') or attrs.get('label') or '',
         'prompt_preview': preview,
+        'prompt_unavailable': bool(attrs.get('prompt_unavailable')),
         'marker_seen': (stop or latest or {}).get('start_time'),
     }
 
@@ -452,6 +453,7 @@ def _roster_entry_base(aid, seg_entry, activity, waiting) -> dict:
         'span_count': int(act.get('internal_count') or 0),
         'description': facts['description'],
         'prompt_preview': facts['prompt_preview'],
+        'prompt_unavailable': facts['prompt_unavailable'],
         'waiting': _roster_is_waiting(waiting.get(aid), last_seen),
         'last_span': act.get('last_span'),
         # Workflow-run ingest records completion as `state: done` on the start
@@ -504,6 +506,7 @@ def _roster_output_entry(e, status, launches, claimed) -> dict:
         'start_span_id': e['start_span_id'],
         'span_count': e['span_count'],
         'prompt_preview': e['prompt_preview'],
+        'prompt_unavailable': e.get('prompt_unavailable', False),
         'last_span': e.get('last_span'),
     }
 

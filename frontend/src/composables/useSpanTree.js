@@ -379,7 +379,8 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
         name: 'prompt',
         parent_id: null,
         start_time: flat[0].span.start_time,
-        attributes: { text: marker.prompt || sc.promptText || '', agent_id: sc.agentId },
+        attributes: { text: marker.prompt || sc.promptText || '', agent_id: sc.agentId,
+          prompt_unavailable: !!sc.promptUnavailable || !!marker.prompt_unavailable },
       },
       descendants: flat,
     }]

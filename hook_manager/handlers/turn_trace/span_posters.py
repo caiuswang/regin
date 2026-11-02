@@ -593,7 +593,7 @@ def _process_one_turn(
         _emit_deny_and_error_spans(trace_id, turn, server_parent_id)
         _post_tool_attribution_event(trace_id, turn, server_parent_id)
     posted = _maybe_emit_assistant_span(trace_id, turn, idx, fallback_model, capture_text)
-    return posted and _turn_tools_resolved(turn)
+    return posted and turn.usage_complete and _turn_tools_resolved(turn)
 
 
 def _turn_tools_resolved(turn) -> bool:

@@ -131,6 +131,11 @@ const unresolved = computed(() => props.sessionEnded && isUnresolvedPrompt(props
             >{{ meta.expanded ? '▴' : '▾' }}</span>
         </div>
       </div>
+      <p
+        v-if="prompt.attributes?.prompt_unavailable"
+        class="text-[12px] text-slate-500"
+        data-testid="agent-prompt-unavailable"
+      >{{ t('sessions.conversation_prompt_card.prompt_unavailable') }}</p>
       <div
         v-if="prompt.attributes?.text && folding.isPromptBodyExpanded(prompt.span_id)"
         class="max-h-[60vh] overflow-y-auto rounded border border-purple-200/70 bg-white/40 px-2 py-1"

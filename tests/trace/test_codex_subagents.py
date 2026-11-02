@@ -42,7 +42,8 @@ def _spans(trace_id: str) -> list[dict]:
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT span_id, name, agent_id, attributes, output_tokens FROM session_spans "
+            "SELECT trace_id, span_id, name, agent_id, attributes, output_tokens, "
+            "status_code, start_time, end_time, parent_id FROM session_spans "
             "WHERE trace_id = ? ORDER BY start_time, id", (trace_id,)).fetchall()
     finally:
         conn.close()
@@ -152,3 +153,174 @@ def test_reconcile_is_idempotent(codex_home, tmp_path):
     second = sorted((s["span_id"], s["name"]) for s in _spans(SID)
                     if not s["name"].startswith("subagent."))
     assert second == first
+
+
+def test_subagent_rollout_tools_are_scoped_and_idempotent(codex_home):
+    path = Path(codex_home.child)
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    user_index = next(i for i, row in enumerate(records)
+                      if row.get('payload', {}).get('item', {}).get('type') == 'UserMessage')
+    tool = {'timestamp': '2026-11-02T11:52:15.800Z', 'type': 'event_msg',
+            'payload': {'type': 'item_completed', 'turn_id': 'child-turn',
+                        'item': {'type': 'CommandExecution', 'id': 'child-exec',
+                                 'command': 'echo child', 'status': 'completed',
+                                 'aggregated_output': 'child', 'exit_code': 0}}}
+    records.insert(user_index + 1, tool)
+    path.write_text(''.join(json.dumps(row) + '\n' for row in records))
+    _ingest_main_then_reconcile()
+    child_tools = [s for s in _spans(SID)
+                   if s['attributes'].get('tool_use_id') == 'child-exec']
+    assert len(child_tools) == 1
+    assert child_tools[0]['agent_id'] == AGENT
+    assert child_tools[0]['attributes']['stdout'] == 'child'
+    _ingest_main_then_reconcile()
+    assert len([s for s in _spans(SID)
+                if s['attributes'].get('tool_use_id') == 'child-exec']) == 1
+
+
+def test_subagent_pending_tool_can_complete_on_a_later_scan(codex_home):
+    from lib import hook_plugin
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+    from lib.trace.merge import merge_spans
+
+    path = Path(codex_home.child)
+    record = {'timestamp': '2026-11-02T11:52:17.000Z', 'type': 'event_msg',
+              'payload': {'type': 'item_started', 'turn_id': 'child-turn',
+                          'item': {'type': 'CommandExecution', 'id': 'child-pending',
+                                   'command': 'echo child', 'status': 'in_progress'}}}
+    with path.open('a') as stream:
+        stream.write(json.dumps(record) + '\n')
+    _ingest_main_then_reconcile()
+    pending = [s for s in _spans(SID) if s['attributes'].get('tool_use_id') == 'child-pending']
+    assert len(pending) == 1 and pending[0]['agent_id'] == AGENT
+    assert pending[0]['span_id'].startswith('pending-')
+    record['payload']['type'] = 'item_completed'
+    record['payload']['item'].update(status='completed', exit_code=0, aggregated_output='child')
+    with path.open('a') as stream:
+        stream.write(json.dumps(record) + '\n')
+    hook_plugin.set_active_agent_type('codex')
+    try:
+        with in_process_ingest() as errors:
+            CodexProvider().reconcile_subagents(SID)
+    finally:
+        hook_plugin.set_active_agent_type(None)
+    assert not errors
+    merged = merge_spans(_spans(SID))
+    tools = [s for s in merged if s['attributes'].get('tool_use_id') == 'child-pending']
+    assert len(tools) == 1
+    assert tools[0]['agent_id'] == AGENT
+    assert tools[0]['attributes']['stdout'] == 'child'
+
+
+def test_running_v2_subagent_uses_own_history_and_path_title(codex_home):
+    from lib import hook_plugin
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+    from lib.trace.codex_transcript import user_prompts
+
+    path = Path(codex_home.child)
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    meta = rows[0]
+    meta['payload'].update(agent_path='/root/audit', subagent_history_start_ordinal=3)
+    inherited = {'type': 'event_msg', 'payload': {'type': 'item_completed', 'item': {
+        'type': 'UserMessage', 'id': 'inherited', 'content': [{'text': 'parent secret'}]}}}
+    rows = [meta, inherited, *rows[1:]]
+    for index, row in enumerate(rows):
+        row['ordinal'] = index
+    path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    hook_plugin.set_active_agent_type('codex')
+    try:
+        with in_process_ingest() as errors:
+            hook_plugin.post_span(trace_id=SID, name='subagent.start',
+                                  start_time='2026-11-02T11:52:13.300000',
+                                  attributes={'agent_id': AGENT, 'agent_type': 'default'})
+            CodexProvider().reconcile_subagents(SID, live=True)
+    finally:
+        hook_plugin.set_active_agent_type(None)
+    assert not errors
+    assert all(text != 'parent secret' for text, _, _ in user_prompts(str(path)))
+    (start,) = _of(_spans(SID), 'subagent.start', AGENT)
+    assert start['attributes']['description'] == 'audit'
+    assert start['attributes']['prompt_preview'] == 'Reply with exactly the word PING.'
+    assert _of(_spans(SID), 'assistant_response', AGENT)
+    assert not _of(_spans(SID), 'subagent.stop', AGENT)
+
+
+def _write_encrypted_child(codex_home):
+    from lib.trace.codex_transcript import read_usage_codex, spawn_edges
+
+    path = Path(codex_home.child)
+    meta = json.loads(path.read_text().splitlines()[0])
+    meta['payload'].update(agent_path='/root/audit', subagent_history_start_ordinal=3)
+    rows = [meta,
+            {'type': 'session_meta', 'payload': {'id': SID}},
+            {'type': 'event_msg', 'payload': {'type': 'item_completed', 'item': {
+                'type': 'SubAgentActivity', 'id': 'inherited-spawn', 'kind': 'started',
+                'agent_thread_id': 'not-a-child'}}},
+            {'type': 'event_msg', 'payload': {'type': 'task_started', 'turn_id': 'child-turn'}},
+            {'type': 'response_item', 'payload': {'type': 'agent_message', 'author': '/root',
+                'recipient': '/root/audit', 'content': [{'type': 'encrypted_content',
+                                                      'encrypted_content': 'unreadable'}]}},
+            {'type': 'event_msg', 'payload': {'type': 'item_completed', 'item': {
+                'type': 'AgentMessage', 'id': 'own-reply', 'content': [{'text': 'own answer'}]}}}]
+    for index, row in enumerate(rows):
+        row.update(ordinal=index, timestamp='2026-11-02T11:52:14.000Z')
+    path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    assert spawn_edges(str(path)) == []
+    assert read_usage_codex(str(path)).turns
+
+
+def _assert_launch_prompt(attrs, launch_call):
+    if launch_call == SPAWN_CALL:
+        assert attrs['prompt_unavailable'] is False
+        assert attrs['prompt'] == 'Review the exact launch prompt. ' * 30
+        assert attrs['prompt_preview'] == attrs['prompt'][:500]
+    else:
+        assert attrs['prompt_unavailable'] is True
+        assert 'prompt_preview' not in attrs
+
+
+@pytest.mark.parametrize('launch_call', [None, SPAWN_CALL, 'another-call'])
+def test_running_v2_encrypted_prompt_keeps_identity_without_inherited_work(codex_home, launch_call):
+    from lib import hook_plugin
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+
+    _write_encrypted_child(codex_home)
+    hook_plugin.set_active_agent_type('codex')
+    try:
+        with in_process_ingest() as errors:
+            hook_plugin.post_span(trace_id=SID, name='subagent.start',
+                                  start_time='2026-11-02T11:52:13.300000',
+                                  attributes={'agent_id': AGENT, 'agent_type': 'default'})
+            if launch_call:
+                hook_plugin.post_span(
+                    trace_id=SID, name='tool.collaborationspawn_agent',
+                    start_time='2026-11-02T11:52:13.200000',
+                    attributes={'tool_use_id': launch_call,
+                                'collaboration_operation': 'spawn_agent',
+                                'collaboration_message': 'Review the exact launch prompt. ' * 30})
+            CodexProvider().reconcile_subagents(SID, live=True)
+            first = _spans(SID)
+            CodexProvider().reconcile_subagents(SID, live=True)
+    finally:
+        hook_plugin.set_active_agent_type(None)
+    assert not errors
+    assert _spans(SID) == first
+    (start,) = _of(first, 'subagent.start', AGENT)
+    assert start['attributes']['description'] == 'audit'
+    _assert_launch_prompt(start['attributes'], launch_call)
+    (reply,) = _of(first, 'assistant_response', AGENT)
+    assert reply['attributes']['text'] == 'own answer'
+
+
+def test_subagent_string_source_with_top_level_parent_reconciles(codex_home):
+    path = Path(codex_home.child)
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0]['payload']['source'] = 'subagent'
+    path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    _ingest_main_then_reconcile()
+    (start,) = _of(_spans(SID), 'subagent.start', AGENT)
+    assert start['attributes']['description'] == 'Chandrasekhar'
+    assert start['attributes']['prompt_preview'] == 'Reply with exactly the word PING.'

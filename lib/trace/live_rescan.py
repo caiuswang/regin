@@ -364,4 +364,7 @@ def trigger_rescan(trace_id: str) -> None:
         if trace_id in _running:
             return
         _running.add(trace_id)
-    threading.Thread(target=_do_rescan, args=(trace_id,), daemon=True).start()
+    if trace_id not in _rescan_gate and _session_provider(trace_id).transcript_format == 'codex':
+        _do_rescan(trace_id)
+    else:
+        threading.Thread(target=_do_rescan, args=(trace_id,), daemon=True).start()

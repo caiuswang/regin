@@ -401,9 +401,9 @@ def _reconcile_bucket(key: tuple, rows: list[dict]) -> list[dict]:
 
 
 
-def _resolved_tool_use_ids(spans: list[dict]) -> set[str]:
+def _resolved_tool_use_ids(spans: list[dict]) -> set[tuple]:
     return {
-        tu for s in spans
+        (s.get('trace_id'), tu) for s in spans
         if (s.get('name') or '').startswith('tool.')
         and s.get('status_code') != 'PENDING'
         and (tu := _tool_use_id(s))
@@ -411,14 +411,16 @@ def _resolved_tool_use_ids(spans: list[dict]) -> set[str]:
 
 
 def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:
-    """Drop a transcript-borne PENDING tool row (`pending-<entry key>`) once
-    any writer has resolved its `tool_use_id`. Its own resolved row names it
-    via `pending_span_id`, but a hook that resolves the call cannot know the
-    key, so the pair is matched on the call id instead."""
+    """Retire transcript tool twins by session and call id: any terminal row
+    resolves a transcript pending, and a hook result outranks its transcript
+    echo. A hook cannot know the transcript's entry-key-based span id."""
     resolved = _resolved_tool_use_ids(spans)
     if not resolved:
         return spans
+    hooked = _resolved_tool_use_ids([
+        s for s in spans if not _attrs(s).get('transcript_source')])
     return [s for s in spans
-            if not (s.get('status_code') == 'PENDING'
-                    and _attrs(s).get('transcript_source')
-                    and _tool_use_id(s) in resolved)]
+            if not (_attrs(s).get('transcript_source')
+                    and (s.get('name') or '').startswith('tool.')
+                    and (s.get('trace_id'), _tool_use_id(s)) in
+                    (resolved if s.get('status_code') == 'PENDING' else hooked))]
