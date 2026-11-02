@@ -527,3 +527,43 @@ test.describe('pixel theme', () => {
     await expect.poll(borders).toEqual([true, true])
   })
 })
+
+// ── D374: the facts rail follows the reading and folds away ─────────────────
+
+test('test_overview_rail_stays_beside_a_scrolled_spec', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await stub(page)
+  await page.goto('/features/242')
+  await page.getByTestId('feature-spec-more').click()
+  await expect(page.getByTestId('feature-facts')).toBeVisible()
+  await page.locator('.content-scroll').evaluate(el => { el.scrollTop = el.scrollHeight })
+  await expect.poll(() => page.locator('.content-scroll').evaluate(el => el.scrollTop)).toBeGreaterThan(800)
+  const pane = await page.locator('.content-scroll').boundingBox()
+  const rail = await page.getByTestId('feature-facts').boundingBox()
+  expect(rail.y).toBeGreaterThanOrEqual(pane.y)
+  expect(rail.y).toBeLessThan(pane.y + 200)
+  expect(rail.y + rail.height).toBeLessThanOrEqual(pane.y + pane.height + 1)
+})
+
+test('test_overview_rail_folds_to_widen_the_spec', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await stub(page)
+  await page.goto('/features/242')
+  const body = page.getByTestId('feature-spec-body')
+  await expect(body).toBeVisible()
+  const before = (await body.boundingBox()).width
+  await page.getByTestId('overview-rail-collapse').click()
+  await expect(page.getByTestId('feature-facts')).toHaveCount(0)
+  const mini = page.getByTestId('feature-facts-mini')
+  await expect(mini).toBeVisible()
+  await expect(mini.getByTestId('fact-mini-tasks')).toContainText('1/1')
+  await expect(mini.getByTestId('fact-mini-cost')).toContainText('$41.90')
+  await expect(mini.getByTestId('fact-mini-defects')).toContainText('1')
+  expect((await mini.boundingBox()).width).toBeLessThan(80)
+  await expect.poll(async () => (await body.boundingBox()).width).toBeGreaterThan(before + 150)
+  await page.reload()
+  await expect(page.getByTestId('feature-facts-mini')).toBeVisible()
+  await page.getByTestId('overview-rail-expand').click()
+  await expect(page.getByTestId('feature-facts')).toBeVisible()
+  await expect(page.getByTestId('feature-facts-mini')).toHaveCount(0)
+})

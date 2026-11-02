@@ -180,6 +180,16 @@ test('the defects fact reads as a sentence, not a fraction', async ({ page }) =>
   await expect(fact).not.toHaveClass(/is-alarm/)
 })
 
+test('a closed escape is history, not an alarm', async ({ page }) => {
+  await stub(page, ledger({ defects: { open: 0, total: 3, escapes: 1 } }))
+  await page.goto('/features/242')
+
+  const fact = page.getByTestId('fact-defects')
+  await expect(fact).toContainText('No open defects.')
+  await expect(fact).toContainText('1 found after a ship, all-time (closed included).')
+  await expect(fact).not.toHaveClass(/is-alarm/)
+})
+
 test('reporting a defect re-reads the counts above it', async ({ page }) => {
   let reported = false
   await page.route(/\/api\/features\/[^/?]+$/, (route) => route.fulfill({

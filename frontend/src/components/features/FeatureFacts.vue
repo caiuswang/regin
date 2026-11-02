@@ -24,7 +24,9 @@ import { useLedger } from './ledgerContext.js'
 
 const props = defineProps({
   tasks: { type: Array, default: null },
+  collapsible: { type: Boolean, default: false },
 })
+defineEmits(['collapse'])
 
 const { ledger, offers, busyAction, writeFailed, ship } = useLedger()
 const { t } = useI18n()
@@ -52,7 +54,19 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 <template>
   <aside class="ff" data-testid="feature-facts" data-pl-part="facts">
     <section class="ff-next" data-pl-part="facts-next">
-      <h2 class="ff-eyebrow" data-pl-part="eyebrow">{{ t('pipeline.feature_ledger_view.facts.next') }}</h2>
+      <div class="ff-head">
+        <h2 class="ff-eyebrow" data-pl-part="eyebrow">{{ t('pipeline.feature_ledger_view.facts.next') }}</h2>
+        <Button
+          v-if="collapsible"
+          variant="ghost" size="icon" class="ff-collapse"
+          data-testid="overview-rail-collapse"
+          :aria-label="t('pipeline.feature_ledger_view.overview.rail_hide')"
+          :title="t('pipeline.feature_ledger_view.overview.rail_hide')"
+          @click="$emit('collapse')"
+        >
+          <Icon name="panel-right-close" :size="15" />
+        </Button>
+      </div>
       <p class="ff-blurb" data-pl-part="facts-blurb">{{ l.stage.blurb }}</p>
       <FeatureNextStep :step="l.next_step" data-pl-part="next-step" />
       <Button
@@ -92,20 +106,18 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 
     <router-link
       :to="workbench(DEFECTS_ANCHOR)"
-      :class="['ff-fact', { 'is-alarm': l.defects.open || l.defects.escapes }]"
+      :class="['ff-fact', { 'is-alarm': l.defects.open }]"
       data-testid="fact-defects"
       data-pl-part="fact"
-      :data-tone="l.defects.open || l.defects.escapes ? 'alarm' : undefined"
+      :data-tone="l.defects.open ? 'alarm' : undefined"
     >
-      <template v-if="l.defects.open || l.defects.escapes">
-        <i18n-t v-if="l.defects.open" keypath="pipeline.feature_ledger_view.facts.defects_open" :plural="l.defects.open" tag="span" scope="global">
-          <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.open }}</b></template>
-        </i18n-t>
-        <i18n-t v-if="l.defects.escapes" keypath="pipeline.feature_ledger_view.facts.defects_escaped" :plural="l.defects.escapes" tag="span" scope="global">
-          <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.escapes }}</b></template>
-        </i18n-t>
-      </template>
+      <i18n-t v-if="l.defects.open" keypath="pipeline.feature_ledger_view.facts.defects_open" :plural="l.defects.open" tag="span" scope="global">
+        <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.open }}</b></template>
+      </i18n-t>
       <template v-else>{{ t('pipeline.feature_ledger_view.facts.defects_none') }}</template>
+      <template v-if="l.defects.escapes">{{ ' ' }}<i18n-t keypath="pipeline.feature_ledger_view.facts.defects_escaped" :plural="l.defects.escapes" tag="span" scope="global">
+          <template #n><b class="ff-big" data-pl-part="fact-big">{{ l.defects.escapes }}</b></template>
+        </i18n-t></template>
     </router-link>
     </div>
 
@@ -121,6 +133,11 @@ const sessionLine = computed(() => t('pipeline.feature_ledger_view.facts.session
 .ff-next {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem;
     padding-top: 0.875rem; border-top: 1px solid var(--skin-ink, var(--color-border-strong));
+}
+.ff-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; align-self: stretch; }
+.ff-collapse { width: 1.75rem; height: 1.75rem; margin: -0.375rem -0.25rem -0.375rem 0; }
+@media (max-width: 1023px) {
+    .ff-collapse { display: none; }
 }
 .ff-eyebrow {
     font-family: var(--font-mono); font-size: 11px; font-weight: 500;

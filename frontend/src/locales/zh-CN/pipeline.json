@@ -849,7 +849,9 @@
     "overview": {
       "tasks_empty": "还没有任务。",
       "tasks_empty_link": "去工作台添加 →",
-      "tasks_all": "查看全部 {n} 个 →"
+      "tasks_all": "查看全部 {n} 个 →",
+      "rail_hide": "收起侧栏",
+      "rail_show": "展开侧栏"
     },
     "facts": {
       "next": "下一步",
@@ -861,7 +863,7 @@
       "cost": "至多 {usd}，用时 {time}",
       "sessions": "来自 {n} 个已声明会话。",
       "defects_open": "{n} 个未解决缺陷阻塞交付。",
-      "defects_escaped": "{n} 个缺陷在交付后逃逸。",
+      "defects_escaped": "累计 {n} 个缺陷在交付后被发现（含已关闭）。",
       "defects_none": "没有未解决的缺陷。",
       "to_workbench": "任务、缺陷、会话和分支在工作台 →"
     },

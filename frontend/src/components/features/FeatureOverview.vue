@@ -12,9 +12,10 @@
 // One create button, "New follow-up", because a follow-up is about the
 // feature as a whole; report-a-defect stays on `c` and in the shell's action
 // slot, and every other create sits in the workbench section it adds to.
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FeatureFacts from './FeatureFacts.vue'
+import FeatureFactsMini from './FeatureFactsMini.vue'
 import FeatureSectionNav from './FeatureSectionNav.vue'
 import FeatureSpec from './FeatureSpec.vue'
 import FeatureStageRow from './FeatureStageRow.vue'
@@ -62,10 +63,22 @@ const entries = computed(() => {
 })
 
 useArrivalHash(ledger, [SPEC_ANCHOR], reveal)
+
+// Linear's properties panel, not a fixed column: the rail rides beside the
+// reading as it scrolls, and folding it gives the spec the whole width. The
+// choice is the reader's across features, so it is kept per browser.
+const RAIL_KEY = 'regin.featureOverview.railHidden'
+const readRailHidden = () => {
+  try { return localStorage.getItem(RAIL_KEY) === '1' } catch { return false }
+}
+const railHidden = ref(readRailHidden())
+watch(railHidden, (hidden) => {
+  try { localStorage.setItem(RAIL_KEY, hidden ? '1' : '0') } catch { /* storage off: session-only */ }
+})
 </script>
 
 <template>
-  <div :class="['ov', { 'is-editor-focus': editorFocus }]" data-testid="feature-overview">
+  <div :class="['ov', { 'is-editor-focus': editorFocus, 'is-rail-hidden': railHidden }]" data-testid="feature-overview">
     <header class="ov-head" data-pl-part="page-head">
       <div class="ov-row">
       <FeatureStageRow
@@ -150,7 +163,8 @@ useArrivalHash(ledger, [SPEC_ANCHOR], reveal)
         </section>
       </div>
 
-      <FeatureFacts :tasks="tasks" />
+      <FeatureFactsMini v-if="railHidden" class="ov-rail ov-rail-mini" :tasks="tasks" @expand="railHidden = false" />
+      <FeatureFacts v-else class="ov-rail" :tasks="tasks" collapsible @collapse="railHidden = true" />
     </div>
     <div id="overview-end" aria-hidden="true"></div>
   </div>
@@ -166,7 +180,7 @@ useArrivalHash(ledger, [SPEC_ANCHOR], reveal)
 .ov-title {
     font-family: var(--font-display); font-weight: 400;
     font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -0.01em;
-    max-width: 28ch; text-wrap: balance; color: var(--color-fg);
+    text-wrap: balance; color: var(--color-fg);
 }
 .ov-project { font: inherit; }
 .ov > :deep(.fsn) { margin-top: 2.5rem; border-top: 3px double var(--skin-ink); }
@@ -177,8 +191,19 @@ useArrivalHash(ledger, [SPEC_ANCHOR], reveal)
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 300px);
     align-items: start;
 }
+/* Stuck under the section strip (the strip's own height less the pane
+   padding it covers), scrolling on its own when taller than the pane. */
+.ov-rail {
+    position: sticky; top: 3.25rem;
+    max-height: calc(100dvh - 7rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.ov.is-rail-hidden .ov-grid { grid-template-columns: minmax(0, 1fr) 3.5rem; column-gap: 1.5rem; }
+.ov.is-rail-hidden .ov-main :deep(.fs-body) { max-width: none; }
 @media (max-width: 1023px) {
     .ov-grid { grid-template-columns: minmax(0, 1fr); }
+    .ov-rail { position: static; max-height: none; overflow: visible; }
+    .ov.is-rail-hidden .ov-grid { grid-template-columns: minmax(0, 1fr); }
+    .ov-rail-mini { display: none; }
 }
 .ov-main {
     display: flex; flex-direction: column; gap: 1.125rem; min-width: 0;

@@ -849,7 +849,9 @@
     "overview": {
       "tasks_empty": "No tasks yet.",
       "tasks_empty_link": "Add one in the Workbench →",
-      "tasks_all": "View all {n} →"
+      "tasks_all": "View all {n} →",
+      "rail_hide": "Hide side panel",
+      "rail_show": "Show side panel"
     },
     "facts": {
       "next": "Next up",
@@ -861,7 +863,7 @@
       "cost": "At most {usd} and {time}",
       "sessions": "across {n} declared session. | across {n} declared sessions.",
       "defects_open": "{n} open defect blocks ship. | {n} open defects block ship.",
-      "defects_escaped": "{n} escaped after a ship. | {n} escaped after a ship.",
+      "defects_escaped": "{n} found after a ship, all-time (closed included). | {n} found after a ship, all-time (closed included).",
       "defects_none": "No open defects.",
       "to_workbench": "Tasks, defects, sessions and branches are in the Workbench →"
     },
