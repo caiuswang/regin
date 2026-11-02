@@ -20,10 +20,10 @@ appends to an append-only table. Native features have no such route at all.
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, jsonify, request
 
 from lib.auth import require_auth, require_editor
-from lib.features import attribution, images as images_module
+from lib.features import attribution, attachments as attachments_module
 from lib.features import branches as branches_module
 from lib.features import index as index_module
 from lib.features import ledger as ledger_module
@@ -40,7 +40,7 @@ from lib.specs.reader import problems_summary
 from lib.tasks.transcribe import TranscribeRefused
 from lib.tasks.query import FilterRejected
 from lib.utils.pagination import clamp_page, clamp_size
-from lib.image_payload import decoded_image, wanted_idx
+from web import attachment_http
 
 features_bp = Blueprint("features", __name__)
 
@@ -123,7 +123,7 @@ def _ledger_body(feature_id: int) -> dict:
     body["stage_live"] = not sync_module.is_remote(feature)
     # Summaries, never the bytes: a spec with four screenshots on it would
     # otherwise put megabytes of base64 into every read of the ledger.
-    body["images"] = images_module.list_for(feature_id)
+    body["attachments"] = attachments_module.list_for(feature_id)
     body["next_step"] = next_step_module.for_feature(feature_id).to_dict()
     body["verbs"] = list(feature_store.verbs(body["stage"]["stage"]))
     body["ship_check"] = next_step_module.ship_check(feature_id)
@@ -386,52 +386,37 @@ def api_feature_arm_slices(feature_id: int):
                         _payload().get("items"))
 
 
-# ── images ───────────────────────────────────────────────────
+# ── attachments ──────────────────────────────────────────────
 
-@features_bp.route("/api/features/<int:feature_id>/images", methods=["POST"])
+@features_bp.route("/api/features/<int:feature_id>/attachments",
+                   methods=["POST"])
 @require_editor
-def api_attach_feature_image(feature_id: int):
-    """Attach one image to a feature.
+def api_attach_feature_attachment(feature_id: int):
+    """Attach one file to a feature.
 
     A refusal is a 400 with the reason, not a silent drop: the operator is
-    watching a thumbnail that has to either appear or explain itself.
+    watching a card that has to either appear or explain itself.
     """
     if feature_store.get(feature_id) is None:
         return jsonify({"error": f"no feature {feature_id}"}), 404
-    try:
-        payload = request.get_json(silent=True)
-        data = decoded_image(payload)
-        return jsonify({"image": images_module.attach(
-            feature_id, data, wanted_idx(payload))}), 201
-    except ValueError as exc:
-        return jsonify({"error": str(exc), "field": "data_b64"}), 400
+    return attachment_http.attach(attachments_module, feature_id,
+                                  request.get_json(silent=True))
 
 
-@features_bp.route("/api/features/<int:feature_id>/images/<int:idx>",
+@features_bp.route("/api/features/<int:feature_id>/attachments/<int:idx>",
                    methods=["DELETE"])
 @require_editor
-def api_remove_feature_image(feature_id: int, idx: int):
-    """Detach one image. 404 when nothing is at that index."""
-    if not images_module.remove(feature_id, idx):
-        return jsonify({"error": "unknown image"}), 404
-    return jsonify({"removed": True, "idx": idx})
+def api_remove_feature_attachment(feature_id: int, idx: int):
+    """Detach one attachment. 404 when nothing is at that index."""
+    return attachment_http.remove(attachments_module, feature_id, idx)
 
 
-@features_bp.route("/api/features/<int:feature_id>/images/<int:idx>")
+@features_bp.route("/api/features/<int:feature_id>/attachments/<int:idx>")
 @require_auth
-def api_get_feature_image(feature_id: int, idx: int):
-    """Serve one image as raw bytes, for the thumbnail beside the spec."""
-    found = images_module.get_bytes(feature_id, idx)
-    if found is None:
-        return jsonify({"error": "unknown image"}), 404
-    data, media_type = found
-    # A cached (feature, idx) pair, because the index is stable for as long as
-    # the image is. It is NOT stable across a delete of the HIGHEST index —
-    # that one is reissued (`ImageSet.remove`), so re-attaching after such a
-    # delete can serve the previous picture for the life of the cache. Defect
-    # #177.
-    return Response(data, mimetype=media_type,
-                    headers={"Cache-Control": "private, max-age=86400"})
+def api_get_feature_attachment(feature_id: int, idx: int):
+    """Serve one attachment's bytes."""
+    return attachment_http.serve(
+        attachments_module.get_bytes(feature_id, idx))
 
 
 @features_bp.route("/api/features/<int:feature_id>/steps", methods=["POST"])

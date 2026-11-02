@@ -20,7 +20,7 @@ import { useAutogrow } from '../../composables/useAutogrow.js'
 import { useRefPreview } from '../../composables/useRefPreview.js'
 import { caretPoint } from '../../utils/caretPoint.js'
 import { cn } from '../../utils/cn'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 import { refEndingAt } from '../../utils/refs.js'
 
 defineOptions({ inheritAttrs: false })
@@ -230,7 +230,7 @@ async function resolveRef(ref) {
 // reference. One that resolves to nothing, or to a session this viewer may
 // not read, is pasted as it was.
 async function onPaste(event) {
-  if (event.defaultPrevented || imageFilesFrom(event.clipboardData).length) return
+  if (event.defaultPrevented || attachmentFilesFrom(event.clipboardData).length) return
   const text = event.clipboardData?.getData('text/plain') ?? ''
   const ref = refForUrl(text, window.location.origin)
   if (!ref) return

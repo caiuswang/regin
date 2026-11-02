@@ -12,10 +12,10 @@ from typer.testing import CliRunner
 
 from cli.commands.defects import defects_app
 from lib.auth import create_token
-from lib.defects import images as defect_images
+from lib.defects import attachments as defect_attachments
 from lib.defects import store
 from lib.orm import SessionLocal
-from lib.orm.models.defects import SYMPTOM_MAX, Defect, DefectImage
+from lib.orm.models.defects import SYMPTOM_MAX, Defect, DefectAttachment
 
 EDITOR = {"Authorization": f"Bearer {create_token(2, 'ed', 'editor')}"}
 VIEWER = {"Authorization": f"Bearer {create_token(3, 'vw', 'viewer')}"}
@@ -33,8 +33,8 @@ def _row(defect_id):
 def _images(defect_id):
     with SessionLocal() as session:
         return [(i.idx, i.media_type) for i in session.exec(
-            select(DefectImage).where(DefectImage.defect_id == defect_id)
-            .order_by(DefectImage.idx)).all()]
+            select(DefectAttachment).where(DefectAttachment.defect_id == defect_id)
+            .order_by(DefectAttachment.idx)).all()]
 
 
 # ── edit ──────────────────────────────────────────────────────
@@ -129,10 +129,10 @@ def test_merge_many_folds_every_duplicate_and_keeps_their_evidence():
     keeper = store.record("keeper", session_id="t-1", suspect_paths=["k.py"])
     a = store.record("a", session_id="t-2", suspect_paths=["a.py", "k.py"])
     b = store.record("b", session_id="t-3", suspect_paths=["b.py"])
-    defect_images.attach(keeper.id, PNG)
-    defect_images.attach(a.id, GIF)
-    defect_images.attach(a.id, PNG)
-    defect_images.attach(b.id, GIF)
+    defect_attachments.attach(keeper.id, PNG)
+    defect_attachments.attach(a.id, GIF)
+    defect_attachments.attach(a.id, PNG)
+    defect_attachments.attach(b.id, GIF)
 
     out = store.merge_many([a.id, b.id], into=keeper.id)
 

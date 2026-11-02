@@ -26,7 +26,7 @@ function ledger(body, images) {
       stage: 'building', blurb: 'being built', rounds: 1,
       claimed_at: null, open_defects: 0, escapes: 0,
     },
-    synced_at: null, stage_live: true, images: images.map(summary),
+    synced_at: null, stage_live: true, attachments: images.map(summary),
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -40,15 +40,15 @@ function ledger(body, images) {
 // never cited) exist before the edit; a paste mints 3.
 async function stub(page, body) {
   const deleted = []
-  await page.route(/\/api\/features\/242\/images\/\d+$/, (route) => {
+  await page.route(/\/api\/features\/242\/attachments\/\d+$/, (route) => {
     if (route.request().method() === 'DELETE') {
       deleted.push(Number(route.request().url().split('/').pop()))
       return route.fulfill({ json: { ok: true } })
     }
     return route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64') })
   })
-  await page.route(/\/api\/features\/242\/images$/, (route) =>
-    route.fulfill({ status: 201, json: { image: summary(3) } }))
+  await page.route(/\/api\/features\/242\/attachments$/, (route) =>
+    route.fulfill({ status: 201, json: { attachment: summary(3) } }))
   await page.route(/\/api\/features\/242$/, (route) => {
     if (route.request().method() === 'PATCH') {
       const saved = route.request().postDataJSON().body

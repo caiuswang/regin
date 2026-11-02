@@ -1024,7 +1024,7 @@ CREATE TABLE IF NOT EXISTS features (
     -- Last because `0029` appends it: a fresh install and a migrated one must
     -- agree column-for-column, order included.
     project_id   INTEGER,
-    image_high_water INTEGER NOT NULL DEFAULT 0,
+    attachment_high_water INTEGER NOT NULL DEFAULT 0,
     -- The feature's integration branch, operator-set. NULL means "use the
     -- f{id}/integration convention if that ref exists" — resolved on read
     -- against git, never written back here.
@@ -1056,27 +1056,29 @@ CREATE TABLE IF NOT EXISTS feature_events (
 CREATE INDEX IF NOT EXISTS idx_feature_events_feature
     ON feature_events(feature_id, id);
 
--- Images attached to a feature. The mirror of `agent_task_images`, one level
+-- Attachments on a feature. The mirror of `agent_task_attachments`, one level
 -- up: a feature's mockup is read THROUGH a task's `feature_id` at launch
 -- rather than copied onto the slices when the spec is transcribed, so
 -- replacing it corrects the next attempt of every slice already cut.
 -- `idx` is a per-feature order and a freed one is never reissued (the owner
--- row's `image_high_water` remembers it), which is what lets the
+-- row's `attachment_high_water` remembers it), which is what lets the
 -- byte-serving GET be cached hard.
-CREATE TABLE IF NOT EXISTS feature_images (
+CREATE TABLE IF NOT EXISTS feature_attachments (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     feature_id INTEGER NOT NULL,
     idx        INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    filename   TEXT NOT NULL,
     media_type TEXT NOT NULL,
     bytes      BLOB NOT NULL,
     byte_size  INTEGER NOT NULL,
     sha256     TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    CONSTRAINT uq_feature_images_idx UNIQUE (feature_id, idx)
+    CONSTRAINT uq_feature_attachments_idx UNIQUE (feature_id, idx)
 );
 
-CREATE INDEX IF NOT EXISTS idx_feature_images_feature
-    ON feature_images(feature_id);
+CREATE INDEX IF NOT EXISTS idx_feature_attachments_feature
+    ON feature_attachments(feature_id);
 
 -- Peer relations between features, never a tree. `kind` is a category column
 -- rather than a boolean so a third relation needs no new column.
@@ -1137,7 +1139,7 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
     -- What the step is (spec | build | fix | task), orthogonal to status.
     -- Declared at create, never inferred from the title.
     kind          TEXT NOT NULL DEFAULT 'task',
-    image_high_water INTEGER NOT NULL DEFAULT 0,
+    attachment_high_water INTEGER NOT NULL DEFAULT 0,
     -- The title regin last generated. title == auto_title is what says the
     -- title is still regin's to recompute; a hand edit breaks the equality.
     auto_title    TEXT,
@@ -1264,20 +1266,22 @@ CREATE INDEX IF NOT EXISTS idx_agent_task_deps_depends_on
 -- the per-task display and delivery order; no `[Image #N]` marker travels in
 -- the text, because a task's prompt is its title and body and the images ride
 -- the launch as content blocks.
-CREATE TABLE IF NOT EXISTS agent_task_images (
+CREATE TABLE IF NOT EXISTS agent_task_attachments (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id    INTEGER NOT NULL,
     idx        INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    filename   TEXT NOT NULL,
     media_type TEXT NOT NULL,
     bytes      BLOB NOT NULL,
     byte_size  INTEGER NOT NULL,
     sha256     TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    CONSTRAINT uq_agent_task_images_idx UNIQUE (task_id, idx)
+    CONSTRAINT uq_agent_task_attachments_idx UNIQUE (task_id, idx)
 );
 
-CREATE INDEX IF NOT EXISTS idx_agent_task_images_task
-    ON agent_task_images(task_id);
+CREATE INDEX IF NOT EXISTS idx_agent_task_attachments_task
+    ON agent_task_attachments(task_id);
 
 -- One defect: something a feature got wrong, addressed by the feature's
 -- integer id. Its own table rather than a memory because a defect carries
@@ -1324,7 +1328,7 @@ CREATE TABLE IF NOT EXISTS defects (
     -- marker: it has second resolution, so two writes inside one second are
     -- indistinguishable and "did anything happen" would answer no.
     activity_seq       INTEGER NOT NULL DEFAULT 0,
-    image_high_water INTEGER NOT NULL DEFAULT 0,
+    attachment_high_water INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT uq_defects_feature_symptom UNIQUE (feature_id, symptom_key)
 );
 
@@ -1336,25 +1340,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_defects_session_symptom
     ON defects(reported_by_trace, symptom_key) WHERE feature_id IS NULL;
 
 
--- The screenshot a defect was reported with. The third `ImageSet` owner and
+-- The screenshot a defect was reported with. The third `AttachmentSet` owner and
 -- the only one whose bytes are evidence rather than model input: a task's and
 -- a feature's images ride an agent's prompt, these are what the reporter saw.
 -- ON DELETE CASCADE because a defect's evidence has no meaning without the
 -- report, unlike a feature's mockup, which outlives any one slice.
-CREATE TABLE IF NOT EXISTS defect_images (
+CREATE TABLE IF NOT EXISTS defect_attachments (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     defect_id  INTEGER NOT NULL REFERENCES defects(id) ON DELETE CASCADE,
     idx        INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    filename   TEXT NOT NULL,
     media_type TEXT NOT NULL,
     bytes      BLOB NOT NULL,
     byte_size  INTEGER NOT NULL,
     sha256     TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    CONSTRAINT uq_defect_images_idx UNIQUE (defect_id, idx)
+    CONSTRAINT uq_defect_attachments_idx UNIQUE (defect_id, idx)
 );
 
-CREATE INDEX IF NOT EXISTS idx_defect_images_defect
-    ON defect_images(defect_id);
+CREATE INDEX IF NOT EXISTS idx_defect_attachments_defect
+    ON defect_attachments(defect_id);
 CREATE INDEX IF NOT EXISTS idx_defects_fix_item ON defects(fix_task_id);
 CREATE INDEX IF NOT EXISTS idx_defects_triage ON defects(triage_state);
 
@@ -1413,24 +1419,26 @@ CREATE TABLE IF NOT EXISTS comments (
     body        TEXT NOT NULL,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
-    image_high_water INTEGER NOT NULL DEFAULT 0
+    attachment_high_water INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS ix_comments_thread ON comments(thread_id);
 
 -- Pictures posted with one comment. Owned by the comment, not the task:
 -- `![](image:N)` in a comment resolves only among that comment's images.
-CREATE TABLE IF NOT EXISTS comment_images (
+CREATE TABLE IF NOT EXISTS comment_attachments (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
     idx        INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    filename   TEXT NOT NULL,
     media_type TEXT NOT NULL,
     bytes      BLOB NOT NULL,
     byte_size  INTEGER NOT NULL,
     sha256     TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    CONSTRAINT uq_comment_images_idx UNIQUE (comment_id, idx)
+    CONSTRAINT uq_comment_attachments_idx UNIQUE (comment_id, idx)
 );
 
-CREATE INDEX IF NOT EXISTS ix_comment_images_comment_id
-    ON comment_images(comment_id);
+CREATE INDEX IF NOT EXISTS ix_comment_attachments_comment_id
+    ON comment_attachments(comment_id);

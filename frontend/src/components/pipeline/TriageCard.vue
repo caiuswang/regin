@@ -80,7 +80,7 @@ defineExpose({ focus: () => card.value?.focus() })
     <p v-if="defect.suspect_paths?.length" class="tc-paths" :title="t('pipeline.triage_card.paths_title')" data-pl-part="card-meta">
       {{ defect.suspect_paths.join(' · ') }}
     </p>
-    <DefectImages v-if="defect.images?.length" :defect="defect" />
+    <DefectImages v-if="defect.attachments?.length" :defect="defect" />
 
     <template v-if="focused">
       <FeaturePicker v-model="blamed" :disabled="busy" testid="triage-blame" @picked="picked" />

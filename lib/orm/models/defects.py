@@ -60,9 +60,9 @@ class Defect(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     #: Highest image `idx` ever issued to this row. Survives a detach, so a
     #: freed index is never handed to different bytes.
-    image_high_water: int = Field(
+    attachment_high_water: int = Field(
         default=0,
-        sa_column=Column("image_high_water", Integer, nullable=False,
+        sa_column=Column("attachment_high_water", Integer, nullable=False,
                          server_default=text("0")))
     feature_id: Optional[int] = Field(
         default=None,
@@ -142,10 +142,10 @@ class Defect(Base, table=True):
                          server_default=text("0")))
 
 
-class DefectImage(Base, table=True):
-    """A screenshot attached to a defect report.
+class DefectAttachment(Base, table=True):
+    """A file — a screenshot, a log — attached to a defect report.
 
-    The third `ImageSet` owner, and the only one whose bytes are evidence
+    The third `AttachmentSet` owner, and the only one whose bytes are evidence
     rather than input: a task's and a feature's images ride an agent's prompt,
     while these are what the reporter saw. Nothing delivers them to a model —
     the fix task cut from the defect carries its own.
@@ -156,9 +156,9 @@ class DefectImage(Base, table=True):
     once freed.
     """
 
-    __tablename__ = "defect_images"
+    __tablename__ = "defect_attachments"
     __table_args__ = (UniqueConstraint("defect_id", "idx",
-                                       name="uq_defect_images_idx"),
+                                       name="uq_defect_attachments_idx"),
                       {"sqlite_autoincrement": True})
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -167,6 +167,11 @@ class DefectImage(Base, table=True):
                          ForeignKey("defects.id", ondelete="CASCADE"),
                          nullable=False, index=True))
     idx: int = Field(sa_column=Column("idx", Integer, nullable=False))
+    #: "image" when the bytes sniff as one, else "file" — decided by the
+    #: bytes, not by `media_type` or the name.
+    kind: str = Field(sa_column=Column("kind", String, nullable=False))
+    filename: str = Field(
+        sa_column=Column("filename", String, nullable=False))
     media_type: str = Field(
         sa_column=Column("media_type", String, nullable=False))
     bytes_: bytes = Field(

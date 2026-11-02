@@ -196,7 +196,7 @@ test.describe('quick idea capture', () => {
 
     const row = page.locator('.task-row').first()
     await expect(row.locator('.task-title')).toHaveText('idea with a pasted screenshot')
-    await expect(row.getByTestId('task-image-count')).toHaveText('1 image')
+    await expect(row.getByTestId('task-image-count')).toHaveText('1 attachment')
   })
 
   test('a paste into Details writes the reference the body needs to name it',
@@ -241,8 +241,8 @@ test.describe('quick idea capture', () => {
       await expect(page.getByTestId('quick-capture-form')).toBeHidden()
 
       const rows = page.locator('.task-row')
-      await expect(rows.first().getByTestId('task-image-count')).toHaveText('1 image')
-      await expect(rows.nth(1).getByTestId('task-image-count')).toHaveText('1 image')
+      await expect(rows.first().getByTestId('task-image-count')).toHaveText('1 attachment')
+      await expect(rows.nth(1).getByTestId('task-image-count')).toHaveText('1 attachment')
     })
 
   test('a held Enter captures the idea once, not twice', async ({ page }) => {

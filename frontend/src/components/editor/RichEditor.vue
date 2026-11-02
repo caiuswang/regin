@@ -46,8 +46,8 @@ import { exitSuggestion } from '@tiptap/suggestion'
 import { refForUrl, useRefMentions } from '../../composables/useRefMentions.js'
 import { useRefPreview } from '../../composables/useRefPreview.js'
 import { useRefResolve } from '../../composables/useRefResolve.js'
-import { imageFilesFrom } from '../../utils/imageFiles'
-import { imageRefBlock } from '../../utils/taskBodyImages'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
+import { attachmentRefBlock } from '../../utils/attachmentRefs'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -95,7 +95,12 @@ let token = null
 
 function imageUrl(attrs) {
   if (attrs.idx === null || attrs.idx === undefined) return attrs.src
-  return props.images.find((item) => item.idx === attrs.idx)?.url ?? null
+  return props.images.find((item) => item.idx === attrs.idx)?.url || null
+}
+
+function imageItem(attrs) {
+  if (attrs.idx === null || attrs.idx === undefined) return null
+  return props.images.find((item) => item.idx === attrs.idx) ?? null
 }
 
 // The inline content `text` parses to — a reference written the way the
@@ -146,7 +151,7 @@ async function pasteUrl(view, target, text) {
 function handlePaste(view, event) {
   const data = event.clipboardData
   if (!data) return false
-  if (imageFilesFrom(data).length) return true
+  if (attachmentFilesFrom(data).length) return true
   if (data.files?.length) return false
   const text = data.getData('text/plain')
   if (!text || view.state.selection.$from.parent.type.spec.code) return false
@@ -169,7 +174,7 @@ if (props.ariaLabel) attributes['aria-label'] = props.ariaLabel
 // A dropped image lands where it was dropped: the caret goes there, and the
 // drop goes on to the host, which attaches it and calls `insertImages`.
 function handleDrop(view, event, _slice, moved) {
-  if (moved || !imageFilesFrom(event.dataTransfer).length) return false
+  if (moved || !attachmentFilesFrom(event.dataTransfer).length) return false
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
   if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))))
   return true
@@ -301,6 +306,7 @@ const editor = shallowRef(new Editor({
   extensions: richExtensions({
     placeholder: props.placeholder,
     resolveImage: imageUrl,
+    imageItem,
     refItem: (target) => items.value[target],
     images: () => props.images,
     onSubmit: () => emit('submit'),
@@ -365,16 +371,23 @@ function insertIntoBox(box, text) {
 // block's open source box, they are references in that block's source.
 // Anywhere else they go at the caret — after a selected chip, picture or
 // block rather than over it: an attachment never replaces what was there.
-function insertImages(idxs, event = null) {
+function attachmentNode(schema, item) {
+  if (item.kind === 'file') {
+    return { type: 'text', text: item.filename || `attachment:${item.idx}`,
+             marks: [{ type: 'link', attrs: { href: `attachment:${item.idx}` } }] }
+  }
+  return schema.nodes.image.create({ idx: item.idx, alt: '', src: null, title: null }).toJSON()
+}
+
+function insertImages(taken, event = null) {
   const ed = editor.value
-  if (!ed || !idxs?.length) return
+  if (!ed || !taken?.length) return
   const box = event?.target
   if (box instanceof HTMLTextAreaElement && box.isConnected && ed.view.dom.contains(box)) {
-    insertIntoBox(box, imageRefBlock(idxs))
+    insertIntoBox(box, attachmentRefBlock(taken))
     return
   }
-  const { image } = ed.schema.nodes
-  const nodes = idxs.map((idx) => image.create({ idx, alt: '', src: null, title: null }).toJSON())
+  const nodes = taken.map((item) => attachmentNode(ed.schema, item))
   const { selection } = ed.state
   const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to }
   ed.chain().focus().newUndoStep().insertContentAt(at, nodes).run()
@@ -489,6 +502,10 @@ defineExpose({ editor, insertImages, headings, placeAtHeading })
 .rich-editor :deep(.rich-ref.is-selected .ref-chip),
 .rich-editor :deep(.rich-image.is-selected img) { outline: 2px solid var(--color-ring); outline-offset: 1px; }
 .rich-editor :deep(.rich-image-missing) { font-style: italic; color: var(--color-fg-faint); }
+.rich-editor :deep(.rich-image-file) {
+    display: inline-block; padding: 0 0.375rem; border: 1px solid var(--color-border);
+    border-radius: var(--radius-md); background: var(--color-surface-2); font-size: 0.8125rem;
+}
 .rich-editor :deep(ul[data-type="taskList"]) { list-style: none; padding-left: 0.25rem; }
 .rich-editor :deep(li[data-type="taskItem"]) { display: flex; gap: 0.375rem; align-items: baseline; }
 .rich-editor :deep(li[data-type="taskItem"] > div) { flex: 1; min-width: 0; }

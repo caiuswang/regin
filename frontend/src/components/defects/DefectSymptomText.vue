@@ -3,11 +3,11 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RefInlineText from '../refs/RefInlineText.vue'
-import { splitImageRefs } from '../../utils/taskBodyImages'
+import { splitImageRefs } from '../../utils/attachmentRefs'
 
 const props = defineProps({
   text: { type: String, default: '' },
-  // `useAttachedImages` entries; null where the row draws no pictures (a
+  // `useAttachments` entries; null where the row draws no pictures (a
   // clamped first line), which leaves every reference as typed.
   items: { type: Array, default: null },
   // The `idx` the defect carries, so a picture still loading is not called

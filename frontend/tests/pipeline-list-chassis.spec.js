@@ -35,7 +35,7 @@ function taskRow(i) {
   return {
     id: 5000 + i, title: `row ${i}`, status: 'idea', priority: 'none',
     created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
-    project_id: null, feature_id: null, run_count: 0, images: [],
+    project_id: null, feature_id: null, run_count: 0, attachments: [],
   }
 }
 

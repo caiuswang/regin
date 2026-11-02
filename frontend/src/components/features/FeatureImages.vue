@@ -1,13 +1,13 @@
 <script setup>
-// The mockups a feature carries, and the gesture that adds one.
+// The mockups and files a feature carries, and the gesture that adds one.
 //
 // Its own card rather than a strip inside `FeatureSpec`, because the spec
 // renders as prose until somebody presses Edit: an attach control that only
-// exists while a textarea is open would hide the images from every reader of
-// the page, and paste would have nothing to land in.
+// exists while a textarea is open would hide the attachments from every
+// reader of the page, and paste would have nothing to land in.
 //
 // The list itself belongs to the LEDGER VIEW, not here: the spec editor writes
-// `![](image:N)` references against the same attachments, and two composable
+// `![](image:N)` / `[name](attachment:N)` references against the same attachments, and two composable
 // instances would let the reference and the thumbnail disagree about what is
 // attached.
 //
@@ -18,7 +18,8 @@
 import { useI18n } from 'vue-i18n'
 import Card from '../Card.vue'
 import TaskImageStrip from '../tasks/TaskImageStrip.vue'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import AttachmentFileCard from '../attachments/AttachmentFileCard.vue'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 import { IMAGES_ANCHOR } from '../../utils/featureLinks'
 
 const props = defineProps({
@@ -31,13 +32,13 @@ const emit = defineEmits(['pick', 'remove'])
 const { t } = useI18n()
 
 function onPaste(e) {
-  if (!props.canWrite || !imageFilesFrom(e.clipboardData).length) return
+  if (!props.canWrite || !attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   emit('pick', e.clipboardData)
 }
 
 function onDrop(e) {
-  if (!props.canWrite || !imageFilesFrom(e.dataTransfer).length) return
+  if (!props.canWrite || !attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   emit('pick', e.dataTransfer)
 }
@@ -60,20 +61,17 @@ function onDrop(e) {
       {{ t('misc.feature_images.sub') }}
     </p>
 
-    <!-- The empty line is not the strip's `v-else`: an editor with no images
+    <!-- The empty line is not the strip's `v-else`: an editor with no attachments
          needs both the sentence and the attach control, and chaining them
          hid the sentence from everyone who could act on it. -->
     <p v-if="!items.length" class="fi-empty" data-testid="feature-images-empty">
       {{ t('misc.feature_images.empty') }}
     </p>
     <div v-else-if="!canWrite" class="fi-readonly">
-      <img
-        v-for="img in items"
-        :key="img.key"
-        :src="img.url"
-        :alt="img.name"
-        class="fi-thumb"
-      >
+      <template v-for="img in items" :key="img.key">
+        <AttachmentFileCard v-if="img.kind === 'file'" :item="img" />
+        <img v-else :src="img.url" :alt="img.name" class="fi-thumb">
+      </template>
     </div>
     <TaskImageStrip
       v-if="canWrite"

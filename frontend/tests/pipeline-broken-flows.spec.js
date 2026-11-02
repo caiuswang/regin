@@ -28,7 +28,7 @@ function ledger(overrides = {}) {
     },
     defects: { open: 0, total: 0, escapes: 0 },
     coverage: { declared_sessions: 1, all_sessions: 2, declared_usd: 1, all_usd: 2 },
-    images: [],
+    attachments: [],
     ...overrides,
   }
 }
@@ -75,7 +75,7 @@ test('test_defect_merge_lands_on_keeper', async ({ page }) => {
   const row = (id, symptom) => ({
     id, feature_id: 81, feature_title: 'The ledger', symptom, status: 'open',
     round: 0, blamed_event_kind: 'started', missing_check: null,
-    suspect_paths: [], fix_task_id: null, images: [],
+    suspect_paths: [], fix_task_id: null, attachments: [],
     opened_at: '2026-09-14 12:00:00', closed_at: null,
   })
   const rows = { 7: row(7, 'the duplicate'), 9: row(9, 'the keeper') }
@@ -115,7 +115,7 @@ test('test_task_detail_rearm_prefills_pending_params', async ({ page }) => {
     id: 51, title: 'slice one', status: 'armed', priority: 'none', body: '',
     kind: 'task', created_at: '2026-09-01T00:00:00Z',
     updated_at: '2026-09-01T00:00:00Z', tags: [], project_id: null,
-    feature_id: null, run_count: 0, images: [], comments: [], deps: [],
+    feature_id: null, run_count: 0, attachments: [], comments: [], deps: [],
     action: 'run', waits_on: null,
     menu: ['disarm', 'arm', 'edit', 'deps', 'mark_done', 'archive', 'delete'],
   }

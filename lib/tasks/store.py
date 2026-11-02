@@ -28,7 +28,7 @@ from lib.orm.models.defects import Defect
 from lib.orm.models.features import Feature
 from lib.orm.models.sync import Repo
 from lib.orm.models.tasks import (
-    AgentTask, AgentTaskDep, AgentTaskImage, AgentTaskRun,
+    AgentTask, AgentTaskDep, AgentTaskAttachment, AgentTaskRun,
     AgentTaskSchedule, AgentTaskScheduleFire,
     PRIORITY_ORDER, TASK_PRIORITY_NONE, TASK_STATUS_ARCHIVED,
     TASK_STATUS_ARMED, TASK_STATUS_DONE, TASK_STATUS_FAILED, TASK_STATUS_IDEA,
@@ -563,7 +563,7 @@ def _delete_children(session, task_id: int) -> None:
                  .where(AgentTaskSchedule.task_id == task_id))
     session.exec(delete(AgentTaskRun).where(AgentTaskRun.task_id == task_id))
     session.exec(
-        delete(AgentTaskImage).where(AgentTaskImage.task_id == task_id))
+        delete(AgentTaskAttachment).where(AgentTaskAttachment.task_id == task_id))
     session.exec(delete(AgentTaskDep).where(
         (AgentTaskDep.task_id == task_id)
         | (AgentTaskDep.depends_on_id == task_id)))

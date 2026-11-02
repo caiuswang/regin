@@ -104,9 +104,9 @@ class AgentTask(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     #: Highest image `idx` ever issued to this row. Survives a detach, so a
     #: freed index is never handed to different bytes.
-    image_high_water: int = Field(
+    attachment_high_water: int = Field(
         default=0,
-        sa_column=Column("image_high_water", Integer, nullable=False,
+        sa_column=Column("attachment_high_water", Integer, nullable=False,
                          server_default=text("0")))
     title: str = Field(sa_column=Column("title", Text, nullable=False))
     body: Optional[str] = Field(default=None, sa_column=Column("body", Text))
@@ -282,8 +282,8 @@ class AgentTaskDep(Base, table=True):
                          server_default=text("'requires'")))
 
 
-class AgentTaskImage(Base, table=True):
-    """An image attached to a captured idea.
+class AgentTaskAttachment(Base, table=True):
+    """A file attached to a captured idea — an image or any other file (`kind`).
 
     Separate from `BridgeAttachment` because the two are keyed to different
     things: an attachment belongs to a *trace*, and a task has no trace until
@@ -297,15 +297,20 @@ class AgentTaskImage(Base, table=True):
     the sentence has to name them.
     """
 
-    __tablename__ = "agent_task_images"
+    __tablename__ = "agent_task_attachments"
     __table_args__ = (UniqueConstraint("task_id", "idx",
-                                       name="uq_agent_task_images_idx"),
+                                       name="uq_agent_task_attachments_idx"),
                       {"sqlite_autoincrement": True})
 
     id: Optional[int] = Field(default=None, primary_key=True)
     task_id: int = Field(
         sa_column=Column("task_id", Integer, nullable=False, index=True))
     idx: int = Field(sa_column=Column("idx", Integer, nullable=False))
+    #: "image" when the bytes sniff as one, else "file" — decided by the
+    #: bytes, not by `media_type` or the name.
+    kind: str = Field(sa_column=Column("kind", String, nullable=False))
+    filename: str = Field(
+        sa_column=Column("filename", String, nullable=False))
     media_type: str = Field(
         sa_column=Column("media_type", String, nullable=False))
     bytes_: bytes = Field(

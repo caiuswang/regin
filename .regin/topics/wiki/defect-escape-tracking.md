@@ -41,7 +41,7 @@ When a defect's feature is first set, `_bind_blame` freezes that feature's **cur
 
 ### Fix items & images
 
-`fix_items.create_for` creates the task that will close a defect. The title is the symptom verbatim, the body comes from the `defect-fix-task` prompt surface, and the defect's images are copied to the task. `set_fix_item` / `clear_fix_item` are pointer writes. `close` never touches the pointer. `images.py` binds `lib/attached_images` to `defect_images`. These images are evidence for a human reader and are never delivered to a model.
+`fix_items.create_for` creates the task that will close a defect. The title is the symptom verbatim, the body comes from the `defect-fix-task` prompt surface, and the defect's images are copied to the task. `set_fix_item` / `clear_fix_item` are pointer writes. `close` never touches the pointer. `attachments.py` binds `lib/attachments` to `defect_attachments`. These attachments are evidence for a human reader and are never delivered to a model.
 
 ### Gotcha
 

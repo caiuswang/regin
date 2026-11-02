@@ -18,7 +18,7 @@
 // the trace UI renders a thumbnail.
 import { ref, onUnmounted } from 'vue'
 import api from '../api'
-import { imageFilesFrom, toBase64 } from '../utils/imageFiles'
+import { imageFilesFrom, toBase64 } from '../utils/attachmentFiles'
 import { formatter } from '../i18n/active.js'
 
 // Re-exported because both composers reach for the extractor next to the

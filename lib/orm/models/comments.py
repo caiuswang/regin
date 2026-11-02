@@ -90,10 +90,10 @@ class Comment(Base, table=True):
     body: str = Field(sa_column=Column("body", Text, nullable=False))
     #: Highest image `idx` ever issued to this comment. Comments are written
     #: once, so it only ever equals the max of what the post carried — it is
-    #: here because `ImageSet` keys its never-reissue rule off the owner row.
-    image_high_water: int = Field(
+    #: here because `AttachmentSet` keys its never-reissue rule off the owner row.
+    attachment_high_water: int = Field(
         default=0,
-        sa_column=Column("image_high_water", Integer, nullable=False,
+        sa_column=Column("attachment_high_water", Integer, nullable=False,
                          server_default=text("0")))
     created_at: str = Field(
         sa_column=Column("created_at", String, nullable=False))
@@ -101,8 +101,8 @@ class Comment(Base, table=True):
         sa_column=Column("updated_at", String, nullable=False))
 
 
-class CommentImage(Base, table=True):
-    """A picture posted with one comment.
+class CommentAttachment(Base, table=True):
+    """A file — picture or otherwise — posted with one comment.
 
     Its own table rather than the task's: `![](image:N)` in a comment resolves
     only among that comment's images, so the owner has to be the comment — on
@@ -110,9 +110,9 @@ class CommentImage(Base, table=True):
     would be one row.
     """
 
-    __tablename__ = "comment_images"
+    __tablename__ = "comment_attachments"
     __table_args__ = (UniqueConstraint("comment_id", "idx",
-                                       name="uq_comment_images_idx"),
+                                       name="uq_comment_attachments_idx"),
                       {"sqlite_autoincrement": True})
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -121,6 +121,11 @@ class CommentImage(Base, table=True):
                          ForeignKey("comments.id", ondelete="CASCADE"),
                          nullable=False, index=True))
     idx: int = Field(sa_column=Column("idx", Integer, nullable=False))
+    #: "image" when the bytes sniff as one, else "file" — decided by the
+    #: bytes, not by `media_type` or the name.
+    kind: str = Field(sa_column=Column("kind", String, nullable=False))
+    filename: str = Field(
+        sa_column=Column("filename", String, nullable=False))
     media_type: str = Field(
         sa_column=Column("media_type", String, nullable=False))
     bytes_: bytes = Field(

@@ -672,7 +672,9 @@
     "auto_tag_rules_path": "自动打标规则 YAML 的路径：仓库名模式、注解、基类（用户本地数据）",
     "capture_assistant_response": "把每轮助手回复的文本记录到 session_spans（assistant_response span）",
     "assistant_response_max_bytes": "单条回复截断前的字节上限（span 会随会话详情批量加载）",
-    "diagnostics_enabled": "维护者诊断：payload schema 校验、漂移检测及原始 payload 日志追加。默认关闭；调试 harness 或追踪 Anthropic payload 形状变化时再打开。"
+    "diagnostics_enabled": "维护者诊断：payload schema 校验、漂移检测及原始 payload 日志追加。默认关闭；调试 harness 或追踪 Anthropic payload 形状变化时再打开。",
+    "attachment_max_bytes": "非图片附件（feature / task / defect / 评论）的单个字节上限；图片仍受 prompt_image_max_bytes 约束",
+    "attachments_max_count": "每个 feature / task / defect / 评论的附件总数上限（含图片）"
   },
   "hook_handlers": {
     "permission_request_pre_tool": {

@@ -25,8 +25,8 @@ import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import { PRIORITIES } from '../../utils/taskMeta.js'
 import { TITLE_MAX, emptyDraft, useTaskMutations }
   from '../../composables/useTasks.js'
-import { imageFilesFrom } from '../../utils/imageFiles'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
+import { useAttachments } from '../../composables/useAttachments.js'
 import { carriedProject, projectOptions, useProjects }
   from '../../composables/useProjects.js'
 
@@ -67,7 +67,7 @@ const titleInput = ref(null)
 const {
   items: images, busy: imagesBusy, error: imagesError,
   add: addImages, remove: removeImage, flush: flushImages, reset: resetImages,
-} = useAttachedImages()
+} = useAttachments()
 
 // The dialog outlives the page that prefilled it, so a prefill the operator
 // left untouched is withdrawn when a page naming no feature opens it again.
@@ -124,13 +124,13 @@ async function takeImages(source, event) {
 const attach = (source) => addImages(source)
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
 
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }

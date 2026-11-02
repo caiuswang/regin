@@ -18,7 +18,7 @@ const launchOptions = (overrides = {}) => ({
 const TASK = {
   id: 65, title: 'arm ws', status: 'idea', priority: 'none', body: '', kind: 'task',
   created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-01T00:00:00Z', tags: [],
-  project_id: null, feature_id: null, run_count: 0, images: [], comments: [], deps: [],
+  project_id: null, feature_id: null, run_count: 0, attachments: [], comments: [], deps: [],
   action: 'arm', waits_on: null, menu: ['arm', 'edit'],
 }
 

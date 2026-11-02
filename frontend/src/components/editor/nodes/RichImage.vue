@@ -10,6 +10,11 @@ const props = defineProps(nodeViewProps)
 const { t } = useI18n()
 
 const url = computed(() => props.extension.options.resolve(props.node.attrs))
+// An `![](image:N)` whose N turned out to be a file: named, not called missing.
+const file = computed(() => {
+  const item = props.extension.options.item(props.node.attrs)
+  return item?.kind === 'file' ? item : null
+})
 </script>
 
 <template>
@@ -18,6 +23,7 @@ const url = computed(() => props.extension.options.resolve(props.node.attrs))
       v-if="url" :src="url" :alt="node.attrs.alt" :title="node.attrs.title || undefined"
       :data-idx="node.attrs.idx ?? undefined"
     >
+    <span v-else-if="file" class="rich-image-file" :data-idx="node.attrs.idx" data-testid="attachment-chip">{{ file.filename }}</span>
     <span v-else class="rich-image-missing" :data-idx="node.attrs.idx ?? undefined">
       {{ t('misc.rich_image.missing', { idx: node.attrs.idx ?? '' }) }}
     </span>

@@ -135,7 +135,7 @@ function onEscape() {
       <p class="mp-label">{{ t('misc.defect_merge_picker.keep', { ref: defectRef(keeper.id) }) }}<template v-if="keeper.feature_title"> · {{ keeper.feature_title }}</template></p>
       <p class="mp-symptom">{{ keeper.symptom }}</p>
       <p v-if="keeper.suspect_paths?.length" class="mp-paths">{{ keeper.suspect_paths.join(' · ') }}</p>
-      <DefectImages v-if="keeper.images?.length" :defect="keeper" />
+      <DefectImages v-if="keeper.attachments?.length" :defect="keeper" />
       <p class="mp-note">
         {{ t('misc.defect_merge_picker.consequence', { id: defect.id, keeper: keeper.id }) }}
       </p>

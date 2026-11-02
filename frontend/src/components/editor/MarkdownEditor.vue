@@ -47,7 +47,7 @@ import ShortcutsPopover from './ShortcutsPopover.vue'
 import { useEditorLayout } from '../../composables/useEditorLayout.js'
 import { OUTLINE_MIN } from '../../editor/outline.js'
 import { caretTarget, withCaretInsert } from '../../utils/caret'
-import { imageRefBlock } from '../../utils/taskBodyImages'
+import { attachmentRefBlock } from '../../utils/attachmentRefs'
 
 defineOptions({ inheritAttrs: false })
 const STORAGE_KEYS = { document: 'regin_editor_mode', compose: 'regin_editor_mode:compose' }
@@ -182,7 +182,7 @@ function insertImages(idxs, event = null) {
     rich.value?.insertImages(idxs, event)
     return
   }
-  emit('update:modelValue', withCaretInsert(caretTarget(event, textarea.value), props.modelValue, imageRefBlock(idxs)))
+  emit('update:modelValue', withCaretInsert(caretTarget(event, textarea.value), props.modelValue, attachmentRefBlock(idxs)))
 }
 
 function refocusFace() {
@@ -311,7 +311,7 @@ function listeners(all) {
     />
     <input
       v-if="attach && mode === 'rich'"
-      ref="picker" type="file" accept="image/*" multiple hidden
+      ref="picker" type="file" multiple hidden
       data-testid="editor-image-picker" @change="onPicked"
     >
   </div>

@@ -30,7 +30,7 @@ from lib.orm import SessionLocal
 from lib.pipeline import live  # noqa: F401  (registers the `pipeline` frames on commit)
 from lib.orm.models.defects import (
     STATUS_CLOSED, STATUS_OPEN, SYMPTOM_MAX, TRIAGE_DECLINED, TRIAGE_SNOOZED,
-    Defect, DefectImage,
+    Defect, DefectAttachment,
 )
 from lib.tasks.query import like_pattern
 from lib.utils.pagination import (
@@ -564,13 +564,13 @@ def _move_images(session, dups: list[Defect], keeper: Defect) -> None:
 
     Moved without the per-owner count ceiling: that ceiling bounds what an
     upload may add, and this is evidence that already exists."""
-    used = session.exec(select(DefectImage.idx).where(
-        DefectImage.defect_id == keeper.id)).all()
+    used = session.exec(select(DefectAttachment.idx).where(
+        DefectAttachment.defect_id == keeper.id)).all()
     nxt = max(used, default=0) + 1
     for dup in dups:
-        for img in session.exec(select(DefectImage).where(
-                DefectImage.defect_id == dup.id)
-                .order_by(DefectImage.idx)).all():
+        for img in session.exec(select(DefectAttachment).where(
+                DefectAttachment.defect_id == dup.id)
+                .order_by(DefectAttachment.idx)).all():
             img.defect_id, img.idx = keeper.id, nxt
             nxt += 1
             session.add(img)

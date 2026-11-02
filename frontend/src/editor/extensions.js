@@ -116,7 +116,7 @@ export const Image = Node.create({
   atom: true,
   draggable: true,
   addOptions() {
-    return { resolve: (attrs) => attrs.src }
+    return { resolve: (attrs) => attrs.src, item: () => null }
   },
   addAttributes() {
     return {
@@ -244,7 +244,7 @@ const ToolbarCommands = Extension.create({
 })
 
 export function richExtensions({
-  placeholder = '', resolveImage, refItem, images, onSubmit, onLink, views = {}, mention = null, slash = null,
+  placeholder = '', resolveImage, imageItem, refItem, images, onSubmit, onLink, views = {}, mention = null, slash = null,
 } = {}) {
   const options = (extension, opts) => {
     const set = Object.fromEntries(Object.entries(opts).filter(([, v]) => v))
@@ -271,7 +271,7 @@ export function richExtensions({
     withAlign(TableCell),
     options(withView(Opaque, views.opaque), { images }),
     options(withView(Ref, views.ref), { item: refItem }),
-    options(withView(Image, views.image), { resolve: resolveImage }),
+    options(withView(Image, views.image), { resolve: resolveImage, item: imageItem }),
     Placeholder.configure({ placeholder }),
     Keys({ onSubmit, onLink }),
     ToolbarCommands,

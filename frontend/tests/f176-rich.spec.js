@@ -22,7 +22,7 @@ function ledger(body) {
       claimed_at: null, open_defects: 0, escapes: 0,
     },
     synced_at: null, stage_live: true,
-    images: [{ id: 1, idx: 3, media_type: 'image/png', byte_size: 68 }],
+    attachments: [{ id: 1, idx: 3, media_type: 'image/png', byte_size: 68 }],
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -33,7 +33,7 @@ function ledger(body) {
 }
 
 async function stub(page, body, patches = []) {
-  await page.route(new RegExp(`/api/features/${FEATURE}/images/\\d+$`), (route) => route.fulfill({
+  await page.route(new RegExp(`/api/features/${FEATURE}/attachments/\\d+$`), (route) => route.fulfill({
     contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64'),
   }))
   await page.route(new RegExp(`/api/features/${FEATURE}$`), (route) => {
@@ -405,7 +405,7 @@ test('test_defect_symptom_unchanged', async ({ page }) => {
         id: 7, feature_id: 81, feature_title: 'The ledger',
         symptom: SYMPTOM, status: 'closed', round: 0,
         blamed_event_kind: 'started', missing_check: 'test_gutter', suspect_paths: [],
-        fix_task_id: null, images: [],
+        fix_task_id: null, attachments: [],
         opened_at: '2026-09-14 12:00:00', closed_at: '2026-09-15 12:00:00',
       },
     },

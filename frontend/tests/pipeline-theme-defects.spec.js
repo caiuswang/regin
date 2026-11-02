@@ -9,7 +9,7 @@ import { pickChoice, menuValue } from './helpers/choice.js'
 const defect = (id, extra = {}) => ({
   id, feature_id: null, feature_title: null, symptom: `symptom ${id}`, status: 'open', round: 1,
   blamed_event_kind: null, missing_check: null, suspect_paths: [], fix_task_id: null, fix_state: null,
-  triage_state: null, triage_reason: null, queue_position: 'queue', images: [],
+  triage_state: null, triage_reason: null, queue_position: 'queue', attachments: [],
   opened_at: '2026-10-04T10:00:00', ...extra,
 })
 

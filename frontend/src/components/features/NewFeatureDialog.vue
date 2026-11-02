@@ -26,10 +26,10 @@ import AddProjectLink from '../projects/AddProjectLink.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
 import TaskImageStrip from '../tasks/TaskImageStrip.vue'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import { useAttachments } from '../../composables/useAttachments.js'
 import { carriedProject, projectOptions, useProjects }
   from '../../composables/useProjects.js'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 
 const open = defineModel('open', { type: Boolean, default: false })
 // The Pipeline shell's `?project=` — a repo id, `none` or `all`. Only a repo
@@ -71,7 +71,7 @@ function pickFollows(row) {
 const {
   items: images, busy: imagesBusy, error: imagesError,
   add: addImages, remove: removeImage, flush: flushImages, reset: resetImages,
-} = useAttachedImages('features')
+} = useAttachments('features')
 
 const adopting = computed(() => mode.value === 'adopt')
 const description = computed(() => (adopting.value
@@ -131,13 +131,13 @@ async function takeImages(source, event) {
 const attach = (source) => addImages(source)
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
 
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }

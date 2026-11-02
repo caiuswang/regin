@@ -368,6 +368,10 @@ class Settings(BaseSettings):
     capture_prompt_images: bool = True
     prompt_image_max_bytes: int = 5_000_000   # 5 MB
     prompt_images_max_count: int = 10
+    # Files attached to a feature/task/defect/comment that are not images:
+    # per-file byte cap, and the per-owner total including images.
+    attachment_max_bytes: int = 25_000_000
+    attachments_max_count: int = 20
 
     # ── Agent → human messages (send_to_user inbox + webhook) ─
     agent_messages: AgentMessagesConfig = Field(default_factory=AgentMessagesConfig)
@@ -567,6 +571,10 @@ SETTINGS_SCHEMA: list[tuple[str, object, str]] = [
      "Capture each assistant turn's response text into session_spans (assistant_response spans)"),
     ("assistant_response_max_bytes", 50_000,
      "Per-response byte cap before truncation (spans are bulk-loaded with session detail)"),
+    ("attachment_max_bytes", 25_000_000,
+     "Per-file byte cap for a non-image attachment on a feature, task, defect or comment"),
+    ("attachments_max_count", 20,
+     "Most attachments (images included) one feature, task, defect or comment may carry"),
     ("diagnostics_enabled", False,
      "Maintainer Diagnostics: payload schema validation, drift detection, and raw payload log appends. Default off; turn on if you're debugging the harness or tracking Anthropic payload-shape changes."),
 ]

@@ -29,7 +29,7 @@ function defect(id, over = {}) {
     blamed_event_kind: 'started', missing_check: null, suspect_paths: [],
     fix_task_id: null, fix_state: null, fix_drift: false,
     triage_state: null, triage_reason: null, queue_position: null,
-    images: [], opened_at: '2026-10-24 12:00:00',
+    attachments: [], opened_at: '2026-10-24 12:00:00',
     updated_at: '2026-10-24 12:00:00', closed_at: null, ...over,
   }
 }
@@ -81,12 +81,12 @@ test('test_defect_row_verbs_follow_state', async ({ page }) => {
 
   // On the row at rest — no expanding, no ⋯ menu — and exactly the table's set.
   await expect(verbs(page, 63)).toHaveText(
-    ['Link to a task…', 'Merge into…', 'Decline…', 'Re-attribute', 'Attach image…'])
+    ['Link to a task…', 'Merge into…', 'Decline…', 'Re-attribute', 'Attach file…'])
   await expect(verbs(page, 66)).toHaveText(
-    ['Unlink task', 'Move to another task…', 'Merge into…', 'Decline…', 'Re-attribute', 'Attach image…'])
-  await expect(verbs(page, 58)).toHaveText(['Reopen', 'Re-attribute', 'Attach image…'])
+    ['Unlink task', 'Move to another task…', 'Merge into…', 'Decline…', 'Re-attribute', 'Attach file…'])
+  await expect(verbs(page, 58)).toHaveText(['Reopen', 'Re-attribute', 'Attach file…'])
   // Declined is closed too, but reopening would bump the round it never had.
-  await expect(verbs(page, 70)).toHaveText(['Restore', 'Re-attribute', 'Attach image…'])
+  await expect(verbs(page, 70)).toHaveText(['Restore', 'Re-attribute', 'Attach file…'])
 
   const card = page.getByTestId('feature-defects')
   await expect(card.locator('[data-testid^="defect-more-"]')).toHaveCount(0)
@@ -185,6 +185,6 @@ test('a re-read that moves a row to another state closes its open form', async (
   await expect(row.getByTestId('defect-decline-field-63')).toBeVisible()
 
   await page.getByTestId('defect-verb-fix_clear-66').click()
-  await expect(verbs(page, 63)).toHaveText(['Reopen', 'Re-attribute', 'Attach image…'])
+  await expect(verbs(page, 63)).toHaveText(['Reopen', 'Re-attribute', 'Attach file…'])
   await expect(row.getByTestId('defect-decline-field-63')).toHaveCount(0)
 })

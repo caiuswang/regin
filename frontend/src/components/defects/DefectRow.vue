@@ -18,7 +18,7 @@ import DefectFixCell from './DefectFixCell.vue'
 import DefectImages from './DefectImages.vue'
 import DefectSymptom from './DefectSymptom.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import { useAttachments } from '../../composables/useAttachments.js'
 import { useRefResolve } from '../../composables/useRefResolve.js'
 import { shortDate } from '../../utils/ledgerFormat'
 import { utcTitle } from '../../utils/time.js'
@@ -58,8 +58,8 @@ watch(() => route?.hash, (hash) => {
 
 // One list for the evidence strip and the pictures the symptom cites, bound
 // only once the row is open: a collapsed row draws neither.
-const images = useAttachedImages('defects')
-watch([open, () => props.defect.id, () => props.defect.images?.length],
+const images = useAttachments('defects')
+watch([open, () => props.defect.id, () => props.defect.attachments?.length],
       () => { if (open.value) images.bind(props.defect) }, { immediate: true })
 
 const fixRef = computed(() => (props.defect.fix_task_id ? `task:${props.defect.fix_task_id}` : ''))
@@ -178,7 +178,7 @@ async function collapse() {
       <!-- Only when the row really carries evidence: binding costs one
            authenticated fetch per picture, and a list of reports that mostly
            have none should pay nothing for them. -->
-      <DefectImages v-if="defect.images?.length" :defect="defect" :items="images.items.value" />
+      <DefectImages v-if="defect.attachments?.length" :defect="defect" :items="images.items.value" />
 
       <dl class="facts" data-pl-part="facts">
         <template v-if="defect.suspect_paths.length">

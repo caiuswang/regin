@@ -10,7 +10,7 @@ import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { refusalOf, runRemedy } from '../../composables/useDefectRemedy'
 import { rowVerbs } from '../../utils/defectVerbs'
-import { toBase64 } from '../../utils/imageFiles'
+import { toBase64 } from '../../utils/attachmentFiles'
 import Button from '../ui/Button.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import DefectActionForm from './DefectActionForm.vue'
@@ -136,8 +136,8 @@ async function attach(event) {
   event.target.value = ''
   if (!files.length) return
   for (const file of files) {
-    const sent = await call(async () => api.post(`/defects/${id.value}/images`,
-                                                 { data_b64: await toBase64(file) }))
+    const sent = await call(async () => api.post(`/defects/${id.value}/attachments`,
+                                                 { data_b64: await toBase64(file), filename: file.name }))
     if (!sent) return
   }
   emit('changed', t('misc.defect_actions.done.images_attached', { id: id.value, n: files.length }, files.length))
@@ -188,7 +188,7 @@ async function onRemedy(remedy) {
                 @click="replaceFixTask">{{ t('misc.defect_actions.create_fix_task') }}</Button>
       </template>
       <input
-        ref="filePick" type="file" accept="image/*" multiple class="sr-only"
+        ref="filePick" type="file" multiple class="sr-only"
         tabindex="-1" aria-hidden="true"
         :data-testid="`defect-attach-input-${defect.id}`"
         @change="attach"

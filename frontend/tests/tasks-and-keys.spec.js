@@ -1116,7 +1116,7 @@ test.describe('/tasks images', () => {
         .getByText('idea with a pasted screenshot', { exact: true })).toBeVisible()
 
       const row = page.locator('.task-row').first()
-      await expect(row.getByTestId('task-image-count')).toHaveText('1 image')
+      await expect(row.getByTestId('task-image-count')).toHaveText('1 attachment')
       // The composer is clean again for the next idea.
       await openComposer(page)
       await expect(page.locator('#task-title')).toHaveValue('')
@@ -1146,23 +1146,24 @@ test.describe('/tasks images', () => {
 
       await expect(page.locator('.task-title').first())
         .toHaveText('reworded after saving')
-      await expect(row.getByTestId('task-image-count')).toHaveText('1 image')
+      await expect(row.getByTestId('task-image-count')).toHaveText('1 attachment')
     })
 
-  test('the edit sheet shows the server refusal for a file that is not an image',
+  test('the edit sheet attaches a file whose bytes are not an image as a file, not a thumbnail',
     async ({ page }) => {
       await gotoTasks(page)
       await rowAction(page.locator('.task-row').first(), 'edit')
 
       const form = page.getByTestId('task-edit-form')
+      const thumbs = await form.locator('.task-image-thumb').count()
       await form.getByTestId('task-image-file').setInputFiles({
         name: 'notes.png', mimeType: 'image/png',
         buffer: Buffer.from('<svg>not really</svg>'),
       })
 
-      await expect(page.getByTestId('task-image-error'))
-        .toContainText('not a supported image')
-      await expect(form.locator('.task-image-thumb')).toHaveCount(1)
+      await expect(form.getByTestId('attachment-file-card')).toContainText('notes.png')
+      await expect(page.getByTestId('task-image-error')).toHaveCount(0)
+      await expect(form.locator('.task-image-thumb')).toHaveCount(thumbs)
     })
 
   test('a task with no images shows no count badge', async ({ page }) => {

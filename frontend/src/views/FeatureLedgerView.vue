@@ -17,7 +17,7 @@ import { computed, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
-import { useAttachedImages } from '../composables/useAttachedImages.js'
+import { useAttachments } from '../composables/useAttachments.js'
 import { useBusyAction } from '../composables/useBusyAction'
 import { useConfirm } from '../composables/useConfirm'
 import { rememberedQuery } from '../composables/usePipelineTabState'
@@ -59,7 +59,7 @@ const { busyAction, startBusy, stopBusy } = useBusyAction()
 // `![](image:N)` references into prose the Images section holds the bytes
 // for, so a second composable instance would let the reference and the
 // thumbnail disagree about what is attached.
-const images = useAttachedImages('features')
+const images = useAttachments('features')
 // `add` keeps its failure on the Images section and answers only what landed.
 // A multi-image paste can do both at once, so the spec editor is handed the
 // two together: references for what landed, the reason for what did not.

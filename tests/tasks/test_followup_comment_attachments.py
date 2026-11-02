@@ -2,7 +2,7 @@
 
 An open thread's comment images ride the launch after the task's own, up to
 `prompt_images_max_count`; the ones past the ceiling are named on their
-comment's `<followup>` line with the `image_get` call that fetches them. A
+comment's `<followup>` line with the `attachment_get` call that fetches them. A
 resolved thread contributes nothing either way.
 """
 
@@ -13,10 +13,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from lib.comments import images as comment_images
+from lib.comments import attachments as comment_attachments
 from lib.comments import store as comments
 from lib.settings import settings
-from lib.tasks import images as task_images
+from lib.tasks import attachments as task_images
 from lib.tasks import runs
 
 
@@ -47,11 +47,11 @@ def _armed(client) -> int:
 
 def _comment(task_id: int, body: str, pictures: dict[int, bytes],
              resolved: bool = False) -> int:
-    staged = comment_images.check_post(body, [
+    staged = comment_attachments.check_post(body, [
         {"idx": idx, "data_b64": base64.b64encode(data).decode("ascii")}
         for idx, data in pictures.items()])
     thread = comments.open_thread("task", str(task_id))
-    comment = comments.add_comment(thread["id"], body=body, images=staged)
+    comment = comments.add_comment(thread["id"], body=body, attachments=staged)
     if resolved:
         comments.resolve(thread["id"], "resolved")
     return comment["id"]
@@ -77,7 +77,7 @@ def test_launch_sends_open_thread_comment_images(flask_client, launcher):
     call = _launch(flask_client, launcher, task_id)
 
     assert _sent(call) == [_png(1), _png(2)]
-    assert "image_get(owner=\"comment\"" not in call["prompt"]
+    assert "attachment_get(owner=\"comment\"" not in call["prompt"]
 
 
 def test_launch_lists_overflow_comment_images_as_fetchable(
@@ -94,7 +94,7 @@ def test_launch_lists_overflow_comment_images_as_fetchable(
     line = next(row for row in call["prompt"].splitlines()
                 if "see the picture" in row)
     assert line.endswith(
-        f"(image:1 — image_get(owner=\"comment\", owner_id={cid}, idx=1))")
+        f"(attachment:1 — attachment_get(owner=\"comment\", owner_id={cid}, idx=1))")
 
 
 def test_comment_images_fill_the_room_in_thread_comment_idx_order(

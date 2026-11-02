@@ -18,12 +18,12 @@ import AddProjectLink from '../projects/AddProjectLink.vue'
 import TaskImageStrip from './TaskImageStrip.vue'
 import RefTextarea from '../refs/RefTextarea.vue'
 import { PRIORITIES } from '../../utils/taskMeta.js'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 import { useProjects } from '../../composables/useProjects.js'
 import { useUsers } from '../../composables/useUsers.js'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import { useAttachments } from '../../composables/useAttachments.js'
 import { caretTarget, withCaretInsert } from '../../utils/caret'
-import { imageRefBlock } from '../../utils/taskBodyImages'
+import { attachmentRefBlock } from '../../utils/attachmentRefs'
 import { useTaskEdit } from '../../composables/useTaskEdit.js'
 
 const props = defineProps({
@@ -46,7 +46,7 @@ const currentFeature = props.task.feature_id == null ? null
 const {
   items: imageItems, busy: imageBusy, error: imageError,
   bind: bindImages, add: addImages, remove: removeImage,
-} = useAttachedImages()
+} = useAttachments()
 
 onMounted(() => {
   bindImages(props.task)
@@ -63,20 +63,20 @@ const bodyArea = ref(null)
 // the index here is the server's own from the moment the upload returns.
 
 async function takeImages(source, event) {
-  const refs = imageRefBlock(await addImages(source))
+  const refs = attachmentRefBlock(await addImages(source))
   if (!refs) return
   draft.value.body = withCaretInsert(
     caretTarget(event, bodyArea.value), draft.value.body, refs)
 }
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
 
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }

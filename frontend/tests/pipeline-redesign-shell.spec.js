@@ -117,7 +117,7 @@ const STAGE_COUNTS = { all: 24, spec: 5, building: 7, shipped: 10, escaped: 2 }
 const defect = (id, extra = {}) => ({
   id, feature_id: null, symptom: `symptom ${id}`, feature_title: null, status: 'open', round: 1,
   blamed_event_kind: null, missing_check: null, suspect_paths: [], fix_task_id: null, fix_state: null,
-  triage_state: null, images: [], opened_at: '2026-09-25T10:00:00', ...extra,
+  triage_state: null, attachments: [], opened_at: '2026-09-25T10:00:00', ...extra,
 })
 
 function json(route, body, status = 200) {
@@ -1048,7 +1048,7 @@ async function stubTaskDetail(page) {
     const id = Number(route.request().url().match(/\/tasks\/(\d+)/)[1])
     return json(route, { id, title: `task ${id}`, status: 'armed', priority: 'none', body: '',
       created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', tags: [],
-      project_id: null, feature_id: null, run_count: 0, images: [], comments: [], deps: [] })
+      project_id: null, feature_id: null, run_count: 0, attachments: [], comments: [], deps: [] })
   })
 }
 

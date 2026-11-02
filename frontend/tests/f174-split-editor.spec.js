@@ -29,7 +29,7 @@ function ledger(body) {
       claimed_at: null, open_defects: 0, escapes: 0,
     },
     synced_at: null, stage_live: true,
-    images: [{ id: 1, idx: 1, media_type: 'image/png', byte_size: 68 }],
+    attachments: [{ id: 1, idx: 1, media_type: 'image/png', byte_size: 68 }],
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -40,7 +40,7 @@ function ledger(body) {
 }
 
 async function stub(page, body, onPatch) {
-  await page.route(/\/api\/features\/242\/images\/\d+$/, (route) => route.fulfill({
+  await page.route(/\/api\/features\/242\/attachments\/\d+$/, (route) => route.fulfill({
     contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64'),
   }))
   await page.route(/\/api\/features\/242$/, (route) => {

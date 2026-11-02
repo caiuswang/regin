@@ -14,8 +14,8 @@ import Icon from '../ui/Icon.vue'
 import MarkdownContent from '../MarkdownContent.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import { useDiscardGuard } from '../../composables/useDiscardGuard'
-import { imageFilesFrom } from '../../utils/imageFiles'
-import { imageRefHint, resolveImageRefs } from '../../utils/taskBodyImages'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
+import { imageRefHint, resolveAttachmentRefs } from '../../utils/attachmentRefs'
 
 const props = defineProps({
   task: { type: Object, required: true },
@@ -35,7 +35,7 @@ const saving = ref(false)
 const error = ref('')
 const area = ref(null)
 
-const rendered = computed(() => resolveImageRefs(props.task.body, props.images))
+const rendered = computed(() => resolveAttachmentRefs(props.task.body, props.images))
 
 function start() {
   draft.value = props.task.body || ''
@@ -72,7 +72,7 @@ async function takeImages(source, event) {
 }
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
@@ -81,7 +81,7 @@ async function onPaste(e) {
 // disk rather than to the clipboard. It has no caret of its own, so the
 // reference lands at wherever the textarea was last left.
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }
@@ -90,7 +90,7 @@ async function onDrop(e) {
 // with no reference written — there is no caret to write one at. While
 // editing, the editor's own handlers above take it instead.
 function attachFrom(e, source) {
-  if (editing.value || !props.canWrite || e.defaultPrevented || !imageFilesFrom(source).length) return
+  if (editing.value || !props.canWrite || e.defaultPrevented || !attachmentFilesFrom(source).length) return
   e.preventDefault()
   props.attach(source)
 }

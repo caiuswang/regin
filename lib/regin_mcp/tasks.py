@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from lib.regin_mcp import _common, images
+from lib.regin_mcp import _common, attachments
 
 EditStatus = Literal["idea", "archived"]
 FinishStatus = Literal["done", "failed"]
@@ -60,7 +60,7 @@ def task_list(status: str = "idea", feature_id: int = 0, project: str = "",
 
 
 def task_get(task_id: int) -> dict:
-    """One task in full, with its image metadata (bytes via `image_get`), the
+    """One task in full, with its attachment metadata (bytes via `attachment_get`), the
     tasks it waits on, and its comment threads.
 
     Args:
@@ -68,9 +68,9 @@ def task_get(task_id: int) -> dict:
     """
     from lib.comments import store as comments
     from lib.tasks import deps
-    from lib.tasks import images as task_images
+    from lib.tasks import attachments as task_attachments
     task = _common.task(task_id)
-    return {**task, "images": task_images.list_for(task_id),
+    return {**task, "attachments": task_attachments.list_for(task_id),
             "deps": [{"id": e.id, "kind": e.kind}
                      for e in deps.dep_edges(task_id)],
             "comments": comments.thread_with_comments(
@@ -80,7 +80,7 @@ def task_get(task_id: int) -> dict:
 def task_create(title: str, body: str = "", project: str = "",
                 feature_id: int = 0, priority: str = "none",
                 kind: str = "task",
-                image_paths: Optional[list[str]] = None) -> dict:
+                attachment_paths: Optional[list[str]] = None) -> dict:
     """Capture a task, optionally as a step of a feature.
 
     Args:
@@ -91,8 +91,8 @@ def task_create(title: str, body: str = "", project: str = "",
         feature_id: The feature this task is a step of; 0 for none.
         priority: none / low / medium / high / urgent.
         kind: What the step is — task, spec, build or fix.
-        image_paths: Local image files to attach; each one's `![](image:N)`
-            is appended to the body.
+        attachment_paths: Local files to attach; each one's reference
+            (`![](image:N)` or `[name](attachment:N)`) is appended to the body.
     """
     from lib.orm.models.tasks import TASK_KINDS, TASK_PRIORITIES
     from lib.tasks import store
@@ -108,14 +108,14 @@ def task_create(title: str, body: str = "", project: str = "",
         extra["feature_id"] = feature_id
     if project:
         extra["project_id"] = _common.project_id(project)
-    blobs = images.read_paths("task", image_paths)
+    blobs = attachments.read_paths("task", attachment_paths)
     task, _ = store.capture_task(title=title[:200], body=body or None,
                                  source="mcp", priority=priority, kind=kind,
                                  **extra)
     if blobs:
         try:
-            attached = images.attach_all("task", task["id"], blobs)
-            task = {**_common.task(task["id"]), "images": attached}
+            attached = attachments.attach_all("task", task["id"], blobs)
+            task = {**_common.task(task["id"]), "attachments": attached}
         except Exception:
             store.delete_task(task["id"])
             raise

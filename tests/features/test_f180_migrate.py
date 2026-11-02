@@ -31,7 +31,8 @@ DOCTOR_SCHEMA = (
 )
 
 SCHEMA_SURFACES = ("db/schema.sql", "alembic/versions/", "lib/orm/models/")
-F180_TABLE = "comment_images"
+# Renamed by F195 (`0051`): the table F180 introduced lives on under this name.
+F180_TABLE = "comment_attachments"
 
 
 def _env(db: Path) -> dict[str, str]:

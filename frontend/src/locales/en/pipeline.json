@@ -460,7 +460,7 @@
       "task": "Task",
       "build": "Build"
     },
-    "images": "Images",
+    "images": "Attachments",
     "capture": "Capture idea"
   },
   "task_schedule": {
@@ -802,7 +802,7 @@
       "spec_empty": "empty",
       "related": "Related",
       "slices": "Slices",
-      "images": "Images",
+      "images": "Attachments",
       "tasks": "Tasks",
       "defects": "Defects",
       "sessions": "Sessions",
@@ -901,7 +901,7 @@
         "links": "{n} link | {n} links",
         "backlinks": "{n} reference | {n} references",
         "images": "{n} attached",
-        "images_none": "none attached"
+        "images_none": "no attachments"
       }
     }
   },
@@ -1089,20 +1089,20 @@
   "task_image_gallery": {
     "open_full": "Open {name} full size",
     "remove": "Remove {name}",
-    "attach_aria": "Attach an image to this task",
+    "attach_aria": "Attach a file to this task",
     "attaching": "Attaching…",
-    "attach": "Attach image",
+    "attach": "Attach file",
     "idx": "image:{n}",
     "hint": "or paste / drop one onto this card",
-    "title": "Images",
+    "title": "Attachments",
     "lightbox": "Attached to this task. Embed it with {ref}"
   },
   "task_image_strip": {
     "open_full": "Open {name} full size",
     "remove": "Remove {name}",
-    "attach_aria": "Attach an image to this task",
+    "attach_aria": "Attach a file to this task",
     "attaching": "Attaching…",
-    "attach": "Attach image",
+    "attach": "Attach file",
     "idx": "image:{n}",
     "hint": "or paste / drop one into this form",
     "embed": "Embed it with {ref}",
@@ -1400,7 +1400,7 @@
     "attempts": "{n} attempt | {n} attempts",
     "live": "live",
     "not_live": "not live",
-    "images": "{n} image | {n} images",
+    "images": "{n} attachment | {n} attachments",
     "stale": "{ref} — nothing is behind this run; the runner is gone, so it can be started again."
   },
   "task_list_panel": {
@@ -1482,8 +1482,9 @@
     }
   },
   "task_body_images": {
-    "ref_hint": "Embed an attachment with ![](image:0) — the index is on each thumbnail.",
-    "detached": "image:{idx} — no longer attached"
+    "ref_hint": "Embed an image with ![](image:0) or cite a file with [name](attachment:0) — the index is on each attachment.",
+    "detached": "image:{idx} — no longer attached",
+    "detached_file": "attachment:{idx} — no longer attached"
   },
   "stage_word": {
     "spec": "spec",
@@ -1597,9 +1598,9 @@
   "use_attached_images": {
     "image_n": "image {idx}",
     "pasted_image": "pasted image",
-    "attach_failed": "could not attach the image",
-    "remove_failed": "could not remove this image",
-    "saved_without_image": "the idea was saved, but an image was not"
+    "attach_failed": "could not attach the file",
+    "remove_failed": "could not remove this attachment",
+    "saved_without_image": "the idea was saved, but an attachment was not"
   },
   "use_users": {
     "unnamed": "user {id}"
@@ -1708,5 +1709,11 @@
         "desc": "The open defects to deal with before reporting done."
       }
     }
+  },
+  "attachment_card": {
+    "idx": "#{n}",
+    "download": "Download {name}",
+    "remove": "Remove {name}",
+    "download_failed": "download failed"
   }
 }

@@ -35,7 +35,7 @@ function ledger(over = {}) {
     },
     defects: { open: 1, total: 1, escapes: 0, gaps: {} },
     coverage: { declared_sessions: 1, all_sessions: 10, declared_usd: 1.5, all_usd: 20 },
-    images: [], links: { follows: [], followed_by: [], related: [] }, referenced_by: [],
+    attachments: [], links: { follows: [], followed_by: [], related: [] }, referenced_by: [],
     next_step: { kind: 'resolve_defects', label: 'Resolve 1 open defect', target: '/features/242#feature-defects' },
     verbs: ['ship', 'abandon'],
     ship_check: { warnings: [], open_tasks: [], open_defects: [{ id: 149, symptom: 'the spec is write-only' }] },
@@ -49,7 +49,7 @@ const TASKS = [{
   source: 'web', tags: [], links: [], priority: 'none', priority_rank: 4,
   project_id: null, feature_id: 242, assignee: null, assignee_name: null, external_id: null,
   created_by: 1, created_at: '2026-09-14 10:00:00', updated_at: '2026-09-14 10:00:00',
-  images: [], run_count: 1,
+  attachments: [], run_count: 1,
 }]
 const DEFECTS = [{
   id: 149, feature_id: 242, feature_title: 'Feature workbench', symptom: 'the spec is write-only',

@@ -21,7 +21,7 @@ import api from '../../api'
 import { useConfirm } from '../../composables/useConfirm'
 import { refusalOf, runRemedy } from '../../composables/useDefectRemedy'
 import { defectState, GROUP, MENU, PRIMARY } from '../../utils/defectVerbs'
-import { toBase64 } from '../../utils/imageFiles'
+import { toBase64 } from '../../utils/attachmentFiles'
 import Button from '../ui/Button.vue'
 import DropdownMenu from '../ui/DropdownMenu.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
@@ -230,7 +230,7 @@ async function attachFiles(files) {
   if (!files.length) return
   for (const file of files) {
     const data_b64 = await toBase64(file)
-    const body = await call(() => api.post(`/defects/${props.defect.id}/images`, { data_b64 }))
+    const body = await call(() => api.post(`/defects/${props.defect.id}/attachments`, { data_b64, filename: file.name }))
     if (!body) return
   }
   emit('changed', t('misc.defect_actions.done.images_attached', { id: props.defect.id, n: files.length }, files.length))
@@ -285,7 +285,7 @@ async function onRemedy(remedy) {
               :data-testid="`defect-auto-attribute-fix-${defect.id}`"
               @click="autoAttribute(true)">{{ busy ? t('misc.defect_actions.attributing') : t('misc.defect_actions.auto_attribute_fix') }}</Button>
       <input
-        ref="filePick" type="file" accept="image/*" multiple class="sr-only"
+        ref="filePick" type="file" multiple class="sr-only"
         tabindex="-1" aria-hidden="true"
         :data-testid="`defect-attach-input-${defect.id}`"
         @change="attach"

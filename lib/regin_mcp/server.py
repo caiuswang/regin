@@ -15,7 +15,7 @@ guessing one: the server's environment holds whichever session spawned it,
 not the caller's.
 
 The tools live one module per entity (`features`, `tasks`, `defects`,
-`images`, plus the `pipeline` overview); this file only assembles them. Those
+`attachments`, plus the `pipeline` overview); this file only assembles them. Those
 modules defer their regin imports into each call: the file runs as a script,
 so a module-scope `lib.*` import would load the ORM before a tool is listed.
 """
@@ -32,14 +32,14 @@ if _PROJECT_ROOT not in sys.path:
 from mcp.server.fastmcp import FastMCP
 
 from lib.agent_messages.mcp_server import send_to_user
-from lib.regin_mcp import defects, features, images, pipeline, tasks
+from lib.regin_mcp import attachments, defects, features, pipeline, tasks
 
 SERVER_NAME = "regin"
 NO_SEND_TO_USER = "--no-send-to-user"
 
 
 PIPELINE_TOOLS = (pipeline.TOOLS + features.TOOLS + tasks.TOOLS
-                  + defects.TOOLS + images.TOOLS)
+                  + defects.TOOLS + attachments.TOOLS)
 
 
 def build_server(*, with_send_to_user: bool = True) -> FastMCP:

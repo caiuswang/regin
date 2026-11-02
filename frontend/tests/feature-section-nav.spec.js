@@ -48,7 +48,7 @@ function ledger(overrides = {}) {
     },
     synced_at: null, stage_live: true, verbs: [], ship_check: null,
     next_step: null, slice_tasks: 3,
-    images: [{ idx: 1 }, { idx: 2 }],
+    attachments: [{ idx: 1 }, { idx: 2 }],
     cost: { usd: 9, sessions: 9, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 60_000, gaps: {} },
     tokens: {},
@@ -109,7 +109,7 @@ async function stub(page, { body = ledger(), patch = null } = {}) {
     json: { integration: { name: '', source: null, exists: false, merged_into_default: null },
             runs: RUNS },
   }))
-  await page.route(new RegExp(`/api/features/${FID}/images/\\d+$`), route => route.fulfill({
+  await page.route(new RegExp(`/api/features/${FID}/attachments/\\d+$`), route => route.fulfill({
     body: PNG, contentType: 'image/png',
   }))
   await page.route('**/api/tasks?**', route => route.fulfill({
@@ -229,7 +229,7 @@ test('test_workbench_nav_counts_and_jump', async ({ page }) => {
   await expect(page.getByTestId('wb-nav-branch')).toContainText('1/2')
   expect(await labelsOf(nav.locator('.wb-group-label'))).toEqual(['PLAN', 'BUILD', 'CHECK', 'CONTEXT'])
   expect(await labelsOf(nav.locator('.wb-link'))).toEqual([
-    'Spec', 'Slices 2/3', 'Images 2', 'Tasks 3/7', 'Branch 1/2', 'Defects 1/5', 'Sessions 9', 'Related'])
+    'Spec', 'Slices 2/3', 'Attachments 2', 'Tasks 3/7', 'Branch 1/2', 'Defects 1/5', 'Sessions 9', 'Related'])
   // An open defect is the alarm on its count.
   await expect(page.getByTestId('wb-nav-defects').locator('.wb-count')).toHaveClass(/is-alarm/)
 

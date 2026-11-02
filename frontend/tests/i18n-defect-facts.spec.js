@@ -8,7 +8,7 @@ const row = {
   id: 9347, symptom: 'Rich editor broke', status: 'closed', feature_id: 1, feature_title: 'F',
   project_id: null, opened_at: '2026-10-27 09:00:00', closed_at: '2026-10-27 10:00:00',
   blamed_event_kind: 'build_started', missing_check: 'a check', suspect_paths: [],
-  triage_reason: null, queue_position: null, images: [], fix_task_id: 680, fix_state: 'done',
+  triage_reason: null, queue_position: null, attachments: [], fix_task_id: 680, fix_state: 'done',
 }
 
 test('expanded defect facts are translated in zh-CN', async ({ page }) => {

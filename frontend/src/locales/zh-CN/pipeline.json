@@ -460,7 +460,7 @@
       "task": "任务",
       "build": "构建"
     },
-    "images": "图片",
+    "images": "附件",
     "capture": "记录想法"
   },
   "task_schedule": {
@@ -802,7 +802,7 @@
       "spec_empty": "空",
       "related": "相关",
       "slices": "切片",
-      "images": "图片",
+      "images": "附件",
       "tasks": "任务",
       "defects": "缺陷",
       "sessions": "会话",
@@ -900,8 +900,8 @@
         "related_none": "没有链接",
         "links": "{n} 条链接",
         "backlinks": "{n} 处引用",
-        "images": "已附 {n} 张",
-        "images_none": "未附图片"
+        "images": "已附 {n} 个",
+        "images_none": "未附附件"
       }
     }
   },
@@ -1089,22 +1089,22 @@
   "task_image_gallery": {
     "open_full": "查看 {name} 原图",
     "remove": "移除 {name}",
-    "attach_aria": "为此任务附加图片",
+    "attach_aria": "为此任务附加文件",
     "attaching": "附加中…",
-    "attach": "添加图片",
+    "attach": "添加附件",
     "idx": "image:{n}",
-    "hint": "或将图片粘贴 / 拖放到此卡片",
-    "title": "图片",
+    "hint": "或将文件粘贴 / 拖放到此卡片",
+    "title": "附件",
     "lightbox": "已附加到此任务。用 {ref} 嵌入它"
   },
   "task_image_strip": {
     "open_full": "查看 {name} 原图",
     "remove": "移除 {name}",
-    "attach_aria": "为此任务附加图片",
+    "attach_aria": "为此任务附加文件",
     "attaching": "附加中…",
-    "attach": "附加图片",
+    "attach": "附加文件",
     "idx": "image:{n}",
-    "hint": "或将图片粘贴 / 拖放到此表单",
+    "hint": "或将文件粘贴 / 拖放到此表单",
     "embed": "用 {ref} 嵌入它",
     "not_attached": "尚未附加。"
   },
@@ -1400,7 +1400,7 @@
     "attempts": "{n} 次尝试",
     "live": "实时",
     "not_live": "非实时",
-    "images": "{n} 张图片",
+    "images": "{n} 个附件",
     "stale": "{ref}——这次运行背后已没有任何进程；运行器已不在，可以重新启动。"
   },
   "task_list_panel": {
@@ -1482,8 +1482,9 @@
     }
   },
   "task_body_images": {
-    "ref_hint": "用 ![](image:0) 嵌入附件——索引显示在每个缩略图上。",
-    "detached": "image:{idx} — 已不再附加"
+    "ref_hint": "用 ![](image:0) 嵌入图片、[名称](attachment:0) 引用文件——索引显示在每个附件上。",
+    "detached": "image:{idx} — 已不再附加",
+    "detached_file": "attachment:{idx} — 已不再附加"
   },
   "stage_word": {
     "spec": "规格",
@@ -1597,9 +1598,9 @@
   "use_attached_images": {
     "image_n": "图片 {idx}",
     "pasted_image": "粘贴的图片",
-    "attach_failed": "无法附加图片",
-    "remove_failed": "无法移除此图片",
-    "saved_without_image": "想法已保存，但有图片未能保存"
+    "attach_failed": "无法附加文件",
+    "remove_failed": "无法移除此附件",
+    "saved_without_image": "想法已保存，但有附件未能保存"
   },
   "use_users": {
     "unnamed": "用户 {id}"
@@ -1708,5 +1709,11 @@
         "desc": "报告完成前需处理的未关闭缺陷。"
       }
     }
+  },
+  "attachment_card": {
+    "idx": "#{n}",
+    "download": "下载 {name}",
+    "remove": "移除 {name}",
+    "download_failed": "下载失败"
   }
 }

@@ -16,8 +16,8 @@ import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
 import PlGlyph from '../pipeline/PlGlyph.vue'
 import TaskImageStrip from '../tasks/TaskImageStrip.vue'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { useAttachments } from '../../composables/useAttachments.js'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
@@ -35,7 +35,7 @@ const failed = ref('')
 const {
   items: images, busy: imagesBusy, error: imagesError,
   add: addImages, remove: removeImage, flush: flushImages, reset: resetImages,
-} = useAttachedImages('defects')
+} = useAttachments('defects')
 
 // A defect has no project of its own; it is its feature's. Named only while
 // the chosen feature is the one the page handed over, whose project is known.
@@ -67,7 +67,7 @@ watch(open, (isOpen) => {
 })
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await addImages(e.clipboardData)
 }

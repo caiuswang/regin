@@ -13,7 +13,7 @@ const OPEN = {
   id: 7, feature_id: 81, feature_title: 'The ledger',
   symptom: 'the gutter folds', status: 'open', round: 1,
   blamed_event_kind: 'started', missing_check: null, suspect_paths: [],
-  fix_task_id: null, images: [],
+  fix_task_id: null, attachments: [],
   opened_at: '2026-09-14 12:00:00', closed_at: null,
 }
 const CLOSED = { ...OPEN, status: 'closed', missing_check: 'test_the_gutter_holds' }

@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import MarkdownContent from '../../MarkdownContent.vue'
 import Textarea from '../../ui/Textarea.vue'
-import { resolveImageRefs } from '../../../utils/taskBodyImages'
+import { resolveAttachmentRefs } from '../../../utils/attachmentRefs'
 
 const props = defineProps(nodeViewProps)
 const { t } = useI18n()
@@ -22,7 +22,7 @@ const box = ref(null)
 
 const raw = computed(() => props.node.attrs.raw ?? '')
 const trailing = computed(() => /(?:\r?\n)*$/.exec(raw.value)[0])
-const rendered = computed(() => resolveImageRefs(raw.value, props.extension.options.images()))
+const rendered = computed(() => resolveAttachmentRefs(raw.value, props.extension.options.images()))
 const rows = computed(() => Math.max(2, text.value.split('\n').length))
 
 function open() {

@@ -18,7 +18,7 @@ function ledger(body) {
       stage: 'building', blurb: 'being built', rounds: 1,
       claimed_at: null, open_defects: 0, escapes: 0,
     },
-    synced_at: null, stage_live: true, images: [],
+    synced_at: null, stage_live: true, attachments: [],
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -218,7 +218,7 @@ test('test_task_body_has_no_outline', async ({ page }) => {
     source: 'web', tags: [], links: [], params: {}, autorun: false, project_id: null,
     priority: 'none', priority_rank: 4, parent_id: null, assignee: null, assignee_name: null,
     rounds: 1, created_at: '2026-10-25', updated_at: '2026-10-25', external_id: null,
-    created_by: null, images: [],
+    created_by: null, attachments: [],
   }
   await page.route(/\/api\/tasks\/1782$/, (route) =>
     route.fulfill({ json: { task, grain: { children: 0, runs: 0 } } }))

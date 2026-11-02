@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from lib.regin_mcp import _common, images
+from lib.regin_mcp import _common, attachments
 
 Verb = Literal["ship", "reopen", "abandon"]
 LinkKind = Literal["follows", "related"]
@@ -38,7 +38,7 @@ def feature_list(project: str = "", stage: str = "", query: str = "",
 
 def feature_get(feature_id: int) -> dict:
     """One feature in full: stage, spec (the row's body), tasks, defects,
-    image metadata (bytes via `image_get`) and links to other features.
+    attachment metadata (bytes via `attachment_get`) and links to other features.
 
     Args:
         feature_id: The feature's id.
@@ -46,7 +46,7 @@ def feature_get(feature_id: int) -> dict:
     from lib.defects import store as defect_store
     from lib.defects import view as defect_view
     from lib.features import events, links, store
-    from lib.features import images as feature_images
+    from lib.features import attachments as feature_attachments
     from lib.tasks.store import serialize
     row = _common.feature(feature_id)
     return {"id": row.id, "title": row.title, "stage": events.stage(row.id),
@@ -56,7 +56,7 @@ def feature_get(feature_id: int) -> dict:
                       for t in map(serialize, store.tasks_of(row.id))],
             "defects": [defect_view.serialize(d)
                         for d in defect_store.for_feature(row.id)],
-            "images": feature_images.list_for(row.id),
+            "attachments": feature_attachments.list_for(row.id),
             "links": links.for_feature(row.id)}
 
 
@@ -69,10 +69,10 @@ def _rollback_feature_create(feature_id: int) -> None:
     """
     from sqlalchemy import delete
     from lib.orm import SessionLocal
-    from lib.orm.models.features import Feature, FeatureEvent, FeatureImage
+    from lib.orm.models.features import Feature, FeatureAttachment, FeatureEvent
     with SessionLocal() as session:
-        session.exec(delete(FeatureImage).where(
-            FeatureImage.feature_id == feature_id))
+        session.exec(delete(FeatureAttachment).where(
+            FeatureAttachment.feature_id == feature_id))
         session.exec(delete(FeatureEvent).where(
             FeatureEvent.feature_id == feature_id))
         row = session.get(Feature, feature_id)
@@ -83,7 +83,7 @@ def _rollback_feature_create(feature_id: int) -> None:
 
 def feature_create(title: str, spec: str = "", project: str = "",
                    session_id: str = "",
-                   image_paths: Optional[list[str]] = None) -> dict:
+                   attachment_paths: Optional[list[str]] = None) -> dict:
     """Declare a feature: the row and its `specced` event, in one transaction.
 
     Args:
@@ -91,20 +91,20 @@ def feature_create(title: str, spec: str = "", project: str = "",
         spec: The spec — thin prose stating intent and acceptance, no file paths.
         project: Registered project name to file it under.
         session_id: Your session's id, recorded as the run that minted it.
-        image_paths: Local image files to attach; each one's `![](image:N)`
-            is appended to the spec.
+        attachment_paths: Local files to attach; each one's reference
+            (`![](image:N)` or `[name](attachment:N)`) is appended to the spec.
     """
     from lib.features import events, store
-    blobs = images.read_paths("feature", image_paths)
+    blobs = attachments.read_paths("feature", attachment_paths)
     row = store.create(title, body=spec or None, trace_id=session_id or None,
                        project_id=_common.project_id(project))
     try:
-        attached = images.attach_all("feature", row.id, blobs)
+        attached = attachments.attach_all("feature", row.id, blobs)
     except Exception:
         _rollback_feature_create(row.id)
         raise
     return {"id": row.id, "title": row.title, "stage": events.stage(row.id),
-            "images": attached}
+            "attachments": attached}
 
 
 def feature_set_spec(feature_id: int, spec: str) -> dict:

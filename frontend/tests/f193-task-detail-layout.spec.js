@@ -140,8 +140,8 @@ test('test_empty_blocks_collapse', async ({ page, request }) => {
   await expect(body).toBeVisible()
 
   await expect(page.getByTestId('task-image-gallery')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '图片' })).toHaveCount(0)
-  await expect(body.getByTestId('task-gallery-attach')).toHaveText(/添加图片/)
+  await expect(page.getByRole('heading', { name: '附件' })).toHaveCount(0)
+  await expect(body.getByTestId('task-gallery-attach')).toHaveText(/添加附件/)
   await expect(page.getByTestId('task-backlinks')).toHaveCount(0)
 
   const comments = page.getByTestId('task-comments')

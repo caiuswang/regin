@@ -126,7 +126,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
           </div>
           <p class="ts-symptom">{{ focused.symptom }}</p>
           <pre v-if="focused.suspect_paths?.length" class="ts-paths">{{ focused.suspect_paths.join('\n') }}</pre>
-          <DefectImages v-if="focused.images?.length" :key="`img-${focused.id}`" :defect="focused" />
+          <DefectImages v-if="focused.attachments?.length" :key="`img-${focused.id}`" :defect="focused" />
           <div class="ts-field">
             <span class="ts-label">{{ t('pipeline.triage_sheet.blame_label') }}</span>
             <FeaturePicker :key="focused.id" v-model="blamed" :placeholder="t('pipeline.triage_sheet.search_placeholder')" :disabled="busy"

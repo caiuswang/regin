@@ -38,7 +38,7 @@ function ledger(body) {
       stage: 'building', blurb: 'being built', rounds: 1,
       claimed_at: null, open_defects: 0, escapes: 0,
     },
-    synced_at: null, stage_live: true, images: [summary(1)],
+    synced_at: null, stage_live: true, attachments: [summary(1)],
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -49,11 +49,11 @@ function ledger(body) {
 }
 
 async function stub(page, body, { upload } = {}) {
-  await page.route(/\/api\/features\/242\/images\/\d+$/, (route) => route.fulfill({
+  await page.route(/\/api\/features\/242\/attachments\/\d+$/, (route) => route.fulfill({
     contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64'),
   }))
-  await page.route(/\/api\/features\/242\/images$/, (route) =>
-    upload ? upload(route) : route.fulfill({ status: 201, json: { image: summary(3) } }))
+  await page.route(/\/api\/features\/242\/attachments$/, (route) =>
+    upload ? upload(route) : route.fulfill({ status: 201, json: { attachment: summary(3) } }))
   await page.route(/\/api\/features\/242$/, (route) => route.fulfill({ json: ledger(body) }))
   await page.route(/\/api\/features\/242\/(tasks|defects)/, (route) =>
     route.fulfill({ json: { items: [] } }))
@@ -134,7 +134,7 @@ test('test_failed_upload_leaves_source_untouched', async ({ page }) => {
   await input(page).evaluate((el) => { el.focus(); el.setSelectionRange(1, 1) })
 
   const posted = page.waitForResponse((res) =>
-    res.url().endsWith('/api/features/242/images') && res.request().method() === 'POST')
+    res.url().endsWith('/api/features/242/attachments') && res.request().method() === 'POST')
   await pasteImage(input(page))
   await posted
 
@@ -161,7 +161,7 @@ test('test_partial_upload_failure_shows_error_on_spec_card', async ({ page }) =>
     upload: (route) => {
       posts += 1
       return posts === 1
-        ? route.fulfill({ status: 201, json: { image: summary(3) } })
+        ? route.fulfill({ status: 201, json: { attachment: summary(3) } })
         : route.fulfill({ status: 500, json: { error: 'disk full' } })
     },
   })

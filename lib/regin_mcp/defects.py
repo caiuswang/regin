@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from lib.regin_mcp import _common, images
+from lib.regin_mcp import _common, attachments
 
 TriageAction = Literal["reopen", "decline", "restore", "snooze", "unsnooze",
                        "merge"]
@@ -31,7 +31,7 @@ def _write(act):
 
 def defect_open(symptom: str, feature_id: int = 0, session_id: str = "",
                 paths: Optional[list[str]] = None,
-                image_paths: Optional[list[str]] = None) -> dict:
+                attachment_paths: Optional[list[str]] = None) -> dict:
     """Record a defect: something a feature got wrong.
 
     Re-reporting the same symptom returns the existing row with
@@ -44,15 +44,15 @@ def defect_open(symptom: str, feature_id: int = 0, session_id: str = "",
             a guess.
         session_id: Your session's id, where this was reported.
         paths: Suspect files — a hint, not a claim.
-        image_paths: Local screenshots to attach. They go to the defect's
-            thumbnail strip; the symptom is not touched.
+        attachment_paths: Local files (screenshots, logs, …) to attach. They
+            go on the defect's row; the symptom is not touched.
     """
     from lib.defects import store
-    blobs = images.read_paths("defect", image_paths)
+    blobs = attachments.read_paths("defect", attachment_paths)
     result = store.record_reporting(symptom, feature_id=feature_id or None,
                                     session_id=session_id or None,
                                     suspect_paths=paths or ())
-    images.attach_all("defect", result.defect.id, blobs)
+    attachments.attach_all("defect", result.defect.id, blobs)
     return {**_view(store.get(result.defect.id)), "deduped": result.deduped}
 
 
@@ -78,7 +78,7 @@ def defect_list(feature_id: int = 0, whole_ledger: bool = False,
         status: open or closed; empty for both.
         limit: Max rows.
     """
-    from lib.defects import images as defect_images
+    from lib.defects import attachments as defect_attachments
     from lib.defects import query, store, view
     from lib.utils.pagination import clamp_size
     try:
@@ -86,7 +86,7 @@ def defect_list(feature_id: int = 0, whole_ledger: bool = False,
     except query.QueryError as exc:
         raise _common.refused(exc, "status") from None
     page = store.listing(q, size=clamp_size(limit))
-    by_defect = defect_images.summaries_for(r.defect.id for r in page.items)
+    by_defect = defect_attachments.summaries_for(r.defect.id for r in page.items)
     states = store.fix_states([r.defect for r in page.items])
     return {"defects": [
         view.view(r.defect, r.feature_title, r.blamed_event_kind,
@@ -97,8 +97,8 @@ def defect_list(feature_id: int = 0, whole_ledger: bool = False,
 
 
 def defect_get(defect_id: int) -> dict:
-    """One defect in full, with its screenshot metadata (bytes via
-    `image_get`).
+    """One defect in full, with its attachment metadata (bytes via
+    `attachment_get`).
 
     Args:
         defect_id: The defect's id.

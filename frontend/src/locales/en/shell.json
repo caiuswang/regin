@@ -672,7 +672,9 @@
     "auto_tag_rules_path": "Path to auto-tagging rules YAML: repo-name patterns, annotations, base classes (user-local data)",
     "capture_assistant_response": "Capture each assistant turn's response text into session_spans (assistant_response spans)",
     "assistant_response_max_bytes": "Per-response byte cap before truncation (spans are bulk-loaded with session detail)",
-    "diagnostics_enabled": "Maintainer Diagnostics: payload schema validation, drift detection, and raw payload log appends. Default off; turn on if you're debugging the harness or tracking Anthropic payload-shape changes."
+    "diagnostics_enabled": "Maintainer Diagnostics: payload schema validation, drift detection, and raw payload log appends. Default off; turn on if you're debugging the harness or tracking Anthropic payload-shape changes.",
+    "attachment_max_bytes": "Per-file byte cap for non-image attachments (feature / task / defect / comment); images stay under prompt_image_max_bytes",
+    "attachments_max_count": "Per-owner cap on attachments, images included (feature / task / defect / comment)"
   },
   "hook_handlers": {
     "permission_request_pre_tool": {

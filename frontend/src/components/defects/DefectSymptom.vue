@@ -16,8 +16,8 @@ import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { refusalOf, runRemedy } from '../../composables/useDefectRemedy'
 import { useConfirm } from '../../composables/useConfirm'
-import { imageFilesFrom } from '../../utils/imageFiles'
-import { imageRefsIn } from '../../utils/taskBodyImages'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
+import { attachmentRefsIn } from '../../utils/attachmentRefs'
 import Button from '../ui/Button.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import DefectRefusal from './DefectRefusal.vue'
@@ -27,7 +27,7 @@ const props = defineProps({
   defect: { type: Object, required: true },
   canWrite: { type: Boolean, default: false },
   clamped: { type: Boolean, default: false },
-  // The row's `useAttachedImages('defects')`, shared with its evidence strip.
+  // The row's `useAttachments('defects')`, shared with its evidence strip.
   images: { type: Object, required: true },
 })
 const emit = defineEmits(['changed'])
@@ -44,7 +44,7 @@ const editable = computed(() => props.canWrite && !props.clamped)
 const blank = computed(() => !value.value.trim())
 
 const shown = computed(() => (props.clamped ? null : props.images.items.value))
-const attachedIdx = computed(() => (props.defect.images || []).map(img => img.idx))
+const attachedIdx = computed(() => (props.defect.attachments || []).map(img => img.idx))
 
 let pasted = new Set()
 
@@ -59,7 +59,7 @@ async function detach(idxs) {
 
 onUnmounted(() => {
   if (!editing.value) return
-  for (const idx of pasted) api.del(`/defects/${props.defect.id}/images/${idx}`)
+  for (const idx of pasted) api.del(`/defects/${props.defect.id}/attachments/${idx}`)
 })
 
 async function start(e) {
@@ -94,7 +94,7 @@ async function save() {
       return
     }
     editing.value = false
-    const kept = imageRefsIn(symptom)
+    const kept = attachmentRefsIn(symptom)
     const orphaned = [...pasted].filter(idx => !kept.has(idx))
     pasted = new Set()
     await detach(orphaned)
@@ -110,7 +110,7 @@ async function save() {
 // defect, written at once and cited at the caret; a text paste is left to
 // the field.
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   busy.value = true
   let taken
@@ -119,7 +119,7 @@ async function onPaste(e) {
   } finally {
     busy.value = false
   }
-  for (const idx of taken) pasted.add(idx)
+  for (const item of taken) pasted.add(item.idx)
   field.value?.insertImages(taken, e)
   if (props.images.error.value) refusal.value = refusalOf(props.images.error.value)
   if (taken.length) {

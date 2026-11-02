@@ -51,7 +51,7 @@ const emit = defineEmits(['verb', 'open', 'focus', 'select'])
 const { t } = useI18n()
 
 const archived = computed(() => props.task.status === 'archived')
-const imageCount = computed(() => (props.task.images || []).length)
+const imageCount = computed(() => (props.task.attachments || []).length)
 const answered = computed(() => props.task.status === 'running' && !!props.liveness)
 const live = computed(() => !!props.liveness?.live)
 const ref_ = computed(() => taskRef(props.task))

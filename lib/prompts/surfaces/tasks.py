@@ -26,6 +26,7 @@ TRACKER_SURFACE_ID = "task-run-tracker"
 FOLLOWUP_SURFACE_ID = "task-run-followup"
 FEATURE_SURFACE_ID = "task-run-feature"
 FEATURE_IMAGES_SURFACE_ID = "task-run-feature-images"
+TASK_ATTACHMENTS_SURFACE_ID = "task-run-task-attachments"
 FINISH_SURFACE_ID = "task-run-finish"
 FINISH_ORDER_LINKED_SURFACE_ID = "task-run-finish-order-linked"
 FINISH_ORDER_NATIVE_SURFACE_ID = "task-run-finish-order-native"
@@ -87,9 +88,17 @@ The feature's spec is the description this task was cut from, and this run is wh
 Revise it in place as the design now stands; do not append a changelog of this run. Leave it alone when the work simply did what it already said. A Scenario you add needs its test name in the Tests column of the one build slice that delivers it — the command prints the problems slicing would raise; leave that at 0.{{images}}
 </feature>"""
 
-_FEATURE_IMAGES_BODY = """The spec cites the feature's images as `![](image:N)` (the feature holds: {{indices}}). They are NOT attached to this prompt — when the work needs one, fetch it; the command writes the image to a file and prints the path, which you then read:
+_FEATURE_IMAGES_BODY = """The feature holds these attachments; the spec cites an image as `![](image:N)` and any other file as `[name](attachment:N)`:
+{{attachments}}
+They are NOT attached to this prompt — when the work needs one, fetch it; the command writes the file under its own name and prints the path, which you then read:
 
-  {{image_cmd}}"""
+  {{attachment_cmd}}"""
+
+_TASK_ATTACHMENTS_BODY = """Files attached to this task (not sent with this prompt):
+{{attachments}}
+Fetch one when the work needs it — the command writes it under its own name and prints the path:
+
+  {{attachment_cmd}}"""
 
 _FINISH_BODY = """<finish>
 This work was launched from a regin task. Running the command below is the ONLY thing that marks the task complete and releases whatever depends on it; {{session_end}}
@@ -244,23 +253,40 @@ register_surface(
         PromptVariable("feature_named", "The feature as the prompt names it.", example="#80 (Agent SDK runs)"),
         PromptVariable("feature_id", "The feature's numeric id.", example="80"),
         PromptVariable("spec_cmd", "The literal `regin feature spec` write command, with this feature's id filled in and a placeholder for the spec file."),
-        PromptVariable("images", "How to fetch the feature's images. Empty when it has none.", required=False),
+        PromptVariable("images", "How to fetch the feature's attachments. Empty when it has none.", required=False),
     ),
 )
 
 register_surface(
     FEATURE_IMAGES_SURFACE_ID,
-    label="Task run — feature images line",
+    label="Task run — feature attachments line",
     area="task-run",
     default_body=_FEATURE_IMAGES_BODY,
     description=(
-        "Inside the feature block: the feature's images are not attached to "
-        "the launch, so this names how to fetch one the spec cites."
+        "Inside the feature block: the feature's attachments are not sent "
+        "with the launch, so this lists them by name and says how to fetch "
+        "one."
     ),
     applies_to=("external-agent",),
     variables=(
-        PromptVariable("indices", "The feature's image numbers, comma-separated.", example="1, 2, 14"),
-        PromptVariable("image_cmd", "The literal `regin feature image` command, with this feature's id filled in and `<N>` for the image."),
+        PromptVariable("attachments", "One `  N filename` line per attachment.", example="  1 mock.png\n  2 data.zip"),
+        PromptVariable("attachment_cmd", "The literal `regin feature attachment` command, with this feature's id filled in and `<N>` for the attachment."),
+    ),
+)
+
+register_surface(
+    TASK_ATTACHMENTS_SURFACE_ID,
+    label="Task run — task files line",
+    area="task-run",
+    default_body=_TASK_ATTACHMENTS_BODY,
+    description=(
+        "After the body: the task's non-image attachments, which never ride "
+        "the launch (its images do), named with the command that fetches one."
+    ),
+    applies_to=("external-agent",),
+    variables=(
+        PromptVariable("attachments", "One `  N filename (size)` line per file.", example="  2 data.zip (1.2 MB)"),
+        PromptVariable("attachment_cmd", "The literal `regin task attachment` command, with this task's id filled in and `<N>` for the attachment."),
     ),
 )
 
@@ -423,6 +449,10 @@ register_retired_default(
 register_retired_default(
     FEATURE_SURFACE_ID,
     sha256="69808dd3a8401488a5bf603ad0c84df2bc1ab3f8e83a7eb735aabfc5f6382b9d")
+# The feature images line before it listed attachments by name.
+register_retired_default(
+    FEATURE_IMAGES_SURFACE_ID,
+    sha256="9fd531d0927fc6f99dcbf04c96f30f144f2a37c260d13553e756bbcf354c7f3c")
 # The finish block before it asked for a report rather than only a status.
 register_retired_default(
     FINISH_SURFACE_ID,

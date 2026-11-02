@@ -1,8 +1,9 @@
 <script setup>
-// The screenshots a defect was reported with, on the row that carries it.
+// The screenshots and files a defect was reported with, on the row that
+// carries it.
 //
-// Its own component, mounted only when the row has images, because binding
-// pulls one authenticated fetch per picture: a page of twenty reports where
+// Its own component, mounted only when the row has attachments, because
+// binding pulls one authenticated fetch per picture: a page of twenty reports where
 // three carry evidence should cost three requests, not twenty mounts deciding
 // they have nothing to do.
 //
@@ -17,14 +18,15 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import AttachmentFileCard from '../attachments/AttachmentFileCard.vue'
+import { useAttachments } from '../../composables/useAttachments.js'
 
 const props = defineProps({
   defect: { type: Object, required: true },
   items: { type: Array, default: null },
 })
 
-const own = useAttachedImages('defects')
+const own = useAttachments('defects')
 const { t } = useI18n()
 const items = computed(() => props.items ?? own.items.value)
 const zoomed = ref(null)
@@ -33,22 +35,24 @@ function bindOwn() {
   if (!props.items) own.bind(props.defect)
 }
 onMounted(bindOwn)
-watch([() => props.defect.id, () => props.defect.images?.length], bindOwn)
+watch([() => props.defect.id, () => props.defect.attachments?.length], bindOwn)
 </script>
 
 <template>
-  <div v-if="items.length" class="di-strip" data-testid="defect-images">
-    <Button
-      v-for="img in items"
-      :key="img.key"
-      variant="ghost"
-      class="di-cell"
-      :aria-label="t('misc.defect_images.open_aria', { name: img.name })"
-      data-testid="defect-image-thumb"
-      @click="zoomed = img"
-    >
-      <img :src="img.url" :alt="img.name" class="di-thumb">
-    </Button>
+  <div v-if="items.length" class="di-strip" role="group" :aria-label="t('misc.defect_images.title')" data-testid="defect-images">
+    <template v-for="img in items" :key="img.key">
+      <AttachmentFileCard v-if="img.kind === 'file'" :item="img" />
+      <Button
+        v-else
+        variant="ghost"
+        class="di-cell"
+        :aria-label="t('misc.defect_images.open_aria', { name: img.name })"
+        data-testid="defect-image-thumb"
+        @click="zoomed = img"
+      >
+        <img :src="img.url" :alt="img.name" class="di-thumb">
+      </Button>
+    </template>
 
     <Dialog
       data-pl-part="dialog"

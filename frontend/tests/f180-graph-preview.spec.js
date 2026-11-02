@@ -22,7 +22,7 @@ function ledger(overrides = {}) {
     stage: { stage: 'building', blurb: 'in progress', rounds: 1,
              claimed_at: null, open_defects: 1, escapes: 0 },
     synced_at: null, stage_live: true, verbs: [], ship_check: null,
-    next_step: null, slice_tasks: 0, images: [],
+    next_step: null, slice_tasks: 0, attachments: [],
     cost: { usd: 1, sessions: 0, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 0, gaps: {} },
     tokens: {},

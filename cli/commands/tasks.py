@@ -183,6 +183,27 @@ def _render_task(task: dict) -> None:
         print(task["body"])
 
 
+@tasks_app.command("attachment",
+                   help="Write one of a task's attachments to a file.")
+def attachment_cmd(
+    task_id: int = typer.Argument(..., help="Task id"),
+    idx: int = typer.Argument(..., help="The attachment's N"),
+    out: Optional[str] = typer.Option(
+        None, "--out", help="Where to write it (default: a temp file)"),
+) -> None:
+    """Print the path the attachment was written to. A task's images ride its
+    launch; its other files are named in the prompt and fetched with this."""
+    from lib.attachments import fetch_to_file  # noqa: PLC0415
+    from lib.tasks import attachments as task_attachments  # noqa: PLC0415
+
+    try:
+        path = fetch_to_file(task_attachments, "task", task_id, idx, out)
+    except LookupError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    typer.echo(str(path))
+
+
 @tasks_app.command("delete", help="Delete a task and everything keyed to it.")
 def cmd_delete(
     task_id: int = typer.Argument(..., help="Task id."),

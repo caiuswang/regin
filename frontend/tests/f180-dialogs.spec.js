@@ -44,7 +44,7 @@ function stepTask() {
     project_id: null, feature_id: FEATURE, feature_title: 'Feature workbench',
     assignee: null, assignee_name: null, external_id: `feature:${FEATURE}:spec`, created_by: 1,
     created_at: '2026-10-26 10:00:00', updated_at: '2026-10-26 10:00:00',
-    images: [], run_count: 0,
+    attachments: [], run_count: 0,
   }
 }
 
@@ -75,9 +75,9 @@ async function stubFeaturePage(page) {
     sent.steps.push(route.request().postDataJSON())
     return route.fulfill({ status: 201, json: { task: stepTask(), created: true } })
   })
-  await page.route(new RegExp(`/api/tasks/${STEP_TASK}/images$`), (route) => {
+  await page.route(new RegExp(`/api/tasks/${STEP_TASK}/attachments$`), (route) => {
     sent.uploads.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: { image: { id: 1, idx: 1, media_type: 'image/png', byte_size: 68 } } })
+    return route.fulfill({ status: 201, json: { attachment: { id: 1, idx: 1, media_type: 'image/png', byte_size: 68 } } })
   })
   await page.route((url) => url.pathname === '/api/refs', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') || ''

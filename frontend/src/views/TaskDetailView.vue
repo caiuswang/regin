@@ -41,7 +41,7 @@ import { taskStatusColor } from '../composables/useBadgeColor.js'
 import { useConfirm } from '../composables/useConfirm.js'
 import { useProjects } from '../composables/useProjects.js'
 import { useTaskVerbs } from '../composables/useTaskVerbs.js'
-import { useAttachedImages } from '../composables/useAttachedImages.js'
+import { useAttachments } from '../composables/useAttachments.js'
 import { useTaskMutations } from '../composables/useTasks.js'
 import { rememberedQuery } from '../composables/usePipelineTabState'
 import { useDetailBack } from '../composables/useDetailBack'
@@ -59,7 +59,7 @@ const { remove } = useTaskMutations()
 const {
   items: imageItems, busy: imagesBusy, error: imagesError,
   bind: bindImages, add: addImages, remove: removeImage,
-} = useAttachedImages()
+} = useAttachments()
 
 const task = ref(null)
 const loading = ref(true)
@@ -206,7 +206,7 @@ async function load({ quiet = false } = {}) {
     const data = await api.get(`/tasks/${want}`)
     if (want !== id.value) return
     task.value = data.task
-    // The detail read already carries `task.images` (`_one_with_images`), so
+    // The detail read already carries `task.attachments`, so
     // binding here costs no extra round trip for the list — only the bytes.
     // Not on a quiet re-read: binding resets the strip and re-fetches every blob.
     if (!quiet) bindImages(data.task)

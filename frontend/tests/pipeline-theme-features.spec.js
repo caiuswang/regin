@@ -34,7 +34,7 @@ const FEATURES = [
 const defect = (id, extra = {}) => ({
   id, feature_id: null, symptom: `symptom ${id}`, feature_title: null, status: 'open', round: 1,
   blamed_event_kind: null, missing_check: null, suspect_paths: ['pipeline/TriageCard.vue'], fix_task_id: null,
-  fix_state: null, triage_state: null, images: [], opened_at: '2026-10-04T10:00:00', ...extra,
+  fix_state: null, triage_state: null, attachments: [], opened_at: '2026-10-04T10:00:00', ...extra,
 })
 
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })

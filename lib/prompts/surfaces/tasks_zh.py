@@ -84,16 +84,29 @@ _ZH: dict[str, tuple[str, dict[str, str]]] = {
             "feature_named": "提示词中对该 feature 的称呼。",
             "feature_id": "该 feature 的数字 id。",
             "spec_cmd": "字面的 `regin feature spec` 写入命令，已填入该 feature 的 id，spec 文件用占位符表示。",
-            "images": "如何获取该 feature 的图片。没有图片时为空。",
+            "images": "如何获取该 feature 的附件。没有附件时为空。",
         },
     ),
     t.FEATURE_IMAGES_SURFACE_ID: (
-        """spec 以 `![](image:N)` 的形式引用 feature 的图片（该 feature 有：{{indices}}）。它们没有附在本提示词中——工作需要时再获取；该命令会把图片写入文件并打印路径，你再去读取它：
+        """该 feature 有以下附件；spec 以 `![](image:N)` 引用图片，以 `[名称](attachment:N)` 引用其他文件：
+{{attachments}}
+它们没有附在本提示词中——工作需要时再获取；该命令会以原文件名写出文件并打印路径，你再去读取它：
 
-  {{image_cmd}}""",
+  {{attachment_cmd}}""",
         {
-            "indices": "该 feature 的图片编号，逗号分隔。",
-            "image_cmd": "字面的 `regin feature image` 命令，已填入该 feature 的 id，图片编号用 `<N>` 表示。",
+            "attachments": "每个附件一行 `  N 文件名`。",
+            "attachment_cmd": "字面的 `regin feature attachment` 命令，已填入该 feature 的 id，附件编号用 `<N>` 表示。",
+        },
+    ),
+    t.TASK_ATTACHMENTS_SURFACE_ID: (
+        """本任务附带的文件（未随本提示词发送）：
+{{attachments}}
+工作需要时再获取——该命令会以原文件名写出文件并打印路径：
+
+  {{attachment_cmd}}""",
+        {
+            "attachments": "每个文件一行 `  N 文件名 (大小)`。",
+            "attachment_cmd": "字面的 `regin task attachment` 命令，已填入该任务的 id，附件编号用 `<N>` 表示。",
         },
     ),
     t.SPEC_SURFACE_ID: (

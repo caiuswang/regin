@@ -20,7 +20,7 @@ function task(over = {}) {
     source: 'web', tags: [], links: [], priority: 'none', priority_rank: 4,
     project_id: null, feature_id: 7, assignee: null, assignee_name: null,
     external_id: null, created_by: 1, created_at: '2026-09-14 10:00:00',
-    updated_at: '2026-09-14 10:00:00', images: [], run_count: 0,
+    updated_at: '2026-09-14 10:00:00', attachments: [], run_count: 0,
     ...over,
   }
 }

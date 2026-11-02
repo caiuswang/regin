@@ -9,6 +9,7 @@ import { useRefResolve } from '../composables/useRefResolve.js'
 import { parseRefs } from '../utils/refs.js'
 import { headingId, outlineFromDom } from '../editor/outline.js'
 import { followChip, mountPoints, slotted } from '../utils/refRender.js'
+import { downloadAttachment } from '../utils/attachmentDownload.js'
 
 const props = defineProps({
   markdown: { type: String, default: '' },
@@ -90,7 +91,18 @@ function numberHeadings() {
   container.value.querySelectorAll('h1, h2, h3, h4').forEach((el, n) => { el.id = headingId(n) })
 }
 
+// A saved attachment's chip is an authenticated download, which an `<a>`
+// cannot make on its own.
+function followAttachment(event) {
+  const chip = event.target?.closest?.('a.att-chip[data-attachment-path]')
+  if (!chip || event.defaultPrevented || event.button !== 0) return
+  event.preventDefault()
+  downloadAttachment({ path: chip.dataset.attachmentPath, filename: chip.getAttribute('download') })
+    .catch(() => {})
+}
+
 function onClick(event) {
+  followAttachment(event)
   if (props.refs) followChip(event, (to) => router.push(to))
 }
 

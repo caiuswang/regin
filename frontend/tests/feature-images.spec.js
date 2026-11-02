@@ -28,7 +28,7 @@ function ledger(images, body = 'thin prose') {
       stage: 'building', blurb: 'being built', rounds: 1,
       claimed_at: null, open_defects: 0, escapes: 0,
     },
-    synced_at: null, stage_live: true, images,
+    synced_at: null, stage_live: true, attachments: images,
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -46,7 +46,7 @@ function summary(idx) {
 }
 
 async function stub(page, images, { body, onPatch } = {}) {
-  await page.route(/\/api\/features\/242\/images\/\d+$/, (route) => {
+  await page.route(/\/api\/features\/242\/attachments\/\d+$/, (route) => {
     if (route.request().method() === 'DELETE') {
       return route.fulfill({ json: { removed: true } })
     }
@@ -57,10 +57,10 @@ async function stub(page, images, { body, onPatch } = {}) {
   // Never reused, like the real `idx` discipline — a two-image paste has to
   // be able to tell its two references apart.
   let nextIdx = 3
-  await page.route(/\/api\/features\/242\/images$/, (route) => {
+  await page.route(/\/api\/features\/242\/attachments$/, (route) => {
     const image = summary(nextIdx)
     nextIdx += 1
-    return route.fulfill({ status: 201, json: { image } })
+    return route.fulfill({ status: 201, json: { attachment: image } })
   })
   await page.route(/\/api\/features\/242$/, (route) => {
     if (route.request().method() === 'PATCH') {
@@ -105,7 +105,7 @@ test('the feature renders every image it carries', async ({ page }) => {
   await page.goto(workbenchPath(242, 'feature-images'))
 
   const card = page.getByTestId('feature-images')
-  await expect(card).toContainText('delivered with every run cut from this feature')
+  await expect(card).toContainText('every run prompt lists each attachment')
   await expect(card.locator('.task-image-thumb')).toHaveCount(2)
 })
 
@@ -126,7 +126,7 @@ test('attaching one posts it to the feature and shows it at once',
 
     const card = page.getByTestId('feature-images')
     const posted = page.waitForRequest((req) =>
-      req.url().endsWith('/api/features/242/images') && req.method() === 'POST')
+      req.url().endsWith('/api/features/242/attachments') && req.method() === 'POST')
 
     await card.getByTestId('task-image-file').setInputFiles({
       name: 'mockup.png', mimeType: 'image/png',
@@ -144,7 +144,7 @@ test('removing one is immediate, and hits the feature route', async ({ page }) =
   const card = page.getByTestId('feature-images')
   await expect(card.locator('.task-image-thumb')).toHaveCount(2)
   const deleted = page.waitForRequest((req) =>
-    /\/api\/features\/242\/images\/1$/.test(req.url())
+    /\/api\/features\/242\/attachments\/1$/.test(req.url())
       && req.method() === 'DELETE')
 
   await card.locator('.task-image-x').first().click()
@@ -185,7 +185,7 @@ test('pasting into the open spec attaches the image AND writes its reference',
     await expect(area).toHaveValue('thin prose')
 
     const posted = page.waitForRequest((req) =>
-      req.url().endsWith('/api/features/242/images') && req.method() === 'POST')
+      req.url().endsWith('/api/features/242/attachments') && req.method() === 'POST')
     await pasteImage(area)
     await posted
 

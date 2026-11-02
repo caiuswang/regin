@@ -18,15 +18,15 @@ import Input from '../ui/Input.vue'
 import NavIcon from '../NavIcon.vue'
 import TaskImageStrip from './TaskImageStrip.vue'
 import RefTextarea from '../refs/RefTextarea.vue'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 import { TITLE_MAX } from '../../composables/useTasks.js'
 import { useFlash } from '../../composables/useFlash.js'
 import { useQuickCapture } from '../../composables/useQuickCapture.js'
 import { useProjects } from '../../composables/useProjects.js'
 import { shellProjectId, useShellScope } from '../../composables/usePipelineScope.js'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
+import { useAttachments } from '../../composables/useAttachments.js'
 import { caretTarget, withCaretInsert } from '../../utils/caret'
-import { imageRefBlock } from '../../utils/taskBodyImages'
+import { attachmentRefBlock } from '../../utils/attachmentRefs'
 
 defineProps({
   // The phone blocker bar is `position: fixed` at the bottom of the viewport;
@@ -48,7 +48,7 @@ const { open, draft, error, create, captured } = useQuickCapture()
 const {
   items: images, busy: imagesBusy, error: imagesError,
   add: addImages, remove: removeImage, flush: flushImages, reset: resetImages,
-} = useAttachedImages()
+} = useAttachments()
 
 const titleInput = ref(null)
 
@@ -86,20 +86,20 @@ const bodyArea = ref(null)
 // carries is allocated in the browser and asked for at flush, so the reference
 // is writable at the moment of the paste rather than after the row exists.
 async function takeImages(source, event) {
-  const refs = imageRefBlock(await addImages(source))
+  const refs = attachmentRefBlock(await addImages(source))
   if (!refs) return
   draft.value.body = withCaretInsert(
     caretTarget(event, bodyArea.value), draft.value.body, refs)
 }
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
 
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }

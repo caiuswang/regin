@@ -47,9 +47,9 @@ import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import Outline from '../editor/Outline.vue'
 import { OUTLINE_MIN } from '../../editor/outline.js'
 import { useDiscardGuard } from '../../composables/useDiscardGuard'
-import { imageFilesFrom } from '../../utils/imageFiles'
+import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 import { SPEC_ANCHOR } from '../../utils/featureLinks'
-import { imageRefHint, imageRefsIn, resolveImageRefs } from '../../utils/taskBodyImages'
+import { imageRefHint, attachmentRefsIn, resolveAttachmentRefs } from '../../utils/attachmentRefs'
 import { wordCount } from './specParts.js'
 
 const props = defineProps({
@@ -114,7 +114,7 @@ const unfolded = ref(false)
 const folded = computed(() => props.foldable && !unfolded.value && words.value > FOLD_WORDS)
 watch(() => props.featureId, () => { unfolded.value = false })
 
-const rendered = computed(() => resolveImageRefs(props.body, props.images))
+const rendered = computed(() => resolveAttachmentRefs(props.body, props.images))
 
 // The `idx` the open edit attached through the spec, and those the text cited
 // when it was opened — together, every picture a save may have orphaned.
@@ -123,7 +123,7 @@ let cited = new Set()
 
 async function attachHere(source) {
   const result = await props.attach(source)
-  for (const idx of result?.taken || []) pasted.add(idx)
+  for (const item of result?.taken || []) pasted.add(item.idx)
   return result
 }
 
@@ -135,7 +135,7 @@ async function detachAll(idxs) {
 // server under the id the edit was opened on.
 function abandon(featureId) {
   if (!editing.value) return
-  for (const idx of pasted) api.del(`/features/${featureId}/images/${idx}`)
+  for (const idx of pasted) api.del(`/features/${featureId}/attachments/${idx}`)
   pasted = new Set()
   editing.value = false
 }
@@ -145,7 +145,7 @@ watch(() => props.featureId, (_, before) => abandon(before))
 function start() {
   draft.value = props.body || ''
   pasted = new Set()
-  cited = imageRefsIn(draft.value)
+  cited = attachmentRefsIn(draft.value)
   error.value = ''
   editing.value = true
 }
@@ -172,7 +172,7 @@ async function save() {
     return
   }
   editing.value = false
-  const kept = imageRefsIn(draft.value)
+  const kept = attachmentRefsIn(draft.value)
   const orphaned = [...new Set([...pasted, ...cited])].filter(idx => !kept.has(idx))
   pasted = new Set()
   await detachAll(orphaned)
@@ -199,7 +199,7 @@ async function takeImages(source, event) {
 }
 
 async function onPaste(e) {
-  if (!props.attach || !imageFilesFrom(e.clipboardData).length) return
+  if (!props.attach || !attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
@@ -208,7 +208,7 @@ async function onPaste(e) {
 // disk rather than to the clipboard. It has no caret of its own, so the
 // reference lands at wherever the textarea was last left.
 async function onDrop(e) {
-  if (!props.attach || !imageFilesFrom(e.dataTransfer).length) return
+  if (!props.attach || !attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }

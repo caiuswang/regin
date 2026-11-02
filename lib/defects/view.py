@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import json
 
-from lib.defects import images as defect_images
+from lib.defects import attachments as defect_attachments
 from lib.defects import store
 
 
-def view(row, feature_title, blamed_event_kind, images=None,
+def view(row, feature_title, blamed_event_kind, attachments=None,
          fix_state=None, fix_drift=False) -> dict:
     return {
         "id": row.id, "feature_id": row.feature_id, "symptom": row.symptom,
@@ -50,8 +50,8 @@ def view(row, feature_title, blamed_event_kind, images=None,
         "closed_at": row.closed_at,
         # Metadata only — the bytes are a separate GET, so a page of 50
         # reports does not carry a megabyte of base64.
-        "images": defect_images.list_for(row.id) if images is None
-        else images,
+        "attachments": defect_attachments.list_for(row.id)
+        if attachments is None else attachments,
     }
 
 

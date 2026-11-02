@@ -22,9 +22,9 @@ No *capture* route can start an agent. None accepts `cwd`, `model` or
 `status='idea'` unconditionally, so the worst a leaked capture key can do is
 add backlog rows.
 
-Images are the one capture field that is not part of the JSON body. They are
-uploaded one at a time against a task that already exists (`POST
-/api/tasks/<id>/images`), so the composer creates the row first and then
+Attachments are the one capture field that is not part of the JSON body. They
+are uploaded one at a time against a task that already exists (`POST
+/api/tasks/<id>/attachments`), so the composer creates the row first and then
 flushes what was pasted into it: nothing has to be staged server-side for a
 task that may never be saved, and there is no orphan to sweep. Writes are
 `require_editor`; the bytes are readable by any authenticated user, like every
@@ -40,19 +40,19 @@ carrying a second lifecycle of their own.
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from sqlmodel import func, select
 
 from lib.activity_log import get_activity_logger
-from lib.comments import images as comment_images
+from lib.comments import attachments as comment_attachments
 from lib.comments import store as comments
 from lib.auth import get_current_user, require_auth, require_editor, require_scope
 from lib.orm import SessionLocal
 from lib.orm.models.api_keys import SCOPE_TASK_CAPTURE
 from lib.orm.models.tasks import AgentTask
 from lib.settings import settings
-from lib.tasks import (arm, capture, deps, feature_slices, graph_lanes,
-                       images, next_step, query, ratelimit, runs, slots,
+from lib.tasks import (arm, attachments, capture, deps, feature_slices,
+                       graph_lanes, next_step, query, ratelimit, runs, slots,
                        store)
 from lib.tasks import rows as task_rows
 from lib.tasks import tmux_runs
@@ -61,8 +61,8 @@ from lib.tasks import integrations
 from lib.utils.pagination import (
     clamp_page, clamp_size, list_page, paginate_query_stmt,
 )
-from lib.image_payload import decoded_image, wanted_idx
 from lib.workspaces import scope as ws_scope
+from web import attachment_http
 
 tasks_bp = Blueprint('tasks', __name__)
 
@@ -100,23 +100,23 @@ def _rejected(exc: capture.CaptureRejected):
     return jsonify({"error": str(exc), "field": exc.field}), 400
 
 
-def _with_images(tasks: list[dict]) -> list[dict]:
-    """Hang each task's image metadata off its payload.
+def _with_attachments(tasks: list[dict]) -> list[dict]:
+    """Hang each task's attachment metadata off its payload.
 
     One query for the whole page rather than one per row: the table holds
     BLOBs, and an N+1 over it is the difference between a list read and a
     download. The bytes themselves are never inlined — a thumbnail is its own
     GET.
     """
-    by_task = images.summaries_for(task["id"] for task in tasks)
+    by_task = attachments.summaries_for(task["id"] for task in tasks)
     for task in tasks:
-        task["images"] = by_task.get(task["id"], [])
+        task["attachments"] = by_task.get(task["id"], [])
     return tasks
 
 
-def _one_with_images(task: dict) -> dict:
+def _one_with_attachments(task: dict) -> dict:
     return task_rows.fix_defects(
-        task_rows.feature_titles(_with_images([task])))[0]
+        task_rows.feature_titles(_with_attachments([task])))[0]
 
 
 def _parse_web_capture(payload):
@@ -157,7 +157,7 @@ def api_create_task():
         task, _ = store.capture_task(created_by=user["id"], **fields)
     except store.UnknownProject as exc:
         return jsonify({"error": str(exc), "field": "project_id"}), 400
-    return jsonify({"task": _one_with_images(task)}), 201
+    return jsonify({"task": _one_with_attachments(task)}), 201
 
 
 def _rejected_filter(exc: query.FilterRejected):
@@ -193,7 +193,7 @@ def api_list_tasks():
             select(func.count(AgentTask.id)), filters["project_id"],
             filters["unassigned"])).one()
     envelope = page.to_envelope()
-    _with_images(envelope["items"])
+    _with_attachments(envelope["items"])
     task_rows.next_step_facts(envelope["items"])
     return jsonify(list_page(envelope, population=population,
                              sort=filters["sort"], filters=_applied(filters),
@@ -322,7 +322,7 @@ def _detail(task: dict, task_id: int) -> dict:
     feature = (feature_store.get(task["feature_id"])
                if task.get("feature_id") is not None else None)
     task_rows.next_step_facts([task])
-    return {"task": _one_with_images(task),
+    return {"task": _one_with_attachments(task),
             "armed": runs.armed_attempt(task_id),
             "launch_params": runs.launch_params(task_id),
             "feature": None if feature is None else {
@@ -423,7 +423,7 @@ def feature_store_error():
 @tasks_bp.route('/api/tasks/<int:task_id>', methods=['DELETE'])
 @require_editor
 def api_delete_task(task_id: int):
-    """Remove a task for good, with its attempts, images and edges.
+    """Remove a task for good, with its attempts, attachments and edges.
 
     Distinct from `PATCH {status: 'archived'}`, which keeps the row and can be
     undone — nothing here can, so the refusal is a 409 the caller shows rather
@@ -454,52 +454,36 @@ def _unknown_task():
     return jsonify({"error": "unknown task"}), 404
 
 
-# ── images ───────────────────────────────────────────────────
+# ── attachments ──────────────────────────────────────────────
 
-@tasks_bp.route('/api/tasks/<int:task_id>/images', methods=['POST'])
+@tasks_bp.route('/api/tasks/<int:task_id>/attachments', methods=['POST'])
 @require_editor
-def api_attach_task_image(task_id: int):
-    """Attach one image to a task.
+def api_attach_task_attachment(task_id: int):
+    """Attach one file to a task.
 
     A refusal is a 400 with the reason, not a silent drop: the operator is
-    watching a thumbnail that has to either appear or explain itself.
+    watching a card that has to either appear or explain itself.
     """
     if store.get_task(task_id) is None:
         return _unknown_task()
-    try:
-        payload = request.get_json(silent=True)
-        data = decoded_image(payload)
-        return jsonify({"image": images.attach(
-            task_id, data, wanted_idx(payload))}), 201
-    except ValueError as exc:
-        log.error("task_image_rejected", task_id=task_id, detail=str(exc))
-        return jsonify({"error": str(exc), "field": "data_b64"}), 400
+    return attachment_http.attach(attachments, task_id,
+                                  request.get_json(silent=True))
 
 
-@tasks_bp.route('/api/tasks/<int:task_id>/images/<int:idx>', methods=['DELETE'])
+@tasks_bp.route('/api/tasks/<int:task_id>/attachments/<int:idx>',
+                methods=['DELETE'])
 @require_editor
-def api_remove_task_image(task_id: int, idx: int):
-    """Detach one image. 404 when nothing is at that index."""
-    if not images.remove(task_id, idx):
-        return jsonify({"error": "unknown image"}), 404
-    return jsonify({"removed": True, "idx": idx})
+def api_remove_task_attachment(task_id: int, idx: int):
+    """Detach one attachment. 404 when nothing is at that index."""
+    return attachment_http.remove(attachments, task_id, idx)
 
 
-@tasks_bp.route('/api/tasks/<int:task_id>/images/<int:idx>', methods=['GET'])
+@tasks_bp.route('/api/tasks/<int:task_id>/attachments/<int:idx>',
+                methods=['GET'])
 @require_auth
-def api_get_task_image(task_id: int, idx: int):
-    """Serve one image as raw bytes, for the thumbnail on the card."""
-    found = images.get_bytes(task_id, idx)
-    if found is None:
-        return jsonify({"error": "unknown image"}), 404
-    data, media_type = found
-    # A cached (task, idx) pair, because the index is stable for as long as
-    # the image is. It is NOT stable across a delete of the HIGHEST index —
-    # that one is reissued (`ImageSet.remove`), so re-attaching after such a
-    # delete can serve the previous picture for the life of the cache. Defect
-    # #177.
-    return Response(data, mimetype=media_type,
-                    headers={"Cache-Control": "private, max-age=86400"})
+def api_get_task_attachment(task_id: int, idx: int):
+    """Serve one attachment's bytes."""
+    return attachment_http.serve(attachments.get_bytes(task_id, idx))
 
 
 # ── execution ────────────────────────────────────────────────
@@ -838,7 +822,7 @@ def api_add_task_comment(task_id: int):
     A bare `{"body": …}` starting a new thread is the common case — the
     alternative made an operator perform two requests to say one thing.
 
-    `images` ride the same request and land in the comment's transaction.
+    `attachments` ride the same request and land in the comment's transaction.
     Everything is checked before a thread is opened, so a refused post leaves
     no row of any kind behind.
     """
@@ -849,33 +833,29 @@ def api_add_task_comment(task_id: int):
     body = payload.get("body") or ""
     user = get_current_user()
     try:
-        staged = comment_images.check_post(body, payload.get("images"))
+        staged = comment_attachments.check_post(
+            body, payload.get("attachments"))
         comments.check_body(body, bool(staged))
         thread = _thread_for(task_id, thread_id, user)
         if thread is None:
             return jsonify({"error": "unknown thread"}), 404
         comment = comments.add_comment(
-            thread["id"], body=body, images=staged,
+            thread["id"], body=body, attachments=staged,
             author_id=user["id"] if user else None)
-    except comment_images.ImagesRejected as exc:
-        return jsonify({"error": str(exc), "field": "images"}), 400
+    except comment_attachments.AttachmentsRejected as exc:
+        return jsonify({"error": str(exc), "field": "attachments"}), 400
     except comments.CommentRejected as exc:
         return jsonify({"error": str(exc), "field": exc.field}), 400
     return jsonify({"thread": {**thread, "comments": comments.comments_for(
         thread["id"])}, "comment": comment}), 201
 
 
-@tasks_bp.route('/api/comments/<int:comment_id>/images/<int:idx>')
+@tasks_bp.route('/api/comments/<int:comment_id>/attachments/<int:idx>')
 @require_auth
-def api_get_comment_image(comment_id: int, idx: int):
-    """Serve one comment image as raw bytes. A comment is written once and
-    its images with it, so a (comment, idx) pair never changes bytes."""
-    found = comment_images.get_bytes(comment_id, idx)
-    if found is None:
-        return jsonify({"error": "unknown image"}), 404
-    data, media_type = found
-    return Response(data, mimetype=media_type,
-                    headers={"Cache-Control": "private, max-age=86400"})
+def api_get_comment_attachment(comment_id: int, idx: int):
+    """Serve one comment attachment's bytes. A comment is written once and
+    its attachments with it, so a (comment, idx) pair never changes bytes."""
+    return attachment_http.serve(comment_attachments.get_bytes(comment_id, idx))
 
 
 def _thread_for(task_id: int, thread_id, user):

@@ -29,7 +29,7 @@ function ledger() {
     stage: { stage: 'building', blurb: 'in progress', rounds: 1,
              claimed_at: null, open_defects: 2, escapes: 0 },
     synced_at: null, stage_live: true, verbs: [], ship_check: null,
-    next_step: null, slice_tasks: 4, images: [],
+    next_step: null, slice_tasks: 4, attachments: [],
     cost: { usd: 1.5, sessions: 2, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 0, gaps: {} },
     tokens: {},
@@ -46,7 +46,7 @@ function defect(id, over = {}) {
     blamed_event_kind: 'started', missing_check: null, suspect_paths: ['frontend/src/x.vue'],
     fix_task_id: null, fix_state: null, fix_drift: false,
     triage_state: null, triage_reason: null, queue_position: null,
-    images: [], opened_at: '2026-10-14 12:00:00',
+    attachments: [], opened_at: '2026-10-14 12:00:00',
     updated_at: '2026-10-14 12:00:00', closed_at: null, ...over,
   }
 }
@@ -54,7 +54,7 @@ function defect(id, over = {}) {
 const DEFECTS = [
   defect(41, {
     symptom: 'The Task column drifts right ![](image:1)\nsecond line of the report\nthird line',
-    images: [{ idx: 1, media_type: 'image/png', byte_size: 68 }],
+    attachments: [{ idx: 1, media_type: 'image/png', byte_size: 68 }],
     fix_task_id: 31, fix_state: 'running',
   }),
   defect(42, { symptom: '\n\nNo one is fixing this yet' }),
@@ -67,7 +67,7 @@ function task(id, over = {}) {
     tags: [], links: [], priority: 'none', priority_rank: 4, project_id: null,
     feature_id: FID, feature_title: 'Feature rows', assignee: null, assignee_name: null,
     external_id: null, created_by: 1, created_at: '2026-10-01 10:00:00',
-    updated_at: '2026-10-01 10:00:00', images: [], run_count: 0, waits_on: null,
+    updated_at: '2026-10-01 10:00:00', attachments: [], run_count: 0, waits_on: null,
     blocked_by: [], fixes_defects: [], fixes_open_defects: [], ...over,
   }
 }
@@ -129,7 +129,7 @@ async function stub(page, { defects = DEFECTS } = {}) {
   } }))
   await page.route('**/api/tasks?**', route => route.fulfill({ json: { items: TASKS, next_cursor: null } }))
   await page.route(/\/api\/defects\?/, route => route.fulfill({ json: page0(defects) }))
-  await page.route(/\/api\/defects\/\d+\/images\/\d+/, route => route.fulfill({
+  await page.route(/\/api\/defects\/\d+\/attachments\/\d+/, route => route.fulfill({
     contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64'),
   }))
   await page.route(url => url.pathname === '/api/refs/resolve', (route) => {

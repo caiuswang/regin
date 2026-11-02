@@ -88,9 +88,9 @@ class Feature(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     #: Highest image `idx` ever issued to this row. Survives a detach, so a
     #: freed index is never handed to different bytes.
-    image_high_water: int = Field(
+    attachment_high_water: int = Field(
         default=0,
-        sa_column=Column("image_high_water", Integer, nullable=False,
+        sa_column=Column("attachment_high_water", Integer, nullable=False,
                          server_default=text("0")))
     title: str = Field(sa_column=Column("title", Text, nullable=False))
     body: Optional[str] = Field(default=None, sa_column=Column("body", Text))
@@ -188,10 +188,10 @@ class SessionFeature(Base, table=True):
                          server_default=text("(datetime('now'))")))
 
 
-class FeatureImage(Base, table=True):
-    """An image attached to a feature.
+class FeatureAttachment(Base, table=True):
+    """A file attached to a feature — an image or any other file (`kind`).
 
-    The mirror of `AgentTaskImage` one level up, and kept a separate table
+    The mirror of `AgentTaskAttachment` one level up, and kept a separate table
     rather than a nullable owner column on that one for the reason the two
     differ in: a task's image is delivered with that task alone, while a
     feature's is delivered with every slice cut from it. Folding both into one
@@ -202,15 +202,20 @@ class FeatureImage(Base, table=True):
     writer and never reissued once freed.
     """
 
-    __tablename__ = "feature_images"
+    __tablename__ = "feature_attachments"
     __table_args__ = (UniqueConstraint("feature_id", "idx",
-                                       name="uq_feature_images_idx"),
+                                       name="uq_feature_attachments_idx"),
                       {"sqlite_autoincrement": True})
 
     id: Optional[int] = Field(default=None, primary_key=True)
     feature_id: int = Field(
         sa_column=Column("feature_id", Integer, nullable=False, index=True))
     idx: int = Field(sa_column=Column("idx", Integer, nullable=False))
+    #: "image" when the bytes sniff as one, else "file" — decided by the
+    #: bytes, not by `media_type` or the name.
+    kind: str = Field(sa_column=Column("kind", String, nullable=False))
+    filename: str = Field(
+        sa_column=Column("filename", String, nullable=False))
     media_type: str = Field(
         sa_column=Column("media_type", String, nullable=False))
     bytes_: bytes = Field(

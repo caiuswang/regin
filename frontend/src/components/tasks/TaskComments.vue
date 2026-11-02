@@ -5,10 +5,11 @@
 // resolved says nothing about whether the work shipped, which is the task's
 // own status. Two axes, two controls, and neither moves the other.
 //
-// A pasted or dropped image is held in the browser until Post and rides the
-// same request as the text, so the server writes the comment and its images
-// in one transaction and a discarded draft never reaches it at all. The draft
-// numbers its images from 1, the same scope a posted comment resolves in.
+// A pasted or dropped file is held in the browser until Post and rides the
+// same request as the text, so the server writes the comment and its
+// attachments in one transaction and a discarded draft never reaches it at
+// all. The draft numbers its attachments from 1, the same scope a posted
+// comment resolves in.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { enumLabel } from '../../utils/enumLabel.js'
@@ -19,8 +20,9 @@ import Card from '../Card.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import TaskCommentBody from './TaskCommentBody.vue'
 import TaskImageStrip from './TaskImageStrip.vue'
-import { useAttachedImages } from '../../composables/useAttachedImages.js'
-import { imageFilesFrom, toBase64 } from '../../utils/imageFiles'
+import { useAttachments } from '../../composables/useAttachments.js'
+import { attachmentFilesFrom, toBase64 } from '../../utils/attachmentFiles'
+import { citationOf } from '../../utils/attachmentRefs'
 import { localStamp, utcTitle } from '../../utils/time.js'
 
 const props = defineProps({
@@ -41,7 +43,7 @@ const editor = ref(null)
 const {
   items: images, error: imagesError,
   add: addImages, remove: removeImage, reset: resetImages,
-} = useAttachedImages('tasks')
+} = useAttachments('tasks')
 const hasDraft = computed(() => draft.value.trim() !== '' || images.value.length > 0)
 
 async function load() {
@@ -61,22 +63,21 @@ async function takeImages(source, event) {
 const attach = (source) => addImages(source)
 
 async function onPaste(e) {
-  if (!imageFilesFrom(e.clipboardData).length) return
+  if (!attachmentFilesFrom(e.clipboardData).length) return
   e.preventDefault()
   await takeImages(e.clipboardData, e)
 }
 
 async function onDrop(e) {
-  if (!imageFilesFrom(e.dataTransfer).length) return
+  if (!attachmentFilesFrom(e.dataTransfer).length) return
   e.preventDefault()
   await takeImages(e.dataTransfer, e)
 }
 
-// The server refuses a body citing an image it was not sent, so a held image
-// leaves the draft together with its citation.
+// The server refuses a body citing an attachment it was not sent, so a held
+// file leaves the draft together with its citation.
 function unhold(item) {
-  const cite = new RegExp(`\\n?!\\[[^\\]]*\\]\\(image:${item.idx}\\)\\n?`, 'g')
-  draft.value = draft.value.replace(cite, '\n')
+  draft.value = draft.value.replace(citationOf(item.idx), '\n')
   removeImage(item)
 }
 
@@ -92,10 +93,10 @@ async function post(threadId = null) {
   failed.value = ''
   try {
     const staged = await Promise.all(images.value.map(async (img) => (
-      { idx: img.idx, data_b64: await toBase64(img.file) })))
+      { idx: img.idx, data_b64: await toBase64(img.file), filename: img.filename || img.file.name || '' })))
     const body = await api.post(`/tasks/${props.taskId}/comments`, {
       body: draft.value.trim(),
-      ...(staged.length ? { images: staged } : {}),
+      ...(staged.length ? { attachments: staged } : {}),
       ...(threadId ? { thread_id: threadId } : {}),
     })
     if (body?.ok === false) {

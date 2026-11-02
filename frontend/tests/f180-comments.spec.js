@@ -49,7 +49,7 @@ function watchWrites(page) {
     if (req.method() === 'POST' && /\/api\/tasks\/\d+\/comments$/.test(path)) {
       seen.posts.push(req.postDataJSON())
     }
-    if (req.method() !== 'GET' && /\/images(\/|$)/.test(path)) seen.images.push(path)
+    if (req.method() !== 'GET' && /\/attachments(\/|$)/.test(path)) seen.images.push(path)
   })
   return seen
 }
@@ -78,13 +78,13 @@ test('test_comment_pasted_image_is_cited_and_drawn', async ({ page, request }) =
 
   expect(seen.posts).toHaveLength(1)
   expect(seen.posts[0].body).toContain('![](image:1)')
-  expect(seen.posts[0].images.map((i) => i.idx)).toEqual([1])
+  expect(seen.posts[0].attachments.map((i) => i.idx)).toEqual([1])
   expect(seen.images).toEqual([])
 
   const { threads } = await api(request, 'get', `/api/tasks/${task.id}/comments`)
   expect(threads).toHaveLength(1)
   const [posted] = threads[0].comments
-  expect(posted.images).toEqual([expect.objectContaining({ idx: 1, media_type: 'image/png' })])
+  expect(posted.attachments).toEqual([expect.objectContaining({ idx: 1, media_type: 'image/png' })])
 
   // The draft is empty again, its held image gone with it.
   await expect(page.getByTestId('task-comment-discard')).toHaveCount(0)
@@ -126,12 +126,12 @@ function stubTask(overrides = {}) {
     autorun: false, project_id: null, priority: 'none', priority_rank: 4,
     parent_id: null, assignee: null, assignee_name: null, rounds: 1,
     created_at: '2026-10-26', updated_at: '2026-10-26',
-    external_id: null, created_by: null, images: [], ...overrides,
+    external_id: null, created_by: null, attachments: [], ...overrides,
   }
 }
 
 function stubComment(id, body, images = []) {
-  return { id, author_kind: 'human', created_at: '2026-10-26T00:00:00+00:00', body, images }
+  return { id, author_kind: 'human', created_at: '2026-10-26T00:00:00+00:00', body, attachments: images }
 }
 
 async function stubPage(page, threads) {
@@ -140,7 +140,7 @@ async function stubPage(page, threads) {
     route.fulfill({ json: { task: stubTask(), grain: { children: 0, runs: 0 } } }))
   await page.route(new RegExp(`/api/tasks/${TASK}/links$`), (route) =>
     route.fulfill({ json: { links: [] } }))
-  await page.route(/\/api\/(tasks|comments)\/\d+\/images\/\d+$/, (route) => {
+  await page.route(/\/api\/(tasks|comments)\/\d+\/attachments\/\d+$/, (route) => {
     fetched.push(new URL(route.request().url()).pathname)
     return route.fulfill({ body: PNG, contentType: 'image/png' })
   })
@@ -168,7 +168,7 @@ test('test_comment_image_ref_resolves_to_its_own_comment', async ({ page }) => {
   }])
   // The task holds an image 1 too; neither comment may draw it.
   await page.route(new RegExp(`/api/tasks/${TASK}$`), (route) => route.fulfill({
-    json: { task: stubTask({ images: [{ idx: 1, media_type: 'image/png', byte_size: PNG.length }] }),
+    json: { task: stubTask({ attachments: [{ idx: 1, media_type: 'image/png', byte_size: PNG.length }] }),
             grain: { children: 0, runs: 0 } },
   }))
   await page.goto(`/tasks/${TASK}`)
@@ -177,7 +177,7 @@ test('test_comment_image_ref_resolves_to_its_own_comment', async ({ page }) => {
   await expect(c1.locator('.tc-body img')).toHaveAttribute('src', /^blob:/)
   await expect(c2).toContainText('(image:1 — no longer attached)')
   await expect(c2.locator('.tc-body img')).toHaveCount(0)
-  expect(fetched.filter((p) => p.startsWith('/api/comments/'))).toEqual(['/api/comments/101/images/1'])
+  expect(fetched.filter((p) => p.startsWith('/api/comments/'))).toEqual(['/api/comments/101/attachments/1'])
 })
 
 test('test_comment_mention_inserts_reference_chip', async ({ page }) => {

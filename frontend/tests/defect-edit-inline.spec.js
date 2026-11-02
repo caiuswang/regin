@@ -8,7 +8,7 @@ const ROW = {
   id: 7, feature_id: 81, feature_title: 'The ledger',
   symptom: 'the gutter folds', status: 'closed', round: 0,
   blamed_event_kind: 'started', missing_check: 'test_gutter', suspect_paths: [],
-  fix_task_id: null, images: [],
+  fix_task_id: null, attachments: [],
   opened_at: '2026-09-14 12:00:00', closed_at: '2026-09-15 12:00:00',
 }
 

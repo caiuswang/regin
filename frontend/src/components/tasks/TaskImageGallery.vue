@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import Icon from '../ui/Icon.vue'
+import AttachmentFileCard from '../attachments/AttachmentFileCard.vue'
 
 defineProps({
   items: { type: Array, required: true },
@@ -47,7 +48,12 @@ function onPick(e) {
     data-testid="task-image-zone"
   >
     <div v-if="items.length" class="tig-grid" data-testid="task-image-gallery">
-      <span v-for="img in items" :key="img.key" class="tig-chip">
+      <template v-for="img in items" :key="img.key">
+      <AttachmentFileCard
+        v-if="img.kind === 'file'" class="tig-file" :item="img" :removable="canWrite"
+        @remove="emit('remove', $event)"
+      />
+      <span v-else class="tig-chip">
         <Button
           variant="ghost"
           class="tig-cell"
@@ -71,13 +77,13 @@ function onPick(e) {
           @click="emit('remove', img)"
         >&times;</Button>
       </span>
+      </template>
     </div>
 
     <div v-if="canWrite" class="tig-actions">
       <input
         ref="fileEl"
         type="file"
-        accept="image/*"
         multiple
         class="sr-only"
         tabindex="-1"
@@ -93,7 +99,7 @@ function onPick(e) {
         data-testid="task-gallery-attach"
         @click="fileEl?.click()"
       >
-        <Icon name="image" :size="13" />
+        <Icon name="paperclip" :size="13" />
         {{ busy ? t('pipeline.task_image_gallery.attaching') : t('pipeline.task_image_gallery.attach') }}
       </Button>
       <span class="tig-hint">{{ t('pipeline.task_image_gallery.hint') }}</span>
@@ -129,6 +135,7 @@ function onPick(e) {
     min-width: 0;
 }
 .tig-chip { position: relative; display: block; min-width: 0; }
+.tig-file { grid-column: span 2; align-self: start; max-width: none; }
 .tig-cell {
     position: relative;
     display: block;

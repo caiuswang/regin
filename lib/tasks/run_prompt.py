@@ -10,13 +10,13 @@ from typing import Optional
 
 from lib.activity_log import get_activity_logger
 from lib.agent_sdk import worktree
-from lib.comments import images as comment_images
+from lib.comments import attachments as comment_attachments
 from lib.comments import store as comments
 from lib.orm.models.comments import RESOLUTION_OPEN, SUBJECT_TASK
 from lib.orm.models.tasks import TASK_KIND_SPEC
 from lib.refs.grammar import RefError, format_label, parse_refs
 from lib.settings import settings
-from lib.tasks import images
+from lib.tasks import attachments
 from lib.tasks.integrations import registry
 
 
@@ -213,7 +213,7 @@ def _followup_rows(task_id: int) -> list[tuple[int, dict]]:
 
 
 def _followup_line(thread_id: int, comment: dict, previous,
-                   fetchable: dict[int, list[int]]) -> str:
+                   fetchable: dict[int, list[tuple[int, str]]]) -> str:
     """One comment, labelled by who wrote it, with a blank line where one
     conversation ends and the next begins.
 
@@ -222,20 +222,22 @@ def _followup_line(thread_id: int, comment: dict, previous,
     dropped to fit could otherwise be shown a continuation line with no id
     anywhere above it.
 
-    A picture of this comment that the launch had no room for is named at the
-    end of its line with the call that fetches it.
+    An attachment of this comment that does not ride the launch — a file,
+    or a picture the launch had no room for — is named at the end of its line
+    with the call that fetches it.
     """
     gap = "\n" if previous not in (None, thread_id) else ""
     fetch = "".join(
-        f" (image:{idx} — image_get(owner=\"comment\", "
-        f"owner_id={comment['id']}, idx={idx}))"
-        for idx in fetchable.get(comment["id"], []))
+        f" (attachment:{idx}{' ' + name if name else ''} — "
+        f"attachment_get(owner=\"comment\", owner_id={comment['id']}, "
+        f"idx={idx}))"
+        for idx, name in fetchable.get(comment["id"], []))
     return (f"{gap}  [thread {thread_id} · {comment['author_kind']}] "
             f"{comment['body'].strip()}{fetch}\n")
 
 
 def _followup_lines(rows: list[tuple[int, dict]],
-                    fetchable: dict[int, list[int]]
+                    fetchable: dict[int, list[tuple[int, str]]]
                     ) -> tuple[list[str], int]:
     """The rendered comments that fit in `FOLLOWUP_MAX`, and how many were
     dropped to make them fit.
@@ -318,18 +320,21 @@ def _feature_block(task: dict) -> str:
 
 
 def _feature_images_line(feature_id: int) -> str:
-    """How to fetch the feature's images, which the launch does not attach."""
-    from lib.features import images as feature_images  # noqa: PLC0415
+    """The feature's attachments by name, and how to fetch one — the launch
+    attaches none of them."""
+    from lib.features import attachments as feature_attachments  # noqa: PLC0415
     from lib.prompts import render_surface  # noqa: PLC0415
     from lib.prompts.surfaces.tasks import (  # noqa: PLC0415
         FEATURE_IMAGES_SURFACE_ID)
 
-    indices = [str(row["idx"]) for row in feature_images.list_for(feature_id)]
-    if not indices:
+    held = feature_attachments.list_for(feature_id)
+    if not held:
         return ""
     return "\n" + render_surface(FEATURE_IMAGES_SURFACE_ID, {
-        "indices": ", ".join(indices),
-        "image_cmd": _cli_command("feature", "image", str(feature_id), "<N>")})
+        "attachments": "\n".join(f"  {row['idx']} {row['filename']}"
+                                 for row in held),
+        "attachment_cmd": _cli_command("feature", "attachment",
+                                       str(feature_id), "<N>")})
 
 
 def _stage_prompt(stage: Optional[dict], context: dict) -> str:
@@ -438,17 +443,18 @@ def _read_command(kind: str, key: str) -> str:
 
 def _defect_facts(key: str) -> list[str]:
     from lib.defects import fix_items  # noqa: PLC0415
-    from lib.defects import images as defect_images  # noqa: PLC0415
+    from lib.defects import attachments as defect_attachments  # noqa: PLC0415
     from lib.defects import store as defect_store  # noqa: PLC0415
 
     try:
         facts = fix_items.facts(defect_store.get(int(key)))
     except defect_store.DefectError:
         return []
-    indices = [str(row["idx"]) for row in defect_images.list_for(int(key))]
-    if indices:
-        facts.append(f"screenshots {', '.join(indices)} — read one: "
-                     + _cli_command("defects", "image", key, "<N>"))
+    held = defect_attachments.list_for(int(key))
+    if held:
+        named = ", ".join(f"{row['idx']} {row['filename']}" for row in held)
+        facts.append(f"attachments {named} — read one: "
+                     + _cli_command("defects", "attachment", key, "<N>"))
     return facts
 
 
@@ -456,7 +462,7 @@ def _reference_line(ref: str, item: Optional[dict]) -> str:
     """One reference as the run reads it: what it is now, and how to read the
     rest. A defect has no read command, so its line carries the symptom whole
     and the facts a fix task's body cites rather than copies — its
-    screenshots as the command that fetches each.
+    attachments as the command that fetches each.
     """
     if item is None:
         return f"- {ref} — not found"
@@ -531,7 +537,9 @@ def _prompt(task: dict, run_id: Optional[int],
     blocks (`supervisor.launch_run(images=…)`), so the prompt stays the idea as
     it was captured — and an attempt re-reads whatever the task carries *now*,
     which is what makes editing an image after the first failed run mean
-    something.
+    something. Its other files cannot ride as content blocks, so they are
+    listed after the body with the command that fetches one
+    (`_task_files_block`).
 
     The title is a shelf label written for the board, not an instruction, so it
     is left out whenever a body exists; only a bodyless task falls back to it
@@ -579,7 +587,7 @@ def _prompt_in_locale(task: dict, feature, run_id: Optional[int],
                            one_shot=bool((params or {}).get("one_shot")))
     prompt = render_surface(LAUNCH_SURFACE_ID, {
         "invocation": _invocation(params or {}),
-        "body": text[:PROMPT_MAX],
+        "body": text[:PROMPT_MAX] + _task_files_block(task.get("id")),
         "tracker": _tracker_block(feature),
         "followup": _followup_block(task["id"]),
         "feature": _feature_block(task),
@@ -705,28 +713,64 @@ def _launch_kwargs(params: dict) -> dict:
 
 
 def _comment_image_plan(task_id: int, rows: list[tuple[int, dict]]
-                        ) -> tuple[list[tuple[int, int]], dict[int, list[int]]]:
-    """Which open-thread comment images ride the launch, and which are left
-    for the run to fetch: `([(comment_id, idx), …], {comment_id: [idx, …]})`.
+                        ) -> tuple[list[tuple[int, int]],
+                                   dict[int, list[tuple[int, str]]]]:
+    """Which open-thread comment attachments ride the launch, and which are
+    left for the run to fetch: `([(comment_id, idx), …],
+    {comment_id: [(idx, filename), …]})`.
 
-    The task's own images take the `prompt_images_max_count` budget first;
-    comment images fill what is left in (thread id, comment id, idx) order — a
-    fixed order, so the prompt's fetch lines and the images actually sent are
-    two readings of one plan. `rows` are `_followup_rows`, so a resolved
+    Only images can ride. The task's own images take the
+    `prompt_images_max_count` budget first; comment images fill what is left
+    in (thread id, comment id, idx) order — a fixed order, so the prompt's
+    fetch lines and the images actually sent are two readings of one plan. A
+    file is always fetched, and named by its filename since nothing else in
+    the prompt says what it is. `rows` are `_followup_rows`, so a resolved
     thread contributes nothing either way.
     """
-    room = settings.prompt_images_max_count - len(images.list_for(task_id))
+    room = settings.prompt_images_max_count - sum(
+        row["kind"] == "image" for row in attachments.list_for(task_id))
     sent: list[tuple[int, int]] = []
-    fetchable: dict[int, list[int]] = {}
-    for _, comment_id, idx in sorted(
-            (thread_id, comment["id"], image["idx"])
+    fetchable: dict[int, list[tuple[int, str]]] = {}
+    for _, comment_id, idx, kind, name in sorted(
+            (thread_id, comment["id"], item["idx"], item.get("kind"),
+             item.get("filename") or "")
             for thread_id, comment in rows
-            for image in comment.get("images") or []):
-        if len(sent) < room:
+            for item in comment.get("attachments") or []):
+        if kind == "image" and len(sent) < room:
             sent.append((comment_id, idx))
         else:
-            fetchable.setdefault(comment_id, []).append(idx)
+            fetchable.setdefault(comment_id, []).append(
+                (idx, name if kind != "image" else ""))
     return sent, fetchable
+
+
+def _task_files_block(task_id: Optional[int]) -> str:
+    """The task's non-image attachments by name and size, with the command
+    that fetches one. Empty when it has none."""
+    if task_id is None:
+        return ""
+    files = [row for row in attachments.list_for(task_id)
+             if row["kind"] != "image"]
+    if not files:
+        return ""
+    from lib.prompts import render_surface  # noqa: PLC0415
+    from lib.prompts.surfaces.tasks import (  # noqa: PLC0415
+        TASK_ATTACHMENTS_SURFACE_ID)
+
+    return "\n\n" + render_surface(TASK_ATTACHMENTS_SURFACE_ID, {
+        "attachments": "\n".join(
+            f"  {row['idx']} {row['filename']} ({_size(row['byte_size'])})"
+            for row in files),
+        "attachment_cmd": _cli_command("task", "attachment", str(task_id),
+                                       "<N>")})
+
+
+def _size(n: int) -> str:
+    if n < 1024:
+        return f"{n} B"
+    if n < 1024 ** 2:
+        return f"{n / 1024:.1f} KB"
+    return f"{n / 1024 ** 2:.1f} MB"
 
 
 def _launch_images(task: dict) -> list[dict]:
@@ -739,4 +783,5 @@ def _launch_images(task: dict) -> list[dict]:
     cited, and re-read them on every attempt (#257).
     """
     sent, _ = _comment_image_plan(task["id"], _followup_rows(task["id"]))
-    return images.payload_for(task["id"]) + comment_images.payloads(sent)
+    return (attachments.payload_for(task["id"])
+            + comment_attachments.payloads(sent))

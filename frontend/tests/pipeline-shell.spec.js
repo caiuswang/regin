@@ -89,7 +89,7 @@ test('test_defect_pages_publish_subline_and_create', async ({ page }) => {
     id: 12, feature_id: 81, feature_title: 'The ledger', symptom: 'the rail clips',
     status: 'open', round: 0, blamed_event_kind: 'started', missing_check: null,
     suspect_paths: [], fix_task_id: null, fix_state: null, triage_state: null,
-    triage_reason: null, queue_position: null, images: [],
+    triage_reason: null, queue_position: null, attachments: [],
     opened_at: '2026-09-14 12:00:00', updated_at: '2026-09-14 12:00:00', closed_at: null,
   }
   await page.route(/\/api\/defects(\?.*)?$/, (route) => route.fulfill({ json: {

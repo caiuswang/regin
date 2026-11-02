@@ -32,7 +32,7 @@ function ledger(body, images) {
       stage: 'building', blurb: 'being built', rounds: 1,
       claimed_at: null, open_defects: 0, escapes: 0,
     },
-    synced_at: null, stage_live: true, images,
+    synced_at: null, stage_live: true, attachments: images,
     cost: { usd: 1, sessions: 1, recalled: 0, shared: 0, gaps: {} },
     work_time: { active_work_ms: 1000, gaps: {} },
     tokens: { input: 1, output: 1 },
@@ -45,12 +45,12 @@ function ledger(body, images) {
 async function stub(page, body, { upload, images = [summary(1)] } = {}) {
   const patches = []
   const uploads = []
-  await page.route(new RegExp(`/api/features/${FEATURE}/images/\\d+$`), (route) => route.fulfill({
+  await page.route(new RegExp(`/api/features/${FEATURE}/attachments/\\d+$`), (route) => route.fulfill({
     contentType: 'image/png', body: Buffer.from(PNG_B64, 'base64'),
   }))
-  await page.route(new RegExp(`/api/features/${FEATURE}/images$`), (route) => {
+  await page.route(new RegExp(`/api/features/${FEATURE}/attachments$`), (route) => {
     uploads.push(route.request().method())
-    return upload ? upload(route) : route.fulfill({ status: 201, json: { image: summary(3) } })
+    return upload ? upload(route) : route.fulfill({ status: 201, json: { attachment: summary(3) } })
   })
   await page.route(new RegExp(`/api/features/${FEATURE}$`), (route) => {
     if (route.request().method() === 'PATCH') {
@@ -268,7 +268,7 @@ test('test_failed_upload_in_rich_leaves_doc_untouched', async ({ page }) => {
   const html = await face(page).innerHTML()
 
   const posted = page.waitForResponse((res) =>
-    res.url().endsWith(`/api/features/${FEATURE}/images`) && res.request().method() === 'POST')
+    res.url().endsWith(`/api/features/${FEATURE}/attachments`) && res.request().method() === 'POST')
   await pasteImage(face(page))
   await posted
 

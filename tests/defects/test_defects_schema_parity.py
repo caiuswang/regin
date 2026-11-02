@@ -22,14 +22,16 @@ from alembic import command
 
 from lib import db_migrate
 
-_TABLES = ("defects", "defect_images", "session_features", "features",
+_TABLES = ("defects", "defect_attachments", "session_features", "features",
            "feature_events")
-_REVISION = "0037"
+_REVISION = "0051"
 #: Everything else the walk from 0017 creates or alters, dropped so the replay
 #: does not collide with what `schema.sql` already built.
 _REPLAYED = ("api_keys", "agent_tasks", "agent_task_runs", "agent_task_deps",
              "agent_task_images", "agent_task_links", "issue_cache",
-             "comments", "comment_threads", "feature_images")
+             "comments", "comment_threads", "feature_images",
+             "agent_task_attachments", "feature_attachments", "defect_images",
+             "comment_images", "comment_attachments")
 _SCHEMA_SQL = Path(__file__).resolve().parents[2] / "db" / "schema.sql"
 
 
@@ -82,7 +84,11 @@ def alembic_built(tmp_db):
                       "idx_agent_tasks_created",
                       "idx_agent_tasks_status_created",
                       "idx_agent_tasks_priority", "idx_agent_tasks_feature",
-                      "idx_feature_images_feature", "idx_defect_images_defect"):
+                      "idx_feature_images_feature", "idx_defect_images_defect",
+                      "idx_agent_task_attachments_task",
+                      "idx_feature_attachments_feature",
+                      "idx_defect_attachments_defect",
+                      "ix_comment_attachments_comment_id"):
             conn.execute(f"DROP INDEX IF EXISTS {index}")
         for table in _TABLES + _REPLAYED:
             conn.execute(f"DROP TABLE IF EXISTS {table}")

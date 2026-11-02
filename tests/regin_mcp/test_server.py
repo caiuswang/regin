@@ -22,7 +22,7 @@ PIPELINE_TOOL_NAMES = {
     "pipeline_overview", "feature_list", "feature_get", "feature_create",
     "feature_set_spec", "task_list", "task_get", "task_create",
     "defect_open", "defect_list", "defect_close",
-    "image_attach", "image_remove", "image_get",
+    "attachment_attach", "attachment_remove", "attachment_get",
     "feature_update", "feature_lifecycle", "feature_link",
     "feature_attribute", "feature_open_step", "feature_slices",
     "feature_transcribe",

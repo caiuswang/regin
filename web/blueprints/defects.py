@@ -23,16 +23,16 @@ it name one would let it attribute a report to a trace it never ran.
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, jsonify, request
 
 from lib.auth import require_auth, require_editor
 from lib.defects import auto_attribute, fix_items
-from lib.defects import images as defect_images
+from lib.defects import attachments as defect_attachments
 from lib.defects import query as defect_query
 from lib.defects import store
 from lib.defects import view as defect_view
 from lib.utils.pagination import clamp_page, clamp_size, list_page
-from lib.image_payload import decoded_image, wanted_idx
+from web import attachment_http
 from lib.workspaces import scope as ws_scope
 
 defects_bp = Blueprint("defects", __name__)
@@ -85,9 +85,9 @@ def api_list_defects():
                            page=clamp_page(request.args.get("page")),
                            size=clamp_size(request.args.get("size")))
     body = result.to_envelope()
-    # One read for the page's images, not one per row: this is a BLOB table
+    # One read for the page's attachments, not one per row: this is a BLOB table
     # and a per-row call would be an N+1 against it.
-    by_defect = defect_images.summaries_for(
+    by_defect = defect_attachments.summaries_for(
         row.defect.id for row in result.items)
     # One read for the whole page's fix tasks, for the same reason. Drift
     # needs it on every page; the raw status is echoed only when asked.
@@ -452,49 +452,32 @@ def api_reopen_defect(defect_id: int):
     return _write(defect_id, lambda: store.reopen(defect_id))
 
 
-# ── images ───────────────────────────────────────────────────
+# ── attachments ──────────────────────────────────────────────
 
-@defects_bp.route("/api/defects/<int:defect_id>/images", methods=["POST"])
+@defects_bp.route("/api/defects/<int:defect_id>/attachments", methods=["POST"])
 @require_editor
-def api_attach_defect_image(defect_id: int):
-    """Attach one screenshot to a defect.
+def api_attach_defect_attachment(defect_id: int):
+    """Attach one file — a screenshot, a log — to a defect.
 
     A refusal is a 400 with the reason, not a silent drop: the reporter is
-    watching a thumbnail that has to either appear or explain itself.
+    watching a card that has to either appear or explain itself.
     """
     if _missing(defect_id):
         return jsonify({"error": f"no defect {defect_id}"}), 404
-    try:
-        payload = request.get_json(silent=True)
-        data = decoded_image(payload)
-        return jsonify({"image": defect_images.attach(
-            defect_id, data, wanted_idx(payload))}), 201
-    except ValueError as exc:
-        return jsonify({"error": str(exc), "field": "data_b64"}), 400
+    return attachment_http.attach(defect_attachments, defect_id,
+                                  request.get_json(silent=True))
 
 
-@defects_bp.route("/api/defects/<int:defect_id>/images/<int:idx>",
+@defects_bp.route("/api/defects/<int:defect_id>/attachments/<int:idx>",
                   methods=["DELETE"])
 @require_editor
-def api_remove_defect_image(defect_id: int, idx: int):
-    """Detach one screenshot. 404 when nothing is at that index."""
-    if not defect_images.remove(defect_id, idx):
-        return jsonify({"error": "unknown image"}), 404
-    return jsonify({"removed": True, "idx": idx})
+def api_remove_defect_attachment(defect_id: int, idx: int):
+    """Detach one attachment. 404 when nothing is at that index."""
+    return attachment_http.remove(defect_attachments, defect_id, idx)
 
 
-@defects_bp.route("/api/defects/<int:defect_id>/images/<int:idx>")
+@defects_bp.route("/api/defects/<int:defect_id>/attachments/<int:idx>")
 @require_auth
-def api_get_defect_image(defect_id: int, idx: int):
-    """Serve one screenshot as raw bytes, for the thumbnail on the row."""
-    found = defect_images.get_bytes(defect_id, idx)
-    if found is None:
-        return jsonify({"error": "unknown image"}), 404
-    data, media_type = found
-    # A cached (defect, idx) pair, because the index is stable for as long as
-    # the image is. It is NOT stable across a delete of the HIGHEST index —
-    # that one is reissued (`ImageSet.remove`), so re-attaching after such a
-    # delete can serve the previous picture for the life of the cache. Defect
-    # #177.
-    return Response(data, mimetype=media_type,
-                    headers={"Cache-Control": "private, max-age=86400"})
+def api_get_defect_attachment(defect_id: int, idx: int):
+    """Serve one attachment's bytes."""
+    return attachment_http.serve(defect_attachments.get_bytes(defect_id, idx))

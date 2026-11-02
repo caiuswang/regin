@@ -16,7 +16,7 @@ function taskRows(n, base = 1000) {
   return Array.from({ length: n }, (_, i) => ({
     id: base + i, title: `row ${i}`, status: 'idea', priority: 'none',
     created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
-    project_id: null, feature_id: null, run_count: 0, images: [],
+    project_id: null, feature_id: null, run_count: 0, attachments: [],
   }))
 }
 
@@ -45,7 +45,7 @@ async function stub(page) {
         id, title: 'row 0', status: 'idea', priority: 'none', body: '',
         created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
         tags: [], project_id: null, feature_id: null, run_count: 0,
-        images: [], comments: [], deps: [],
+        attachments: [], comments: [], deps: [],
       }) })
   })
   // The default reading is the next-step list: one Ideas group here.

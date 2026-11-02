@@ -22,7 +22,7 @@ function ledger() {
     sessions: { rows: [], gaps: { traceless_runs: 0 } },
     defects: { open: 0, total: 0, escapes: 0, gaps: {} },
     coverage: { declared_sessions: 0, all_sessions: 0, declared_usd: 0, all_usd: 0 },
-    images: [], links: { follows: [], followed_by: [], related: [] }, referenced_by: [],
+    attachments: [], links: { follows: [], followed_by: [], related: [] }, referenced_by: [],
     next_step: null, verbs: ['ship', 'abandon'],
     ship_check: { warnings: [], open_tasks: [], open_defects: [] },
     slice_tasks: 0,
@@ -35,7 +35,7 @@ function task(id, status, over = {}) {
     source: 'web', tags: [], links: [], priority: 'none', priority_rank: 4,
     project_id: null, feature_id: 242, assignee: null, assignee_name: null, external_id: null,
     created_by: 1, created_at: '2026-10-01 10:00:00', updated_at: '2026-10-01 10:00:00',
-    images: [], run_count: 0, blocked_by: [], waits_on: null, live: null,
+    attachments: [], run_count: 0, blocked_by: [], waits_on: null, live: null,
     ...verbsFor(status), ...over,
   }
 }

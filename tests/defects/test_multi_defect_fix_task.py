@@ -14,10 +14,10 @@ from sqlmodel import func, select
 
 from lib.auth import create_token
 from lib.defects import fix_items, store
-from lib.defects import images as defect_images
+from lib.defects import attachments as defect_attachments
 from lib.orm import SessionLocal
 from lib.orm.models.tasks import TASK_KIND_FIX, AgentTask
-from lib.tasks import images as task_images
+from lib.tasks import attachments as task_images
 from lib.tasks import runs
 from lib.tasks.store import capture_task, update_task
 
@@ -335,7 +335,7 @@ def test_create_still_refuses_a_task_not_created_from_a_defect(
 def test_batch_body_cites_every_defect_and_copies_no_image(feature_row):
     feature = feature_row()
     rows = _defects(feature.id, "ten", "eleven", "twelve")
-    defect_images.attach(rows[1].id, GIF)
+    defect_attachments.attach(rows[1].id, GIF)
 
     task_id, _ = fix_items.create_batch([r.id for r in reversed(rows)])
 
@@ -352,7 +352,7 @@ def test_batch_body_cites_every_defect_and_copies_no_image(feature_row):
 def test_a_launch_names_how_to_fetch_a_linked_defect_screenshot(feature_row):
     feature = feature_row()
     rows = _defects(feature.id, "ten", "eleven")
-    defect_images.attach(rows[1].id, PNG, want_idx=3)
+    defect_attachments.attach(rows[1].id, PNG, want_idx=3)
     task_id, _ = fix_items.create_batch([r.id for r in rows])
 
     from lib.tasks.run_prompt import _references_block  # noqa: PLC0415
@@ -360,8 +360,8 @@ def test_a_launch_names_how_to_fetch_a_linked_defect_screenshot(feature_row):
     block = _references_block({"id": task_id, "body": _task(task_id).body},
                               None)
     line = next(ln for ln in block.splitlines() if f"D{rows[1].id}" in ln)
-    assert "screenshots 3" in line
-    assert f"defects image {rows[1].id}" in line
+    assert "attachments 3 image-3.png" in line
+    assert f"defects attachment {rows[1].id}" in line
 
 
 def test_a_stale_seeded_fix_task_template_heals_to_the_batch_default():

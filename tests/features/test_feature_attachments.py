@@ -1,6 +1,6 @@
 """Images attached to a feature — storage, the routes, and delivery.
 
-The invariant that separates `feature_images` from `agent_task_images` is
+The invariant that separates `feature_attachments` from `agent_task_attachments` is
 delivery: a task's own images ride beside its launch prompt, a feature's never
 do. The spec cites them as `![](image:N)` and the run fetches the one it needs
 (`regin feature image`), so a run of a feature-attributed task never pays for
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from lib.auth import create_token
-from lib.features import images as feature_images
+from lib.features import attachments as feature_attachments
 from lib.orm import SessionLocal
 from lib.orm.models.tasks import AgentTask
 from lib.tasks import runs
@@ -41,7 +41,7 @@ def _feature(client, title="a feature", **body):
 
 
 def _attach(client, feature_id, data=PNG, headers=EDITOR):
-    return client.post(f"/api/features/{feature_id}/images",
+    return client.post(f"/api/features/{feature_id}/attachments",
                        json={"data_b64": _b64(data)}, headers=headers)
 
 
@@ -62,17 +62,17 @@ def test_attaching_numbers_images_in_order_and_serves_them_on_the_ledger(
     second = _attach(flask_client, feature_id, GIF)
 
     assert first.status_code == 201, first.get_json()
-    assert first.get_json()["image"]["idx"] == 1
-    assert first.get_json()["image"]["media_type"] == "image/png"
-    assert second.get_json()["image"]["idx"] == 2
-    assert second.get_json()["image"]["media_type"] == "image/gif"
+    assert first.get_json()["attachment"]["idx"] == 1
+    assert first.get_json()["attachment"]["media_type"] == "image/png"
+    assert second.get_json()["attachment"]["idx"] == 2
+    assert second.get_json()["attachment"]["media_type"] == "image/gif"
 
     ledger = flask_client.get(f"/api/features/{feature_id}",
                               headers=EDITOR).get_json()
-    assert [img["idx"] for img in ledger["images"]] == [1, 2]
+    assert [img["idx"] for img in ledger["attachments"]] == [1, 2]
     # Invariant 4: a read never inlines the bytes.
     assert all("bytes" not in img and "data_b64" not in img
-               for img in ledger["images"])
+               for img in ledger["attachments"])
 
 
 def test_the_media_type_comes_from_the_bytes_not_the_caller(flask_client):
@@ -81,16 +81,16 @@ def test_the_media_type_comes_from_the_bytes_not_the_caller(flask_client):
     resp = _attach(flask_client, feature_id, NOT_AN_IMAGE)
 
     assert resp.status_code == 400
-    assert "not a supported image" in resp.get_json()["error"]
-    assert feature_images.list_for(feature_id) == []
+    assert "filename required" in resp.get_json()["error"]
+    assert feature_attachments.list_for(feature_id) == []
 
 
 def test_a_malformed_body_is_a_400_naming_the_field(flask_client):
     feature_id = _feature(flask_client)
 
-    empty = flask_client.post(f"/api/features/{feature_id}/images", json={},
+    empty = flask_client.post(f"/api/features/{feature_id}/attachments", json={},
                               headers=EDITOR)
-    garbage = flask_client.post(f"/api/features/{feature_id}/images",
+    garbage = flask_client.post(f"/api/features/{feature_id}/attachments",
                                 json={"data_b64": "not base64!!"},
                                 headers=EDITOR)
 
@@ -137,7 +137,7 @@ def test_the_bytes_come_back_with_their_own_media_type(flask_client):
     feature_id = _feature(flask_client)
     _attach(flask_client, feature_id, WEBP)
 
-    resp = flask_client.get(f"/api/features/{feature_id}/images/1",
+    resp = flask_client.get(f"/api/features/{feature_id}/attachments/1",
                             headers=VIEWER)
 
     assert resp.status_code == 200
@@ -150,14 +150,14 @@ def test_removing_an_image_never_reissues_its_index(flask_client):
     _attach(flask_client, feature_id, PNG)
     _attach(flask_client, feature_id, GIF)
 
-    removed = flask_client.delete(f"/api/features/{feature_id}/images/1",
+    removed = flask_client.delete(f"/api/features/{feature_id}/attachments/1",
                                   headers=EDITOR)
     replacement = _attach(flask_client, feature_id, PNG)
 
     assert removed.status_code == 200
-    assert replacement.get_json()["image"]["idx"] == 3
-    assert [img["idx"] for img in feature_images.list_for(feature_id)] == [2, 3]
-    assert flask_client.get(f"/api/features/{feature_id}/images/1",
+    assert replacement.get_json()["attachment"]["idx"] == 3
+    assert [img["idx"] for img in feature_attachments.list_for(feature_id)] == [2, 3]
+    assert flask_client.get(f"/api/features/{feature_id}/attachments/1",
                             headers=VIEWER).status_code == 404
 
 
@@ -166,15 +166,15 @@ def test_removing_the_top_image_never_reissues_its_index(flask_client):
     _attach(flask_client, feature_id, PNG)
     _attach(flask_client, feature_id, GIF)
 
-    flask_client.delete(f"/api/features/{feature_id}/images/2", headers=EDITOR)
+    flask_client.delete(f"/api/features/{feature_id}/attachments/2", headers=EDITOR)
     replacement = _attach(flask_client, feature_id, PNG)
 
-    assert replacement.get_json()["image"]["idx"] == 3
+    assert replacement.get_json()["attachment"]["idx"] == 3
 
 def test_removing_nothing_is_a_404(flask_client):
     feature_id = _feature(flask_client)
 
-    assert flask_client.delete(f"/api/features/{feature_id}/images/7",
+    assert flask_client.delete(f"/api/features/{feature_id}/attachments/7",
                                headers=EDITOR).status_code == 404
 
 
@@ -186,13 +186,13 @@ def test_writes_need_an_editor_and_reads_need_a_login(flask_client,
     _attach(flask_client, feature_id)
 
     assert _attach(flask_client, feature_id, headers=VIEWER).status_code == 403
-    assert flask_client.delete(f"/api/features/{feature_id}/images/1",
+    assert flask_client.delete(f"/api/features/{feature_id}/attachments/1",
                                headers=VIEWER).status_code == 403
-    assert flask_client.get(f"/api/features/{feature_id}/images/1",
+    assert flask_client.get(f"/api/features/{feature_id}/attachments/1",
                             headers=VIEWER).status_code == 200
     assert anon_client.get(
-        f"/api/features/{feature_id}/images/1").status_code == 401
-    assert len(feature_images.list_for(feature_id)) == 1
+        f"/api/features/{feature_id}/attachments/1").status_code == 401
+    assert len(feature_attachments.list_for(feature_id)) == 1
 
 
 def test_feature_image_routes_are_not_on_the_public_allowlist():
@@ -235,7 +235,7 @@ def test_a_run_carries_only_its_tasks_own_images(flask_client, launcher,
     with SessionLocal() as session:
         session.get(AgentTask, task_id).kind = kind
         session.commit()
-    flask_client.post(f"/api/tasks/{task_id}/images",
+    flask_client.post(f"/api/tasks/{task_id}/attachments",
                       json={"data_b64": _b64(GIF)}, headers=EDITOR)
 
     _run(flask_client, task_id)
@@ -254,9 +254,9 @@ def test_the_prompt_names_the_feature_images_and_how_to_fetch_one(
     _run(flask_client, task_id)
 
     prompt = launcher.calls[0]["prompt"]
-    assert "(the feature holds: 1, 2)" in prompt
-    assert f"feature image {feature_id} '<N>'" in prompt
-    assert prompt.index("(the feature holds: 1, 2)") < prompt.index("</feature>")
+    assert "  1 image-1.png\n  2 image-2.gif" in prompt
+    assert f"feature attachment {feature_id} '<N>'" in prompt
+    assert prompt.index("  1 image-1.png") < prompt.index("</feature>")
 
 
 def test_a_feature_without_images_adds_no_fetch_line(flask_client, launcher):
@@ -264,7 +264,7 @@ def test_a_feature_without_images_adds_no_fetch_line(flask_client, launcher):
 
     _run(flask_client, task_id)
 
-    assert "feature image" not in launcher.calls[0]["prompt"]
+    assert "feature attachment" not in launcher.calls[0]["prompt"]
 
 
 def test_the_cli_writes_the_cited_image_and_prints_its_path(flask_client,
@@ -279,7 +279,7 @@ def test_the_cli_writes_the_cited_image_and_prints_its_path(flask_client,
     out = tmp_path / "shot.gif"
 
     result = CliRunner().invoke(
-        feature_app, ["image", str(feature_id), "2", "--out", str(out)])
+        feature_app, ["attachment", str(feature_id), "2", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == str(out)
@@ -294,16 +294,17 @@ def test_the_cli_names_the_images_that_exist_when_one_does_not(flask_client):
     feature_id = _feature(flask_client)
     _attach(flask_client, feature_id, PNG)
 
-    result = CliRunner().invoke(feature_app, ["image", str(feature_id), "7"])
+    result = CliRunner().invoke(feature_app,
+                                ["attachment", str(feature_id), "7"])
 
     assert result.exit_code == 2
-    assert "has no image 7 (it has: 1)" in result.output
+    assert "has no attachment 7 (it has: 1)" in result.output
 
 
 def test_a_task_with_no_feature_carries_only_its_own_images(flask_client,
                                                             launcher):
     task_id = _task(flask_client)
-    flask_client.post(f"/api/tasks/{task_id}/images",
+    flask_client.post(f"/api/tasks/{task_id}/attachments",
                       json={"data_b64": _b64(GIF)}, headers=EDITOR)
 
     _run(flask_client, task_id)

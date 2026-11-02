@@ -1,10 +1,10 @@
 <script setup>
-// The thumbnails and the attach button, for every surface that edits an
-// owning row's images. Paste and drop are bound by the PARENT, on the form the
+// The thumbnails, file cards and attach button, for every surface that edits
+// an owning row's attachments. Paste and drop are bound by the PARENT, on the form the
 // operator is actually typing in — a strip that is empty until the first image
 // has nothing to paste into.
 //
-// A thumbnail is 4.5rem, which is enough to tell two screenshots apart and not
+// A picture is a 4.5rem thumbnail, which is enough to tell two screenshots apart and not
 // enough to read one, so clicking it opens the picture full size. The lightbox
 // lives here rather than in each parent: every surface that shows the strip
 // needs it, and a preview that exists on only some of them is the defect.
@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import Icon from '../ui/Icon.vue'
+import AttachmentFileCard from '../attachments/AttachmentFileCard.vue'
 
 defineProps({
   items: { type: Array, required: true },
@@ -34,7 +35,9 @@ function onPick(e) {
 <template>
   <div class="task-images">
     <div v-if="items.length" class="task-image-strip" data-testid="task-image-strip">
-      <span v-for="img in items" :key="img.key" class="task-image-chip">
+      <template v-for="img in items" :key="img.key">
+      <AttachmentFileCard v-if="img.kind === 'file'" :item="img" removable @remove="emit('remove', $event)" />
+      <span v-else class="task-image-chip">
         <Button
           variant="ghost"
           class="task-image-zoom"
@@ -61,12 +64,12 @@ function onPick(e) {
           @click="emit('remove', img)"
         >&times;</Button>
       </span>
+      </template>
     </div>
     <div class="task-image-actions">
       <input
         ref="fileEl"
         type="file"
-        accept="image/*"
         multiple
         class="sr-only"
         tabindex="-1"
@@ -82,7 +85,7 @@ function onPick(e) {
         data-testid="task-image-attach"
         @click="fileEl?.click()"
       >
-        <Icon name="image" :size="13" />
+        <Icon name="paperclip" :size="13" />
         {{ busy ? t('pipeline.task_image_strip.attaching') : t('pipeline.task_image_strip.attach') }}
       </Button>
       <span class="task-image-hint">{{ t('pipeline.task_image_strip.hint') }}</span>

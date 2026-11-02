@@ -57,7 +57,7 @@ function task(over = {}) {
     tags: [], links: [], priority: 'none', priority_rank: 4,
     project_id: 9, feature_id: null, assignee: null, assignee_name: null,
     external_id: null, created_by: 1, created_at: '2026-09-14 10:00:00',
-    updated_at: '2026-09-14 10:00:00', images: [], run_count: 0, armed: null,
+    updated_at: '2026-09-14 10:00:00', attachments: [], run_count: 0, armed: null,
     ...verbsFor(over.status ?? 'idea'),
     ...over,
   }

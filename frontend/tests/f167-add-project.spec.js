@@ -151,7 +151,7 @@ test('test_arm_sheet_adds_a_project_as_its_working_directory', async ({ page }) 
   const TASK = {
     id: 64, title: 'arm add', status: 'idea', priority: 'none', body: '', kind: 'task',
     created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-01T00:00:00Z', tags: [],
-    project_id: null, feature_id: null, run_count: 0, images: [], comments: [], deps: [],
+    project_id: null, feature_id: null, run_count: 0, attachments: [], comments: [], deps: [],
     action: 'arm', waits_on: null, menu: ['arm', 'edit'],
   }
   const skillCwds = []

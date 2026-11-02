@@ -17,7 +17,7 @@ function taskRows(n, status = 'idea') {
   return Array.from({ length: n }, (_, i) => ({
     id: 1000 + i, title: `row ${i}`, status, priority: 'none',
     created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
-    project_id: null, feature_id: null, run_count: 0, images: [],
+    project_id: null, feature_id: null, run_count: 0, attachments: [],
   }))
 }
 

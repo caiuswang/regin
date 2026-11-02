@@ -32,7 +32,7 @@ function task(overrides = {}) {
     parent_id: null, assignee: null, assignee_name: null, rounds: 1,
     created_at: '2026-09-14', updated_at: '2026-09-14',
     external_id: null, created_by: null,
-    images: [{ idx: 0, media_type: 'image/png', byte_size: PNG.length }],
+    attachments: [{ idx: 0, media_type: 'image/png', byte_size: PNG.length }],
     ...overrides,
   }
 }
@@ -45,7 +45,7 @@ async function stub(page, body, onPatch) {
     }
     return route.fulfill({ json: { task: body, grain: { children: 0, runs: 0 } } })
   })
-  await page.route(/\/api\/tasks\/80\/images\/\d+$/, (route) =>
+  await page.route(/\/api\/tasks\/80\/attachments\/\d+$/, (route) =>
     route.fulfill({ body: PNG, contentType: 'image/png' }))
   await page.route(/\/api\/tasks\/80\/comments$/, (route) =>
     route.fulfill({ json: { threads: [] } }))
@@ -86,7 +86,7 @@ test('`![](image:0)` in the body renders the attachment inline', async ({ page }
 
 test('a reference to a detached image reads as text, not as a broken image',
   async ({ page }) => {
-    await stub(page, task({ body: '![gone](image:7)', images: [] }))
+    await stub(page, task({ body: '![gone](image:7)', attachments: [] }))
     await page.goto('/tasks/80')
 
     await expect(page.locator('.tbe-body img')).toHaveCount(0)

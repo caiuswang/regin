@@ -14,7 +14,7 @@ function defect(id, over = {}) {
     status: 'open', round: 0, blamed_event_kind: null, missing_check: null,
     suspect_paths: [], fix_task_id: null, fix_state: null,
     triage_state: null, triage_reason: null, queue_position: 'queue',
-    images: [], opened_at: '2026-09-14 12:00:00', updated_at: '2026-09-14 12:00:00',
+    attachments: [], opened_at: '2026-09-14 12:00:00', updated_at: '2026-09-14 12:00:00',
     closed_at: null, ...over,
   }
 }
@@ -120,15 +120,15 @@ test('test_defects_list_page_filters_and_pages', async ({ page }) => {
 test('test_defect_detail_menu_offers_verbs_by_state', async ({ page }) => {
   const cases = [
     [defect(7), 'Attribute',
-      ['Attribute', 'Merge into…', 'Decline…', 'Snooze', 'Attach image…']],
+      ['Attribute', 'Merge into…', 'Decline…', 'Snooze', 'Attach file…']],
     [defect(7, { triage_state: 'snoozed', queue_position: 'snoozed' }), 'Unsnooze',
       ['Unsnooze', 'Attribute', 'Merge into…', 'Decline…']],
     [defect(7, ATTRIBUTED), 'Close',
       ['Re-attribute', 'Close', 'Create fix task', 'Link to a task…', 'Merge into…',
-       'Attach image…']],
+       'Attach file…']],
     [defect(7, { ...ATTRIBUTED, fix_task_id: 300 }), 'Close',
       ['Re-attribute', 'Close', 'Move to another task…', 'Unlink task', 'Merge into…',
-       'Attach image…']],
+       'Attach file…']],
     [defect(7, { status: 'closed', triage_state: 'declined', queue_position: 'declined' }), 'Restore',
       ['Restore']],
     [defect(7, { ...ATTRIBUTED, status: 'closed', missing_check: 'test_x' }), 'Reopen',
@@ -217,24 +217,24 @@ test('test_defect_merge_picker_previews_and_confirms', async ({ page }) => {
 test('test_defect_attach_image_on_detail', async ({ page }) => {
   const state = { row: defect(7, ATTRIBUTED) }
   const posts = await stubDetail(page, state, () => {
-    state.row = { ...state.row, images: [{ idx: 1 }] }
-    return { status: 201, json: { image: { idx: 1 } } }
+    state.row = { ...state.row, attachments: [{ idx: 1 }] }
+    return { status: 201, json: { attachment: { idx: 1 } } }
   })
-  await page.route('**/api/defects/7/images/1', route =>
+  await page.route('**/api/defects/7/attachments/1', route =>
     route.fulfill({ body: PNG, contentType: 'image/png' }))
 
   await page.goto('/defects/7')
   await expect(page.getByTestId('defect-images')).toHaveCount(0)
   await page.getByTestId('defect-more-7').click()
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('menuitem', { name: 'Attach image…' }).click()
+  await page.getByRole('menuitem', { name: 'Attach file…' }).click()
   await (await chooser).setFiles({ name: 'shot.png', mimeType: 'image/png', buffer: PNG })
 
   await expect.poll(() => posts.length).toBe(1)
-  expect(posts[0].path).toBe('/api/defects/7/images')
+  expect(posts[0].path).toBe('/api/defects/7/attachments')
   expect(posts[0].body.data_b64).toBeTruthy()
   await expect(page.getByTestId('defect-image-thumb')).toHaveCount(1)
-  await expect(page.getByRole('status')).toContainText('1 image attached')
+  await expect(page.getByRole('status')).toContainText('1 attachment added')
 })
 
 /** Paste a PNG and/or text into `locator`; resolves false when a handler claimed it. */
@@ -251,15 +251,15 @@ async function pasteInto(locator, { png = null, text = null }) {
 }
 
 test('test_defect_edit_paste_attaches_image', async ({ page }) => {
-  const state = { row: defect(7, { ...ATTRIBUTED, images: [{ idx: 1 }] }) }
+  const state = { row: defect(7, { ...ATTRIBUTED, attachments: [{ idx: 1 }] }) }
   const posts = await stubDetail(page, state, (path) => {
-    if (!path.endsWith('/images')) return { defect: state.row }
-    const idx = state.row.images.length + 1
-    state.row = { ...state.row, images: [...state.row.images, { idx }] }
-    return { status: 201, json: { image: { idx } } }
+    if (!path.endsWith('/attachments')) return { defect: state.row }
+    const idx = state.row.attachments.length + 1
+    state.row = { ...state.row, attachments: [...state.row.attachments, { idx }] }
+    return { status: 201, json: { attachment: { idx } } }
   })
   let imageGets = 0
-  await page.route(/\/api\/defects\/7\/images\/\d+$/, (route) => {
+  await page.route(/\/api\/defects\/7\/attachments\/\d+$/, (route) => {
     imageGets += 1
     return route.fulfill({ body: PNG, contentType: 'image/png' })
   })
@@ -272,10 +272,10 @@ test('test_defect_edit_paste_attaches_image', async ({ page }) => {
 
   expect(await pasteInto(field, { png: PNG })).toBe(false)
   await expect.poll(() => posts.length).toBe(1)
-  expect(posts[0].path).toBe('/api/defects/7/images')
+  expect(posts[0].path).toBe('/api/defects/7/attachments')
   expect(posts[0].body.data_b64).toBeTruthy()
   await expect(page.getByTestId('defect-image-thumb')).toHaveCount(2)
-  await expect(page.getByRole('status')).toContainText('1 image attached')
+  await expect(page.getByRole('status')).toContainText('1 attachment added')
   await expect(field).toHaveValue('reworded, not saved yet\n![](image:2)\n')
 
   // A reload that brings back the same images must not re-pull them.
@@ -289,22 +289,22 @@ test('test_defect_edit_paste_attaches_image', async ({ page }) => {
 
 /** A defect whose PATCH stores the symptom and whose image routes record DELETEs. */
 async function stubSymptomImages(page) {
-  const state = { row: defect(7, { ...ATTRIBUTED, symptom: 'broken', images: [{ idx: 1 }] }) }
+  const state = { row: defect(7, { ...ATTRIBUTED, symptom: 'broken', attachments: [{ idx: 1 }] }) }
   const posts = await stubDetail(page, state, (path, body) => {
-    if (path.endsWith('/images')) {
-      const idx = Math.max(0, ...state.row.images.map(i => i.idx)) + 1
-      state.row = { ...state.row, images: [...state.row.images, { idx }] }
-      return { status: 201, json: { image: { idx } } }
+    if (path.endsWith('/attachments')) {
+      const idx = Math.max(0, ...state.row.attachments.map(i => i.idx)) + 1
+      state.row = { ...state.row, attachments: [...state.row.attachments, { idx }] }
+      return { status: 201, json: { attachment: { idx } } }
     }
     if (body?.symptom) state.row = { ...state.row, symptom: body.symptom }
     return { defect: state.row }
   })
   const deleted = []
-  await page.route(/\/api\/defects\/7\/images\/\d+$/, (route) => {
+  await page.route(/\/api\/defects\/7\/attachments\/\d+$/, (route) => {
     const idx = Number(route.request().url().split('/').pop())
     if (route.request().method() !== 'DELETE') return route.fulfill({ body: PNG, contentType: 'image/png' })
     deleted.push(idx)
-    state.row = { ...state.row, images: state.row.images.filter(i => i.idx !== idx) }
+    state.row = { ...state.row, attachments: state.row.attachments.filter(i => i.idx !== idx) }
     return route.fulfill({ json: { ok: true } })
   })
   return { state, posts, deleted }
@@ -381,7 +381,7 @@ async function stubTriage(page, queue) {
       if (/attribute|merge|decline|snooze/.test(url.pathname)) state.queue = state.queue.filter(d => d.id !== id)
       return route.fulfill({ json: { defect: defect(id, { ...ATTRIBUTED, fix_task_id: 500 + id }) } })
     }
-    const img = url.pathname.match(/\/defects\/\d+\/images\/\d+$/)
+    const img = url.pathname.match(/\/defects\/\d+\/attachments\/\d+$/)
     if (img) return route.fulfill({ body: PNG, contentType: 'image/png' })
     const one = url.pathname.match(/\/defects\/(\d+)$/)
     if (one) return route.fulfill({ json: { defect: defect(Number(one[1])) } })
@@ -406,7 +406,7 @@ async function blame(page, testid) {
 
 test('test_triage_accept_same_on_rail_and_sheet', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  let state = await stubTriage(page, [defect(94, { images: [{ idx: 1 }] }), defect(93), defect(92)])
+  let state = await stubTriage(page, [defect(94, { attachments: [{ idx: 1 }] }), defect(93), defect(92)])
   await page.goto('/features')
   await page.getByTestId('triage-unfold').click()
 

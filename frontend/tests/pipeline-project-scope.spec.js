@@ -243,7 +243,7 @@ test('test_defects_scope_chip_follows_query', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const seen = await stubDefects(page)
   await page.route(/\/api\/defects\/2$/, (route) =>
-    route.fulfill({ json: { defect: { ...FOLLOWER, queue_position: null, images: [] } } }))
+    route.fulfill({ json: { defect: { ...FOLLOWER, queue_position: null, attachments: [] } } }))
 
   await page.goto('/defects?project=7')
   await expect(page.getByTestId('pipeline-project')).toContainText('regin')

@@ -48,9 +48,9 @@ async function stubFeatures(page) {
       },
     })
   })
-  await page.route(/\/api\/features\/301\/images$/, (route) => {
+  await page.route(/\/api\/features\/301\/attachments$/, (route) => {
     sent.uploads.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: { image: { id: 1, idx: 1, media_type: 'image/png', byte_size: 68 } } })
+    return route.fulfill({ status: 201, json: { attachment: { id: 1, idx: 1, media_type: 'image/png', byte_size: 68 } } })
   })
   return sent
 }

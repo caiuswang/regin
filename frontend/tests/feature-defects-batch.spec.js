@@ -30,7 +30,7 @@ function defect(id, over = {}) {
     blamed_event_kind: 'started', missing_check: null, suspect_paths: [],
     fix_task_id: null, fix_state: null, fix_drift: false,
     triage_state: null, triage_reason: null, queue_position: null,
-    images: [], opened_at: '2026-09-14 12:00:00',
+    attachments: [], opened_at: '2026-09-14 12:00:00',
     updated_at: '2026-09-14 12:00:00', closed_at: null, ...over,
   }
 }
@@ -42,7 +42,7 @@ function task(id, status, over = {}) {
     feature_id: FEATURE, feature_title: 'Feature workbench', assignee: null,
     assignee_name: null, external_id: null, created_by: 1,
     created_at: '2026-09-14 10:00:00', updated_at: '2026-09-14 10:00:00',
-    images: [], run_count: 0, ...over,
+    attachments: [], run_count: 0, ...over,
   }
 }
 

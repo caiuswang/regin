@@ -265,13 +265,13 @@ def test_an_edited_surface_reaches_the_next_fix_task(flask_client,
 def test_the_defect_screenshots_stay_on_the_defect(flask_client, feature_row):
     """The task cites the defect instead of carrying a second copy of its
     screenshots; the run is told how to fetch each from the defect."""
-    from lib.defects import images as defect_images  # noqa: PLC0415
-    from lib.tasks import images as task_images  # noqa: PLC0415
+    from lib.defects import attachments as defect_attachments  # noqa: PLC0415
+    from lib.tasks import attachments as task_images  # noqa: PLC0415
 
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
     feature = feature_row()
     row = store.record("see ![](image:2)", feature_id=feature.id)
-    defect_images.attach(row.id, png, want_idx=2)
+    defect_attachments.attach(row.id, png, want_idx=2)
 
     _create(flask_client, row.id)
 

@@ -18,11 +18,11 @@ from alembic import command
 from lib import db_migrate
 
 _TABLES = ("api_keys", "agent_tasks", "agent_task_runs", "agent_task_deps",
-           "agent_task_images", "feature_images", "project_stages",
+           "agent_task_attachments", "feature_attachments", "project_stages",
            "feature_links", "agent_task_schedules",
            "agent_task_schedule_fires")
 _SCHEMA_SQL = Path(__file__).resolve().parents[2] / "db" / "schema.sql"
-_LAST_TASK_REVISION = "0046"
+_LAST_TASK_REVISION = "0051"
 #: Tables the revisions between 0021 and the last one create from scratch. They
 #: are dropped with the task tables so the replay does not collide with what
 #: `schema.sql` already built. `agent_task_links` and `issue_cache` are in the
@@ -30,7 +30,9 @@ _LAST_TASK_REVISION = "0046"
 #: and 0024 and drops them at 0028, so the walk passes through both.
 _REPLAYED = ("defects", "session_features", "issue_cache", "comments",
              "comment_threads", "agent_task_links", "features",
-             "feature_events", "defect_images")
+             "feature_events", "defect_images", "defect_attachments",
+             "agent_task_images", "feature_images", "comment_images",
+             "comment_attachments")
 
 
 def _columns(conn, table: str) -> list[tuple]:
@@ -85,6 +87,10 @@ def alembic_built(tmp_db, tmp_path):
                       "idx_feature_events_feature",
                       "idx_feature_images_feature",
                       "idx_defect_images_defect", "idx_defects_triage",
+                      "idx_agent_task_attachments_task",
+                      "idx_feature_attachments_feature",
+                      "idx_defect_attachments_defect",
+                      "ix_comment_attachments_comment_id",
                       "idx_feature_links_other"):
             conn.execute(f"DROP INDEX IF EXISTS {index}")
         for table in _TABLES + _REPLAYED:
