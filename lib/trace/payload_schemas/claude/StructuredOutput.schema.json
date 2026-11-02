@@ -2,17 +2,28 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "StructuredOutput PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
-  "x-claude-versions": ["2.1.198"],
+  "x-claude-versions": [
+    "2.1.198",
+    "2.1.316"
+  ],
   "properties": {
-    "tool_name": {"const": "StructuredOutput"},
+    "tool_name": {
+      "const": "StructuredOutput"
+    },
     "tool_input": {
       "type": "object",
       "additionalProperties": true
     },
     "tool_response": {
-      "type": "object",
+      "type": [
+        "object",
+        "string"
+      ],
       "additionalProperties": true
     }
   }

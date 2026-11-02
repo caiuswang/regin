@@ -14,8 +14,7 @@
     "tool_input": {
       "type": "object",
       "required": [
-        "prompt",
-        "subagent_type"
+        "prompt"
       ],
       "additionalProperties": true,
       "properties": {
@@ -33,6 +32,9 @@
         },
         "run_in_background": {
           "type": "boolean"
+        },
+        "resume": {
+          "type": "string"
         }
       }
     },

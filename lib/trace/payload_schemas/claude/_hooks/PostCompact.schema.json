@@ -3,10 +3,26 @@
   "title": "PostCompact hook payload",
   "type": "object",
   "additionalProperties": true,
-  "x-claude-versions": ["2.1.195"],
+  "x-claude-versions": [
+    "2.1.195",
+    "2.1.316"
+  ],
   "required": [],
   "properties": {
-    "trigger": {"type": "string"},
-    "custom_instructions": {"type": "string"}
+    "trigger": {
+      "type": "string"
+    },
+    "custom_instructions": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "agent_type": {
+      "type": "string"
+    },
+    "compact_summary": {
+      "type": "string"
+    }
   }
 }

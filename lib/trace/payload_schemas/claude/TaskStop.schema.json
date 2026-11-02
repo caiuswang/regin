@@ -23,6 +23,9 @@
             "string",
             "integer"
           ]
+        },
+        "reason": {
+          "type": "string"
         }
       }
     },
@@ -55,6 +58,7 @@
     }
   },
   "x-claude-versions": [
-    "2.1.177"
+    "2.1.177",
+    "2.1.316"
   ]
 }

@@ -32,6 +32,9 @@
         },
         "run_in_background": {
           "type": "boolean"
+        },
+        "disable_timeout": {
+          "type": "boolean"
         }
       }
     },

@@ -142,6 +142,8 @@ class GraderConfig(BaseModel):
     """
 
     enabled: bool = True
+    # Grade every session on the screen tier when it ends (SessionEnd hook).
+    grade_on_session_end: bool = True
     # Judge agent id (key into `topic_proposal_external_agents`).
     external_agent: str | None = None
     # grade_session(tier='auto'): escalate screen → deep when the screen

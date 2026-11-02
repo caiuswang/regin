@@ -227,6 +227,18 @@ def _proposed_schema_from_samples(samples: list[dict]):
     return builder.to_schema()
 
 
+@schema_app.command(
+    "reconcile",
+    help="Close pending drift rows the current schemas already cover",
+)
+def cmd_schema_reconcile() -> None:
+    from lib.trace.payload_drift_store import reconcile_pending
+    r = reconcile_pending()
+    print(f"checked {r['checked']}: {r['ratified']} now covered → ratified, "
+          f"{r["folded"]} duplicate rows folded (camelCase twins, versionless repeats), "
+          f"{r['pending']} still pending")
+
+
 @schema_app.command("diff", help="Show known properties vs proposed (from recent payloads)")
 def cmd_schema_diff(
     tool: str = typer.Argument(..., help="Tool name"),

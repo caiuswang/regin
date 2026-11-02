@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorktreeCreate hook payload",
+  "type": "object",
+  "additionalProperties": true,
+  "x-claude-versions": [
+    "2.1.316"
+  ],
+  "required": [],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "agent_type": {
+      "type": "string"
+    }
+  }
+}

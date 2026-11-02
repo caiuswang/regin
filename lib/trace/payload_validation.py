@@ -59,6 +59,9 @@ _ENVELOPE_KEYS: frozenset[str] = frozenset({
     # It is universal envelope metadata — captured onto tool spans as
     # `source_prompt_id` (post_tool_trace) — so it must never flag as drift.
     'prompt_id',
+    # `scratchpad_dir` (2.1.30x+) rides every hook and tool payload; listing it
+    # per schema would touch every file and it was most of the recorded drift.
+    'scratchpad_dir',
 })
 
 # Always-present top-level keys on every hook-event payload, regardless of
@@ -71,9 +74,9 @@ _ENVELOPE_KEYS: frozenset[str] = frozenset({
 # schema, not the envelope.
 _HOOK_COMMON_KEYS: frozenset[str] = frozenset({
     'session_id', 'transcript_path', 'cwd', 'hook_event_name',
-    # See `_ENVELOPE_KEYS`: `prompt_id` (2.1.195+) rides every hook-event
-    # payload too, so it is common envelope metadata on this axis as well.
-    'prompt_id',
+    # See `_ENVELOPE_KEYS`: `prompt_id` (2.1.195+) and `scratchpad_dir` ride
+    # every hook-event payload too, so they are common metadata on this axis.
+    'prompt_id', 'scratchpad_dir',
 })
 
 
@@ -309,7 +312,22 @@ def _is_opaque_object(schema: dict) -> bool:
     """An object schema with no `properties` is treated as a free-form dict
     (e.g. AskUserQuestion.answers keyed by question text, MCP tool_input
     whose shape is per-server). We don't descend into opaque objects."""
-    return schema.get('type') == 'object' and not schema.get('properties')
+    declared = schema.get('type')
+    allows_object = declared == 'object' or declared is None or (
+        isinstance(declared, list) and 'object' in declared)
+    return allows_object and not schema.get('properties')
+
+
+def _is_shadowed_alias(key: Any, payload: dict) -> bool:
+    """True for a camelCase key whose snake_case twin is also present.
+
+    `_normalize_payload` keeps the provider's original key and adds the snake
+    alias beside it, so without this one field would be reported twice
+    (`bashEditDiff` and `bash_edit_diff`)."""
+    if not isinstance(key, str):
+        return False
+    snake = _to_snake(key)
+    return snake != key and snake in payload
 
 
 def _walk_dict(
@@ -329,7 +347,10 @@ def _walk_dict(
     elif path == 'tool_response':
         known = known | _RESULT_ENVELOPE_KEYS
     for key, value in payload.items():
-        full = f'{path}.{key}' if path else key
+        if _is_shadowed_alias(key, payload):
+            continue
+        segment = _to_snake(key) if isinstance(key, str) else key
+        full = f'{path}.{segment}' if path else str(segment)
         if not _is_known_key(key, known):
             findings.append(DriftFinding(
                 agent=agent,
@@ -437,3 +458,107 @@ def validate_event(
     _walk_unknown_fields(
         payload, schema, '', agent, event_name, findings, subject_kind='hook_event')
     return findings
+
+
+def _path_segments(field_path: str) -> list[str | int]:
+    """'tool_input.questions[0].header' → ['tool_input', 'questions', 0, 'header']."""
+    out: list[str | int] = []
+    for part in field_path.split('.'):
+        name, _, rest = part.partition('[')
+        if name:
+            out.append(name)
+        for idx in filter(None, rest.replace(']', '').split('[')) if rest else ():
+            out.append(int(idx) if idx.isdigit() else idx)
+    return out
+
+
+def _field_is_known(schema: dict, segments: list, subject_kind: str) -> bool:
+    """Would the unknown-field walker accept this path under `schema`?"""
+    node: Any = schema
+    walked: list[str] = []
+    for seg in segments:
+        if not isinstance(node, dict):
+            return True
+        if isinstance(seg, int):
+            node = node.get('items')
+            continue
+        if _is_opaque_object(node):
+            return True
+        props = node.get('properties') or {}
+        known = _known_keys(props)
+        if not walked:
+            known |= _envelope_keys(subject_kind)
+        elif walked == ['tool_response']:
+            known |= _RESULT_ENVELOPE_KEYS
+        if not _is_known_key(seg, known):
+            return False
+        node = props.get(seg) or props.get(_to_snake(seg))
+        walked.append(seg)
+    return True
+
+
+def _subschema_at(schema: dict, segments: list) -> Any:
+    node: Any = schema
+    for seg in segments:
+        if not isinstance(node, dict):
+            return None
+        if isinstance(seg, int):
+            node = node.get('items')
+        else:
+            props = node.get('properties') or {}
+            node = props.get(seg) or props.get(_to_snake(seg))
+    return node
+
+
+def _required_still_declared(schema: dict, segments: list) -> bool:
+    if not segments or not isinstance(segments[-1], str):
+        return True
+    parent = _subschema_at(schema, segments[:-1])
+    if not isinstance(parent, dict):
+        return False
+    return segments[-1] in (parent.get('required') or [])
+
+
+def _sample_still_rejected(schema: dict, segments: list, sample_value: str) -> bool:
+    if sample_value.endswith('…'):
+        return True  # truncated sample: cannot re-check, leave it for a human
+    try:
+        value = json.loads(sample_value)
+    except (TypeError, ValueError):
+        return True
+    sub = _subschema_at(schema, segments) if segments else schema
+    if not isinstance(sub, dict):
+        return False
+    return not Draft202012Validator(sub).is_valid(value)
+
+
+def finding_still_applies(
+    agent: str, tool_name: str, subject_kind: str, drift_kind: str,
+    field_path: str, sample_value: str,
+) -> bool:
+    """Re-judge a stored finding against the schemas as they are now.
+
+    False means the current baseline+overlay already covers what was
+    observed, so the row no longer needs a human decision. Kinds this
+    cannot re-check answer True, which keeps the row pending."""
+    schema = _load_schema(agent, tool_name, subject_kind)
+    if drift_kind in ('unknown_tool', 'unknown_event'):
+        return schema is None
+    if schema is None:
+        return True
+    segments = [] if field_path == '(root)' else _path_segments(field_path)
+    if drift_kind == 'unknown_field':
+        return not _field_is_known(schema, segments, subject_kind)
+    if drift_kind == 'missing_required':
+        return _required_still_declared(schema, segments)
+    if drift_kind in ('type_mismatch', 'enum_violation'):
+        return _sample_still_rejected(schema, segments, sample_value)
+    return True
+
+
+def snake_field_path(field_path: str) -> str:
+    """The provider-independent spelling of a drift path."""
+    return '.'.join(
+        _to_snake(name) + (f'[{rest}' if rest else '')
+        for name, _, rest in (p.partition('[') for p in field_path.split('.'))
+    )

@@ -141,6 +141,7 @@ subagent_lifecycle  = _safe_import('subagent_lifecycle')
 task_lifecycle      = _safe_import('task_lifecycle')
 task_run_end        = _safe_import('task_run_end')
 wiki_read_sync      = _safe_import('wiki_read_sync')
+session_grade       = _safe_import('session_grade')
 trace_payload       = _safe_import('trace_payload')
 turn_trace          = _safe_import('turn_trace')
 
@@ -389,6 +390,16 @@ REGISTRY: list[Handler] = [
         kind='trace',
         priority=130,
         fn=wiki_read_sync.handle_end,
+    ),
+    Handler(
+        name='session_grade',
+        label='Session Grade (Screen)',
+        summary='Grades the ended session on the mechanical screen tier.',
+        match_hint='SessionEnd; writes session_grades without a judge agent',
+        events=['SessionEnd'],
+        kind='trace',
+        priority=140,
+        fn=session_grade.handle_end,
     ),
 
     # ── Subagent lifecycle ─────────────────────────────────────────────

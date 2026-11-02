@@ -2,26 +2,59 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Skill PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
   "properties": {
-    "tool_name": {"const": "Skill"},
+    "tool_name": {
+      "const": "Skill"
+    },
     "tool_input": {
       "type": "object",
-      "required": ["skill"],
+      "required": [
+        "skill"
+      ],
       "additionalProperties": true,
       "properties": {
-        "skill": {"type": "string"},
-        "args": {"type": "string"}
+        "skill": {
+          "type": "string"
+        },
+        "args": {
+          "type": "string"
+        }
       }
     },
     "tool_response": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
-        "success": {"type": "boolean"},
-        "command_name": {"type": "string"}
+        "success": {
+          "type": "boolean"
+        },
+        "command_name": {
+          "type": "string"
+        },
+        "allowed_tools": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "agent_id": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean"
+        }
       }
     }
-  }
+  },
+  "x-claude-versions": [
+    "2.1.316"
+  ]
 }

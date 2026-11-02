@@ -28,6 +28,9 @@
     },
     "estimated_cache_write_usd": {
       "type": "number"
+    },
+    "session_title": {
+      "type": "string"
     }
   },
   "required": []

@@ -2,33 +2,79 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Edit PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
   "properties": {
-    "tool_name": {"const": "Edit"},
+    "tool_name": {
+      "const": "Edit"
+    },
     "tool_input": {
       "type": "object",
-      "required": ["file_path", "old_string", "new_string"],
+      "required": [
+        "file_path",
+        "old_string",
+        "new_string"
+      ],
       "additionalProperties": true,
       "properties": {
-        "file_path": {"type": "string"},
-        "old_string": {"type": "string"},
-        "new_string": {"type": "string"},
-        "replace_all": {"type": "boolean"}
+        "file_path": {
+          "type": "string"
+        },
+        "old_string": {
+          "type": "string"
+        },
+        "new_string": {
+          "type": "string"
+        },
+        "replace_all": {
+          "type": "boolean"
+        }
       }
     },
     "tool_response": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
-        "file_path": {"type": "string"},
-        "old_string": {"type": "string"},
-        "new_string": {"type": "string"},
-        "original_file": {"type": ["string", "null"]},
-        "structured_patch": {"type": "array"},
-        "user_modified": {"type": "boolean"},
-        "replace_all": {"type": "boolean"}
+        "file_path": {
+          "type": "string"
+        },
+        "old_string": {
+          "type": "string"
+        },
+        "new_string": {
+          "type": "string"
+        },
+        "original_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structured_patch": {
+          "type": "array"
+        },
+        "user_modified": {
+          "type": "boolean"
+        },
+        "replace_all": {
+          "type": "boolean"
+        },
+        "stale_recovered": {
+          "type": "boolean"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "memdir_stamped": {
+          "type": "boolean"
+        }
       }
     }
-  }
+  },
+  "x-claude-versions": [
+    "2.1.316"
+  ]
 }

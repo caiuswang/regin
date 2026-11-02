@@ -22,7 +22,9 @@ from lib.auth import get_current_user, require_editor
 from lib.notifications import hub
 from lib.orm import SessionLocal
 from lib.providers import build_provider, get_active_provider, is_provider_id
-from lib.trace.payload_drift_store import _sha256, pending_drift_count
+from lib.trace.payload_drift_store import (
+    _sha256, pending_drift_count, reconcile_pending,
+)
 from lib.trace.payload_validation import (
     _BASELINE_DIR, _load_schema, _overlay_dir,
     baseline_schema_path, effective_baseline_path, overlay_schema_path,
@@ -470,8 +472,19 @@ def api_schema_drift_ratify(drift_id: int):
         return jsonify({'ok': False, 'error': str(exc)}), 404
     _set_status(drift_id, 'ratified')
     _audit('schema_drift_ratify', drift, {'schema_file': f"{drift['tool_name']}.schema.json"})
+    reconciled = reconcile_pending()
     hub.broadcast_counts()
-    return jsonify({'ok': True})
+    return jsonify({'ok': True, 'reconciled': reconciled})
+
+
+@schema_drift_bp.route('/api/schema-drift/reconcile', methods=['POST'])
+@require_editor
+def api_schema_drift_reconcile():
+    """Close every pending row the current baseline + overlay already cover."""
+    _load_schema.cache_clear()
+    result = reconcile_pending()
+    hub.broadcast_counts()
+    return jsonify({'ok': True, **result})
 
 
 # ── Schema mutation helpers ─────────────────────────────────────────

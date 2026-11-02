@@ -4,7 +4,8 @@
   "type": "object",
   "additionalProperties": true,
   "x-claude-versions": [
-    "2.1.158"
+    "2.1.158",
+    "2.1.316"
   ],
   "properties": {
     "agent_id": {
@@ -20,6 +21,12 @@
       "type": "string"
     },
     "agent_type": {
+      "type": "string"
+    },
+    "error_type": {
+      "type": "string"
+    },
+    "error_message": {
       "type": "string"
     }
   },

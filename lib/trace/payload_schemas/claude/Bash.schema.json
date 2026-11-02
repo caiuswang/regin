@@ -32,6 +32,9 @@
         },
         "dangerously_disable_sandbox": {
           "type": "boolean"
+        },
+        "disable_timeout": {
+          "type": "boolean"
         }
       }
     },
@@ -87,6 +90,15 @@
           "type": "object",
           "additionalProperties": true,
           "description": "Per-file unified diff Claude Code (2.1.270+) stamps when a Bash command mutates files; captured onto the span as bash_edits/bash_edit_files/bash_edit_more/bash_edit_unavailable (post_tool_trace._attach_bash_edit_diff). Opaque object so its varying internals do not register as drift."
+        },
+        "stale_read_file_state_hint": {
+          "type": "string"
+        },
+        "background_ends_with_final_response": {
+          "type": "boolean"
+        },
+        "gh_rate_limit_hint": {
+          "type": "string"
         }
       }
     },
@@ -102,6 +114,7 @@
     "2.1.177",
     "2.1.195",
     "2.1.215",
-    "2.1.270"
+    "2.1.270",
+    "2.1.316"
   ]
 }

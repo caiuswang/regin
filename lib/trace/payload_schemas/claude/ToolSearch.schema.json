@@ -2,27 +2,53 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ToolSearch PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
   "properties": {
-    "tool_name": {"const": "ToolSearch"},
+    "tool_name": {
+      "const": "ToolSearch"
+    },
     "tool_input": {
       "type": "object",
-      "required": ["query"],
+      "required": [
+        "query"
+      ],
       "additionalProperties": true,
       "properties": {
-        "query": {"type": "string"},
-        "max_results": {"type": "integer"}
+        "query": {
+          "type": "string"
+        },
+        "max_results": {
+          "type": "integer"
+        }
       }
     },
     "tool_response": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
-        "matches": {"type": "array", "items": {"type": "string"}},
-        "query": {"type": "string"},
-        "total_deferred_tools": {"type": "integer"}
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "type": "string"
+        },
+        "total_deferred_tools": {
+          "type": "integer"
+        },
+        "pending_mcp_servers": {
+          "type": "array"
+        }
       }
     }
-  }
+  },
+  "x-claude-versions": [
+    "2.1.316"
+  ]
 }

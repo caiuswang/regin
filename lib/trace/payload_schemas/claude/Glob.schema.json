@@ -2,28 +2,59 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Glob PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
   "properties": {
-    "tool_name": {"const": "Glob"},
+    "tool_name": {
+      "const": "Glob"
+    },
     "tool_input": {
       "type": "object",
-      "required": ["pattern"],
+      "required": [
+        "pattern"
+      ],
       "additionalProperties": true,
       "properties": {
-        "pattern": {"type": "string"},
-        "path": {"type": "string"}
+        "pattern": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
       }
     },
     "tool_response": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
-        "filenames": {"type": "array", "items": {"type": "string"}},
-        "duration_ms": {"type": "integer"},
-        "num_files": {"type": "integer"},
-        "truncated": {"type": "boolean"}
+        "filenames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "num_files": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "total_matches": {
+          "type": "integer"
+        },
+        "count_is_complete": {
+          "type": "boolean"
+        }
       }
     }
-  }
+  },
+  "x-claude-versions": [
+    "2.1.316"
+  ]
 }

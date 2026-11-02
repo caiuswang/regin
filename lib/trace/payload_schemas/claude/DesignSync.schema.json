@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DesignSync PostToolUse payload",
+  "type": "object",
+  "required": [
+    "tool_name"
+  ],
+  "additionalProperties": true,
+  "x-claude-versions": [
+    "2.1.316"
+  ],
+  "properties": {
+    "tool_name": {
+      "const": "DesignSync"
+    },
+    "tool_input": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "tool_response": {
+      "additionalProperties": true
+    }
+  }
+}

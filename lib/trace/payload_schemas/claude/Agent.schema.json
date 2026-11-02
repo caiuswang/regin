@@ -2,20 +2,43 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Agent PostToolUse payload",
   "type": "object",
-  "required": ["tool_name", "tool_input"],
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
   "additionalProperties": true,
   "properties": {
-    "tool_name": {"const": "Agent"},
+    "tool_name": {
+      "const": "Agent"
+    },
     "tool_input": {
       "type": "object",
-      "required": ["prompt", "subagent_type"],
+      "required": [
+        "prompt"
+      ],
       "additionalProperties": true,
       "properties": {
-        "description": {"type": "string"},
-        "prompt": {"type": "string"},
-        "subagent_type": {"type": "string"},
-        "model": {"type": "string"},
-        "run_in_background": {"type": "boolean"}
+        "description": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "subagent_type": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "run_in_background": {
+          "type": "boolean"
+        },
+        "isolation": {
+          "type": "string"
+        },
+        "resume": {
+          "type": "string"
+        }
       }
     },
     "tool_response": {
@@ -23,5 +46,9 @@
       "additionalProperties": true
     }
   },
-  "x-claude-versions": ["2.1.215", "2.1.216"]
+  "x-claude-versions": [
+    "2.1.215",
+    "2.1.216",
+    "2.1.316"
+  ]
 }

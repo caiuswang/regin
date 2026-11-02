@@ -4,7 +4,8 @@
   "type": "object",
   "additionalProperties": true,
   "x-claude-versions": [
-    "2.1.158"
+    "2.1.158",
+    "2.1.316"
   ],
   "properties": {
     "message": {
@@ -14,6 +15,24 @@
       "type": "string"
     },
     "agent_type": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "severity": {
+      "type": "string"
+    },
+    "sink": {
+      "type": "string"
+    },
+    "source_kind": {
+      "type": "string"
+    },
+    "source_id": {
       "type": "string"
     }
   },

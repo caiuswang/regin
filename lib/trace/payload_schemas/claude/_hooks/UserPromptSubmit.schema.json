@@ -12,7 +12,14 @@
       "type": "string"
     },
     "prompt": {
-      "type": "string"
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
     },
     "session_title": {
       "type": "string"
