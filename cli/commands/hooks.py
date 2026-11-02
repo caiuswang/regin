@@ -101,7 +101,9 @@ def _status_rows(providers) -> list[dict]:
 def _state_label(row: dict) -> str:
     if not row['installed']:
         return 'not installed'
-    return 'STALE' if row['stale'] else 'ok'
+    if not row['stale']:
+        return 'ok'
+    return 'STALE' if row['stale_events'] or row['missing_events'] else 'UNTRUSTED'
 
 
 def _foreign_label(row: dict) -> str:
@@ -122,7 +124,7 @@ _REPAIR_PREVIEW = 3
 def _repair_label(row: dict) -> str:
     """Which events need rewriting, truncated — a partially-installed router
     can list every spec event and turn one table row into a wall of text."""
-    events = row['stale_events'] + row['missing_events']
+    events = row['stale_events'] + row['missing_events'] + row.get('untrusted_events', [])
     if not events:
         return '-'
     head = ', '.join(events[:_REPAIR_PREVIEW])
@@ -148,8 +150,15 @@ def cmd_status(
     for row in rows:
         if row['hook'] == 'mods':
             _echo_mod_gaps(row)
+    _echo_status_hints(rows, targets)
+
+
+def _echo_status_hints(rows: list[dict], targets) -> None:
     if any(r['stale'] for r in rows):
         echo("\nSome wiring is out of date — run `regin hooks repair`.")
+    if any(r.get('untrusted_events') for r in rows):
+        echo("\nCodex skips untrusted hooks silently — `regin hooks repair` re-trusts them; "
+             "if Codex is not on PATH, approve them in the Codex TUI with /hooks.")
     if any(r['foreign_events'] for r in rows):
         echo("\nSome events are routed to a different regin checkout — `regin hooks install` "
              "would add a second entry beside it. Run `regin hooks adopt` to take it over.")

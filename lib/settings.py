@@ -247,7 +247,7 @@ class Settings(BaseSettings):
         default_factory=lambda: [
             "hooks", "patterns", "sync", "web", "cli", "rules",
             "trace_ingest", "topics", "auth", "rebuild",
-            "agent_messages", "agent_bridge", "agent_sdk", "agent_acp",
+            "agent_messages", "agent_bridge", "agent_sdk", "agent_acp", "agent_codex",
             "live_session",
             "notifications", "tasks", "defects", "features",
             "memory", "grader",
@@ -548,7 +548,7 @@ SETTINGS_SCHEMA: list[tuple[str, object, str]] = [
     ("active_provider", "claude",
      "Primary agent provider (claude, codex, generic, kimi). Used as the default for single-provider operations and as the source of truth when no explicit provider is given."),
     ("experimental_providers", False,
-     "Surface experimental agent providers (codex, generic) in the Settings hook-manager UI. When off, only claude, kimi, codebuddy, workbuddy and the active provider are shown."),
+     "Surface experimental agent providers (generic) in the Settings hook-manager UI. When off, only claude, codex, kimi, codebuddy, workbuddy and the active provider are shown."),
     ("experimental_dense_search", False,
      "Surface the dense (semantic) pattern search UI on the Patterns page (toggle, query input, Route button). When off, only the standard tag/category filters are shown."),
     ("dense_rerank_min_corpus", 1,

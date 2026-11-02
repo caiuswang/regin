@@ -1,0 +1,399 @@
+"""Launch a task run through `codex app-server` (feature #197).
+
+The handle is the ACP arm's (`lib.agent_acp.launcher.AcpRunHandle`) — the
+same steer queue, seal, close and settle rules, registered in the same
+process-local registry so the steer routes, the blocker list and the live
+state read a codex run exactly as they read a kimi one. What differs is the
+wire:
+
+- the session is a thread (`thread/start`, or `thread/resume` on a
+  takeover); its id is the trace id, known before the first turn;
+- `turn/start` answers at once with the turn id and the turn ends on the
+  `turn/completed` notification, so the pump waits on that notification,
+  matched by turn id;
+- a steer arriving while a turn is active goes out as `turn/steer` into that
+  turn instead of waiting behind it; one that finds no active turn (or loses
+  the race with its end) queues for the next `turn/start`;
+- approvals are server requests, parked for the operator through
+  `PermissionParks.ask_park` and answered `accept|decline|cancel`.
+
+The child inherits regin's whole environment: codex reads its proxy only
+from `HTTP(S)_PROXY`/`ALL_PROXY`, never from config.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+from concurrent.futures import Future
+from datetime import datetime
+
+from lib.activity_log import get_activity_logger
+from lib.agent_acp import registry as acp_registry
+from lib.agent_acp.launcher import (AcpRunHandle, LaunchRefused, RunOutcome,
+                                    _record_run_started)
+from lib.agent_acp.permissions import AcpPark
+from lib.agent_bridge import child_env
+from lib.providers.codex.app_server import AppServer, AppServerError
+from lib.settings import settings
+
+log = get_activity_logger("agent_codex")
+
+# Unarmed is regin's own run with nobody watching, the tier codebuddy's
+# channel uses too.
+UNATTENDED_MODE = "bypassPermissions"
+
+_PRESETS = {
+    "default": {"approvalPolicy": "on-request", "sandbox": "workspace-write"},
+    "acceptEdits": {"approvalPolicy": "on-request", "sandbox": "workspace-write"},
+    "plan": {"approvalPolicy": "on-request", "sandbox": "read-only"},
+    "auto": {"approvalPolicy": "on-request", "sandbox": "workspace-write",
+             "approvalsReviewer": "auto_review"},
+    "dontAsk": {"approvalPolicy": "never", "sandbox": "workspace-write"},
+    "bypassPermissions": {"approvalPolicy": "never",
+                          "sandbox": "danger-full-access"},
+}
+
+_APPROVAL_OPTIONS = [
+    {"optionId": "accept", "kind": "allow_once", "name": "Allow"},
+    {"optionId": "decline", "kind": "reject_once", "name": "Deny"},
+]
+
+_APPROVAL_TOOLS = {
+    "item/commandExecution/requestApproval": "Bash",
+    "item/fileChange/requestApproval": "Edit",
+}
+
+# Item types that are the conversation, not a call: everything else an
+# `item/started` names is a tool the live state shows as running.
+_NON_TOOL_ITEMS = {"userMessage", "agentMessage", "reasoning", "plan",
+                   "contextCompaction", "enteredReviewMode", "exitedReviewMode"}
+_STREAM_ITEMS = {"agentMessage": "agent_message_chunk",
+                 "reasoning": "agent_thought_chunk"}
+
+_TURN_OK = "completed"
+
+
+def thread_params(cwd: str, model: str, permission_mode: str) -> dict:
+    """`thread/start` params for the armed tier (spec: permission_mode
+    mapping). An unknown tier is refused, never widened to full access."""
+    mode = permission_mode or UNATTENDED_MODE
+    preset = _PRESETS.get(mode)
+    if preset is None:
+        raise LaunchRefused(f"codex has no permission preset for {mode!r}")
+    params = {"cwd": cwd, **preset}
+    if model:
+        params["model"] = model
+    return params
+
+
+class CodexRunHandle(AcpRunHandle):
+    """`AcpRunHandle` over an app-server thread. `_client` is the
+    `AppServer`, `_session_id` the thread id."""
+
+    def __init__(self, thread_id: str, server: AppServer, cwd: str,
+                 model: str, effort: str = "") -> None:
+        super().__init__(thread_id, Future(), server, thread_id,
+                         cwd=cwd, model=model)
+        self._effort = effort
+        self._active_turn: str | None = None
+        self._finished_turns: dict[str, dict] = {}
+        self._server_gone = False
+
+    # ── steer ────────────────────────────────────────────────────
+
+    def enqueue(self, text: str, row_id: int | None = None) -> bool:
+        with self._cond:
+            if self._closed or self._ending or self._sealed:
+                return False
+            turn_id = self._active_turn
+        if turn_id and self._steer(turn_id, text):
+            return True
+        return super().enqueue(text, row_id)
+
+    def _steer(self, turn_id: str, text: str) -> bool:
+        """Into the turn now running. False when that turn is already over
+        (expectedTurnId no longer matches) — the caller queues instead."""
+        try:
+            self._client.request("turn/steer", {
+                "threadId": self._session_id, "expectedTurnId": turn_id,
+                "input": [_text_item(text)]})
+        except AppServerError as exc:
+            log.write("codex_steer_queued", trace_id=self.trace_id,
+                      turn_id=turn_id, reason=str(exc))
+            return False
+        log.write("codex_steered", trace_id=self.trace_id, turn_id=turn_id)
+        return True
+
+    # ── turns ────────────────────────────────────────────────────
+
+    def run_turn(self, items: list[dict]) -> RunOutcome:
+        """One `turn/start`, awaited to its `turn/completed`."""
+        params = {"threadId": self._session_id, "input": items}
+        if self._effort:
+            params["effort"] = self._effort
+        turn = (self._client.request("turn/start", params).get("turn") or {})
+        if not turn.get("id"):
+            raise AppServerError("turn/start answered without a turn id")
+        finished = self._await_turn(turn["id"])
+        status = finished.get("status") or _TURN_OK
+        if status == _TURN_OK:
+            return RunOutcome(self.trace_id, "exited", status)
+        error = (finished.get("error") or {}).get("message") or ""
+        return RunOutcome(self.trace_id, "failed",
+                          f"{status}: {error}" if error else status)
+
+    def _await_turn(self, turn_id: str) -> dict:
+        """The `turn/completed` turn for `turn_id`, which may have arrived
+        before `turn/start`'s own answer was read."""
+        with self._cond:
+            if turn_id not in self._finished_turns:
+                self._active_turn = turn_id
+            while turn_id not in self._finished_turns and not self._server_gone:
+                self._cond.wait()
+            finished = self._finished_turns.pop(turn_id, None)
+            if self._active_turn == turn_id:
+                self._active_turn = None
+        if finished is None:
+            raise AppServerError("app-server exited mid-turn")
+        return finished
+
+    def _on_notification(self, method: str, params: dict) -> None:
+        if params.get("threadId") not in (None, self._session_id):
+            return
+        if method == "turn/started":
+            self._turn_started((params.get("turn") or {}).get("id"))
+        elif method == "turn/completed":
+            self._turn_completed(params.get("turn") or {})
+        elif method in ("item/started", "item/completed"):
+            self._apply_item(method, params.get("item") or {})
+
+    def _turn_started(self, turn_id: str | None) -> None:
+        with self._cond:
+            if turn_id and turn_id not in self._finished_turns:
+                self._active_turn = turn_id
+
+    def _turn_completed(self, turn: dict) -> None:
+        with self._cond:
+            if turn.get("id"):
+                self._finished_turns[turn["id"]] = turn
+            if self._active_turn == turn.get("id"):
+                self._active_turn = None
+            self._cond.notify_all()
+
+    def _on_server_exit(self) -> None:
+        """The child is gone: wake a pump waiting on a turn, and close a run
+        idling on its queue, which nothing else would."""
+        with self._cond:
+            self._server_gone = True
+            self._active_turn = None
+            self._cond.notify_all()
+        self.close("app-server exited")
+
+    def _apply_item(self, method: str, item: dict) -> None:
+        kind, item_id = item.get("type"), item.get("id")
+        if kind in _STREAM_ITEMS and method == "item/started":
+            self._activity.apply({"sessionUpdate": _STREAM_ITEMS[kind]})
+        elif kind and item_id and kind not in _NON_TOOL_ITEMS:
+            self._activity.apply({
+                "sessionUpdate": "tool_call", "toolCallId": item_id,
+                "title": kind,
+                "status": "completed" if method == "item/completed" else "in_progress"})
+
+    # ── control ──────────────────────────────────────────────────
+
+    def interrupt(self) -> None:
+        with self._cond:
+            turn_id = self._active_turn
+        if turn_id:
+            self._client.request("turn/interrupt", {
+                "threadId": self._session_id, "turnId": turn_id})
+        self.permissions.cancel_all()
+
+    def stop(self) -> tuple[bool, str]:
+        try:
+            self.interrupt()
+        except Exception:  # noqa: BLE001 — stop is best-effort
+            log.error("codex_interrupt_failed", trace_id=self.trace_id,
+                      exc_info=True)
+        self.close("stopped")
+        return True, "cancelled"
+
+    # ── server requests ──────────────────────────────────────────
+
+    def on_approval(self, method: str, params: dict) -> dict:
+        """`item/commandExecution|fileChange/requestApproval`, parked for the
+        operator. Never times out (D310); a close answers `cancel`."""
+        tool_input = {k: params[k] for k in ("command", "cwd", "reason", "grantRoot")
+                      if params.get(k)}
+        park = AcpPark(trace_id=self.trace_id,
+                       tool_use_id=str(params.get("itemId") or ""),
+                       tool_name=_APPROVAL_TOOLS[method], tool_input=tool_input,
+                       options=list(_APPROVAL_OPTIONS),
+                       parked_at=datetime.now().isoformat())
+        outcome = self.permissions.ask_park(park).get("outcome") or {}
+        if outcome.get("outcome") == "selected":
+            return {"decision": outcome["optionId"]}
+        return {"decision": "cancel"}
+
+    def on_user_input(self, params: dict) -> dict:
+        """`item/tool/requestUserInput`: each question parks in turn as an
+        AskUserQuestion. A question with no options cannot be answered from
+        the card (it takes only a listed option), so it is answered empty."""
+        answers: dict = {}
+        for question in params.get("questions") or []:
+            options = [o for o in question.get("options") or [] if o.get("label")]
+            if not options:
+                answers[question["id"]] = {"answers": []}
+                continue
+            picked = self._ask_question(params, question, options)
+            if picked is None:
+                break
+            answers[question["id"]] = {"answers": [picked]}
+        return {"answers": answers}
+
+    def _ask_question(self, params: dict, question: dict, options: list) -> str | None:
+        shown = {"question": question.get("question") or "",
+                 "header": question.get("header") or "", "multiSelect": False,
+                 "options": [{"label": o["label"],
+                              "description": o.get("description") or ""}
+                             for o in options]}
+        park = AcpPark(trace_id=self.trace_id,
+                       tool_use_id=str(params.get("itemId") or ""),
+                       tool_name="AskUserQuestion",
+                       tool_input={"questions": [shown]}, options=[],
+                       parked_at=datetime.now().isoformat(), kind="question",
+                       option_ids=[o["label"] for o in options])
+        outcome = self.permissions.ask_park(park).get("outcome") or {}
+        return outcome.get("optionId") if outcome.get("outcome") == "selected" else None
+
+
+def _text_item(text: str) -> dict:
+    return {"type": "text", "text": text}
+
+
+def _image_items(images: list | None) -> list[dict]:
+    """Task images as data-URL image inputs."""
+    items = []
+    for image in images or []:
+        data, mime = image.get("data_b64"), image.get("media_type")
+        if data and mime:
+            items.append({"type": "image", "url": f"data:{mime};base64,{data}"})
+    return items
+
+
+def _skill_item(server: AppServer, cwd: str, name: str) -> dict | None:
+    """The armed skill as codex resolves it for `cwd` (`skills/list`), or
+    None when codex does not know it."""
+    try:
+        listed = server.request("skills/list", {"cwds": [cwd]}).get("data") or []
+    except AppServerError:
+        log.error("codex_skills_list_failed", skill=name, exc_info=True)
+        return None
+    for entry in listed:
+        for skill in entry.get("skills") or []:
+            if skill.get("name") == name and skill.get("path"):
+                return {"type": "skill", "name": name, "path": skill["path"]}
+    return None
+
+
+def _launch_items(server: AppServer, cwd: str, prompt: str,
+                  images: list | None, skill: str) -> list[dict]:
+    items: list[dict] = []
+    if skill:
+        item = _skill_item(server, cwd, skill)
+        if item is None:
+            log.write("codex_skill_unresolved", skill=skill, cwd=cwd)
+            prompt = f"Load and follow the `{skill}` skill.\n\n{prompt}"
+        else:
+            items.append(item)
+    return items + [_text_item(prompt)] + _image_items(images)
+
+
+def _open_thread(server: AppServer, cwd: str, model: str,
+                 permission_mode: str, resume: str | None) -> tuple[str, str]:
+    """`(thread id, model)` of a fresh thread, or of `resume` taken over."""
+    params = thread_params(cwd, model, permission_mode)
+    try:
+        if resume:
+            result = server.request("thread/resume", {"threadId": resume, **params})
+        else:
+            result = server.request("thread/start", params)
+    except AppServerError as exc:
+        raise LaunchRefused(f"codex app-server refused the thread: {exc}") from exc
+    thread_id = (result.get("thread") or {}).get("id") or resume
+    if not thread_id:
+        raise LaunchRefused("codex app-server answered without a thread id")
+    return thread_id, result.get("model") or model
+
+
+def _spawn(env: dict | None, cwd: str) -> AppServer:
+    server = AppServer(env=child_env({**os.environ, **(env or {})}), cwd=cwd)
+    if server._binary is None:
+        raise LaunchRefused("codex CLI not found on PATH")
+    try:
+        server.start()
+    except AppServerError as exc:
+        server.close()
+        raise LaunchRefused(str(exc)) from exc
+    return server
+
+
+def launch_run(prompt: str, *, cwd: str | None = None,
+               env: dict | None = None, model: str = "",
+               permission_mode: str = "", effort: str = "",
+               one_shot: bool = False, images: list | None = None,
+               resume: str | None = None, skill: str = "",
+               provider=None) -> CodexRunHandle:
+    """Start `codex app-server`, open the thread and schedule the launch turn
+    on a worker thread; the contract of `lib.agent_acp.launcher.launch_run`."""
+    cwd = os.path.abspath(cwd or settings.project_root)
+    server = _spawn(env, cwd)
+    try:
+        thread_id, model = _open_thread(server, cwd, model, permission_mode, resume)
+    except Exception:
+        server.close()
+        raise
+    handle = CodexRunHandle(thread_id, server, cwd, model, effort)
+    server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
+                  handlers={
+                      **{m: (lambda p, m=m: handle.on_approval(m, p)) for m in _APPROVAL_TOOLS},
+                      "item/tool/requestUserInput": handle.on_user_input})
+    acp_registry.register(handle)
+    _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
+    items = (_launch_items(server, cwd, prompt, images, skill)
+             if prompt.strip() else None)
+    threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
+                     args=(handle, items, one_shot)).start()
+    return handle
+
+
+def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> None:
+    """The launch turn, then each queued prompt as its own turn, serially.
+    A turn whose wire died closes the run; a turn that ended interrupted or
+    failed settles the handle `failed` but keeps the thread steerable."""
+    while True:
+        if launch is not None:
+            items, launch = launch, None
+        else:
+            entry = handle._take(block=not one_shot)
+            if entry is None:
+                handle.close("one-shot turn ended" if one_shot else "ended after the turn")
+                return
+            items = [_text_item(entry.text)]
+        handle._set_in_flight(True)
+        try:
+            outcome, dead = handle.run_turn(items), False
+        except Exception as exc:  # noqa: BLE001 — wire death is a failed turn
+            log.error("codex_turn_failed", trace_id=handle.trace_id, exc_info=True)
+            outcome, dead = RunOutcome(handle.trace_id, "failed", str(exc)), True
+        finally:
+            handle._set_in_flight(False)
+        handle.turns.append(outcome)
+        if dead and handle.is_closed:
+            return
+        if outcome.status != "exited":
+            handle._settle(outcome)
+        if dead:
+            handle.close(outcome.detail)
+            return

@@ -530,7 +530,10 @@ def _start_channel(task: dict, row: dict, runner, kwargs: dict) -> dict:
     closes after the first turn, and an unreported attempt settles failed.
     """
     launch_kwargs = {name: kwargs.get(name)
-                     for name in ("cwd", "env", "model", "permission_mode")}
+                     for name in ("cwd", "env", "model", "permission_mode",
+                                  "effort")}
+    launch_kwargs["skill"] = ((row["params"] or {}).get("skill") or {}).get(
+        "name") or ""
     try:
         _prepare_workspace(row, launch_kwargs["cwd"])
         handle = runner(_prompt(task, row["id"], row["params"]),

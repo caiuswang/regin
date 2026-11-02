@@ -15,11 +15,18 @@ providers.
 WorkBuddy gates each entry on a trust approval the user grants in its
 connector center (`mcp-approvals.json`, keyed by a hash of the entry's
 config). regin never writes that file — it leaves entries at `written`.
+
+A provider with `mcp_cli` set (Codex) owns a TOML config regin never writes:
+registration goes through `<cli> mcp add/remove`, with `<CLI>_HOME` pointed at
+the config's directory so the CLI writes the file regin read.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,6 +49,10 @@ NO_SEND_TO_USER = "--no-send-to-user"
 
 class McpConfigUnreadable(Exception):
     """The provider's MCP config has content that does not parse as a JSON object."""
+
+
+class McpCliFailed(Exception):
+    """The provider's own `mcp add/remove` CLI is missing or refused a call."""
 
 
 @dataclass
@@ -105,6 +116,60 @@ def _merge(servers: dict, wanted: tuple[str, ...], hooks: bool,
     return merged
 
 
+def _read_toml_servers(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise McpConfigUnreadable(f"{path} is not valid TOML ({exc}) — repair it by hand first") from exc
+    servers = data.get("mcp_servers", {})
+    if not isinstance(servers, dict):
+        raise McpConfigUnreadable(f"{path} has an mcp_servers key that is not a table")
+    return servers
+
+
+def _toml_entry_matches(current: object, entry: dict) -> bool:
+    return (isinstance(current, dict)
+            and "url" not in current
+            and current.get("command") == entry["command"]
+            and current.get("args", []) == entry["args"]
+            and not current.get("env"))
+
+
+def _run_mcp_cli(provider: AgentProvider, path: Path, *argv: str) -> None:
+    binary = provider.mcp_cli
+    if shutil.which(binary) is None:
+        raise McpCliFailed(f"`{binary}` is not on PATH — install it, then re-run")
+    # codex refuses to start when CODEX_HOME names a directory that is absent.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, f"{binary.upper()}_HOME": str(path.parent)}
+    proc = subprocess.run([binary, "mcp", *argv], env=env, capture_output=True,
+                          text=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise McpCliFailed(f"`{binary} mcp {' '.join(argv[:2])}` exited {proc.returncode}: {detail}")
+
+
+def _register_via_cli(provider: AgentProvider, path: Path,
+                      result: McpRegistration) -> McpRegistration:
+    """Only the agent's own CLI writes its config; regin reads it to decide
+    which `mcp add` / `mcp remove` calls are needed, so a repeat run is a no-op."""
+    servers = _read_toml_servers(path)
+    wanted = wanted_servers(provider)
+    for name in wanted:
+        entry = server_entry(name, hooks=provider.capabilities.hooks)
+        if not _toml_entry_matches(servers.get(name), entry):
+            _run_mcp_cli(provider, path, "add", name, "--", entry["command"], *entry["args"])
+            result.changed = True
+    result.registered = list(wanted)
+    result.removed = [k for k in REGIN_SERVERS if k in servers and k not in wanted]
+    for name in result.removed:
+        _run_mcp_cli(provider, path, "remove", name)
+        result.changed = True
+    return result
+
+
 def register_provider(provider: AgentProvider) -> McpRegistration | None:
     """Merge regin's servers into one provider's config; None when it takes none.
 
@@ -115,6 +180,8 @@ def register_provider(provider: AgentProvider) -> McpRegistration | None:
     if path is None:
         return None
     result = McpRegistration(provider.provider_id, path, trust_hint=trust_hint(provider))
+    if provider.mcp_cli:
+        return _register_via_cli(provider, path, result)
     data = _read_config(path)
     servers = data.get("mcpServers", {})
     merged = _merge(servers, wanted_servers(provider),

@@ -1,20 +1,19 @@
-"""Codex provider stub.
-
-This adapter is intentionally contract-complete but capability-limited
-for the architecture-only milestone.
-"""
+"""OpenAI Codex CLI provider (codex-cli 0.166 layout)."""
 
 from __future__ import annotations
 
+import functools
+import glob
+import json
 import os
 import re
 from pathlib import Path
 
-from lib.providers.base import AgentProvider, ProviderCapabilities
+from lib.providers.base import AgentProvider, LaunchCapabilities, ProviderCapabilities
 from hook_manager.core import HookPayload, HookResponse, PermissionOption, PermissionRequestInfo
 
 
-_SKILL_READ_CONTENT_RE = re.compile(r"^\.codex/skills/([^/]+)/content\.md$")
+_SKILL_READ_CONTENT_RE = re.compile(r"^\.agents/skills/([^/]+)/content\.md$")
 
 
 class CodexProvider(AgentProvider):
@@ -26,26 +25,34 @@ class CodexProvider(AgentProvider):
         sessions=True,
         transcript_usage=True,
     )
-    # Codex does not emit SessionEnd in real runs, so its per-turn Stop is
-    # mapped to a synthetic session-end marker (see session_lifecycle).
-    synthesizes_session_end_from_stop = True
+    experimental = False
+    transcript_format = "codex"
+    # 0.166 emits a real SessionEnd; synthesizing one from the per-turn Stop
+    # would show an interactive session as ended after every turn.
+    synthesizes_session_end_from_stop = False
+    session_id_env_vars = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
+    mcp_cli = "codex"
 
     def __init__(self, overrides: dict | None = None):
         self._overrides = overrides or {}
 
     def hook_events(self) -> tuple[str, ...] | None:
-        # Codex currently exposes a narrower hook set than Claude's full spec.
         return (
             "SessionStart",
             "SessionEnd",
             "UserPromptSubmit",
             "PreToolUse",
             "PostToolUse",
+            "PermissionRequest",
             "Stop",
+            "SubagentStart",
+            "SubagentStop",
+            "PreCompact",
+            "PostCompact",
         )
 
     def permission_request_events(self) -> tuple[str, ...]:
-        return ("PreToolUse",)
+        return ("PermissionRequest",)
 
     def _path(self, key: str, default: Path) -> Path:
         raw = self._overrides.get(key)
@@ -54,17 +61,15 @@ class CodexProvider(AgentProvider):
         return Path(os.path.expanduser(str(raw)))
 
     def global_skills_dir(self) -> Path:
-        return self._path("skills_dir", Path.home() / ".codex" / "skills")
+        return self._path("skills_dir", Path.home() / ".agents" / "skills")
 
     def project_skills_subpath(self) -> tuple[str, ...]:
-        return (".codex", "skills")
+        return (".agents", "skills")
 
     def build_permission_request_info(self, payload: HookPayload) -> PermissionRequestInfo | None:
-        if payload.event != "PreToolUse":
+        if payload.event != "PermissionRequest":
             return None
         raw = payload.raw
-        if not _looks_like_permission_request(raw):
-            return None
         suggestions = raw.get("permission_suggestions") or raw.get("permission_options") or []
         if not isinstance(suggestions, list):
             suggestions = []
@@ -104,10 +109,10 @@ class CodexProvider(AgentProvider):
         )
 
     def skill_invoke_path(self, skill_id: str) -> str:
-        return f".codex/skills/{skill_id}/invoke"
+        return f".agents/skills/{skill_id}/invoke"
 
     def skill_content_relpath(self, skill_id: str) -> str:
-        return f".codex/skills/{skill_id}/content.md"
+        return f".agents/skills/{skill_id}/content.md"
 
     def skill_id_from_read_path(self, file_path: str, *, home: str | None = None) -> str | None:
         if not file_path:
@@ -132,21 +137,94 @@ class CodexProvider(AgentProvider):
     def hook_manager_config_path(self) -> Path:
         return self._path("hook_manager_config_path", Path.home() / ".codex" / "hook-manager-config.json")
 
+    def mcp_config_path(self) -> Path:
+        return self._path("mcp_config_path", Path.home() / ".codex" / "config.toml")
+
     def hook_payload_log_path(self) -> Path:
         return self._path("hook_payload_log_path", Path.home() / ".codex" / "hook-payloads.jsonl")
 
     def transcript_projects_dir(self) -> Path:
         return self._path("transcript_projects_dir", Path.home() / ".codex" / "sessions")
 
+    def find_session_transcript(self, session_id: str) -> str | None:
+        """`sessions/YYYY/MM/DD/rollout-<ts>-<thread id>.jsonl`. A subagent's
+        rollout is named by its own thread id, so the session id only ever
+        matches the main rollout."""
+        if not session_id:
+            return None
+        pattern = str(self.transcript_projects_dir() / "**" / f"rollout-*-{session_id}.jsonl")
+        matches = glob.glob(pattern, recursive=True)
+        return max(matches, key=os.path.getmtime) if matches else None
 
-def _looks_like_permission_request(raw: dict) -> bool:
-    return bool(
-        raw.get("permission_request")
-        or raw.get("requires_permission")
-        or raw.get("sandbox_permissions")
-        or raw.get("permission_suggestions")
-        or raw.get("permission_options")
-    )
+    def launch_capabilities(self) -> LaunchCapabilities:
+        # No tmux: a thread has no rollout before its first turn, so a pane
+        # cannot `resume` an id fixed before it starts, and codex takes no
+        # caller-chosen id.
+        return {
+            "launch_modes": ["sdk"],
+            "fields": ["model", "permission_mode", "effort"],
+            "binary": "codex",
+            "pane_commands": [],
+            "labels": {"sdk": "app-server"},
+            "models": self._cached_models(),
+            "default_model": "",
+        }
+
+    def _cached_models(self) -> list[str]:
+        """The slugs codex itself lists, from the cache it refreshes on its
+        own; regin never fetches the model list."""
+        path = self._path("models_cache_path", Path.home() / ".codex" / "models_cache.json")
+        try:
+            models = json.loads(path.read_text(encoding="utf-8")).get("models") or []
+        except (OSError, ValueError, AttributeError):
+            return []
+        return [m["slug"] for m in models
+                if isinstance(m, dict) and m.get("slug")
+                and m.get("visibility", "list") == "list"]
+
+    def channel_launcher(self):
+        from lib.agent_codex.launcher import launch_run
+        return functools.partial(launch_run, provider=self)
+
+    def skill_invocation(self, name: str, args: str, also: list[str]) -> str:
+        """The armed skill itself rides the turn as a `skill` input item
+        (`lib.agent_codex.launcher`), so the prompt carries only its
+        arguments and the further skills, named for the agent to load."""
+        line = f"{args}\n\n" if args else ""
+        if also:
+            named = ", ".join(f"`{n}`" for n in also)
+            line += ("Also read and follow these skills — each is "
+                     "`<name>/SKILL.md` under `.agents/skills`, in the project "
+                     f"or in your home: {named}.\n\n")
+        return line
+
+    def resolve_transcript_path(self, payload: HookPayload) -> str | None:
+        """A subagent's hooks carry the parent's `session_id` and `agent_id`
+        but point `transcript_path` at the subagent's own rollout; ingesting
+        that as the parent's would post the subagent's turns as the main
+        conversation's."""
+        if (payload.raw or {}).get("agent_id"):
+            return self.find_session_transcript(payload.session_id)
+        return super().resolve_transcript_path(payload)
+
+    def subagent_transcript_paths(self, main_path: str) -> list[str]:
+        from lib.trace.codex_subagents import subagent_rollouts
+        return [path for _agent, _call, path in subagent_rollouts(self, main_path)]
+
+    def reconcile_subagents(self, session_id: str, *, live: bool = False) -> None:
+        try:
+            from hook_manager.handlers.turn_trace.cache import _load_seen
+            from lib.trace.codex_subagents import reconcile_codex_subagents
+            reconcile_codex_subagents(self, session_id, seen=_load_seen(session_id))
+        except Exception:
+            from lib.activity_log import get_activity_logger
+            get_activity_logger("trace_ingest").error(
+                "codex_subagent_reconcile_failed", session_id=session_id,
+                exc_info=True)
+
+    def parse_transcript(self, transcript_path: str, *, max_text_bytes: int | None = None):
+        from lib.trace.codex_transcript import read_usage_codex
+        return read_usage_codex(transcript_path, max_text_bytes=max_text_bytes)
 
 
 def _summarize_tool_input(tool_input: dict) -> dict:

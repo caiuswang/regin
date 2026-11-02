@@ -304,6 +304,7 @@ def test_hook_manager_install_honors_provider_supported_events(client, monkeypat
             return ('SessionStart', 'PreToolUse')
 
     monkeypatch.setattr(hooks_bp_module, '_PROVIDER', _Provider())
+    monkeypatch.setattr('lib.hooks_wiring._needs_trust', lambda provider: False)
     resp = c.post('/api/hook-manager-install')
     assert resp.status_code == 200
     settings = json.loads(settings_path.read_text())
@@ -341,6 +342,8 @@ def test_hook_manager_install_backfills_missing_events(client, monkeypatch):
             return ('SessionStart', 'SessionEnd')
 
     monkeypatch.setattr(hooks_bp_module, '_PROVIDER', _Provider())
+    # Trust is a separate step with its own tests; this one is about the merge.
+    monkeypatch.setattr('lib.hooks_wiring._needs_trust', lambda provider: False)
     resp = c.post('/api/hook-manager-install')
     assert resp.status_code == 200
     body = resp.get_json()
@@ -372,10 +375,13 @@ def test_hooks_status_reports_multiple_providers(client):
     assert providers['codex']['hook_settings_path'].endswith('codex-hooks.json')
 
 
-def test_hook_manager_install_for_codex_uses_codex_agent_type(client):
+def test_hook_manager_install_for_codex_uses_codex_agent_type(client, monkeypatch):
     c, _ = client
+    monkeypatch.setattr('lib.providers.codex.app_server.codex_binary', lambda: None)
     resp = c.post('/api/hook-manager-install?provider=codex')
     assert resp.status_code == 200
+    assert resp.get_json()['ok'] is False
+    assert '/hooks' in resp.get_json()['msg']
     body = c.get('/api/hooks').get_json()
     codex = next(p for p in body['providers'] if p['id'] == 'codex')
     assert codex['hook_manager']['installed'] is True

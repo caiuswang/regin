@@ -241,6 +241,12 @@ class AcpRunHandle:
 
     # ── lifecycle ────────────────────────────────────────────────
 
+    def interrupt(self) -> None:
+        """Cancel the turn in flight and answer its parks; the session and
+        its queue survive. Raises when the wire refuses the cancel."""
+        self._client.session_cancel(self._session_id)
+        self.permissions.cancel_all()
+
     def stop(self) -> tuple[bool, str]:
         """Cancel the in-flight turn and tear the run down. The queue does
         not survive a stop — unlike `interrupt_run`, which cancels the turn
@@ -470,7 +476,8 @@ def launch_run(prompt: str, *, cwd: str | None = None,
                client: AcpClient | None = None,
                cmd: list[str] | None = None,
                resume: str | None = None,
-               provider=None) -> AcpRunHandle:
+               provider=None, effort: str = "",
+               skill: str = "") -> AcpRunHandle:
     """Open an ACP session and schedule the prompt turn on a worker thread.
 
     Registered before the turn thread starts, so `is_owned` is true for the
@@ -487,6 +494,9 @@ def launch_run(prompt: str, *, cwd: str | None = None,
 
     `permission_mode` is the operator's armed tier; an unarmed run falls back
     to the provider's own unattended one.
+
+    `effort` and `skill` are accepted and unused: ACP has no effort knob, and
+    an armed skill already rides the prompt as `skill_invocation` text.
     """
     cwd = os.path.abspath(cwd or settings.project_root)
     own = client is None

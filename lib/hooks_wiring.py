@@ -653,15 +653,53 @@ def _with_guards(status: dict, provider, settings_path: str) -> dict:
             'stale': status['installed'] and bool(stale or missing)}
 
 
+# ── Codex hook trust ──────────────────────────────────────────
+
+def _needs_trust(provider) -> bool:
+    """Codex silently skips an untrusted hook, so on disk is not enough."""
+    return getattr(provider, 'provider_id', None) == 'codex'
+
+
+def _is_trusted_route(command: str) -> bool:
+    return _is_any_hook_manager_command(command) and '--agent-type codex' in command
+
+
+def _with_trust(status: dict, provider, settings_path: str) -> dict:
+    """Fold Codex's `trustStatus` into the hook_manager row: an installed hook
+    Codex will not run needs repair just as much as a drifted one."""
+    if not (_needs_trust(provider) and status['installed']):
+        return status
+    from lib.providers.codex import trust
+    report = trust.trust_status(settings_path, _is_trusted_route, status['routed_events'])
+    untrusted = report['untrusted_events'] or ([] if report['status'] == trust.TRUSTED
+                                               else [f"trust {report['status']}"])
+    return {**status, 'trust': report, 'untrusted_events': untrusted,
+            'stale': status['stale'] or bool(untrusted)}
+
+
+def _trust_after_install(provider, settings_path: str, result: dict) -> dict:
+    if not (_needs_trust(provider) and result.get('ok', True)):
+        return result
+    from lib.providers.codex import trust
+    report = trust.trust(settings_path, _is_trusted_route,
+                         routed_events(provider, settings_path))
+    if report['status'] == trust.TRUSTED:
+        return {**result, 'trust': report, 'msg': f"{result['msg']}; trusted by Codex"}
+    why = report['error'] or f"{report['status']}: {', '.join(report['untrusted_events'])}"
+    return {**result, 'ok': False, 'trust': report,
+            'msg': f"{result['msg']}; Codex has not trusted them ({why}) — {trust.APPROVE_HINT}"}
+
+
 def wiring_status(provider, settings_path: str) -> dict:
     """Full install-vs-disk report for one provider's hook wiring."""
     malformed = malformed_events(provider, settings_path)
     specs = _kind_specs(provider)
     hook_manager = _kind_status(provider, settings_path, specs['hook_manager'], malformed)
+    hook_manager = _with_guards(hook_manager, provider, settings_path)
     return {
         'provider': provider.provider_id,
         'settings_path': settings_path,
-        'hook_manager': _with_guards(hook_manager, provider, settings_path),
+        'hook_manager': _with_trust(hook_manager, provider, settings_path),
         'debug': _kind_status(provider, settings_path, specs['debug'],
                               [e for e in malformed if e in DEBUG_EVENTS]),
     }
@@ -868,7 +906,10 @@ def _toml_install_hook_manager(provider, settings_path: str) -> dict:
 def install_hook_manager(provider, settings_path: str) -> dict:
     if is_toml_provider(provider):
         return _toml_install_hook_manager(provider, settings_path)
-    return _unreadable_error(settings_path) or _json_install_hook_manager(provider, settings_path)
+    if refusal := _unreadable_error(settings_path):
+        return refusal
+    result = _json_install_hook_manager(provider, settings_path)
+    return _trust_after_install(provider, settings_path, result)
 
 
 def _strip_entry(entry, is_match) -> tuple[object, int]:
@@ -960,9 +1001,24 @@ def remove_entries(provider, settings_path: str, kind: str) -> int:
 def uninstall_hook_manager(provider, settings_path: str) -> dict:
     if not is_toml_provider(provider) and (refusal := _unreadable_error(settings_path)):
         return refusal
+    listed, list_error = _trust_entries(provider, settings_path)
     removed = remove_entries(provider, settings_path, 'hook_manager')
-    return {'ok': True,
-            'msg': 'Hook manager removed' if removed else 'Hook manager was not installed'}
+    result = {'ok': True,
+              'msg': 'Hook manager removed' if removed else 'Hook manager was not installed'}
+    if not _needs_trust(provider) or not removed:
+        return result
+    from lib.providers.codex import trust
+    if error := list_error or trust.forget(settings_path, listed):
+        return {**result, 'ok': False,
+                'msg': f"{result['msg']}; its Codex trust entries were left in config.toml ({error})"}
+    return result
+
+
+def _trust_entries(provider, settings_path: str) -> tuple[list[dict], str | None]:
+    if not (_needs_trust(provider) and routed_events(provider, settings_path)):
+        return [], None
+    from lib.providers.codex import trust
+    return trust.regin_entries(settings_path, _is_trusted_route)
 
 
 # ── debug hook install / uninstall ────────────────────────────

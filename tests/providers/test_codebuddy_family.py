@@ -151,16 +151,12 @@ def test_agent_kind_maps_to_provider_id(pid):
 
 def test_existing_hook_events_unchanged():
     assert build_provider("claude").hook_events() is None
-    assert build_provider("codex").hook_events() == (
-        "SessionStart", "SessionEnd", "UserPromptSubmit",
-        "PreToolUse", "PostToolUse", "Stop")
     assert "PreToolUse" in build_provider("kimi").hook_events()
 
 
 @pytest.mark.parametrize("pid,subpath", [
     ("claude", (".claude", "skills")),
     ("kimi", (".kimi-code", "skills")),
-    ("codex", (".codex", "skills")),
 ])
 def test_existing_skill_dirs_unchanged(pid, subpath):
     p = build_provider(pid)
@@ -171,7 +167,8 @@ def test_existing_skill_dirs_unchanged(pid, subpath):
 @pytest.mark.parametrize("pid", ["claude", "kimi", "codex", "generic"])
 def test_new_seams_default_to_none(pid):
     p = build_provider(pid)
-    assert p.mcp_config_path() is None
+    if pid != "codex":
+        assert p.mcp_config_path() is None
     if pid != "kimi":
         assert p.acp_argv() is None
 
@@ -183,6 +180,6 @@ def test_hook_settings_list_non_experimental_providers_without_the_flag(flask_cl
     configs = {row["id"] for row in
                flask_client.get("/api/settings/providers").get_json()["providers"]}
 
-    assert {"claude", "kimi", "codebuddy", "workbuddy"} <= hooks
-    assert {"claude", "kimi", "codebuddy", "workbuddy"} <= configs
-    assert not {"codex", "generic"} & (hooks | configs)
+    assert {"claude", "kimi", "codebuddy", "workbuddy", "codex"} <= hooks
+    assert {"claude", "kimi", "codebuddy", "workbuddy", "codex"} <= configs
+    assert "generic" not in hooks | configs

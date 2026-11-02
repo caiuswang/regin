@@ -316,8 +316,9 @@ def _span_counter_buckets(spans, duplicates) -> dict:
         # The `bucket['agent_type'] is None` guard means this is one
         # branch-not-taken per span after the first hit; session.start
         # still wins because its handler runs below with earliest-time
-        # precedence.
-        if bucket['agent_type'] is None:
+        # precedence. A subagent marker's `agent_type` is the subagent's
+        # role (Claude's "Explore", Codex's "default"), never the provider.
+        if bucket['agent_type'] is None and not name.startswith('subagent.'):
             at = attrs.get('agent_type')
             if isinstance(at, str):
                 at_stripped = at.strip()

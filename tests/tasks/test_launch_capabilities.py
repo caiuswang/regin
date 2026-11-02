@@ -63,14 +63,14 @@ def test_provider_declares_launch_capabilities():
     assert "bypassPermissions" in client.PERMISSION_MODES
 
 
-@pytest.mark.parametrize("provider_id", ["codex", "generic"])
+@pytest.mark.parametrize("provider_id", ["generic"])
 def test_provider_without_channel_declares_nothing(provider_id):
     caps = build_provider(provider_id).launch_capabilities()
     assert caps["launch_modes"] == []
     assert caps["fields"] == []
 
 
-@pytest.mark.parametrize("provider_id", ["codex", "generic"])
+@pytest.mark.parametrize("provider_id", ["generic"])
 def test_arm_rejects_provider_without_launch_channel(provider_id):
     with pytest.raises(CaptureRejected) as err:
         parse_arm({"provider": provider_id})
@@ -125,7 +125,7 @@ def test_codebuddy_arm_takes_a_model_and_a_mode():
 
 def test_channel_launcher_refuses_provider_without_channel():
     with pytest.raises(runs.RunRefused):
-        runs._channel_launcher("codex")
+        runs._channel_launcher("generic")
 
 
 def test_launch_options_lists_providers_with_availability(flask_client,
@@ -137,7 +137,8 @@ def test_launch_options_lists_providers_with_availability(flask_client,
     body = flask_client.get("/api/agent-runs/launch-options").get_json()
 
     rows = {row["id"]: row for row in body["providers"]}
-    assert set(rows) == {"claude", "kimi", "codebuddy"}
+    assert set(rows) == {"claude", "kimi", "codebuddy", "codex"}
+    assert rows["codex"]["available"] is False
     assert rows["codebuddy"]["available"] is False
     assert rows["codebuddy"]["fields"] == ["model", "permission_mode"]
     assert rows["codebuddy"]["models"] == list(CODEBUDDY_MODELS)
@@ -160,7 +161,8 @@ def test_doctor_reports_task_launch_providers(monkeypatch):
 
     items = {i["id"]: i for i in doctor._task_launch_provider_items()}
 
-    assert set(items) == {"launch_claude", "launch_kimi", "launch_codebuddy"}
+    assert set(items) == {"launch_claude", "launch_kimi", "launch_codebuddy",
+                          "launch_codex"}
     assert items["launch_codebuddy"]["present"] is False
     assert items["launch_kimi"]["present"] is True
     assert items["launch_kimi"]["version"] == "kimi --version 9.9"

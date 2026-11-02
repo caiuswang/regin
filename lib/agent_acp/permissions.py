@@ -155,6 +155,13 @@ class PermissionParks:
             park.kind = "question"
             park.option_ids = question.pop("option_ids")
             park.tool_input = {"questions": [question]}
+        return self.ask_park(park)
+
+    def ask_park(self, park: AcpPark) -> dict:
+        """Hold a park already built in the ACP vocabulary until the operator
+        answers, and return the ACP outcome. The seam for a channel whose
+        wire is not ACP (codex's app-server approvals): it shapes its
+        request as a park and maps the outcome back onto its own wire."""
         with self._lock:
             if self._closed:
                 return CANCELLED

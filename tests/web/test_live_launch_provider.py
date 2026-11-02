@@ -147,7 +147,7 @@ def test_live_launch_routes_kimi_to_acp_channel(flask_client, enabled,
     ({"provider": "kimi", "permission_mode": "plan"}, "permission_mode"),
     ({"provider": "kimi", "effort": "high"}, "effort"),
     ({"provider": "nope"}, "unknown provider"),
-    ({"provider": "codex"}, "no launch channel"),
+    ({"provider": "generic"}, "no launch channel"),
     ({"provider": "kimi", "kind": "terminal"}, "terminal"),
 ])
 def test_live_launch_refuses_what_the_provider_does_not_declare(

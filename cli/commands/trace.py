@@ -1013,7 +1013,7 @@ def cmd_backfill_subagents(
 )
 def cmd_import_transcripts(
     provider_id: str = typer.Option(..., "--provider",
-                                    help="Provider id, e.g. workbuddy or codebuddy"),
+                                    help="Provider id, e.g. workbuddy, codebuddy or codex"),
     session: str = typer.Option("", "--session",
                                 help="Only this session id (default: every session)"),
 ) -> None:

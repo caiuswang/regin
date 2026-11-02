@@ -172,9 +172,14 @@ def test_codex_provider_capabilities_are_enabled():
         "UserPromptSubmit",
         "PreToolUse",
         "PostToolUse",
+        "PermissionRequest",
         "Stop",
+        "SubagentStart",
+        "SubagentStop",
+        "PreCompact",
+        "PostCompact",
     )
-    assert p.permission_request_events() == ("PreToolUse",)
+    assert p.permission_request_events() == ("PermissionRequest",)
 
 
 def test_generic_provider_capabilities_remain_stubbed():
@@ -203,11 +208,10 @@ def test_canonical_agent_kind_mapping():
     assert canonical_agent_kind(None) is None
 
 
-def test_only_codex_synthesizes_session_end_from_stop():
-    # Capability gates the Stop->session.end fallback; only Codex opts in so a
-    # per-turn Stop never prematurely ends a Claude/Kimi session.
-    assert build_provider("codex").synthesizes_session_end_from_stop is True
-    for pid in ("claude", "kimi", "generic"):
+def test_no_provider_synthesizes_session_end_from_stop():
+    # Every registered CLI emits a real SessionEnd, so a per-turn Stop never
+    # ends a session.
+    for pid in ("claude", "codex", "kimi", "generic"):
         assert build_provider(pid).synthesizes_session_end_from_stop is False
 
 
@@ -272,7 +276,8 @@ def test_base_normalize_tool_response_is_passthrough():
 
 def test_codex_skill_content_path_detection():
     p = build_provider("codex")
-    assert p.skill_id_from_read_path("/home/u/.codex/skills/demo/content.md", home="/home/u") == "demo"
+    assert p.skill_id_from_read_path("/home/u/.agents/skills/demo/content.md", home="/home/u") == "demo"
+    assert p.skill_id_from_read_path("/home/u/.codex/skills/demo/content.md", home="/home/u") is None
     assert p.skill_id_from_read_path("/home/u/.codex/plans/x.md", home="/home/u") is None
     assert str(p.hook_settings_path()).endswith("/.codex/hooks.json")
 

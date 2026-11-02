@@ -457,9 +457,17 @@ def test_session_handlers_swallow_emit_errors(monkeypatch):
         assert r.suppress_output is True
 
 
-def test_session_stop_fallback_emits_for_codex_only(captured_spans, monkeypatch):
+@pytest.fixture
+def codex_opts_into_stop_end(monkeypatch):
+    from lib.providers.codex import CodexProvider
+    monkeypatch.setattr(CodexProvider, 'synthesizes_session_end_from_stop', True)
     monkeypatch.setattr(session_lifecycle,
                         '_session_agent_type_from_db', lambda _tid: 'codex')
+
+
+def test_session_stop_fallback_emits_for_an_opted_in_provider(
+    captured_spans, codex_opts_into_stop_end,
+):
 
     r = session_lifecycle.handle_stop_fallback(_p('Stop', session_id='s1'))
     assert r is not None and r.suppress_output is True
@@ -479,9 +487,9 @@ def test_session_stop_fallback_skips_non_codex(captured_spans, monkeypatch):
     assert captured_spans == []
 
 
-def test_session_stop_fallback_can_be_disabled_by_flag(captured_spans, monkeypatch):
-    monkeypatch.setattr(session_lifecycle,
-                        '_session_agent_type_from_db', lambda _tid: 'codex')
+def test_session_stop_fallback_can_be_disabled_by_flag(
+    captured_spans, codex_opts_into_stop_end, monkeypatch,
+):
     monkeypatch.setenv('REGIN_CODEX_STOP_END_FALLBACK', '0')
 
     r = session_lifecycle.handle_stop_fallback(_p('Stop', session_id='s1'))

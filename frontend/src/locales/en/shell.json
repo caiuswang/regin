@@ -660,7 +660,7 @@
   "settings_schema": {
     "web_port": "Web dashboard port",
     "active_provider": "Primary agent provider (claude, codex, generic, kimi). Used as the default for single-provider operations and as the source of truth when no explicit provider is given.",
-    "experimental_providers": "Surface experimental agent providers (codex, generic) in the Settings hook-manager UI. When off, only claude, kimi, codebuddy, workbuddy and the active provider are shown.",
+    "experimental_providers": "Surface experimental agent providers (generic) in the Settings hook-manager UI. When off, only claude, codex, kimi, codebuddy, workbuddy and the active provider are shown.",
     "experimental_dense_search": "Surface the dense (semantic) pattern search UI on the Patterns page (toggle, query input, Route button). When off, only the standard tag/category filters are shown.",
     "dense_rerank_min_corpus": "Hybrid pattern-search reranker threshold: the SkillRouter cross-encoder runs only when the fused candidate set has at least this many items. Default 1 = rerank always.",
     "skills_dir": "Claude Code skills deploy directory",

@@ -660,7 +660,7 @@
   "settings_schema": {
     "web_port": "Web 仪表盘端口",
     "active_provider": "主智能体提供方（claude、codex、generic、kimi）。作为单提供方操作的默认值，在未显式指定提供方时作为准绳。",
-    "experimental_providers": "在设置页的 hook 管理界面中显示实验性智能体提供方（codex、generic）。关闭时只显示 claude、kimi、codebuddy、workbuddy 及当前活动的提供方。",
+    "experimental_providers": "在设置页的 hook 管理界面中显示实验性智能体提供方（generic）。关闭时只显示 claude、codex、kimi、codebuddy、workbuddy 及当前活动的提供方。",
     "experimental_dense_search": "在 Patterns 页面显示稠密（语义）模式搜索界面（开关、查询输入框、Route 按钮）。关闭时只显示标准的标签/分类筛选。",
     "dense_rerank_min_corpus": "混合模式搜索的重排阈值：融合后的候选集至少有这么多项时，才运行 SkillRouter 交叉编码器。默认 1 = 总是重排。",
     "skills_dir": "Claude Code 技能部署目录",

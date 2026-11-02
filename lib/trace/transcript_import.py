@@ -17,16 +17,41 @@ from lib.activity_log import get_activity_logger
 log = get_activity_logger("trace_ingest")
 
 
+def _codebuddy_trace_id(path: str) -> str | None:
+    from lib.trace.codebuddy_transcript import transcript_session_id
+    return transcript_session_id(path)
+
+
+def _codex_trace_id(path: str) -> str | None:
+    """A subagent rollout is not a session of its own: it is posted under
+    its parent by `reconcile_subagents`."""
+    from lib.trace.codex_transcript import is_subagent_rollout, thread_id
+    return None if is_subagent_rollout(path) else thread_id(path)
+
+
+# transcript_format -> (glob under transcript_projects_dir, path -> trace id
+# or None when the file is not a session of its own, reconcile subagents).
+_FORMATS = {
+    'codebuddy': ('*/*.jsonl', _codebuddy_trace_id, False),
+    'codex': ('**/rollout-*.jsonl', _codex_trace_id, True),
+}
+
+
+def _format(provider):
+    return _FORMATS.get(getattr(provider, 'transcript_format', 'claude'))
+
+
 def importable(provider) -> bool:
-    return getattr(provider, 'transcript_format', 'claude') == 'codebuddy'
+    return _format(provider) is not None
 
 
 def transcript_paths(provider, session: str | None = None) -> list[str]:
     if session:
         found = provider.find_session_transcript(session)
         return [found] if found else []
+    pattern = _format(provider)[0]
     base = provider.transcript_projects_dir()
-    return sorted(glob.glob(str(Path(base) / '*' / '*.jsonl')))
+    return sorted(glob.glob(str(Path(base) / pattern), recursive=True))
 
 
 def _hook_resolved_calls(trace_id: str) -> set[str]:
@@ -57,11 +82,6 @@ def _without_hooked_calls(usage, trace_id: str):
         if s['attributes'].get('tool_use_id') not in hooked))
 
 
-def _trace_id(path: str) -> str:
-    from lib.trace.codebuddy_transcript import transcript_session_id
-    return transcript_session_id(path)
-
-
 def import_session(provider, path: str) -> tuple[str | None, list[str]]:
     """Ingest one transcript under its own sessionId. Returns that id (None
     when the file holds nothing to ingest) and the posts the store rejected."""
@@ -71,11 +91,14 @@ def import_session(provider, path: str) -> tuple[str | None, list[str]]:
     from lib import hook_plugin
     from lib.trace.in_process_ingest import in_process_ingest
 
+    _pattern, trace_id_of, with_subagents = _format(provider)
+    trace_id = trace_id_of(path)
+    if not trace_id:
+        return None, []
     capture_text, max_text_bytes, read_cap = _text_capture_config()
     usage = provider.parse_transcript(path, max_text_bytes=read_cap)
     if usage is None:
         return None, []
-    trace_id = _trace_id(path)
     usage = _without_hooked_calls(usage, trace_id)
     previous = hook_plugin._active_agent_type
     hook_plugin.set_active_agent_type(provider.provider_id)
@@ -84,6 +107,8 @@ def import_session(provider, path: str) -> tuple[str | None, list[str]]:
             _post_transcript_usage(trace_id, usage, None, capture_text=capture_text,
                                    max_text_bytes=max_text_bytes, effort_level=None,
                                    with_tool_spans=True)
+            if with_subagents:
+                provider.reconcile_subagents(trace_id)
     finally:
         hook_plugin.set_active_agent_type(previous)
     if errors:

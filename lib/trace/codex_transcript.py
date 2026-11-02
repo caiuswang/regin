@@ -1,0 +1,753 @@
+"""Parse Codex CLI rollouts into regin's transcript model.
+
+A rollout is ``~/.codex/sessions/YYYY/MM/DD/rollout-<ts>-<thread id>.jsonl``;
+every line is ``{timestamp, type, payload}``. Two generations exist on disk
+and both are read:
+
+* **item model** (0.16x): user input, replies, reasoning and tools are
+  ``event_msg`` ``item_completed`` records whose ``item.type`` names the kind
+  (``UserMessage``, ``AgentMessage``, ``Reasoning``, ``CommandExecution``,
+  ``FileChange``, ``McpToolCall``, ``CollabAgentToolCall``…). A tool item's
+  ``id`` is the hook payload's ``tool_use_id``. Spend is one
+  ``token_usage_record`` per ``response_id``.
+* **legacy** (≤2026-05): ``event_msg.user_message`` / ``agent_message``,
+  ``response_item.function_call`` (or ``custom_tool_call``) paired with its
+  output by ``call_id``, ``response_item.reasoning`` summaries, and
+  ``event_msg.token_count`` whose ``last_token_usage`` repeats verbatim when
+  no new inference ran.
+
+A file is read as item-model when it holds any ``item_completed`` /
+``item_started`` / ``token_usage_record``: the item model still writes
+``response_item`` and ``token_count`` mirrors, and reading both would count
+every tool and every inference twice. In it, ``custom_tool_call name=exec``
+is the code-mode JS wrapper around the real tools, never a tool itself.
+
+One inference is one :class:`TurnUsage`. Nothing in the item model links a
+reasoning / message item to its ``response_id``, but the usage record is
+written once the inference finishes, so it closes whatever opened since the
+previous one.
+
+Every span id derives from ``(thread id, entry identity)`` through
+`entry_key`; the identity is ``item.id``, else ``call_id``, else
+``response_id``, else ``<turn_id>#<n>`` with ``n`` counting id-less entries
+within the turn — stable because a rollout is append-only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+
+from lib.trace.tool_input_summary import summarize_tool_input
+from lib.trace.transcript_models import TranscriptUsage, TurnUsage
+from lib.trace.transcript_parsers import _truncate_utf8
+from lib.tokens.token_estimator import estimate_tool_use_tokens
+
+_DEFAULT_TEXT_CAP = 50_000
+_TOOL_OUTPUT_CAP = 8_000
+
+TOOL_SPAN_PREFIX = 'trtool-'
+TOOL_PENDING_PREFIX = 'pending-'
+
+_NOT_TOOLS = frozenset({'UserMessage', 'AgentMessage', 'Reasoning', 'Plan',
+                        'ContextCompaction', 'HookPrompt'})
+_LEGACY_TOOL_NAMES = {'exec_command': 'Bash', 'shell': 'Bash', 'local_shell': 'Bash'}
+_SPAWN_TOOLS = frozenset({'spawn_agent', 'multi_agent_v1__spawn_agent'})
+_EXIT_CODE_RE = re.compile(r'Process exited with code (-?\d+)')
+
+
+def entry_key(thread_id: str, identity: str) -> str:
+    digest = hashlib.sha1(f'{thread_id}\x00{identity}'.encode('utf-8'))
+    return digest.hexdigest()[:13]
+
+
+def _str(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _dict(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _ms_iso(ms: object) -> str | None:
+    """Naive local time, the form every other transcript reader posts; the
+    store's span arithmetic cannot mix it with an offset-aware stamp."""
+    if not isinstance(ms, (int, float)):
+        return None
+    try:
+        return datetime.fromtimestamp(ms / 1000).isoformat()
+    except (ValueError, OSError, OverflowError):
+        return None
+
+
+def _rec_iso(value: object) -> str | None:
+    """A record's ``timestamp`` (UTC, ``…Z``) as naive local time."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        aware = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if aware.tzinfo is None:
+        aware = aware.replace(tzinfo=timezone.utc)
+    return aware.astimezone().replace(tzinfo=None).isoformat()
+
+
+def _cap(text: str, max_bytes: int | None) -> tuple[str | None, bool]:
+    if not text:
+        return None, False
+    if not max_bytes or max_bytes <= 0:
+        return text, False
+    return _truncate_utf8(text, max_bytes)
+
+
+def _texts(blocks: object) -> str:
+    if isinstance(blocks, str):
+        return blocks
+    if not isinstance(blocks, list):
+        return ''
+    return ''.join(str(b.get('text') or '') for b in blocks if isinstance(b, dict))
+
+
+def _summary_text(value: object) -> str:
+    """Reasoning summary: a list of strings (item model) or of
+    ``{type: summary_text, text}`` blocks (legacy)."""
+    if not isinstance(value, list):
+        return ''
+    parts = [v if isinstance(v, str) else str(_dict(v).get('text') or '') for v in value]
+    return '\n\n'.join(p for p in parts if p)
+
+
+def _parse_json(raw: object) -> object:
+    if not isinstance(raw, str) or not raw:
+        return raw
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, ValueError):
+        return raw
+
+
+def _iter_records(path: str):
+    with open(path, 'r', encoding='utf-8') as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except (json.JSONDecodeError, ValueError):
+                continue
+            if isinstance(rec, dict):
+                yield rec
+
+
+def _kind(rec: dict) -> tuple[str | None, str | None]:
+    return rec.get('type'), _dict(rec.get('payload')).get('type')
+
+
+def _is_item_model(records: list[dict]) -> bool:
+    for rec in records:
+        kind, sub = _kind(rec)
+        if kind == 'token_usage_record' or (
+                kind == 'event_msg' and sub in ('item_completed', 'item_started')):
+            return True
+    return False
+
+
+def session_meta(path: str) -> dict:
+    try:
+        for rec in _iter_records(path):
+            if rec.get('type') == 'session_meta':
+                return _dict(rec.get('payload'))
+    except OSError:
+        return {}
+    return {}
+
+
+def thread_id(path: str) -> str | None:
+    return _str(session_meta(path).get('id'))
+
+
+def parent_thread_id(meta: dict) -> str | None:
+    """The spawning thread of a subagent rollout, None for a main one."""
+    spawn = _dict(_dict(_dict(meta.get('source')).get('subagent')).get('thread_spawn'))
+    return _str(spawn.get('parent_thread_id')) or _str(meta.get('parent_thread_id'))
+
+
+def is_subagent_rollout(path: str) -> bool:
+    meta = session_meta(path)
+    return meta.get('thread_source') == 'subagent' or parent_thread_id(meta) is not None
+
+
+class _Step:
+    """One model inference."""
+
+    __slots__ = ('uuid', 'prompt_uuid', 'model', 'text', 'think', 'tool_calls',
+                 'usage', 'ts', 'response_id')
+
+    def __init__(self, uuid: str, prompt_uuid: str | None, model: str | None):
+        self.uuid = uuid
+        self.prompt_uuid = prompt_uuid
+        self.model = model
+        self.text: list[str] = []
+        self.think: list[str] = []
+        self.tool_calls: list[dict] = []
+        self.usage: dict | None = None
+        self.ts: str | None = None
+        self.response_id: str | None = None
+
+
+class _Call:
+    __slots__ = ('key', 'call', 'args', 'start', 'end', 'output', 'status',
+                 'exit_code', 'turn_uuid', 'turn_id', 'agent_ids')
+
+    def __init__(self, key: str, call: dict, args: dict | None, start: str | None,
+                 turn_uuid: str | None, turn_id: str | None):
+        self.key = key
+        self.call = call
+        self.args = args
+        self.start = start
+        self.end: str | None = None
+        self.output: str | None = None
+        self.status: str | None = None
+        self.exit_code: int | None = None
+        self.turn_uuid = turn_uuid
+        self.turn_id = turn_id
+        self.agent_ids: list[str] = []
+
+
+class _Scan:
+    def __init__(self, tid: str, item_model: bool):
+        self.thread_id = tid
+        self.item_model = item_model
+        self.turn_id: str | None = None
+        self.seq: dict[str, int] = {}
+        self.model: str | None = None
+        self.prompts: list[tuple[str, str, str | None, str]] = []
+        self.current_prompt: str | None = None
+        self.steps: list[_Step] = []
+        self.open_step: _Step | None = None
+        self.seen_responses: set[str] = set()
+        self.last_total: object = None
+        self.calls: dict[str, _Call] = {}
+        self.call_order: list[str] = []
+        self.turn_open: bool | None = None
+
+    def _identity(self, *ids: object) -> str:
+        for value in ids:
+            if _str(value):
+                return value
+        turn = self.turn_id or ''
+        n = self.seq.get(turn, 0)
+        self.seq[turn] = n + 1
+        return f'{turn}#{n}'
+
+    def _key(self, *ids: object) -> str:
+        return entry_key(self.thread_id, self._identity(*ids))
+
+    def feed(self, rec: dict) -> None:
+        kind, sub = _kind(rec)
+        payload = _dict(rec.get('payload'))
+        ts = _rec_iso(rec.get('timestamp'))
+        if kind == 'turn_context':
+            self.turn_id = _str(payload.get('turn_id')) or self.turn_id
+            self.model = _str(payload.get('model')) or self.model
+        elif kind == 'token_usage_record' and self.item_model:
+            self._on_usage(payload.get('usage'), payload.get('response_id'), ts)
+        elif kind == 'event_msg':
+            self._on_event(sub, payload, ts)
+        elif kind == 'response_item' and not self.item_model:
+            self._on_legacy_response(sub, payload, ts)
+
+    # -- event_msg ---------------------------------------------------------
+
+    def _on_event(self, sub: str | None, payload: dict, ts: str | None) -> None:
+        if sub in ('task_started', 'turn_started'):
+            self.turn_id = _str(payload.get('turn_id')) or self.turn_id
+            self.turn_open = True
+        elif sub == 'task_complete':
+            self.turn_open = False
+        elif sub == 'turn_aborted':
+            self._abort(_str(payload.get('turn_id')) or self.turn_id, ts)
+        elif sub in ('item_completed', 'item_started') and self.item_model:
+            self.turn_id = _str(payload.get('turn_id')) or self.turn_id
+            self._on_item(_dict(payload.get('item')), payload, sub == 'item_completed', ts)
+        elif not self.item_model:
+            self._on_legacy_event(sub, payload, ts)
+
+    def _on_legacy_event(self, sub: str | None, payload: dict, ts: str | None) -> None:
+        if sub == 'user_message':
+            self._prompt(self._key(), str(payload.get('message') or ''), ts)
+        elif sub == 'agent_message':
+            step = self._step(ts)
+            step.text.append(str(payload.get('message') or ''))
+            self._close_on_final(payload)
+        elif sub == 'token_count':
+            info = _dict(payload.get('info'))
+            total = _dict(info.get('total_token_usage')).get('total_tokens')
+            if not info or (total is not None and total == self.last_total):
+                return
+            self.last_total = total
+            self._on_usage(info.get('last_token_usage'), None, ts)
+
+    # -- turn / step bookkeeping ------------------------------------------
+
+    def _prompt(self, key: str, text: str, ts: str | None) -> None:
+        self.current_prompt = key
+        self.open_step = None
+        self.turn_open = True
+        self.prompts.append((key, text.strip(), ts, self.turn_id or key))
+
+    def _step(self, ts: str | None, *ids: object) -> _Step:
+        if self.open_step is None:
+            self.open_step = _Step(self._key(*ids), self.current_prompt, self.model)
+            self.steps.append(self.open_step)
+        self.open_step.ts = ts or self.open_step.ts
+        return self.open_step
+
+    def _close_on_final(self, payload: dict) -> None:
+        self.turn_open = payload.get('phase') != 'final_answer'
+
+    def _on_usage(self, usage: object, response_id: object, ts: str | None) -> None:
+        if not isinstance(usage, dict):
+            return
+        rid = _str(response_id)
+        if rid:
+            if rid in self.seen_responses:
+                return
+            self.seen_responses.add(rid)
+        step = self.open_step or self._step(ts, rid)
+        step.usage = usage
+        step.response_id = rid
+        step.ts = step.ts or ts
+        self.open_step = None
+
+    def _owner_step(self) -> _Step | None:
+        return self.open_step or (self.steps[-1] if self.steps else None)
+
+    def _abort(self, turn_id: str | None, ts: str | None) -> None:
+        """Close the turn. A prompt interrupted before any inference still
+        gets an (empty) step: prompt spans are anchored on turns, so without
+        one the typed prompt would vanish from the conversation."""
+        answered = any(s.prompt_uuid == self.current_prompt for s in self.steps)
+        if self.current_prompt and not answered:
+            self._step(ts)
+        self.turn_open = False
+        self.open_step = None
+        for c in self.calls.values():
+            if c.status is None and (turn_id is None or c.turn_id == turn_id):
+                c.status = 'interrupted'
+                c.end = ts
+                c.call['is_error'] = True
+
+    # -- item model --------------------------------------------------------
+
+    def _on_item(self, item: dict, payload: dict, completed: bool, ts: str | None) -> None:
+        handler = _ITEM_HANDLERS.get(item.get('type'))
+        if handler is not None:
+            if completed:
+                handler(self, item, ts)
+        elif item.get('type') not in _NOT_TOOLS and _str(item.get('id')):
+            self._on_tool_item(item, payload, completed, ts)
+
+    def _on_user_item(self, item: dict, ts: str | None) -> None:
+        self._prompt(self._key(item.get('id')), _texts(item.get('content')), ts)
+
+    def _on_agent_item(self, item: dict, ts: str | None) -> None:
+        self._step(ts, item.get('id')).text.append(_texts(item.get('content')))
+        self._close_on_final(item)
+
+    def _on_reasoning_item(self, item: dict, ts: str | None) -> None:
+        text = _summary_text(item.get('summary_text'))
+        step = self._step(ts, item.get('id'))
+        if text:
+            step.think.append(text)
+        self.turn_open = True
+
+    def _on_tool_item(self, item: dict, payload: dict, completed: bool, ts: str | None) -> None:
+        start = _ms_iso(payload.get('started_at_ms')) or ts
+        call = self._call(item['id'], _item_tool_name(item), _item_tool_input(item), start)
+        if completed:
+            self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
+        self.turn_open = True
+
+    def _call(self, call_id: str, name: str, args: dict | None, start: str | None) -> _Call:
+        existing = self.calls.get(call_id)
+        if existing is not None:
+            return existing
+        owner = self._owner_step()
+        call = {
+            'id': call_id,
+            'name': name,
+            'is_error': None,
+            'output_token_estimate': estimate_tool_use_tokens(name, args),
+            'input_token_estimate': None,
+            'image_token_estimate': None,
+            'source_prompt_id': self.turn_id,
+        }
+        if owner is not None:
+            owner.tool_calls.append(call)
+        c = _Call(entry_key(self.thread_id, call_id), call, args, start,
+                  owner.uuid if owner else None, self.turn_id)
+        self.calls[call_id] = c
+        self.call_order.append(call_id)
+        return c
+
+    def _complete_item(self, c: _Call, item: dict, end: str | None) -> None:
+        status = _str(item.get('status')) or 'completed'
+        exit_code = item.get('exit_code')
+        c.exit_code = exit_code if isinstance(exit_code, int) else None
+        c.output = _item_output(item)
+        c.agent_ids = _receiver_ids(item)
+        self._finish(c, status, end)
+
+    def _finish(self, c: _Call, status: str, end: str | None) -> None:
+        failed = status in ('failed', 'declined', 'interrupted') or bool(c.exit_code)
+        c.status = 'failed' if failed and status == 'completed' else status
+        c.end = end
+        c.call['is_error'] = failed
+
+    # -- legacy response_item ---------------------------------------------
+
+    def _on_legacy_response(self, sub: str | None, payload: dict, ts: str | None) -> None:
+        if sub == 'reasoning':
+            text = _summary_text(payload.get('summary'))
+            step = self._step(ts, payload.get('id'))
+            if text:
+                step.think.append(text)
+        elif sub in ('function_call', 'custom_tool_call'):
+            self._on_legacy_call(sub, payload, ts)
+        elif sub in ('function_call_output', 'custom_tool_call_output'):
+            c = self.calls.get(_str(payload.get('call_id')) or '')
+            if c is not None:
+                self._legacy_output(c, payload.get('output'), ts)
+
+    def _on_legacy_call(self, sub: str, payload: dict, ts: str | None) -> None:
+        name = _str(payload.get('name'))
+        call_id = _str(payload.get('call_id'))
+        if not name or not call_id or name == 'exec':
+            return
+        raw = payload.get('arguments') if sub == 'function_call' else payload.get('input')
+        self._step(ts, call_id)
+        self._call(call_id, _LEGACY_TOOL_NAMES.get(name, name), _legacy_args(raw), ts)
+        self.turn_open = True
+
+    def _legacy_output(self, c: _Call, output: object, ts: str | None) -> None:
+        text, exit_code = _legacy_output_text(output)
+        c.output = text
+        c.exit_code = exit_code
+        parsed = _parse_json(text)
+        if c.call['name'] in _SPAWN_TOOLS and isinstance(parsed, dict):
+            agent = _str(parsed.get('agent_id'))
+            c.agent_ids = [agent] if agent else []
+        self._finish(c, 'completed', ts)
+
+
+_ITEM_HANDLERS = {
+    'UserMessage': _Scan._on_user_item,
+    'AgentMessage': _Scan._on_agent_item,
+    'Reasoning': _Scan._on_reasoning_item,
+}
+
+
+def _mcp_name(item: dict) -> str:
+    server, tool = _str(item.get('server')), _str(item.get('tool'))
+    return f'mcp__{server}__{tool}' if server and tool else (tool or 'McpToolCall')
+
+
+_ITEM_TOOL_NAMES = {
+    'CommandExecution': lambda item: 'Bash',
+    'FileChange': lambda item: 'apply_patch',
+    'McpToolCall': _mcp_name,
+    'CollabAgentToolCall': lambda item: _str(item.get('tool')) or 'CollabAgentToolCall',
+    'WebSearch': lambda item: 'web_search',
+}
+
+
+def _item_tool_name(item: dict) -> str:
+    kind = item.get('type')
+    namer = _ITEM_TOOL_NAMES.get(kind)
+    return namer(item) if namer else str(kind or 'tool')
+
+
+def _command_text(command: object) -> str | None:
+    if isinstance(command, str):
+        return command
+    if isinstance(command, list) and command:
+        # `[shell, "-lc", "<script>"]`: the script is what was asked for.
+        if len(command) >= 3 and command[-2] in ('-lc', '-c'):
+            return str(command[-1])
+        return ' '.join(str(c) for c in command)
+    return None
+
+
+def _command_input(item: dict) -> dict:
+    out = {'command': _command_text(item.get('command'))}
+    if _str(item.get('cwd')):
+        out['cwd'] = item['cwd']
+    return out
+
+
+def _file_change_input(item: dict) -> dict:
+    paths = list(_dict(item.get('changes')))
+    return {'file_path': paths[0], 'paths': paths} if paths else {}
+
+
+def _mcp_input(item: dict) -> dict:
+    args = _parse_json(item.get('arguments'))
+    return args if isinstance(args, dict) else {}
+
+
+_ITEM_TOOL_INPUTS = {
+    'CommandExecution': _command_input,
+    'FileChange': _file_change_input,
+    'McpToolCall': _mcp_input,
+    'CollabAgentToolCall': lambda item: {
+        k: item[k] for k in ('prompt', 'model', 'receiver_thread_ids') if k in item},
+    'WebSearch': lambda item: {'query': item['query']} if item.get('query') else {},
+}
+
+
+def _item_tool_input(item: dict) -> dict | None:
+    reader = _ITEM_TOOL_INPUTS.get(item.get('type'))
+    return reader(item) if reader else None
+
+
+def _item_output(item: dict) -> str | None:
+    kind = item.get('type')
+    if kind == 'CommandExecution':
+        return _str(item.get('aggregated_output'))
+    if kind == 'FileChange':
+        return '\n'.join(s for s in (_str(item.get('stdout')), _str(item.get('stderr'))) if s) or None
+    for key in ('result', 'error', 'agents_states', 'output'):
+        value = item.get(key)
+        if value not in (None, '', {}, []):
+            return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return None
+
+
+def _receiver_ids(item: dict) -> list[str]:
+    if item.get('type') != 'CollabAgentToolCall' or item.get('tool') not in _SPAWN_TOOLS:
+        return []
+    ids = item.get('receiver_thread_ids')
+    return [i for i in ids if _str(i)] if isinstance(ids, list) else []
+
+
+_PATCH_FILE_RE = re.compile(r'^\*\*\* (?:Add|Update|Delete) File: (.+)$', re.MULTILINE)
+
+
+def _legacy_args(raw: object) -> dict | None:
+    parsed = _parse_json(raw)
+    if isinstance(parsed, dict):
+        args = dict(parsed)
+        command = _command_text(args.get('command', args.get('cmd')))
+        if command is not None:
+            args['command'] = command
+        return args
+    if isinstance(raw, str) and raw:
+        # A custom tool's input is raw text; for apply_patch, the patch.
+        paths = _PATCH_FILE_RE.findall(raw)
+        return {'input': raw, 'file_path': paths[0], 'paths': paths} if paths else {'input': raw}
+    return None
+
+
+def _legacy_output_text(output: object) -> tuple[str | None, int | None]:
+    """A function_call_output is plain text ("…Process exited with code N…")
+    or, for custom tools, a JSON ``{output, metadata: {exit_code}}``."""
+    parsed = _parse_json(output)
+    if isinstance(parsed, dict) and 'output' in parsed:
+        code = _dict(parsed.get('metadata')).get('exit_code')
+        return str(parsed.get('output') or ''), code if isinstance(code, int) else None
+    if isinstance(output, list):
+        output = _texts(output)
+    if not isinstance(output, str):
+        return (json.dumps(output, ensure_ascii=False) if output is not None else None), None
+    m = _EXIT_CODE_RE.search(output)
+    return output, (int(m.group(1)) if m else None)
+
+
+def _turn(step: _Step, max_text_bytes: int | None) -> TurnUsage:
+    u = step.usage or {}
+    cached = int(u.get('cached_input_tokens') or 0)
+    text, text_trunc = _cap(''.join(step.text), max_text_bytes)
+    think, think_trunc = _cap('\n\n'.join(step.think), max_text_bytes)
+    return TurnUsage(
+        model=step.model,
+        # `input_tokens` counts the cached prefix too; regin's input_tokens is
+        # the uncached part, so input + cache_read is the prompt total.
+        input_tokens=max(0, int(u.get('input_tokens') or 0) - cached),
+        output_tokens=int(u.get('output_tokens') or 0),
+        cache_read_tokens=cached,
+        cache_creation_tokens=int(u.get('cache_write_input_tokens') or 0),
+        reasoning_tokens=(int(u.get('reasoning_output_tokens') or 0)
+                          if step.usage is not None else None),
+        uuid=step.uuid,
+        timestamp=step.ts,
+        message_id=step.response_id,
+        text=text,
+        text_truncated=text_trunc,
+        thinking_text=think,
+        thinking_text_truncated=think_trunc,
+        thinking_blocks=len(step.think),
+        prompt_uuid=step.prompt_uuid,
+        tool_calls=tuple(step.tool_calls),
+    )
+
+
+def _tool_attrs(c: _Call) -> dict:
+    attrs: dict = {
+        'tool_name': c.call['name'],
+        'tool_use_id': c.call['id'],
+        'turn_uuid': c.turn_uuid,
+        'transcript_source': True,
+    }
+    if c.call.get('source_prompt_id'):
+        attrs['source_prompt_id'] = c.call['source_prompt_id']
+    summary = summarize_tool_input(c.args, command_cap=2000)
+    if summary:
+        attrs.update(summary)
+        attrs['tool_input'] = summary
+    if c.agent_ids:
+        attrs['agent_ids'] = list(c.agent_ids)
+    if c.call['name'] == 'Bash' and isinstance((c.args or {}).get('command'), str):
+        # What a hook-written Bash span carries (`build_tool_attributes`) and
+        # the collapsed card shows.
+        attrs['command_preview'] = c.args['command'][:200]
+    return attrs
+
+
+def _terminal_attrs(c: _Call, attrs: dict) -> None:
+    attrs['status'] = c.status
+    if c.exit_code is not None:
+        attrs['exitCode'] = c.exit_code
+    if c.status == 'interrupted':
+        attrs['interrupted'] = True
+        attrs['is_interrupt'] = True
+    if c.output:
+        out, truncated = _truncate_utf8(c.output, _TOOL_OUTPUT_CAP)
+        attrs['stdout' if c.call['name'] == 'Bash' else 'output'] = out
+        if truncated:
+            attrs['output_truncated'] = True
+    if c.status != 'completed':
+        attrs['error'] = c.output[:2000] if c.output else c.status
+
+
+def _tool_span(c: _Call) -> dict:
+    """``tool.<name>``: PENDING under the reserved prefix while no result has
+    been written, otherwise terminal and naming the PENDING row it
+    supersedes (the serve-time merge drops the pending)."""
+    attrs = _tool_attrs(c)
+    name = f"tool.{c.call['name']}"
+    pending_id = f'{TOOL_PENDING_PREFIX}{c.key}'
+    if c.status is None:
+        return {'span_id': pending_id, 'name': name, 'status_code': 'PENDING',
+                'start_time': c.start, 'end_time': None, 'duration_ms': 0,
+                'turn_uuid': c.turn_uuid, 'attributes': attrs}
+    attrs['pending_span_id'] = pending_id
+    _terminal_attrs(c, attrs)
+    return {'span_id': f'{TOOL_SPAN_PREFIX}{c.key}', 'name': name,
+            'status_code': 'OK' if c.status == 'completed' else 'ERROR',
+            'start_time': c.start, 'end_time': c.end or c.start,
+            'duration_ms': _duration_ms(c.start, c.end),
+            'turn_uuid': c.turn_uuid, 'attributes': attrs}
+
+
+def _duration_ms(start: str | None, end: str | None) -> int:
+    try:
+        a = datetime.fromisoformat(str(start))
+        b = datetime.fromisoformat(str(end))
+    except ValueError:
+        return 0
+    return max(0, int((b - a).total_seconds() * 1000))
+
+
+def _scan(path: str) -> _Scan | None:
+    records = list(_iter_records(path))
+    meta = next((_dict(r.get('payload')) for r in records if r.get('type') == 'session_meta'), {})
+    tid = _str(meta.get('id'))
+    if tid is None:
+        return None
+    scan = _Scan(tid, _is_item_model(records))
+    for rec in records:
+        scan.feed(rec)
+    return scan
+
+
+def read_usage_codex(path: str, *, max_text_bytes: int | None = None) -> TranscriptUsage | None:
+    """Parse one rollout. None on I/O error, a file without ``session_meta``,
+    or one with neither a prompt nor an inference."""
+    cap = _DEFAULT_TEXT_CAP if max_text_bytes is None else max_text_bytes
+    try:
+        scan = _scan(path)
+    except OSError:
+        return None
+    if scan is None or (not scan.steps and not scan.prompts):
+        return None
+    return _build_usage(scan, [_turn(s, cap) for s in scan.steps])
+
+
+def _prompt_maps(prompts) -> tuple[dict, dict, dict]:
+    texts: dict[str, str] = {}
+    stamps: dict[str, str] = {}
+    ids: dict[str, str] = {}
+    for key, text, ts, turn_key in prompts:
+        if not text:
+            continue
+        texts[key] = text
+        ids[key] = turn_key
+        if ts:
+            stamps[key] = ts
+    return texts, stamps, ids
+
+
+def _sum(turns: list[TurnUsage], field: str) -> int:
+    return sum(getattr(t, field) for t in turns)
+
+
+def _build_usage(scan: _Scan, turns: list[TurnUsage]) -> TranscriptUsage:
+    calls = [scan.calls[cid] for cid in scan.call_order]
+    texts, stamps, ids = _prompt_maps(scan.prompts)
+    models = [t.model for t in turns if t.model]
+    return TranscriptUsage(
+        turns=turns,
+        model=models[-1] if models else scan.model,
+        input_tokens=_sum(turns, 'input_tokens'),
+        output_tokens=_sum(turns, 'output_tokens'),
+        cache_read_tokens=_sum(turns, 'cache_read_tokens'),
+        cache_creation_tokens=_sum(turns, 'cache_creation_tokens'),
+        peak_context_tokens=max((t.context_used for t in turns), default=0),
+        prompt_texts=texts,
+        prompt_timestamps=stamps,
+        prompt_ids=ids,
+        tool_use_to_turn_uuid={c.call['id']: c.turn_uuid for c in calls if c.turn_uuid},
+        tool_spans=tuple(_tool_span(c) for c in calls),
+        main_turn_open=scan.turn_open,
+    )
+
+
+def user_prompts(path: str) -> list[tuple[str, str | None, str | None]]:
+    """`(text, timestamp, entry key)` for every user turn of a rollout, oldest
+    first — the shape `subagent_lifecycle.post_subagent_prompts` takes."""
+    try:
+        scan = _scan(path)
+    except OSError:
+        return []
+    if scan is None:
+        return []
+    return [(text, ts, key) for key, text, ts, _tid in scan.prompts if text]
+
+
+def spawn_edges(path: str) -> list[tuple[str, str]]:
+    """`(spawn tool_use_id, child thread id)` for every subagent the rollout
+    spawned, in spawn order — the identity edge between a launch and the
+    thread it created."""
+    try:
+        scan = _scan(path)
+    except OSError:
+        return []
+    if scan is None:
+        return []
+    return [(c.call['id'], agent) for cid in scan.call_order
+            for c in (scan.calls[cid],) for agent in c.agent_ids]

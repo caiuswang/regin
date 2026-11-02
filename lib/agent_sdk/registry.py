@@ -976,12 +976,11 @@ def interrupt_run(trace_id: str) -> tuple[bool, str]:
     handle = _acp_handle(trace_id)
     if handle is not None:
         try:
-            handle._client.session_cancel(handle._session_id)
+            handle.interrupt()
         except Exception:  # noqa: BLE001 — a refused interrupt is a refusal
             log.error("sdk_run_interrupt_failed", trace_id=trace_id,
                       exc_info=True)
             return False, "cancel failed"
-        handle.permissions.cancel_all()
         log.write("sdk_run_interrupt_requested", trace_id=trace_id)
         return True, "cancelled"
     runner, refusal = _live_runner(trace_id)

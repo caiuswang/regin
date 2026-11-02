@@ -67,6 +67,10 @@ def _mcp_providers():
     return [p for p in built if p.mcp_config_path() is not None]
 
 
+def _json_mcp_providers():
+    return [p for p in _mcp_providers() if p.mcp_cli is None]
+
+
 def _legacy_send_to_user() -> dict:
     entry = server_entry(MEMORY)
     entry["args"] = [entry["args"][0].replace("memory/mcp_server.py",
@@ -80,7 +84,7 @@ def test_mcp_registration_respects_hooks_capability(home):
     hookless = _HooklessBuddy()
     _write(hookless.mcp_config_path(), {"mcpServers": {"acme": USER_SERVER}})
 
-    results = {r.provider_id: r for r in register_all(_mcp_providers() + [hookless])}
+    results = {r.provider_id: r for r in register_all(_json_mcp_providers() + [hookless])}
 
     assert set(results) == {"codebuddy", "workbuddy", "hookless"}
     servers = _servers(cfg)
@@ -152,7 +156,7 @@ def test_unreadable_config_is_refused_not_overwritten(home):
 
 def test_providers_without_mcp_config_are_skipped(home):
     assert register_provider(build_provider("claude")) is None
-    assert {p.provider_id for p in _mcp_providers()} == {"codebuddy", "workbuddy"}
+    assert {p.provider_id for p in _mcp_providers()} == {"codebuddy", "workbuddy", "codex"}
 
 
 def test_hooks_status_names_the_workbuddy_trust_step(home, monkeypatch, cli_out):

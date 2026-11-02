@@ -437,6 +437,10 @@ class AgentProvider:
         when regin registers no MCP server for this provider."""
         return None
 
+    # The binary whose `mcp add/remove` subcommands own `mcp_config_path()`;
+    # regin registers through it instead of merging the file itself.
+    mcp_cli: str | None = None
+
     def acp_argv(self) -> list[str] | None:
         """The command line that starts this CLI as an ACP agent, or None
         when it speaks no ACP."""

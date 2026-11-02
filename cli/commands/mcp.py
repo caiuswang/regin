@@ -6,7 +6,11 @@ import typer
 
 from cli.output import echo, error
 from lib.providers import build_provider, list_provider_ids
-from lib.providers.mcp_registration import McpConfigUnreadable, register_provider
+from lib.providers.mcp_registration import (
+    McpCliFailed,
+    McpConfigUnreadable,
+    register_provider,
+)
 
 
 mcp_app = typer.Typer(
@@ -58,7 +62,7 @@ def cmd_register(
     for target in targets:
         try:
             _report(register_provider(target))
-        except McpConfigUnreadable as exc:
+        except (McpConfigUnreadable, McpCliFailed) as exc:
             error(f"{target.provider_id}: {exc}")
             failed += 1
     if failed:

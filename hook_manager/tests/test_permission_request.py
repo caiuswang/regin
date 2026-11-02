@@ -160,21 +160,23 @@ def test_claude_provider_serializes_selected_permission_option():
     assert decision["updatedPermissions"] == data["permission_suggestions"]
 
 
-def test_codex_pretool_permission_request_asks_with_options():
-    data = json.loads((FIXTURES / "PreToolUse-CodexPermission.json").read_text())
-    payload = HookPayload.from_stdin_json("PreToolUse", data)
+def test_codex_permission_request_event_carries_its_options():
+    data = json.loads((FIXTURES / "PermissionRequest-Codex.json").read_text())
+    payload = HookPayload.from_stdin_json("PermissionRequest", data)
 
     info = payload.permission_request
     assert info is not None
     assert info.default_option_id == "allow_session"
     assert [o.id for o in info.options] == ["allow_session", "allow_project", "deny"]
+    assert info.requested_permission.startswith("Do you want to run the frontend build")
 
-    response = permission_events.handle_pre_tool_request(payload)
-    out = response_to_json("PreToolUse", merge_responses([response]))
-    specific = out["hookSpecificOutput"]
-    assert specific["permissionDecision"] == "ask"
-    assert "Permission requested:" in specific["permissionDecisionReason"]
-    assert "allow_session" in specific["permissionDecisionReason"]
+
+def test_codex_pretool_with_permission_metadata_is_not_a_request():
+    data = json.loads((FIXTURES / "PermissionRequest-Codex.json").read_text())
+    data["hook_event_name"] = data["hookEventName"] = "PreToolUse"
+    payload = HookPayload.from_stdin_json("PreToolUse", data)
+    assert payload.permission_request is None
+    assert permission_events.handle_pre_tool_request(payload) is None
 
 
 def test_plain_codex_pretool_without_permission_metadata_is_ignored():
