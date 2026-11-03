@@ -44,6 +44,7 @@ import asyncio
 import os
 import threading
 import time
+from dataclasses import replace
 
 from lib.agent_events import (
     SessionEnded,
@@ -553,6 +554,35 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
         """
         self._interrupting.set()
         await self._client.interrupt()
+
+    # The two settings the CLI's control protocol can change in flight. Effort
+    # has no control request, so it is a launch/resume input only.
+    LIVE_SETTINGS = frozenset({"model", "permission_mode"})
+
+    def settings_snapshot(self) -> dict:
+        """The values this run is on, as far as this process knows them."""
+        opts = self.options
+        return {
+            "model": self._model or None,
+            "effort": ((opts.effort if opts else "")
+                       or settings.agent_sdk.effort or None),
+            "permission_mode": (self._permission_mode
+                                or settings.agent_sdk.permission_mode
+                                or "default"),
+        }
+
+    async def apply_setting(self, key: str, value: str) -> None:
+        """Change one live setting; the local value moves only once the CLI
+        has answered the control request, so a refusal leaves it as it was."""
+        if key == "model":
+            await self._client.set_model(value)
+            self._model = value
+        elif key == "permission_mode":
+            await self._client.set_permission_mode(value)
+            self.options = replace(self.options or client.RunOptions(),
+                                   permission_mode=value)
+        else:
+            raise ValueError(f"{key} cannot change on a live run")
 
     async def stop(self, *, status: str = "", detail: str = "") -> None:
         """Tear the session down. Idempotent, and the row is written even when

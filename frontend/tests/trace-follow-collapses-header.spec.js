@@ -1,11 +1,11 @@
 /**
  * Following the tail folds the header. `enableFollow` reaches the bottom with a
- * PROGRAMMATIC scroll, which the collapse machine deliberately ignores (see
- * canAutoCollapse's input gate) — so on a freshly-opened trace the pill used to
- * stick the reader to the newest span with ~200px of header still pinned above
- * it. The fold is therefore asked for explicitly, and these tests pin the three
- * things that must NOT come with it: no pin (the reveal pull still works), no
- * re-expand when following stops, and nothing at all below lg.
+ * PROGRAMMATIC scroll, which the details state deliberately ignores — so on a
+ * freshly-opened trace the pill used to stick the reader to the newest span
+ * with ~200px of header still pinned above it. The fold is therefore asked for
+ * explicitly, and these tests pin what must NOT come with it: no lock-out (the
+ * reader's scroll back to the top still reveals), no re-expand when following
+ * stops, nothing at all below lg, and no reveal on a resize.
  */
 import { randomUUID } from 'node:crypto'
 import { test, expect } from './auth-fixture.js'
@@ -40,7 +40,7 @@ async function seedScrollableSession(page) {
 
 const pill = (page) => page.locator('button.follow-pill')
 
-test('Follow latest folds the header without pinning it shut', async ({ page }) => {
+test('Follow latest folds the header without locking it shut', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const traceId = await seedScrollableSession(page)
   await page.goto(`/trace/sessions/${traceId}`)
@@ -58,15 +58,10 @@ test('Follow latest folds the header without pinning it shut', async ({ page }) 
   await expect(digest).toBeVisible()
   await expect(vitals).toBeHidden()
 
-  // Not pinned: the sustained reveal pull must still bring the header back.
-  // The pull only counts once the reader is resting at the top, and following
-  // parked us at the bottom — so travel there first (which is also what drops
-  // follow-tail), then pull.
+  // The reader scrolling back to the top brings the header back.
   await wheelOverTrace(page, -3000, 12)
   await expect.poll(() => traceScrollTop(page),
-    { message: 'scroller actually reached the top' }).toBeLessThan(24)
-  await expect(digest).toBeVisible()
-  await wheelOverTrace(page, -60, 24)
+    { message: 'scroller actually reached the top' }).toBe(0)
   await expect(vitals).toBeVisible()
   await expect(digest).toBeHidden()
 })
@@ -109,7 +104,7 @@ test('below lg the follow pill leaves the header alone', async ({ page }) => {
   await expect(vitals).toBeVisible()
 })
 
-test('the follow-fold survives a prior H press — the pin does not strand it', async ({ page }) => {
+test('the follow-fold is recoverable after a prior H press', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const traceId = await seedScrollableSession(page)
   await page.goto(`/trace/sessions/${traceId}`)
@@ -118,9 +113,7 @@ test('the follow-fold survives a prior H press — the pin does not strand it', 
   const digest = page.getByTestId('trace-header-digest')
   await expect(vitals).toBeVisible({ timeout: 10_000 })
 
-  // H twice leaves the header expanded but PINNED — the state that used to make
-  // the follow-fold unrecoverable, since the reveal pull refuses to fire while
-  // pinned and only the pull ever clears the pin.
+  // H twice used to leave a hidden manual pin that stranded the follow-fold.
   await page.keyboard.press('h')
   await expect(digest).toBeVisible()
   await page.keyboard.press('h')
@@ -132,12 +125,11 @@ test('the follow-fold survives a prior H press — the pin does not strand it', 
 
   await wheelOverTrace(page, -3000, 12)
   await expect.poll(() => traceScrollTop(page),
-    { message: 'scroller actually reached the top' }).toBeLessThan(24)
-  await wheelOverTrace(page, -60, 24)
+    { message: 'scroller actually reached the top' }).toBe(0)
   await expect(vitals).toBeVisible()
 })
 
-test('a follow-fold is undone by a resize below lg, like any unpinned fold', async ({ page }) => {
+test('a resize below lg keeps the follow-fold and its toggle reachable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const traceId = await seedScrollableSession(page)
   await page.goto(`/trace/sessions/${traceId}`)
@@ -146,13 +138,20 @@ test('a follow-fold is undone by a resize below lg, like any unpinned fold', asy
   const digest = page.getByTestId('trace-header-digest')
   await expect(vitals).toBeVisible({ timeout: 10_000 })
 
-  await page.keyboard.press('h')   // arm the pin
-  await page.keyboard.press('h')
   await pill(page).click()
   await expect(digest).toBeVisible()
 
-  // Below lg the header isn't sticky, so a fold that survived the resize would
-  // carry its own Details button off-screen.
+  // A resize is not reader input, so it reveals nothing; below lg the header
+  // isn't sticky, so the compact strip carries the way back.
   await page.setViewportSize({ width: 900, height: 900 })
-  await expect(vitals).toBeVisible()
+  await expect(digest).toBeAttached()
+  await expect(vitals).toHaveCount(0)
+  const compact = page.getByTestId('compact-details-toggle')
+  await expect(compact).toHaveAttribute('aria-expanded', 'false')
+  // Stop following first: an active follow-tail sticks the page back to the
+  // bottom under any scroll toward the details.
+  await pill(page).click()
+  await expect(pill(page)).toContainText('Follow latest')
+  await compact.click()
+  await expect(vitals).toBeInViewport()
 })

@@ -106,6 +106,22 @@ class AcpRunHandle:
         self._close_callbacks: list = []
         self._torn_down = False
 
+    # `session/set_model` is answered by the agent, so a reply is an
+    # acknowledgement. `session/set_mode` is not offered: the run's mode is the
+    # unattended tier regin's permission parking is built on, and switching it
+    # back to an asking mode cancels the next tool call (see `_open_session`).
+    LIVE_SETTINGS = frozenset({"model"})
+
+    def settings_snapshot(self) -> dict:
+        return {"model": self._model or None, "effort": None,
+                "permission_mode": None}
+
+    def apply_setting(self, key: str, value: str) -> None:
+        if key not in self.LIVE_SETTINGS:
+            raise ValueError(f"{key} cannot change on a live run")
+        self._client.session_set_model(self._session_id, value)
+        self._model = value
+
     # ── completion: settles once, on a failed turn or the close (D6) ──
 
     def done(self) -> bool:

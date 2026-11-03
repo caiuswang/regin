@@ -1,0 +1,20 @@
+{
+  "claude-code.png": {
+    "product": "Claude Code",
+    "publisher": "Anthropic",
+    "source": "Claude Code VS Code extension icon (Anthropic.claude-code 2.1.317, verified publisher on Open VSX)",
+    "url": "https://open-vsx.org/api/Anthropic/claude-code/alpine-arm64/2.1.317/file/claude-logo.png",
+    "width": 266,
+    "height": 266,
+    "sha256": "7241633e5a39b44a947c7b9a821637f30d6e86716e7a8c847136d91f9c3f6ba1"
+  },
+  "kimi-code.png": {
+    "product": "Kimi Code",
+    "publisher": "Moonshot AI",
+    "source": "Kimi Code VS Code extension marketplace icon (apps/vscode/package.json \"icon\") in MoonshotAI/kimi-code at 21406fb4c805cc8c715e6d1f16ad3fb5f25f4fe3",
+    "url": "https://github.com/MoonshotAI/kimi-code/blob/21406fb4c805cc8c715e6d1f16ad3fb5f25f4fe3/apps/vscode/resources/kimi-icon-storefront.png",
+    "width": 128,
+    "height": 128,
+    "sha256": "dbd00e2ad61ea8832ef0b024662a4a8a5d1b66f0599d5d42e1c9688b9d4cfdf6"
+  }
+}

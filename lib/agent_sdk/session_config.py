@@ -1,0 +1,151 @@
+"""One session's model / effort / permission mode, and what can change them.
+
+Each setting carries a capability that is true to the channel holding the
+session, never to the launch form:
+
+| channel holding the session          | capability                          |
+|--------------------------------------|-------------------------------------|
+| provider does not declare the field  | readonly `not_supported`            |
+| provider lists no values to offer    | readonly `no_choices`               |
+| live run whose channel can set it    | live — applied, then acknowledged   |
+| live run whose channel cannot        | resume — a draft for the next resume|
+| nothing live, resumable              | resume                              |
+| a terminal pane regin types into     | readonly `terminal_pane`            |
+| nothing live, not resumable          | readonly `not_resumable`            |
+
+Which channel can set what lives on the channel (`LIVE_SETTINGS` on the SDK
+runner, the ACP handle and the codex handle), so this table cannot claim a
+setter the code does not have. A launch argument is not one.
+"""
+
+from __future__ import annotations
+
+from typing import Literal, TypedDict
+
+from lib.agent_sdk import client, registry
+
+SETTING_KEYS = ("model", "effort", "permission_mode")
+
+Mode = Literal["live", "resume", "readonly"]
+
+
+class Setting(TypedDict, total=False):
+    key: str
+    effective: str | None
+    mode: Mode
+    choices: list[str]
+    reason: str
+
+
+class SessionConfig(TypedDict):
+    trace_id: str
+    provider: str
+    live: bool
+    settings: list[Setting]
+
+
+def _choices(key: str, caps: dict) -> list[str]:
+    if key == "permission_mode":
+        return list(client.PERMISSION_MODES)
+    if key == "effort":
+        return list(client.EFFORT_LEVELS)
+    return list(caps.get("models") or [])
+
+
+def _recorded(trace_id: str) -> dict:
+    """The model and effort the transcript last recorded for this session.
+    Permission mode is not recorded per turn, so it has no fallback."""
+    from sqlmodel import select
+
+    from lib.orm import SessionLocal
+    from lib.orm.models.trace import TurnUsage
+
+    with SessionLocal() as db:
+        row = db.exec(
+            select(TurnUsage.model, TurnUsage.effort_level)
+            .where(TurnUsage.trace_id == trace_id)
+            .order_by(TurnUsage.turn_index.desc())
+        ).first()
+    if row is None:
+        return {}
+    return {"model": row[0], "effort": row[1]}
+
+
+def _offline_reason(trace_id: str) -> str:
+    """'' when the session can be resumed, else why no setter reaches it."""
+    from lib.agent_sdk import resumable
+
+    if resumable.is_resumable(trace_id):
+        return ""
+    from lib.agent_bridge import store as bridge_store
+    from lib.settings import settings
+
+    if (settings.agent_bridge.enabled
+            and bridge_store.get_reachable_pane(trace_id) is not None):
+        return "terminal_pane"
+    return "not_resumable"
+
+
+def _setting(key: str, value: str | None, caps: dict, live, offline: str
+             ) -> Setting:
+    out: Setting = {"key": key, "effective": value or None}
+    if key not in caps["fields"]:
+        return {**out, "mode": "readonly", "reason": "not_supported"}
+    choices = _choices(key, caps)
+    if not choices:
+        return {**out, "mode": "readonly", "reason": "no_choices"}
+    if live is not None and key in live.live:
+        return {**out, "mode": "live", "choices": choices}
+    if live is not None or not offline:
+        return {**out, "mode": "resume", "choices": choices}
+    return {**out, "mode": "readonly", "reason": offline}
+
+
+def session_config(trace_id: str) -> SessionConfig:
+    from lib.providers.base import provider_for_trace
+
+    provider = provider_for_trace(trace_id)
+    caps = provider.launch_capabilities()
+    live = registry.live_settings(trace_id)
+    values = dict(_recorded(trace_id))
+    if live is not None:
+        values.update({k: v for k, v in live.values.items() if v})
+    offline = "" if live is not None else _offline_reason(trace_id)
+    return {
+        "trace_id": trace_id,
+        "provider": provider.provider_id,
+        "live": live is not None,
+        "settings": [_setting(k, values.get(k), caps, live, offline)
+                     for k in SETTING_KEYS],
+    }
+
+
+class ApplyResult(TypedDict, total=False):
+    applied: bool
+    detail: str
+    warning: str
+    config: SessionConfig
+
+
+def apply(trace_id: str, key: str, value: str) -> ApplyResult:
+    """Change one setting on THIS session's live run. Refused unless the
+    setting is live-editable here and `value` is one the channel offers."""
+    current = session_config(trace_id)
+    setting = next((s for s in current["settings"] if s["key"] == key), None)
+    if setting is None:
+        raise ValueError(f"unknown setting {key!r}")
+    if setting["mode"] != "live":
+        return {"applied": False, "config": current,
+                "detail": f"{key} cannot change on this session while it runs"}
+    if value not in setting["choices"]:
+        raise ValueError(f"{value!r} is not an offered {key}")
+    applied, detail = registry.apply_setting(trace_id, key, value)
+    result: ApplyResult = {"applied": applied, "detail": detail,
+                           "config": session_config(trace_id)}
+    if applied and key == "permission_mode":
+        from lib.settings import settings
+
+        warning = settings.agent_sdk.shadowed_gating(value)
+        if warning:
+            result["warning"] = warning
+    return result

@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import claudeCodeIcon from '../../assets/providers/claude-code.png'
 import codexIcon from '../../assets/providers/codex.png'
+import kimiCodeIcon from '../../assets/providers/kimi-code.png'
 import { agentTypeLabel, agentTypeTone } from '../../utils/sessionRowFormat.js'
 
 const props = defineProps({
@@ -10,6 +12,11 @@ const props = defineProps({
 
 const label = computed(() => agentTypeLabel(props.s))
 const tone = computed(() => agentTypeTone(props.s))
+
+// Provenance (upstream URL, geometry, sha256) for the bundled marks lives in
+// assets/providers/provenance.json.
+const PRODUCT_MARKS = { claude: claudeCodeIcon, codex: codexIcon, kimi: kimiCodeIcon }
+const productMark = computed(() => PRODUCT_MARKS[tone.value])
 
 // Official CodeBuddy/WorkBuddy mascot mark, taken verbatim from the CodeBuddy
 // Code web-ui pwa icon (filled rounded square, cat knocked out via evenodd).
@@ -37,13 +44,7 @@ const BUDDY_MARK_PATH =
       <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
       <path d="M5.5 8.5 7 10l3.5-3.5" />
     </svg>
-    <svg v-else-if="tone === 'claude'" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M8 2.2 9.5 6.5 13.8 8 9.5 9.5 8 13.8 6.5 9.5 2.2 8 6.5 6.5 8 2.2Z" />
-    </svg>
-    <img v-else-if="tone === 'codex'" :src="codexIcon" alt="" aria-hidden="true" />
-    <svg v-else-if="tone === 'kimi'" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M5 3v10M5 8l5-5M5 8.5l5 4.5" />
-    </svg>
+    <img v-else-if="productMark" :src="productMark" alt="" aria-hidden="true" />
     <svg v-else-if="tone === 'codebuddy' || tone === 'workbuddy'" viewBox="0 0 12 12" aria-hidden="true">
       <path :d="BUDDY_MARK_PATH" fill="currentColor" fill-rule="evenodd" stroke="none" />
     </svg>
@@ -72,10 +73,12 @@ const BUDDY_MARK_PATH =
 }
 .agent-icon--size-md svg { height: 1rem; width: 1rem; }
 .agent-icon--size-sm svg { height: 0.8125rem; width: 0.8125rem; }
+.agent-icon--codebuddy svg,
+.agent-icon--workbuddy svg { height: 82%; width: 82%; }
 
-.agent-icon--claude { background: var(--color-orange-50); color: var(--color-orange-700); }
-.agent-icon--codex img { display: block; height: 100%; width: 100%; object-fit: contain; }
-.agent-icon--kimi { background: var(--color-purple-50); color: var(--color-purple-700); }
+.agent-icon img { display: block; height: 100%; width: 100%; object-fit: contain; }
+.agent-icon--codex { overflow: clip; }
+.agent-icon--codex img { transform: scale(1.6); }
 .agent-icon--codebuddy { background: var(--color-blue-50); color: var(--color-blue-700); }
 .agent-icon--workbuddy { background: var(--color-cyan-50); color: var(--color-cyan-700); }
 .agent-icon--generic { background: var(--color-surface-2); color: var(--color-fg-subtle); }

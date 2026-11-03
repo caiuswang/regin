@@ -108,11 +108,9 @@ test.describe('SessionTraceView reading affordances', () => {
     await backTop.click()
     await expect.poll(() => scrollTop(page), { timeout: 5_000 }).toBe(0)
     await expect(backTop).toBeHidden()
-    // Arriving at the top does NOT unfold the header. Revealing it is a
-    // deliberate act — the pull, H, or the toggle itself — and back-to-top is a
-    // navigation control, not a statement about the header. Were it a fourth
-    // reveal route, jumping up to re-read the start of a trace would throw the
-    // details bar in the reader's face, which is the whole bug being fixed.
+    // Arriving at the top this way does NOT unfold the header: back-to-top is a
+    // programmatic scroll, and only reader input — a scroll or pull, H, or the
+    // toggle itself — reveals the details.
     await expect(toggle).toContainText('Details')
   })
 

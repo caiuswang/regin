@@ -1874,5 +1874,21 @@
     "merge_confirm": "把缺陷 #{id} 合并到 #{into}？#{id} 会被删除，记录并入 #{into}。",
     "decline_confirm": "把缺陷 #{id} 判为不是缺陷并拒绝？它会关闭，且不记录遗漏的检查。",
     "attribute_confirm": "把缺陷 #{id} 重新归属到功能 #{feature}？它会离开本功能的账本。"
+  },
+  "inline_requests": {
+    "heading": "等待你的回复",
+    "region_aria": "此会话正在等待的请求",
+    "kind_question": "问题",
+    "kind_permission": "权限请求",
+    "kind_plan": "计划审批",
+    "silenced": "已从横幅中忽略——仍在等待",
+    "submit": "提交回答",
+    "submit_n": "提交 {n} 个回答",
+    "action": "请求的操作",
+    "not_delivered": "未送达——{detail}。请求仍在等待中，可以重试。",
+    "unavailable": "无法在此回答",
+    "reason_no_channel": "没有可送达此会话的通道，从这里发送的回答无法到达。",
+    "reason_no_options": "无法从请求中读取选项，选择无法可靠送达。",
+    "reason_not_owned": "只有 regin 启动的会话才能在这里接受允许/拒绝；请在其终端中回答。"
   }
 }

@@ -1013,6 +1013,20 @@ def test_endpoint_keeps_a_dismissed_park_out_of_the_banner_but_flags_it(
     assert data['parked'][0]['since']
 
 
+def test_endpoint_carries_a_dismissed_park_as_a_silenced_card(
+        tmp_db, flask_client):
+    """Dismissing silences the banner, but the session detail page still has
+    to answer the park inline — so the whole card rides in `silenced`."""
+    _seed_session(tmp_db)
+    _seed_span(tmp_db, 'permreq-1', attrs=_ask_attrs('X', tool_use_id=_TU_A))
+    _seed_card(span_id=_TU_A)
+    store.dismiss_keyed(_TRACE, PERM_KEY)
+    data = flask_client.get('/api/agent-messages/blockers').get_json()
+    assert [c['trace_id'] for c in data['silenced']] == [_TRACE]
+    assert data['silenced'][0]['dismissed'] is True
+    assert data['silenced'][0]['options']
+
+
 def test_endpoint_parked_names_every_id_a_park_answers_to(
         tmp_db, flask_client, _sdk_ask):
     """An SDK run is traced twice and the sessions list shows the CHILD's id,

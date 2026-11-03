@@ -36,7 +36,7 @@ import TraceAgentPane from '../components/TraceAgentPane.vue'
 import TraceAgentsPopover from '../components/TraceAgentsPopover.vue'
 import { scrollSpanRowIntoView } from '../utils/scrollSpanRow.js'
 import { getTraceScroller } from '../utils/traceScroller.js'
-import { useHeaderRevealPull } from '../composables/useHeaderRevealPull.js'
+import { useDetailsScrollIntent } from '../composables/useDetailsScrollIntent.js'
 import { useBoundedTrace } from '../composables/useBoundedTrace.js'
 import Icon from '../components/ui/Icon.vue'
 import SessionTraceHeader from '../components/SessionTraceHeader.vue'
@@ -57,6 +57,7 @@ import { onTraceSpans, setTraceInterest } from '../composables/useTraceSpanEvent
 import { useSuccessorFollow } from '../composables/useSuccessorFollow'
 import { useQueuedPrompts } from '../composables/useQueuedPrompts.js'
 import TraceQueuedPrompts from '../components/TraceQueuedPrompts.vue'
+import SessionInlineRequests from '../components/trace/SessionInlineRequests.vue'
 import SessionColdPane from '../components/trace/SessionColdPane.vue'
 import { restoreToComposer, cancelComposerRestore } from '../composables/useComposerRestore.js'
 
@@ -157,43 +158,37 @@ const headerOffset = computed(() => (
   boundedLayout.value || !stickyChromeHeight.value ? '0px' : `${stickyChromeHeight.value}px`
 ))
 
-// Header collapse: once the reader has scrolled PAST the full header's own
-// height, it folds into a single compact row — status dot, title, a mono
-// digest, the view switcher, Reload — so the spans get the space exactly
-// when they're being read. The Details button / H key toggle pins the choice.
-//
-// Losing the header and getting it back are deliberately ASYMMETRIC. Hiding is
-// one threshold, no gesture: it costs the reader nothing, and H brings it back.
-// Revealing is a sustained pull past the top (useHeaderRevealPull below),
-// because the old rule — any upward scroll within 24px of the top re-expands —
-// threw the details bar in the face of anyone reading back a few lines.
+// Header details: one visibility state shared by the Details buttons, H, and
+// the reader's own scrolling. Past the EXPANDED header's own height the header
+// folds into a single compact row — status dot, title, a mono digest, the view
+// switcher, Reload — and a reader scroll that reaches the top, or a fresh pull
+// while already there, brings it back. No manual choice outlives the next
+// deliberate scroll, and nothing but reader input ever reveals.
 const headerCollapsed = ref(false)
-const headerPinned = ref(false)
-// The fold otherwise swaps ~200px of header in one frame — dazzling in
-// both directions. Tween the wrapper's height across the state flip —
-// except the scroll-driven collapse, which fires mid-gesture where a
-// layout tween would kill the reader's own scroll; it stays instant (the
-// compact row's compositor fade is its softening). The auto-expand only
-// fires once the scroll has settled at the top, so it glides; manual
-// toggles arm their glide explicitly in toggleHeaderDetails.
+// The fold otherwise swaps ~200px of header in one frame. Tween the wrapper's
+// height across the flip — except the scroll-driven collapse, which fires
+// mid-gesture where a layout tween would kill the reader's own scroll; it stays
+// instant (the compact row's compositor fade is its softening). Explicit
+// toggles arm their glide in toggleHeaderDetails.
 const headerFold = useFoldTransition(stickyHeaderEl, headerCollapsed, {
   glideWhen: (collapsed) => !collapsed,
 })
 
-// Only the pull's own commit and the explicit toggles below ever expand the
-// header, and all three carry user input by construction. That is what keeps a
-// layout-driven scroll — anchoring answering the fold's own shrink, a live
-// poll's shift, a programmatic scrollTop write — from popping the header open
-// under a reader who folded it by hand. The expand side therefore needs no
-// input gate of its own; only auto-collapse still consults one.
-const headerPull = useHeaderRevealPull({
+function expandHeader() {
+  if (!headerCollapsed.value) return
+  headerCollapsed.value = false
+}
+
+const headerScroll = useDetailsScrollIntent({
   getScroller: getTraceScroller,
-  canReveal: () => headerCollapsed.value && !headerPinned.value && isLgUp.value,
-  onReveal: () => {
-    // The single reactive write of the whole gesture. `glideWhen` already
-    // tweens the expand direction, so the fold softens itself from here.
-    headerCollapsed.value = false
-    headerPinned.value = false
+  isTextEntry,
+  onPull: expandHeader,
+  onUserScroll: (top, way) => {
+    if (way === 'up') {
+      if (top < 1) expandHeader()
+    } else if (canAutoCollapse(getTraceScroller(), top)) {
+      headerCollapsed.value = true
+    }
   },
 })
 
@@ -201,75 +196,38 @@ function toggleHeaderDetails() {
   // A click/keypress means the scroll is settled, so even the collapse
   // direction can glide safely here.
   headerFold.glideNext()
-  headerCollapsed.value = !headerCollapsed.value
-  headerPinned.value = true
-  // An explicit toggle settles the question the meter was asking; a half-built
-  // pull must not survive to commit a second reveal a moment later.
-  headerPull.reset()
-  // Folding shrinks the header, and scroll anchoring answers with a scroll
-  // that can land in the top band. Consuming the input gate keeps that anchor
-  // scroll — still riding the wheel flick that preceded the click — from
-  // reading as a deliberate scroll and re-folding the header the same click
-  // just expanded.
-  lastScrollInputAt = -1e9
-}
-
-// The <lg twin of `toggleHeaderDetails`, from the pinned compact strip. It
-// carries the scroll as well as the state, because at this width the header is
-// NOT sticky: expanding it in place only inserts content far above the reading
-// position, and scroll anchoring then holds the view still — the reader taps
-// "Details" and nothing visibly happens. The details live at the top, so
-// asking for them means going there.
-function onCompactDetailsToggle() {
-  const wasCollapsed = headerCollapsed.value
-  toggleHeaderDetails()
-  if (wasCollapsed) scrollToTop()
+  const showing = headerCollapsed.value
+  headerCollapsed.value = !showing
+  // The fold's own anchoring scroll must not ride whatever gesture preceded
+  // the toggle and immediately undo it.
+  headerScroll.interrupt()
+  // Below lg the header is not sticky: expanding it in place only inserts
+  // content far above the reading position, and anchoring holds the view
+  // still — the reader asks for details and nothing visibly happens.
+  if (showing && !isLgUp.value && !boundedLayout.value && headerOffscreen.value) scrollToTop()
 }
 
 // Following the tail is a request for transcript space: the reader is watching
-// new spans land, not reading the header. The scroll `enableFollow` fires to
-// reach the bottom is programmatic, so canAutoCollapse's input gate refuses it
-// — the fold has to be asked for here or a fresh page keeps ~200px of header
-// pinned above a feed nobody is reading the top of. Turning follow off leaves
-// the fold alone; re-expanding would move the page under a reader who only
-// wanted the spans to stop moving.
-//
-// The pin is CLEARED, not left standing. It is the follow gesture's fold now,
-// not the H press that came before it, and a stale pin would strand it: the
-// reveal pull refuses to fire while pinned (canReveal), and the isLgUp watch
-// refuses to undo a pinned fold — so a reader who had used H once would be
-// left, after a resize below lg, staring at a folded header that isn't even
-// sticky there.
+// new spans land, not reading the header. Turning follow off leaves the fold
+// alone; re-expanding would move the page under a reader who only wanted the
+// spans to stop moving.
 function collapseHeaderForFollow() {
   if (!isLgUp.value || headerCollapsed.value) return
-  // A click means the scroll is settled, so the collapse can glide.
   headerFold.glideNext()
   headerCollapsed.value = true
-  headerPinned.value = false
-  headerPull.reset()
+  headerScroll.interrupt()
 }
 
 // The collapse threshold is the EXPANDED header's measured height (floored
-// at 72px), not a flat 72px. Collapsing shrinks the header above the
-// viewport, and the browser's scroll anchoring answers by pulling the scroll
-// back by roughly the shrink; expanding at the top pushes it forward again
-// by the same amount. A flat 72px threshold leaves an overlap band
-// (72 < top < shrink) where the anchor pullback lands under the expand
-// threshold and the pushback lands over the collapse threshold — the two
-// fire each other forever (seen under parallel test load as a header that
-// never settles). Threshold ≥ shrink + 6 makes that band empty: the header
-// only folds once it would be fully scrolled through anyway, which is also
-// the earliest point folding can't yank content out from under the reader.
+// at 72px), not a flat 72px: the header only folds once it would be fully
+// scrolled through anyway, which is also the earliest point folding can't yank
+// content out from under the reader, and the anchoring pullback that answers
+// the fold can never land the scroller back on the top edge.
 const expandedHeaderHeight = ref(0)
-// The !animating guard keeps mid-tween heights out: a threshold read off a
-// half-grown header drops under the expand pushback and the two transitions
-// fire each other again — the same oscillation, reintroduced by the glide.
 // The compact strip's Details toggle exists only because the full header is not
-// sticky below lg and scrolls away carrying its own copy. While both are on
-// screen that is two buttons for one job, a step apart. Measured against the
+// sticky below lg and scrolls away carrying its own copy. Measured against the
 // header's actual position rather than a scroll threshold: its height varies
-// with the title, the feature row and the fold state, so a constant would be
-// wrong for most sessions.
+// with the title, the feature row and the fold state.
 const headerOffscreen = ref(false)
 function syncHeaderOffscreen() {
   const scroller = getTraceScroller()
@@ -279,6 +237,7 @@ function syncHeaderOffscreen() {
   headerOffscreen.value = header.getBoundingClientRect().bottom <= scrollerTop + 1
 }
 
+// The !animating guard keeps mid-tween heights out of the threshold.
 watch(stickyHeaderHeight, (h) => {
   if (!headerCollapsed.value && h && !headerFold.animating.value) {
     expandedHeaderHeight.value = h
@@ -289,18 +248,6 @@ watch(stickyHeaderHeight, (h) => {
   syncHeaderOffscreen()
 }, { immediate: true })
 
-// Both transitions only react to scrolls backed by a recent USER INPUT
-// (wheel / touch / scrollbar drag / scroll keys). Layout-driven scrolls —
-// the browser's scroll anchoring after the header folds or the spend panel
-// opens, Vue re-renders, programmatic scrollTop writes — carry no input, so
-// the anchor pullback/pushback cycle can never feed the state machine and
-// oscillate. 1200ms covers the smooth-scroll tail of one wheel notch.
-// Starts at -1e9: initializing to 0 would leave the gate OPEN for the first
-// 1.2s of page life (performance.now() is navigation-relative).
-let lastScrollInputAt = -1e9
-const SCROLL_INPUT_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '])
-function markScrollInput() { lastScrollInputAt = performance.now() }
-function hasRecentScrollInput() { return performance.now() - lastScrollInputAt <= 1200 }
 function isTextEntry(t) {
   // SELECT counts: its own type-ahead consumes bare letters (and `\`), so a
   // global single-key shortcut fired from a focused select silently changes
@@ -311,20 +258,6 @@ function isTextEntry(t) {
   if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true
   if (t.isContentEditable) return true
   return !!t.closest?.('[role="combobox"], [role="listbox"], [role="option"]')
-}
-function onScrollInputKey(e) {
-  // Space/arrows typed into a filter field are text entry, not scrolling. The
-  // shorter list that filter produces clamps scrollTop, and that layout scroll
-  // would ride the armed gate and fold the header mid-keystroke.
-  if (!isTextEntry(e.target) && SCROLL_INPUT_KEYS.has(e.key)) markScrollInput()
-}
-function onScrollbarMouseDown(e) {
-  // Only a press on the scroller's scrollbar track arms the gate. Any other
-  // click must not: the layout shift it can trigger (e.g. the spend panel
-  // opening pushes the page down via scroll anchoring) would otherwise
-  // inherit the click's input and read as a deliberate user scroll.
-  const r = getTraceScroller()?.getBoundingClientRect?.()
-  if (r && e.clientX >= r.right - 20) markScrollInput()
 }
 
 // A session trace runs to thousands of spans, and the app shell's navigation
@@ -345,22 +278,16 @@ function syncScrolledDeep() {
 function scrollToTop() {
   const scroller = getTraceScroller()
   if (!scroller) return
-  // Deliberately does NOT clear the pin. Arriving at the top is no longer what
-  // reveals the header, so treating it as one would silently re-arm
-  // auto-collapse against a reader who pinned the header open by hand.
   if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: 0, behavior: 'smooth' })
   else scroller.scrollTop = 0
 }
 
 function canAutoCollapse(scroller, top) {
-  if (!hasRecentScrollInput()) return false
-  if (headerPinned.value) return false
   // Auto-collapse is a ≥lg feature: there the header pins and collapsing buys
   // back reading space. Below lg the full header scrolls away on its own (the
   // compact bar is the pin), and folding it would only unmount the spend
   // panel / strips out from under a reader who scrolled to them.
-  if (!isLgUp.value) return false
-  if (headerCollapsed.value) return false
+  if (!scroller || !isLgUp.value || headerCollapsed.value) return false
   if (top <= Math.max(72, expandedHeaderHeight.value)) return false
   // Only collapse once the header has actually reached its sticky pin. The
   // pin offset is measured from the scroller's CONTENT box (top: -24px vs
@@ -376,29 +303,15 @@ function onCollapseScroll(e) {
   const scroller = getTraceScroller()
   const el = e?.target
   if (!el || (el !== scroller && el !== document && el !== document.scrollingElement)) return
-  const top = scroller.scrollTop ?? 0
   syncScrolledDeep()
-  // Scroll GATES the gesture (is the reader resting at the top?) and hides the
-  // header. It never reveals — that takes the pull, which rides wheel/touch.
-  headerPull.noteScroll(top)
-  if (canAutoCollapse(scroller, top)) {
-    headerCollapsed.value = true
-    // Stamping the hide starts the cooldown, so the momentum of the very
-    // scroll that folded the header cannot carry through into a reveal.
-    headerPull.noteHidden()
-  }
 }
 
-// Below lg the header isn't sticky, so a fold that survives the resize takes
-// its own Details button off-screen. Pinned folds are the user's call at any
-// width; only the auto one is undone. The crossing SNAPS, never glides: a
-// tween mid-resize leaves the content transiently shorter, and the clamp
-// scroll that answers can land inside the collapse machine's user-input
-// window and fold the header nobody asked to fold.
-watch(isLgUp, (up) => {
+// The crossing SNAPS, never glides: a tween mid-resize leaves the content
+// transiently shorter. A resize is not reader input, so it never changes the
+// fold — the compact strip keeps the toggle reachable below lg.
+watch(isLgUp, () => {
   headerFold.snap()
-  if (!up && headerCollapsed.value && !headerPinned.value) headerCollapsed.value = false
-  headerPull.reset()
+  headerScroll.reset()
 })
 
 // The effect a single-letter trace shortcut asks for, or null when this key
@@ -431,6 +344,8 @@ function headerShortcut(e) {
 function onHeaderKey(e) {
   if (isTextEntry(e.target)) return
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if ((e.key === 'h' || e.key === 'H')
+    && e.target?.closest?.('[role="dialog"], [role="alertdialog"], dialog')) return
   const action = headerShortcut(e)
   if (!action) return
   e.preventDefault()
@@ -847,6 +762,9 @@ function movePresent(delta) { present.movePresent(delta) }
 // stands forever, since a non-placeholder id resolves no heir — and the fold
 // sets accumulated ids for the tab's lifetime.
 watch(() => route.params.id, () => {
+  headerFold.snap()
+  headerCollapsed.value = false
+  headerScroll.reset()
   present.closePresent()
   searchHighlight.value = ''
   resetForTrace()
@@ -1269,10 +1187,6 @@ onMounted(async () => {
   document.addEventListener('keydown', onHeaderKey)
   await nextTick()
   syncScrolledDeep()
-  document.addEventListener('wheel', markScrollInput, { capture: true, passive: true })
-  document.addEventListener('touchmove', markScrollInput, { capture: true, passive: true })
-  document.addEventListener('mousedown', onScrollbarMouseDown, { capture: true, passive: true })
-  document.addEventListener('keydown', onScrollInputKey)
   document.addEventListener('visibilitychange', onTraceVisible)
 })
 
@@ -1288,10 +1202,6 @@ onUnmounted(() => {
   stopLivePoll()
   document.removeEventListener('scroll', onCollapseScroll, { capture: true })
   document.removeEventListener('keydown', onHeaderKey)
-  document.removeEventListener('wheel', markScrollInput, { capture: true })
-  document.removeEventListener('touchmove', markScrollInput, { capture: true })
-  document.removeEventListener('mousedown', onScrollbarMouseDown, { capture: true })
-  document.removeEventListener('keydown', onScrollInputKey)
   document.removeEventListener('visibilitychange', onTraceVisible)
 })
 
@@ -1650,36 +1560,6 @@ watch(turnsSidebarShown, (shown) => {
       class="relative lg:sticky lg:-top-6 z-20 bg-white -mx-4 -mt-4 px-4 pt-4 lg:-mx-8 lg:-mt-6 lg:px-8 lg:pt-6 mb-4 border-b border-slate-200 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.06)]"
       :class="headerCollapsed ? 'pb-3' : 'pb-4'"
     >
-    <!-- Pull-to-reveal meter: how much of the gesture that brings the full
-         header back has been paid. Deliberately OUT of flow — carried inside
-         the compact row it took 132-436px of layout width away from the title
-         at every width, permanently, to show something visible only during a
-         gesture; measured, the title collapsed from 382px to 75px at 1920 and
-         to zero at 1440. Absolute costs the row nothing.
-         Both the fill's scaleX and this wrapper's opacity are written
-         imperatively by the rAF loop in `useHeaderRevealPull`: routing
-         per-frame progress through reactive state re-renders the whole trace
-         and the page visibly shimmers. scaleX, never width — width relayouts
-         every frame. The hint names the cheaper route in the same breath as
-         the gesture, so the meter teaches H and then stops mattering. -->
-    <div
-      v-show="headerCollapsed"
-      data-header-pull-meter
-      data-testid="trace-header-pull-meter"
-      class="pointer-events-none absolute bottom-1 left-4 z-10 hidden items-center gap-2 opacity-0 transition-opacity duration-[140ms] ease-out lg:left-8 lg:flex"
-      aria-hidden="true"
-    >
-      <span class="inline-block h-[3px] w-[132px] overflow-hidden rounded-full bg-slate-200">
-        <span
-          data-header-pull-bar
-          class="block h-full w-full origin-left rounded-full bg-blue-600 will-change-transform"
-          style="transform: scaleX(0)"
-        ></span>
-      </span>
-      <span class="whitespace-nowrap font-mono text-[10.5px] leading-none tracking-wide text-slate-400">
-        {{ t('sessions.session_trace_view.pull_hint') }}
-      </span>
-    </div>
     <SessionTraceHeader
       :key="session?.trace_id"
       :session="session"
@@ -1815,9 +1695,7 @@ watch(turnsSidebarShown, (shown) => {
              the full header has actually gone: it is not sticky at this width,
              so while it is still on screen its own Details button is right
              there and this would be a second one a step away. Once it scrolls
-             off, both of the other routes back are gone too — the
-             pull-to-reveal meter is `lg:flex`, and H is a keyboard the phone
-             does not have. -->
+             off, H is a keyboard the phone does not have. -->
         <Button
           v-if="headerOffscreen"
           variant="ghost"
@@ -1826,7 +1704,7 @@ watch(turnsSidebarShown, (shown) => {
           :title="headerCollapsed ? t('sessions.session_trace_view.show_details_title') : t('sessions.session_trace_view.hide_details_title')"
           :aria-expanded="!headerCollapsed"
           data-testid="compact-details-toggle"
-          @click="onCompactDetailsToggle"
+          @click="toggleHeaderDetails"
         ><span
           aria-hidden="true"
           class="inline-block leading-none transition-transform"
@@ -1850,6 +1728,10 @@ watch(turnsSidebarShown, (shown) => {
         >{{ opt.label }}</Button>
       </div>
     </div>
+
+    <!-- Outside the header details and above the mode switch, so a parked
+         agent is answerable with details collapsed and in every reader mode. -->
+    <SessionInlineRequests :key="session.trace_id" :trace-id="session.trace_id" />
 
     <!-- Queued prompts: typed while the agent is busy fire no hook, so they
          can't show as spans; served live and transient — they vanish from

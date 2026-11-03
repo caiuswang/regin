@@ -378,9 +378,8 @@ function titleSourceTooltip(src) {
         <!-- Reading-density control for the conversation feed. Conversation
              only: the other views render no spine for a density to act on. -->
         <TraceDetailControl v-if="viewMode === 'conversation'" />
-        <!-- Manual override for the collapse: pins the choice until the body
-             scroll returns to the top (the parent owns that state; H is the
-             keyboard twin). -->
+        <!-- Toggles the one details state the parent owns (H is the keyboard
+             twin); the reader's next deliberate scroll may change it again. -->
         <Button
           variant="ghost"
           size="sm"

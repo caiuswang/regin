@@ -18,14 +18,14 @@ import BlockerAnswer from './BlockerAnswer.vue'
 import { useBreakpoint } from '../../composables/useBreakpoint'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { useSheetDrag } from '../../composables/useSheetDrag'
-import { askQuestions, isAnswered, answerPayload } from '../../utils/blockerAsk'
+import { askQuestions, isAnswered } from '../../utils/blockerAsk'
 
 const router = useRouter()
 const { t } = useI18n()
 const {
   blocker, blockerCount, blockerPos, blockerWaitedFor, blockerAnswers,
   nextBlocker, prevBlocker, closePopout, foldBlocker,
-  dismissBlocker, answerBlocker, answerBlockerAll,
+  dismissBlocker, answerBlockerStaged,
 } = useNotificationCenter()
 
 const phase = ref('ready')
@@ -68,24 +68,6 @@ function openLive() {
   router.push(traceId ? `/live/${encodeURIComponent(traceId)}` : '/live')
 }
 
-// One POST for the whole ask; the single-question shape stays the flat payload
-// every existing surface and the bridge's `deliver_answer` already speak.
-function deliverStaged(row) {
-  const staged = blockerAnswers.value
-  if (!stepped.value) {
-    const answer = staged[0]
-    // Only a plain single pick takes the flat legacy shape. A typed answer and
-    // a multi-select toggle both need the `answers` array, whose walk is what
-    // presses the TUI's mandatory final "Submit answers".
-    if (answer.kind !== 'option') {
-      return answerBlockerAll(row, [answerPayload(questions.value[0], answer)])
-    }
-    return answerBlocker(row, { index: answer.index, label: answer.label })
-  }
-  return answerBlockerAll(row, questions.value.map(
-    (question, at) => answerPayload(question, staged[at], { confirm: true })))
-}
-
 async function send() {
   const row = blocker.value
   // The disabled button is the visible half of this; the guard is the half
@@ -93,7 +75,7 @@ async function send() {
   if (!row || sending.value || !allAnswered.value) return
   phase.value = 'sending'
   detail.value = ''
-  const res = await deliverStaged(row)
+  const res = await answerBlockerStaged(row, blockerAnswers.value)
   // Delivered means the card is already retired and this component is
   // unmounting; anything else leaves the agent parked, so the surface must
   // stay up and say why rather than close on a promise it cannot keep.

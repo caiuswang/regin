@@ -6,6 +6,7 @@ import { useOsNotifications } from './useOsNotifications'
 import { useRealtime } from './useRealtime'
 import { formatter } from '../i18n/active.js'
 import { fmtDuration } from '../utils/time.js'
+import { askQuestions, answerPayload } from '../utils/blockerAsk'
 
 // The notification state machine: one live tier-1 blocker, a bounded stack of
 // tier-2 toasts, and the set of messages that popped and were folded away.
@@ -56,6 +57,10 @@ const foldedIds = ref(new Set())
 // a single slot silently dropped all but the last — the banner pages through
 // this list instead. Oldest first: the longest-parked agent is next to answer.
 const blockers = shallowRef([])
+// The dismissed parks, whole. The banner never reads these — dismissing is
+// "stop interrupting me" — but the session detail page answers the park of
+// the session it shows, and a park never expires.
+const silenced = shallowRef([])
 // Every session holding a live park, dismissed cards included — the banner's
 // list cannot answer this because dismissing removes a card from it. A park
 // never expires, so the "awaiting decision" marker on the sessions list is the
@@ -75,6 +80,10 @@ const popoutOpen = ref(false)
 // rather than one index because a multi-question ask is one park behind one
 // Submit — every tab has to be staged before anything reaches the agent.
 const choices = ref({})
+// Same shape, for the session detail page's inline form. Separate because the
+// pop-out drops its whole selection on close, and closing a modal must not
+// wipe a draft staged on a different surface.
+const inlineChoices = ref({})
 const resumedTraceId = ref(null)
 const suppressed = ref(false)
 const now = ref(Date.now())
@@ -172,6 +181,42 @@ function cardKey(card) {
 
 export const blockerAnswers = computed(
   () => choices.value[cardKey(blocker.value)] || [])
+
+function draftsOf(surface) {
+  return surface === 'inline' ? inlineChoices : choices
+}
+
+export function answersFor(card, surface = 'popout') {
+  return draftsOf(surface).value[cardKey(card)] || []
+}
+
+function keepDrafts(live) {
+  for (const drafts of [choices, inlineChoices]) {
+    drafts.value = Object.fromEntries(
+      Object.entries(drafts.value).filter(([key]) => live.has(key)))
+  }
+}
+
+function dropDrafts(card, stores = [choices, inlineChoices]) {
+  const key = cardKey(card)
+  for (const drafts of stores) {
+    if (!(key in drafts.value)) continue
+    const next = { ...drafts.value }
+    delete next[key]
+    drafts.value = next
+  }
+}
+
+function matchesTrace(card, traceId) {
+  return card.trace_id === traceId || (card.alias_trace_ids || []).includes(traceId)
+}
+
+// Every pending request of one session, silenced ones included — the inline
+// surface on that session's detail page.
+export function requestsForTrace(traceId) {
+  if (!traceId) return []
+  return [...blockers.value, ...silenced.value].filter(b => matchesTrace(b, traceId))
+}
 
 // "45s", then "3m 5s" — minutes never roll up into hours.
 const WAITED = { largest: 'minute', parts: 2, sep: ' ', trim: false, ms: false }
@@ -360,9 +405,10 @@ function retire(payload) {
   // bring it back.
   const retiresBlocker = BLOCKER_RETIRING_REASONS.has(payload.reason)
   if (!retiresBlocker) return
-  const gone = blockers.value.filter(b => matches(b, payload))
+  const gone = [...blockers.value, ...silenced.value].filter(b => matches(b, payload))
   for (const row of gone) {
-    clearBlocker(row, { resumed: payload.reason === 'dismissed' })
+    clearBlocker(row, payload.reason === 'dismissed'
+      ? { resumed: true } : { resumed: false, silence: true })
   }
   // The card is gone from THIS tab's list, but whether the agent is still
   // parked is the server's to say: a dismissal silences a park that is still
@@ -379,7 +425,11 @@ function retire(payload) {
 // in event_notify.py, and `list_decision_messages` does not dedup per trace).
 // Retiring by trace_id dropped both, so answering the permission prompt
 // silently took away the plan banner for an agent that was still stopped.
-function clearBlocker(card, { resumed = true } = {}) {
+//
+// `silence` is a dismissal, not a resolve: the park is still live, so the card
+// moves to `silenced` — where the session detail page still answers it — and
+// keeps its inline draft. Only the pop-out's selection goes.
+function clearBlocker(card, { resumed = true, silence = false } = {}) {
   // Supersede any refresh already in flight: it read the feed BEFORE this
   // resolution, and letting its response land would re-install the card the
   // operator (or another tab) just retired. The raise path bumps the same
@@ -393,6 +443,10 @@ function clearBlocker(card, { resumed = true } = {}) {
     .slice(0, blockerPos.value)
     .filter(b => sameCard(b, card)).length
   blockers.value = remaining
+  silenced.value = [
+    ...silenced.value.filter(b => !sameCard(b, card)),
+    ...(silence ? [{ ...card, dismissed: true }] : []),
+  ]
   blockerIndex.value = Math.max(0, blockerPos.value - wasBefore)
   // The clock is per-session and the sibling card still needs it. Aliases
   // clear with it, or a later re-park would inherit this park's clock.
@@ -401,9 +455,7 @@ function clearBlocker(card, { resumed = true } = {}) {
   for (const id of [traceId, ...(card?.alias_trace_ids || [])]) {
     if (id && !held.has(id)) parkedSince.delete(id)
   }
-  const dropped = { ...choices.value }
-  delete dropped[cardKey(card)]
-  choices.value = dropped
+  dropDrafts(card, silence ? [choices] : [choices, inlineChoices])
   if (!remaining.length) {
     blockerFolded.value = false
     popoutOpen.value = false
@@ -450,12 +502,13 @@ function openDecision() {
   openPopout()
 }
 
-function setBlockerAnswer(card, at, answer) {
+function setBlockerAnswer(card, at, answer, surface = 'popout') {
   if (!card) return
+  const drafts = draftsOf(surface)
   const key = cardKey(card)
-  const next = [...(choices.value[key] || [])]
+  const next = [...(drafts.value[key] || [])]
   next[at] = answer
-  choices.value = { ...choices.value, [key]: next }
+  drafts.value = { ...drafts.value, [key]: next }
 }
 
 // Dismiss is the "never show this decision again" promise — server-backed
@@ -464,11 +517,12 @@ function setBlockerAnswer(card, at, answer) {
 // reversible: a card the server never dismissed must not vanish silently.
 async function dismissBlocker(row) {
   if (!row?.id) return
-  clearBlocker(row, { resumed: false })
+  clearBlocker(row, { resumed: false, silence: true })
   try {
     await api.post(`/agent-messages/${row.id}/dismiss`)
   } catch {
     stampParked(row)
+    silenced.value = silenced.value.filter(b => !sameCard(b, row))
     blockers.value = [...blockers.value, row]
   }
 }
@@ -528,6 +582,20 @@ function answerBlockerAll(row, answers) {
   return deliver(row, 'bridge-answer', { answers })
 }
 
+// The staged answers of one ask, as ONE delivery. Only a plain single pick on
+// a one-question ask takes the flat legacy shape; a typed answer, a
+// multi-select set and every multi-question ask need the `answers` array,
+// whose walk is what presses the TUI's mandatory final "Submit answers".
+function answerBlockerStaged(row, staged) {
+  const questions = askQuestions(row)
+  if (questions.length === 1 && staged[0]?.kind === 'option') {
+    return answerBlocker(row, { index: staged[0].index, label: staged[0].label })
+  }
+  const confirm = questions.length > 1
+  return answerBlockerAll(row, questions.map(
+    (question, at) => answerPayload(question, staged[at], { confirm })))
+}
+
 function decideBlocker(row, behavior, reason) {
   return deliver(row, 'bridge-decide', {
     behavior, reason: reason || undefined,
@@ -551,6 +619,7 @@ function reset() {
   // silent no-op in a production build and the previous user's question, its
   // session title and its live option buttons survived a 401.
   blockers.value = []
+  silenced.value = []
   parkedTraceIds.value = []
   blockerIndex.value = 0
   // Anything still in flight resolved against the user who just went away.
@@ -558,6 +627,7 @@ function reset() {
   blockerFolded.value = false
   popoutOpen.value = false
   choices.value = {}
+  inlineChoices.value = {}
   resumedTraceId.value = null
   started = false
   // `suppressed` and `openHandler` are deliberately NOT cleared: they are
@@ -583,9 +653,11 @@ function reset() {
 async function refreshBlockers({ retries = 1 } = {}) {
   const generation = ++refreshGen
   let rows = null
+  let silencedRows = []
   try {
     const data = await api.get('/agent-messages/blockers')
     rows = data.blockers || []
+    silencedRows = data.silenced || []
     applyParked(data.parked || [])
   } catch {
     // The stream's own row stands — but a row raised off a frame is on screen
@@ -609,7 +681,8 @@ async function refreshBlockers({ retries = 1 } = {}) {
     seen.add(`${row.id}:${row.version || 1}`)
   }
   blockers.value = rows
-  const kept = new Set(rows.flatMap(
+  silenced.value = silencedRows
+  const kept = new Set([...rows, ...silencedRows].flatMap(
     r => [r.trace_id, ...(r.alias_trace_ids || [])]))
   for (const id of [...parkedSince.keys()]) {
     if (!kept.has(id)) parkedSince.delete(id)
@@ -617,9 +690,7 @@ async function refreshBlockers({ retries = 1 } = {}) {
   // A card the server no longer lists takes its half-made selection with it.
   // The key is (trace_id, msg_key), so a re-park under the same key in that
   // session would otherwise inherit a pre-armed Send from the last prompt.
-  const live = new Set(rows.map(cardKey))
-  choices.value = Object.fromEntries(
-    Object.entries(choices.value).filter(([key]) => live.has(key)))
+  keepDrafts(new Set([...rows, ...silencedRows].map(cardKey)))
   // Hold the reader on the card they were reading, wherever it moved to.
   const at = anchor ? rows.findIndex(r => sameCard(r, anchor)) : -1
   blockerIndex.value = at >= 0 ? at : 0
@@ -698,7 +769,7 @@ export function useNotificationCenter() {
     })
   }
   return {
-    toasts, folded, blocker, blockers, blockerFolded, resumedTraceId,
+    toasts, folded, blocker, blockers, silenced, blockerFolded, resumedTraceId,
     suppressed, awaitingTraceIds, bannerVisible, stripVisible,
     popoutVisible, blockerAnswers,
     blockerWaitedFor, waitedForTrace, blockerCount, blockerPos,
@@ -706,7 +777,8 @@ export function useNotificationCenter() {
     foldBlocker, dismissBlocker, clearBlocker,
     openPopout, closePopout, openDecision, setBlockerAnswer,
     nextBlocker, prevBlocker, showBlockerAt,
-    answerBlocker, answerBlockerAll, decideBlocker,
+    answerBlocker, answerBlockerAll, answerBlockerStaged, decideBlocker,
+    answersFor, requestsForTrace,
     setSuppressed: (value) => { suppressed.value = !!value },
     onOpen: (handler) => { openHandler = handler },
   }

@@ -100,6 +100,14 @@ class CodexRunHandle(AcpRunHandle):
         self._finished_turns: dict[str, dict] = {}
         self._server_gone = False
 
+    # The app-server takes model and effort per thread/turn at start, and this
+    # handle has no request that changes them for a thread already open.
+    LIVE_SETTINGS = frozenset()
+
+    def settings_snapshot(self) -> dict:
+        return {"model": self._model or None, "effort": self._effort or None,
+                "permission_mode": None}
+
     # ── steer ────────────────────────────────────────────────────
 
     def enqueue(self, text: str, row_id: int | None = None) -> bool:

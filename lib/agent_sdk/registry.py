@@ -992,6 +992,60 @@ def interrupt_run(trace_id: str) -> tuple[bool, str]:
     return True, "interrupt sent"
 
 
+class LiveSettings(NamedTuple):
+    """What the live channel holding a session says about its settings."""
+    values: dict
+    live: frozenset
+
+
+def live_settings(trace_id: str) -> LiveSettings | None:
+    """The settings of the live run holding `trace_id`, or None when this
+    process holds none for it."""
+    handle = _acp_handle(trace_id)
+    if handle is not None:
+        return LiveSettings(handle.settings_snapshot(), handle.LIVE_SETTINGS)
+    runner, _ = _live_runner(trace_id)
+    if runner is None:
+        return None
+    return LiveSettings(runner.settings_snapshot(), runner.LIVE_SETTINGS)
+
+
+# Bounds the wait on the CLI's control reply, not a retry: the SDK gives a
+# control request the same 60s before it raises, and a run whose loop dies
+# mid-request would otherwise hold the Flask thread forever.
+_SETTING_ACK_SEC = 60.0
+
+
+def apply_setting(trace_id: str, key: str, value: str) -> tuple[bool, str]:
+    """Change one setting on the live run holding `trace_id`. True only once
+    the channel acknowledged it; every failure is a refusal naming why."""
+    handle = _acp_handle(trace_id)
+    try:
+        if handle is not None:
+            handle.apply_setting(key, value)
+        else:
+            runner, refusal = _live_runner(trace_id)
+            if runner is None:
+                return False, refusal
+            future = asyncio.run_coroutine_threadsafe(
+                runner.apply_setting(key, value), runner.loop)
+            try:
+                future.result(timeout=_SETTING_ACK_SEC)
+            except TimeoutError:
+                # Cancelled so a late reply cannot move the local value after
+                # the operator was told it did not change.
+                future.cancel()
+                return False, ("no acknowledgement from the agent — the "
+                               "setting may or may not have changed")
+    except Exception as exc:  # noqa: BLE001 — a refused change is a refusal
+        log.error("sdk_run_setting_failed", trace_id=trace_id, key=key,
+                  value=value, exc_info=True)
+        return False, str(exc) or type(exc).__name__
+    log.write("sdk_run_setting_applied", trace_id=trace_id, key=key,
+              value=value)
+    return True, "applied"
+
+
 def _log_control(trace_id: str, action: str, future) -> None:
     """Drain a control call's result so a refusal from the CLI is logged rather
     than swallowed by the loop's default exception handler."""

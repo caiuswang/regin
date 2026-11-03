@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from web.blueprints.trace.sessions import (  # noqa: F401
     admin,
+    config,
     listing,
     map_view,
     spans,

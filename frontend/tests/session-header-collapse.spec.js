@@ -1,17 +1,10 @@
 /**
- * Collapsible trace header (redesign): the full header folds into one compact
- * row — status dot, title, mono digest, view switcher, Reload — once the body
- * scrolls past the header's own height. Getting it BACK is asymmetric: a
- * scroll-up never reveals, however far it travels — that takes a sustained
- * pull past the top worth PULL_NEED (420px) at PER_EVENT_CAP (26px) an event,
- * or the Details button / H key, which bypass the gesture and pin the choice.
- *
- * Scrolls are driven with real wheel input: the state machine deliberately
- * ignores layout-driven scrolls (scroll anchoring, programmatic scrollTop
- * writes) so it can't oscillate, and plain JS scrolls must no-op here.
- *
- * Asserted through the DOM, not screenshots: the digest row appears exactly
- * when the vitals strip folds away, and the pin survives a mid-page scroll.
+ * Trace header details: one visibility state shared by the Details buttons, H
+ * and the reader's own scrolling. A reader scroll past the expanded header's
+ * height folds it (≥lg); a reader scroll that reaches the top, or a fresh pull
+ * while already there, unfolds it. Nothing but reader input reveals — layout
+ * and programmatic scrolls are told apart by input identity and direction, not
+ * by a time window, so these specs drive real wheel/keyboard input.
  */
 import { randomUUID } from 'node:crypto'
 import { test, expect } from './auth-fixture.js'
@@ -52,276 +45,262 @@ async function seedScrollableSession(page) {
   return traceId
 }
 
-// Derived from the live scroll region, never hard-coded — a fixed desktop x
-// lands outside a phone viewport (or, once the transcript scrolls inside the
-// view, on the frozen shell beside it), the wheel hit-tests to nothing, and
-// every "it didn't collapse" assertion below passes for the wrong reason.
 const wheel = wheelOverTrace
 
-// The reveal gesture. 420px of credited pull at 26px an event is ~17 events;
-// 24 leaves room for the handful spent while the dwell gate is still closing.
-// Each -60px delta is deliberately larger than the cap — a bigger wheel notch
-// must not buy a faster reveal, which is the whole point of the cap.
-const pull = (page) => wheel(page, -60, 24)
+// A scroll that has fully settled — `scrollend` is what disarms the reader
+// gate, so a programmatic scroll issued before it would still ride the wheel.
+const settled = (page) => page.evaluate(() => new Promise((resolve) => {
+  const el = document.querySelector('[data-trace-scroller]') || document.querySelector('.content-scroll')
+  let last = el.scrollTop
+  let still = 0
+  const tick = () => {
+    still = el.scrollTop === last ? still + 1 : 0
+    last = el.scrollTop
+    if (still >= 10) resolve()
+    else requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}))
 
-// Read straight off the imperative write. The fill is never in reactive state,
-// so there is no component to interrogate — the inline transform IS the value.
-const meterFill = (page) => page.evaluate(() => {
-  const bar = document.querySelector('[data-header-pull-bar]')
-  const m = /scaleX\(([0-9.]+)\)/.exec(bar?.style.transform || '')
-  return m ? Number(m[1]) : 0
-})
-
-test('header auto-collapses past its own height, resists a scroll-up, yields to a pull', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+async function openAtTop(page, width, height) {
+  await page.setViewportSize({ width, height })
   const traceId = await seedScrollableSession(page)
   await page.goto(`/trace/sessions/${traceId}`)
+  await expect(page.getByTestId('trace-vitals-strip')).toBeVisible({ timeout: 10_000 })
+  // The view may land on the newest turn; a programmatic jump is not reader
+  // input, so it leaves the details alone.
+  // Re-issued until it holds: the initial landing may still be settling.
+  await expect.poll(async () => {
+    await settled(page)
+    await setTraceScrollTop(page, 0)
+    await settled(page)
+    return traceScrollTop(page)
+  }).toBe(0)
+  return traceId
+}
 
+function details(page) {
   const vitals = page.getByTestId('trace-vitals-strip')
   const digest = page.getByTestId('trace-header-digest')
   const toggle = page.getByTestId('header-details-toggle')
+  return {
+    toggle,
+    async expanded() {
+      await expect(vitals).toBeVisible()
+      await expect(digest).toHaveCount(0)
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    },
+    async collapsed() {
+      await expect(digest).toBeVisible()
+      await expect(vitals).toBeHidden()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    },
+  }
+}
 
-  // Expanded at the top: vitals visible, no digest, toggle offers to hide.
-  await expect(vitals).toBeVisible({ timeout: 10_000 })
-  await expect(digest).toBeHidden()
-  await expect(toggle).toContainText('Hide details')
+test('test_details_manual_and_scroll_transitions', async ({ page }) => {
+  await openAtTop(page, 1440, 900)
+  const d = details(page)
+  await d.expanded()
 
-  // A programmatic scrollTop write is NOT user input — nothing may react.
-  await setTraceScrollTop(page, 1500)
-  await page.waitForTimeout(400)
-  await expect(digest).toHaveCount(0)
-  await expect(vitals).toBeVisible()
+  const hideWith = {
+    H: () => page.keyboard.press('h'),
+    button: () => d.toggle.click(),
+  }
+  for (const [via, hide] of Object.entries(hideWith)) {
+    // Hidden at the top stays hidden until something asks for it back.
+    await hide()
+    await d.collapsed()
 
-  // Scrolling past the header's own height collapses it (the threshold is
-  // the expanded header's measured height, floored at 72px — see the view).
-  await wheel(page, 1500)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-  await expect(toggle).toContainText('Details')
+    // A new downward pull at the top expands once — no dwell, no meter.
+    await wheel(page, -60)
+    await d.expanded()
+    await wheel(page, -60, 3)
+    await d.expanded()
 
-  // Deep in the feed nothing may paint between the collapsed header and the
-  // transcript. While the PAGE scrolls that means the stuck header's own
-  // background owns the scrollport's top edge (content bleeding through above
-  // it was the -top/pt regression); once the transcript scrolls inside its own
-  // region, it means the header ends above that region's top edge.
-  // (Shallow scrolls can't assert either: before the header reaches its sticky
-  // pin, the page chrome legitimately sits above it.)
-  await wheel(page, 3000)
-  await expect(digest).toBeVisible()
-  const covered = await page.evaluate(() => {
-    const header = document.querySelector('[data-testid="trace-sticky-header"]')
-    if (!header) return null
-    const region = document.querySelector('[data-trace-scroller]')
-    if (region) {
-      return header.getBoundingClientRect().bottom
-        <= region.getBoundingClientRect().top + 1
-    }
-    const scroller = document.querySelector('.content-scroll')
-    if (!scroller) return null
-    const y = scroller.getBoundingClientRect().top + 2
-    const el = document.elementFromPoint(window.innerWidth / 2, y)
-    return el ? header.contains(el) : false
-  })
-  expect(covered, 'the collapsed sticky header overlaps the scrolled transcript').toBe(true)
+    // A deliberate scroll past the expanded header collapses, however the
+    // details were last shown.
+    await wheel(page, 1500)
+    await d.collapsed()
 
-  // Back at the top the header STAYS collapsed. Twelve events carry 2500px of
-  // travel but only 12 x 26px of credited pull: reading back through the
-  // transcript must not throw the details bar in the reader's face.
-  await wheel(page, -2500, 12)
-  await expect.poll(() => traceScrollTop(page),
-    { message: 'scroller actually reached the top' }).toBeLessThan(24)
-  await page.waitForTimeout(300)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
+    // Deep in the feed nothing may paint between the collapsed header and
+    // the transcript.
+    await wheel(page, 1500)
+    const covered = await page.evaluate(() => {
+      const header = document.querySelector('[data-testid="trace-sticky-header"]')
+      const region = document.querySelector('[data-trace-scroller]')
+      if (!header) return null
+      if (region) return header.getBoundingClientRect().bottom <= region.getBoundingClientRect().top + 1
+      const scroller = document.querySelector('.content-scroll')
+      const el = document.elementFromPoint(window.innerWidth / 2, scroller.getBoundingClientRect().top + 2)
+      return el ? header.contains(el) : false
+    })
+    expect(covered, `collapsed header overlaps the transcript (${via} round)`).toBe(true)
 
-  // A sustained pull from that same resting position does reveal it — every
-  // gate is open by now and only the accumulator is left to fill.
-  await pull(page)
-  await expect(vitals).toBeVisible()
-  await expect(digest).toBeHidden()
+    // Scrolling back to the top expands.
+    await wheel(page, -4000, 6)
+    await expect.poll(() => traceScrollTop(page)).toBe(0)
+    await d.expanded()
+    await settled(page)
+  }
 
-  // Manual pin: collapse via the button, scroll mid-page — stays collapsed.
-  await toggle.click()
-  await expect(digest).toBeVisible()
-  await wheel(page, 1500)
-  await page.waitForTimeout(200)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-
-  // Returning to the top does NOT clear the pin. Once the reader has stated a
-  // preference, a scroll position must stop guessing at it.
-  await wheel(page, -2500, 12)
-  await page.waitForTimeout(300)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-
-  // H is the keyboard twin of the button, and bypasses the accumulator.
-  await page.keyboard.press('h')
-  await expect(vitals).toBeVisible()
-  await expect(digest).toBeHidden()
-  await page.keyboard.press('H')
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-})
-
-test('the meter fills only on a sustained pull, and eases back when it stops', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const traceId = await seedScrollableSession(page)
-  await page.goto(`/trace/sessions/${traceId}`)
-
-  const vitals = page.getByTestId('trace-vitals-strip')
-  const digest = page.getByTestId('trace-header-digest')
-  await expect(vitals).toBeVisible({ timeout: 10_000 })
-
-  await setTraceScrollTop(page, 1500)
-  await wheel(page, 1500)
-  await expect(digest).toBeVisible()
-
-  // Wait the 1.2s cooldown out first, so what the flick below proves is the
-  // per-event cap and the dwell gate — not the cooldown standing in for them.
-  await page.waitForTimeout(1400)
-
-  // A hard flick that lands on the top edge: two enormous deltas, each clipped
-  // to 26px, and both spent before the scroller has settled long enough to
-  // open the dwell. Momentum must buy nothing at all.
-  await wheel(page, -4000, 2)
-  await expect.poll(() => traceScrollTop(page),
-    { message: 'the flick actually reached the top' }).toBeLessThan(24)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-  expect(await meterFill(page), 'a flick must not move the meter').toBe(0)
-
-  // Resting at the top the dwell opens, and a pull paints the meter. Sampled
-  // WHILE the wheel runs: the accumulator decays as soon as the pull stops, so
-  // a reading taken afterwards races the decay it is supposed to observe.
-  await page.waitForTimeout(400)
-  const pulling = wheel(page, -60, 14)
-  const filled = await page.waitForFunction(() => {
-    const bar = document.querySelector('[data-header-pull-bar]')
-    const m = /scaleX\(([0-9.]+)\)/.exec(bar?.style.transform || '')
-    return !!m && Number(m[1]) > 0.3
-  }, null, { timeout: 5_000 }).then(() => true, () => false)
-  await pulling
-  expect(filled, 'a sustained pull must visibly fill the meter').toBe(true)
-
-  // 14 x 26px = 364px, short of the 420px commit — so it eases back to empty
-  // instead of revealing. A half-finished pull reads as reversible, not broken.
-  await expect(digest).toBeVisible()
-  await expect.poll(() => meterFill(page),
-    { message: 'meter decays back to empty after the pull stops' }).toBe(0)
-  await expect(digest).toBeVisible()
-  await expect(vitals).toBeHidden()
-
-  // A pull aimed at something OTHER than the transcript buys nothing: the
-  // listeners are document-wide, so without a target check a wheel over the
-  // sidebar (or over a span card that scrolls internally) would pop the header
-  // open under a reader who was scrolling something else entirely.
-  const side = await page.evaluate(() => {
-    const r = document.querySelector('aside, nav')?.getBoundingClientRect()
-    return r && r.width > 40 ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null
-  })
-  expect(side, 'expected an app sidebar to aim the off-target wheel at').toBeTruthy()
-  await page.mouse.move(side.x, side.y)
-  for (let i = 0; i < 24; i++) await page.mouse.wheel(0, -60)
-  await page.waitForTimeout(120)
-  await expect(digest).toBeVisible()
-  expect(await meterFill(page), 'an off-target wheel must not move the meter').toBe(0)
-
-  // The complete gesture commits, and zeroes the meter behind it.
-  await page.mouse.move(0, 0)
-  await pull(page)
-  await expect(vitals).toBeVisible()
-  await expect(digest).toBeHidden()
-  expect(await meterFill(page)).toBe(0)
-})
-
-test('a fold pinned inside the top band survives a layout-driven scroll nudge', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const traceId = await seedScrollableSession(page)
-  await page.goto(`/trace/sessions/${traceId}`)
-
-  const digest = page.getByTestId('trace-header-digest')
-  await expect(page.getByTestId('trace-vitals-strip')).toBeVisible({ timeout: 10_000 })
-
-  // Fold a few px off the top, then let a layout-driven scroll (a live poll's
-  // shift, written here directly) nudge the scroller onto the top edge. No
-  // scroll of any kind may pop a hand-folded header back open under the reader.
-  await setTraceScrollTop(page, 20)
-  await page.waitForTimeout(300)
+  // Keyboard scrolling with a control focused in the transcript does the same.
   await page.getByTestId('header-details-toggle').click()
-  await expect(digest).toBeVisible()
-
+  await d.collapsed()
+  await wheel(page, -60)
+  await d.expanded()
+  // Bounded at this width: the transcript region is its own scroller, and a
+  // scroll key moves the scroller that holds focus.
+  await page.locator('[data-trace-scroller] button').first().focus()
+  await settled(page)
   await setTraceScrollTop(page, 0)
-  await page.waitForTimeout(400)
-  await expect(digest).toBeVisible()
-
-  // Leaving the band and coming back is not an unlock either — and while the
-  // pin stands, even the full gesture is inert: `!headerPinned` is the first
-  // gate of the ladder, so the machine stops fighting a reader who has already
-  // chosen a header state by hand.
-  await wheel(page, 1500)
-  await expect(digest).toBeVisible()
-  await wheel(page, -2500, 12)
-  await page.waitForTimeout(300)
-  await expect(digest).toBeVisible()
-  await pull(page)
-  await expect(digest).toBeVisible()
-
-  // The explicit toggle is the way out, and always was.
-  await page.getByTestId('header-details-toggle').click()
-  await expect(page.getByTestId('trace-vitals-strip')).toBeVisible()
-  await expect(digest).toBeHidden()
+  await settled(page)
+  await page.keyboard.press('End')
+  await settled(page)
+  await d.collapsed()
+  await page.keyboard.press('Home')
+  await expect.poll(() => traceScrollTop(page)).toBe(0)
+  await d.expanded()
 })
 
-test('a viewport crossing under lg undoes an AUTO collapse but not a pinned one', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const traceId = await seedScrollableSession(page)
-  await page.goto(`/trace/sessions/${traceId}`)
+test('test_details_ignore_non_user_scroll', async ({ page }) => {
+  await openAtTop(page, 1440, 900)
+  const d = details(page)
 
-  const vitals = page.getByTestId('trace-vitals-strip')
-  const digest = page.getByTestId('trace-header-digest')
-  await expect(vitals).toBeVisible({ timeout: 10_000 })
-
-  // Below lg the header isn't sticky, so a fold that survived the resize would
-  // carry its own Details button off-screen — the strips must return unasked.
-  await wheel(page, 1500)
-  await expect(digest).toBeVisible()
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(vitals).toBeVisible()
-  await expect(digest).toHaveCount(0)
-
-  // A deliberate fold is the user's call at any width, so it survives.
-  // Let the wheel's 1200ms input window lapse before crossing back up: the
-  // resize reflow fires a layout scroll from the still-deep offset, and if
-  // the wheel above is still "recent input" it re-engages the AUTO fold
-  // between the vitals assertion and the H below — turning that press into
-  // an expand and inverting every assertion after it (trace-proven under
-  // parallel load, where this whole test compresses to ~200ms).
-  await page.waitForTimeout(1300)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(vitals).toBeVisible()
   await page.keyboard.press('h')
-  await expect(digest).toBeVisible()
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForTimeout(300)
-  await expect(digest).toBeVisible()
+  await d.collapsed()
+
+  // A reader scroll that has ended leaves nothing armed behind it.
+  await wheel(page, 40)
+  await settled(page)
+  await d.collapsed()
+
+  // Programmatic scrolls in both directions, including back onto the top edge.
+  await setTraceScrollTop(page, 1500)
+  await setTraceScrollTop(page, 0)
+  await d.collapsed()
+
+  // History prepend and live append: content inserted above (scroll anchoring
+  // answers with a layout scroll) and below the reading position, then gone.
+  await setTraceScrollTop(page, 600)
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-trace-scroller]') || document.querySelector('.content-scroll')
+    const mk = (id) => Object.assign(document.createElement('div'), { id, style: 'height:700px' })
+    el.prepend(mk('e2e-prepend'))
+    el.append(mk('e2e-append'))
+  })
+  await page.evaluate(() => {
+    document.getElementById('e2e-prepend')?.remove()
+    document.getElementById('e2e-append')?.remove()
+  })
+  await setTraceScrollTop(page, 0)
+  await d.collapsed()
+
+  // Follow-tail on and off: its scroll to the newest span is programmatic.
+  const pill = page.locator('button.follow-pill')
+  await pill.click()
+  await expect(pill).toContainText('Following')
+  await settled(page)
+  await setTraceScrollTop(page, 0)
+  await d.collapsed()
+
+  // Viewport resizes, across lg and back.
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await page.setViewportSize({ width: 900, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await setTraceScrollTop(page, 0)
+  await expect(page.getByTestId('trace-header-digest')).toBeVisible()
+
+  // An explicit Show still works afterwards.
+  await d.toggle.click()
+  await d.expanded()
 })
 
-test('below lg the header never auto-collapses — it scrolls away whole instead', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  const traceId = await seedScrollableSession(page)
-  await page.goto(`/trace/sessions/${traceId}`)
+async function injectControls(page) {
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-trace-scroller]') || document.querySelector('.content-scroll')
+    const box = document.createElement('div')
+    box.innerHTML = `
+      <input data-testid="e2e-input" />
+      <div data-testid="e2e-editable" contenteditable="true" style="min-height:20px"></div>
+      <div data-testid="e2e-pane" style="height:160px;overflow:auto">
+        <div style="height:3000px">nested pane</div>
+      </div>`
+    el.prepend(box)
+  })
+}
 
-  const vitals = page.getByTestId('trace-vitals-strip')
-  await expect(vitals).toBeVisible({ timeout: 10_000 })
+// Park the pane at one edge so the wheel chains through to the trace
+// scroller, and prove the pointer is really over the pane before wheeling.
+async function wheelOverPane(page, pane, edge, deltaY) {
+  await pane.evaluate((el, e) => { el.scrollTop = e === 'bottom' ? el.scrollHeight : 0 }, edge)
+  await settled(page)
+  const box = await pane.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  expect(await pane.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x, y })).toBe(true)
+  await page.mouse.move(x, y)
+  await page.mouse.wheel(0, deltaY)
+  await settled(page)
+}
 
-  // On a phone the full header isn't sticky — it scrolls off with the page
-  // and the compact bar pins. Folding it on scroll would only unmount the
-  // spend panel / strips out from under the reader (spend-panel-scroll.spec).
-  await wheel(page, 800)
-  await page.waitForTimeout(300)
-  await expect(page.getByTestId('trace-header-digest')).toHaveCount(0)
-  await expect(vitals).toBeAttached()
+async function typeHEverywhere(page) {
+  for (const id of ['e2e-input', 'e2e-editable']) {
+    await page.getByTestId(id).click()
+    await page.keyboard.press('h')
+    await page.keyboard.press('H')
+  }
+  await expect(page.getByTestId('e2e-input')).toHaveValue('hH')
+}
+
+test('test_details_input_and_responsive_access', async ({ page }) => {
+  // Desktop.
+  await openAtTop(page, 1440, 900)
+  const d = details(page)
+  await injectControls(page)
+
+  await typeHEverywhere(page)
+  await d.expanded()
+
+  // A gesture over a nested scrolling pane belongs to that pane, even once it
+  // chains through to the trace scroller at the pane's edge.
+  const pane = page.getByTestId('e2e-pane')
+  await wheelOverPane(page, pane, 'bottom', 1500)
+  await d.expanded()
+
+  // Back at the top (programmatically — that alone reveals nothing), an
+  // upward wheel over the pane is the pane's, not a pull on the transcript.
+  await d.toggle.click()
+  await d.collapsed()
+  await setTraceScrollTop(page, 0)
+  await settled(page)
+  await d.collapsed()
+  await wheelOverPane(page, pane, 'top', -1500)
+  await d.collapsed()
+
+  // Show through the keyboard-accessible control.
+  await d.toggle.focus()
+  await page.keyboard.press('Enter')
+  await d.expanded()
+
+  // Narrow mobile: the full header scrolls away, so the compact strip carries
+  // the toggle, and showing brings the details into view.
+  await openAtTop(page, 390, 844)
+  await injectControls(page)
+  await typeHEverywhere(page)
+  await d.expanded()
+
+  await d.toggle.click()
+  await d.collapsed()
+  await wheel(page, 1500)
+  await settled(page)
+  const compact = page.getByTestId('compact-details-toggle')
+  await expect(compact).toBeVisible()
+  await expect(compact).toHaveAttribute('aria-expanded', 'false')
+  await compact.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('trace-vitals-strip')).toBeInViewport()
+  await d.expanded()
 })
 
 // The expanded title column is `flex-1` beside a ~500-600px intrinsic actions

@@ -119,6 +119,10 @@ def api_agent_messages_blockers():
                                    include_dismissed=True)
     return jsonify({
         'blockers': [c for c in cards if not c['dismissed']],
+        # The dismissed cards whole, for the session detail page: silencing
+        # the banner must not take away the one surface scoped to that session
+        # where the park can still be answered.
+        'silenced': [c for c in cards if c['dismissed']],
         # Every live park, dismissed cards included, as
         # `{trace_id, since}` — one entry per id the park answers to, since an
         # SDK run is traced twice and the sessions list shows the child's id.

@@ -326,7 +326,8 @@
     "ended": "此会话已不再运行。恢复它即可继续同一段对话。",
     "ended_reason": "此会话已不再运行——{reason}。恢复它即可继续同一段对话。",
     "resuming": "恢复中…",
-    "resume": "恢复会话"
+    "resume": "恢复会话",
+    "with_settings": "恢复时使用：{settings}"
   },
   "refused_send_notice": {
     "resume_and_send": "恢复会话并发送",
@@ -1643,7 +1644,6 @@
     "loading": "正在加载会话…",
     "load_failed": "无法加载此会话。",
     "no_spans": "此会话中没有找到跨度。",
-    "pull_hint": "继续下拉以显示会话详情 · 或按 H",
     "loading_older": "正在加载更早的内容",
     "more_history": "↑ 上方还有更多历史",
     "fallback_title": "会话时间线",
@@ -1810,5 +1810,35 @@
     "killed": "已被终止",
     "died": "进程已退出",
     "connect_failed": "连接失败"
+  },
+  "session_config": {
+    "toggle": "设置",
+    "title": "会话设置",
+    "loading": "正在加载设置…",
+    "load_failed": "无法加载此会话的设置。",
+    "unknown": "未知",
+    "choose": "选择…",
+    "keep_current": "保持当前",
+    "apply": "应用到此会话",
+    "applying": "正在应用…",
+    "applied": "已应用到此会话：{value}",
+    "apply_failed": "更改未被应用。",
+    "scope_live": "作用范围：仅此会话 — 其他会话和默认值不变。",
+    "scope_resume": "恢复时生效 — 当前运行的进程不会改变。",
+    "keys": {
+      "model": "模型",
+      "effort": "推理强度",
+      "permission_mode": "权限模式"
+    },
+    "modes": {
+      "live": "实时",
+      "resume": "恢复时生效",
+      "readonly": "只读"
+    },
+    "reasons": {
+      "not_supported": "此提供方不支持该设置。",
+      "terminal_pane": "通过终端窗格驱动 — regin 无法在那里确认地修改它。",
+      "not_resumable": "没有实时控制通道，且无法从这里恢复此会话。"
+    }
   }
 }

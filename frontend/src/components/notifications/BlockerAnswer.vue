@@ -24,9 +24,13 @@ import { askModeLabel, askModeMark } from '../../utils/traceFormatters.js'
 const props = defineProps({
   row: { type: Object, required: true },
   disabled: { type: Boolean, default: false },
+  // Which draft store the picks land in: the pop-out's, or the session detail
+  // page's inline form, which must survive the pop-out closing.
+  surface: { type: String, default: 'popout' },
 })
 
-const { blockerAnswers, setBlockerAnswer } = useNotificationCenter()
+const { answersFor, setBlockerAnswer } = useNotificationCenter()
+const blockerAnswers = computed(() => answersFor(props.row, props.surface))
 const { t } = useI18n()
 
 const questions = computed(() => askQuestions(props.row))
@@ -77,7 +81,7 @@ const remaining = computed(
 
 function stage(next) {
   if (props.disabled) return
-  setBlockerAnswer(props.row, at.value, next)
+  setBlockerAnswer(props.row, at.value, next, props.surface)
 }
 
 function pick(option) {

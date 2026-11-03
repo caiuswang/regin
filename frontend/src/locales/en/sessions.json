@@ -326,7 +326,8 @@
     "ended": "This session is no longer running. Resume it to keep the same conversation.",
     "ended_reason": "This session is no longer running — {reason}. Resume it to keep the same conversation.",
     "resuming": "Resuming…",
-    "resume": "Resume session"
+    "resume": "Resume session",
+    "with_settings": "Resumes with: {settings}"
   },
   "refused_send_notice": {
     "resume_and_send": "Resume session & send",
@@ -1643,7 +1644,6 @@
     "loading": "Loading session…",
     "load_failed": "Couldn’t load this session.",
     "no_spans": "No spans found for this session.",
-    "pull_hint": "keep pulling for session details · or press H",
     "loading_older": "Loading older",
     "more_history": "↑ More history above",
     "fallback_title": "Session timeline",
@@ -1810,5 +1810,35 @@
     "killed": "killed",
     "died": "died",
     "connect_failed": "connect failed"
+  },
+  "session_config": {
+    "toggle": "settings",
+    "title": "Session settings",
+    "loading": "Loading settings…",
+    "load_failed": "Could not load this session's settings.",
+    "unknown": "Unknown",
+    "choose": "Choose…",
+    "keep_current": "Keep current",
+    "apply": "Apply to this session",
+    "applying": "Applying…",
+    "applied": "Applied to this session: {value}",
+    "apply_failed": "The change was not applied.",
+    "scope_live": "Scope: this session only — other sessions and defaults are unchanged.",
+    "scope_resume": "Applies on resume — the running process is not changed.",
+    "keys": {
+      "model": "Model",
+      "effort": "Reasoning effort",
+      "permission_mode": "Permission mode"
+    },
+    "modes": {
+      "live": "Live",
+      "resume": "Applies on resume",
+      "readonly": "Read-only"
+    },
+    "reasons": {
+      "not_supported": "This provider does not expose this setting.",
+      "terminal_pane": "Driven through a terminal pane — regin has no acknowledged way to change it there.",
+      "not_resumable": "No live control channel, and this session cannot be resumed from here."
+    }
   }
 }

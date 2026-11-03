@@ -12,7 +12,9 @@
 // Resume reuses the same route the sheet posts to, with the session's own cwd
 // and model: `claude --resume` resolves the id relative to the working
 // directory, and a continuation that silently changed model is not something
-// the operator asked for.
+// the operator asked for — unless they picked one for this resume in the
+// header's session settings (`useResumeSettingsDraft`); that draft rides this
+// launch and nothing else.
 //
 // It does NOT navigate. The resumed run keeps the child's session id
 // (`fork_session=False`), so the conversation continues under the id this page
@@ -27,6 +29,7 @@ import api from '../../api'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import { endedReasonLabel } from '../../utils/endedReason.js'
+import { useResumeSettingsDraft } from '../../composables/useResumeSettingsDraft.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -39,6 +42,9 @@ const emit = defineEmits(['resumed'])
 const i18n = useI18n()
 const { t } = i18n
 const endedReason = computed(() => endedReasonLabel(i18n, props.context.endedReason))
+const { draftFor, clearDraft } = useResumeSettingsDraft()
+const draft = computed(() => draftFor(props.sessionId))
+const draftSummary = computed(() => Object.values(draft.value).join(' · '))
 const busy = ref(false)
 const refusal = ref(null)
 const refusalText = computed(() => refusal.value && (refusal.value.text || t(refusal.value.key)))
@@ -52,6 +58,7 @@ async function resume() {
       resume: props.sessionId,
       cwd: props.context.cwd || undefined,
       model: props.context.model || undefined,
+      ...draft.value,
     })
     if (!data.launched) {
       refusal.value = { text: data.detail, key: 'sessions.resume_session_bar.refused' }
@@ -61,6 +68,7 @@ async function resume() {
     // Stays busy on the way out, with no `finally` to clear it: the host's
     // reload is what retires this bar, and re-enabling the button in that gap
     // would offer a second launch of a session that is now live.
+    clearDraft(props.sessionId)
     emit('resumed')
   } catch (e) {
     refusal.value = { text: e?.message, key: 'sessions.resume_session_bar.failed' }
@@ -77,6 +85,9 @@ async function resume() {
         {{ endedReason ? t('sessions.resume_session_bar.ended_reason', { reason: endedReason }) : t('sessions.resume_session_bar.ended') }}
       </span>
     </div>
+    <span v-if="draftSummary" class="resume-bar-draft" data-testid="resume-settings-draft">
+      {{ t('sessions.resume_session_bar.with_settings', { settings: draftSummary }) }}
+    </span>
     <Button
       variant="secondary"
       size="sm"
@@ -106,6 +117,10 @@ async function resume() {
   gap: 0.5rem;
   flex: 1 1 16rem;
   min-width: 0;
+}
+.resume-bar-draft {
+  font-family: var(--font-mono, monospace);
+  color: var(--color-fg);
 }
 .resume-bar-refusal {
   flex: 1 1 100%;

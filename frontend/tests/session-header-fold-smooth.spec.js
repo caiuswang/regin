@@ -5,9 +5,9 @@
  * change — verified: a mid-glide wheel flick died and stranded the reader
  * mid-feed), so the scroll-driven collapse — which fires mid-gesture by
  * definition — swaps instantly, softened by the compact row's compositor
- * fade. The pull-driven expand commits only once the scroller has settled at
- * the top, and manual toggles fire on a click/keypress: both glide through
- * intermediate heights. Proven with per-frame geometry sampling, not eyeballing —
+ * fade. The expand fires as the reader's scroll lands on the top edge, and
+ * manual toggles fire on a click/keypress: both glide through intermediate
+ * heights. Proven with per-frame geometry sampling, not eyeballing —
  * screenshots can't catch a one-frame jump.
  */
 import { randomUUID } from 'node:crypto'
@@ -47,10 +47,6 @@ async function seedScrollableSession(page) {
 }
 
 const wheel = wheelOverTrace
-
-// The reveal gesture — see session-header-collapse.spec.js. 420px of credited
-// pull at 26px an event, with headroom for the events the dwell gate eats.
-const pull = (page) => wheel(page, -60, 24)
 
 // Sample the sticky wrapper's height every animation frame while `action`
 // runs, then reduce to the count of DISTINCT intermediate heights — values
@@ -99,6 +95,24 @@ test('expand at the top and manual toggles glide; the scroll-collapse swaps inst
   const digest = page.getByTestId('trace-header-digest')
   await expect(vitals).toBeVisible({ timeout: 10_000 })
 
+  // The view lands on the newest turn with its own smooth scroll; a single
+  // wheel notch merged into that animation ends with it.
+  await page.evaluate(() => new Promise((resolve) => {
+    const el = document.querySelector('[data-trace-scroller]') || document.querySelector('.content-scroll')
+    let last = -1
+    let still = 0
+    const tick = () => {
+      still = el.scrollTop === last ? still + 1 : 0
+      last = el.scrollTop
+      if (still >= 10) resolve()
+      else requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }))
+  await page.evaluate(() => {
+    (document.querySelector('[data-trace-scroller]') || document.querySelector('.content-scroll')).scrollTop = 0
+  })
+
   // Scroll-driven collapse is INSTANT by design: it fires mid-gesture, and
   // a layout tween there would kill the reader's own in-flight scroll.
   const collapse = await sampleFold(page, () => wheel(page, 1500))
@@ -106,15 +120,10 @@ test('expand at the top and manual toggles glide; the scroll-collapse swaps inst
   expect(collapse.hi - collapse.lo, 'the fold must actually happen').toBeGreaterThan(40)
   expect(collapse.tweenFrames, 'scroll-collapse must not glide').toBe(0)
 
-  // Expanding is a deliberate pull now, and it can only commit once the
-  // scroller has settled at the top — so it always fires on a settled scroll
-  // and is always safe to glide. Sampled across the whole gesture: the commit
-  // lands partway through the wheel run, not after the call returns.
-  await wheel(page, -2500, 3)
-  // Clears the 1.2s post-hide cooldown and the 250ms dwell, so the pull below
-  // is measuring the glide rather than the gates.
-  await page.waitForTimeout(1400)
-  const expand = await sampleFold(page, () => pull(page), 2000)
+  // Expanding fires when the reader's scroll reaches the top, where there is
+  // nothing left to scroll for a tween to cancel. Sampled across the whole
+  // gesture: the commit lands partway through the wheel run.
+  const expand = await sampleFold(page, () => wheel(page, -2500, 3), 2000)
   await expect(vitals).toBeVisible()
   expect(expand.intermediates,
     `expand jumped ${expand.lo}→${expand.hi}px without a glide`).toBeGreaterThanOrEqual(3)

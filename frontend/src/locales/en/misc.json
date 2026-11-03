@@ -1874,5 +1874,21 @@
     "merge_confirm": "Merge defect #{id} into #{into}? #{id} is deleted and its history moves to #{into}.",
     "decline_confirm": "Decline defect #{id} as not a defect? It closes without naming a check.",
     "attribute_confirm": "Re-attribute defect #{id} to feature #{feature}? It leaves this feature's ledger."
+  },
+  "inline_requests": {
+    "heading": "Waiting on you",
+    "region_aria": "Requests this session is waiting on",
+    "kind_question": "Question",
+    "kind_permission": "Permission request",
+    "kind_plan": "Plan approval",
+    "silenced": "Dismissed from the banner — still waiting",
+    "submit": "Submit answer",
+    "submit_n": "Submit {n} answers",
+    "action": "Requested action",
+    "not_delivered": "Not delivered — {detail}. The request is still pending; you can retry.",
+    "unavailable": "Can't answer from here",
+    "reason_no_channel": "No delivery channel reaches this session, so an answer sent from here could not arrive.",
+    "reason_no_options": "The options could not be read from the request, so a pick could not be delivered reliably.",
+    "reason_not_owned": "Only a session regin launched can take an allow/deny from here; answer it in its own terminal."
   }
 }

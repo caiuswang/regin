@@ -9,11 +9,12 @@
 // No `·` separators: they were siblings of the items, so a wrap stranded a
 // dot at the end of the line above. The shared `.hdr-chip` geometry is what
 // carries "these are peers" instead.
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import TraceProjectChip from '../TraceProjectChip.vue'
+import SessionConfigPanel from './SessionConfigPanel.vue'
 import { useCopy } from '../../composables/useCopy.js'
 
 const props = defineProps({
@@ -28,6 +29,9 @@ const traceIdCopied = computed(() => isCopied(traceId.value))
 // element in the header — ~230px of a string nobody reads and everybody
 // copies.
 const traceIdShort = computed(() => traceId.value.slice(0, 8))
+
+const configOpen = ref(false)
+watch(traceId, () => { configOpen.value = false })
 
 // Local, not traceFormatters' `fmtTime`: that one renders HH:MM and this row
 // has always shown seconds.
@@ -74,5 +78,20 @@ const startedClock = computed(() => {
       class="hdr-chip"
       :title="t('sessions.session_header_facts.started_title', { at: session.started_at })"
     ><span class="opacity-60">{{ t('sessions.session_header_facts.started') }}</span>{{ startedClock }}</span>
+    <Button
+      v-if="traceId"
+      variant="ghost"
+      size="sm"
+      class="hdr-chip"
+      data-testid="session-config-toggle"
+      :aria-expanded="configOpen ? 'true' : 'false'"
+      aria-controls="session-config-panel"
+      @click.stop="configOpen = !configOpen"
+    ><Icon name="settings" :size="10" class="shrink-0 opacity-60" />{{ t('sessions.session_config.toggle') }}</Button>
   </div>
+  <SessionConfigPanel
+    v-if="configOpen && traceId"
+    id="session-config-panel"
+    :session-id="traceId"
+  />
 </template>
