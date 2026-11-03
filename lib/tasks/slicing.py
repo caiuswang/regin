@@ -14,10 +14,12 @@ a table that does not give every acceptance name to exactly one build
 slice. The refusal lists every problem with its line, because "this spec
 is not ready" is not actionable against a thousand-line document.
 
-A schema change belongs to exactly one slice. Two slices both editing
-`db/schema.sql` and both adding an alembic revision is the migration
-conflict the operator discovers at integrate time, after both have run —
-so it is refused while it is still a table, when moving it costs an edit.
+A schema change belongs to one slice at a time. Two slices that can run
+side by side, both editing `db/schema.sql` and both adding an alembic
+revision, is the migration conflict the operator discovers at integrate
+time, after both have run — so it is refused while it is still a table,
+when moving it costs an edit. Slices ordered by a dependency stack their
+revisions and are not refused.
 """
 
 from __future__ import annotations
@@ -121,26 +123,57 @@ def slices_owning_schema(rows: Iterable[SliceRow]) -> list[str]:
     return [row.n for row in rows if _claims_schema(row)]
 
 
+def _ancestors(rows: Sequence[SliceRow]) -> dict[str, set[str]]:
+    edges = {row.n: [str(dep) for dep in row.depends_on] for row in rows}
+    closure: dict[str, set[str]] = {}
+    for start in edges:
+        seen: set[str] = set()
+        stack = list(edges[start])
+        while stack:
+            dep = stack.pop()
+            if dep in seen:
+                continue
+            seen.add(dep)
+            stack.extend(edges.get(dep, ()))
+        closure[start] = seen
+    return closure
+
+
+def unordered_schema_owners(rows: Sequence[SliceRow],
+                            owners: Sequence[str]) -> list[str]:
+    """The owners some other owner can run beside, in table order.
+
+    Two migrations collide only when both branch from the same head. A slice
+    that depends on another — `requires` or `after` — starts once that one
+    has settled, so its revision stacks on the first instead of forking it.
+    """
+    ancestors = _ancestors(rows)
+    return [a for a in owners if any(
+        a != b and b not in ancestors.get(a, ())
+        and a not in ancestors.get(b, ()) for b in owners)]
+
+
 def _schema_refusal(owners: list[str]) -> SlicingRefusal:
     return SlicingRefusal(
-        "a schema change belongs to one slice, but "
+        "a schema change belongs to one slice at a time, but "
         + ", ".join(owners)
-        + " all claim one — give the migration to a single slice and let the "
-          "others depend on it",
-        missing=["two slices own one schema change"],
+        + " each claim one with no dependency ordering them — give the "
+          "migration to a single slice, or make the others depend on it",
+        missing=["two unordered slices own a schema change"],
         rows=owners)
 
 
-def check_schema_ownership(rows: Sequence[SliceRow]) -> Optional[str]:
-    """Refuse a table in which two slices own one schema change.
+def check_schema_ownership(rows: Sequence[SliceRow]) -> list[str]:
+    """Refuse a table in which two slices could change the schema at once.
 
-    Returns the owning slice id, or None when no slice changes the schema.
+    Returns the owning slice ids — empty when no slice changes the schema.
     """
     owners = slices_owning_schema(rows)
-    if len(owners) <= 1:
-        return owners[0] if owners else None
-    log.write("slicing_refused", reason="schema", slices=",".join(owners))
-    raise _schema_refusal(owners)
+    clashing = unordered_schema_owners(rows, owners)
+    if not clashing:
+        return owners
+    log.write("slicing_refused", reason="schema", slices=",".join(clashing))
+    raise _schema_refusal(clashing)
 
 
 def check_slicing(spec_body: str) -> list[SliceRow]:
@@ -170,9 +203,9 @@ def preview(spec_body: str) -> tuple[list[SliceRow], Optional[SlicingRefusal]]:
     rows = doc.slices or []
     if doc.problems:
         return rows, _problems_refusal(doc.problems)
-    owners = slices_owning_schema(rows)
-    if len(owners) > 1:
-        return rows, _schema_refusal(owners)
+    clashing = unordered_schema_owners(rows, slices_owning_schema(rows))
+    if clashing:
+        return rows, _schema_refusal(clashing)
     return rows, None
 
 

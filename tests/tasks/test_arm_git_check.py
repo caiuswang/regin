@@ -158,7 +158,7 @@ def test_arm_slices_refuses_bad_base_per_row(flask_client, repo, monkeypatch):
         {"task_id": s1, "cwd": str(repo),
          "worktree": {"branch": f"f{fid}/s1", "base": "master"}},
         {"task_id": s2, "cwd": str(repo),
-         "worktree": {"branch": f"f{fid}/s2", "base": f"f{fid}/integration"}},
+         "worktree": {"branch": f"f{fid}/s2", "base": "f999/typo"}},
     ]})
 
     assert res.status_code == 200, res.get_json()
@@ -167,8 +167,47 @@ def test_arm_slices_refuses_bad_base_per_row(flask_client, repo, monkeypatch):
     [refused] = body["refused"]
     assert refused["task_id"] == s2
     assert refused["field"] == "worktree.base"
-    assert f"git branch f{fid}/integration" in refused["reason"]
+    assert "git branch f999/typo" in refused["reason"]
     assert _status(s2) == TASK_STATUS_IDEA
+
+
+def _branch_sha(repo: Path, ref: str) -> str:
+    return subprocess.run(["git", "rev-parse", ref], cwd=str(repo),
+                          check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def test_arm_slices_creates_missing_integration_base(flask_client, repo,
+                                                     monkeypatch):
+    monkeypatch.setattr(runs, "start_run", lambda task_id: None)
+    fid = feature_store.create("sliced", body=SLICED_SPEC).id
+    s1, s2 = flask_client.post(f"/api/features/{fid}/transcribe",
+                               headers=EDITOR).get_json()["created"]
+
+    res = flask_client.post(f"/api/features/{fid}/arm-slices", headers=EDITOR,
+                            json={"items": [
+        {"task_id": s, "cwd": str(repo),
+         "worktree": {"branch": f"f{fid}/s{n}", "base": f"f{fid}/integration"}}
+        for n, s in ((1, s1), (2, s2))]})
+
+    assert res.status_code == 200, res.get_json()
+    assert res.get_json() == {"armed": [s1, s2], "refused": []}
+    assert _branch_sha(repo, f"f{fid}/integration") == _branch_sha(repo,
+                                                                   "master")
+
+
+def test_task_arm_creates_integration_base_for_a_slice(flask_client, repo):
+    fid = feature_store.create("sliced", body=SLICED_SPEC).id
+    s1, _ = flask_client.post(f"/api/features/{fid}/transcribe",
+                              headers=EDITOR).get_json()["created"]
+
+    res = _arm(flask_client, s1, {
+        "cwd": str(repo),
+        "worktree": {"branch": f"f{fid}/s1", "base": f"f{fid}/integration"}})
+
+    assert res.status_code == 200, res.get_json()
+    assert _branch_sha(repo, f"f{fid}/integration") == _branch_sha(repo,
+                                                                   "master")
 
 
 _LAUNCHES = {

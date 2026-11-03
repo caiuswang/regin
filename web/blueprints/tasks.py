@@ -521,6 +521,7 @@ def api_arm_task(task_id: int):
     """
     try:
         fields = arm.parse_arm(request.get_json(silent=True))
+        feature_slices.ensure_integration_base(task_id, fields)
         arm.check_target(fields)
     except capture.CaptureRejected as exc:
         log.error("task_arm_rejected", task_id=task_id, field=exc.field,

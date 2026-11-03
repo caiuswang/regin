@@ -98,3 +98,25 @@ def test_feature_slices_report_marks_fix_tasks(tmp_db, flask_client):
     row0 = flask_client.get(f"/api/features/{fid}/slices").get_json()["rows"][0]
     assert row0["fixes_defects"] == sorted([still_open.id, closed.id])
     assert row0["fixes_open_defects"] == [still_open.id]
+
+
+def test_spec_write_reads_back_each_slice_base(tmp_db, tmp_path, flask_client):
+    covered = spec(gherkin("test_a", "test_b"),
+                   row("S1", "test_a", base="master"),
+                   row("S2", "test_b", base="f1/integration"))
+    fid = feature_store.create("based", body="draft").id
+    path = tmp_path / "spec.md"
+    path.write_text(covered)
+
+    cli = runner.invoke(app, ["feature", "spec", str(fid), "--file", str(path)])
+    assert cli.exit_code == 0, cli.output
+    assert "problems: 0" in cli.output
+    assert "slices merge into: S1 → master, S2 → f1/integration" in cli.output
+
+    mcp = mcp_features.feature_set_spec(fid, covered)
+    assert mcp["problems"]["slices"] == [{"n": "S1", "base": "master"},
+                                         {"n": "S2", "base": "f1/integration"}]
+
+    api = flask_client.patch(f"/api/features/{fid}", json={"body": covered},
+                             headers=EDITOR)
+    assert api.get_json()["spec_problems"]["slices"] == mcp["problems"]["slices"]

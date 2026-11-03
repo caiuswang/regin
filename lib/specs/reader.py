@@ -158,7 +158,12 @@ def read_spec(body: str) -> SpecDoc:
 
 def problems_summary(body: str, limit: int = 5) -> dict:
     """How many problems a spec has and the first few — for a write that
-    stores the draft regardless and tells its author what slicing will say."""
-    problems = read_spec(body).problems
-    return {"count": len(problems),
-            "first": [p.to_dict() for p in problems[:limit]]}
+    stores the draft regardless and tells its author what slicing will say.
+
+    `slices` reads back each row's merge base — the value the Slices card and
+    every transcribed slice task carry. Prose under `## Slices` reaches
+    neither, so a revision that only adds prose leaves this list unchanged."""
+    doc = read_spec(body)
+    return {"count": len(doc.problems),
+            "first": [p.to_dict() for p in doc.problems[:limit]],
+            "slices": [{"n": r.n, "base": r.base} for r in doc.slices or []]}

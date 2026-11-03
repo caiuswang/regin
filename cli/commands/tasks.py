@@ -432,11 +432,12 @@ def _arm_here(task_id: int, payload: dict) -> dict:
     """Arm in this process when no server is up. Nothing is launched from
     here — an SDK child would die with this CLI — so a task already free to
     run waits for the server."""
-    from lib.tasks import arm, runs
+    from lib.tasks import arm, feature_slices, runs
     from lib.tasks.capture import CaptureRejected
 
     try:
         fields = arm.parse_arm(payload)
+        feature_slices.ensure_integration_base(task_id, fields)
         arm.check_target(fields)
         task = store.arm_task(task_id, **fields)
     except CaptureRejected as exc:

@@ -157,6 +157,19 @@ def test_transcribe_refuses_two_slices_changing_schema(tmp_db, feature_row):
     assert _slices(feature.id) == []
 
 
+def test_transcribe_accepts_a_chain_of_schema_slices(tmp_db, feature_row):
+    feature = feature_row("f76")
+    body = table(
+        "| S0 | a | an alembic revision | R1 | test_a | — | `master` | yes |",
+        "| S1 | b | another one | R2 | test_b | S0 | `master` | yes |",
+        "| S2 | c | a third | R3 | test_c | S1 (after) | `master` | yes |",
+    )
+
+    _run(feature.id, body)
+
+    assert len(_slices(feature.id)) == 3
+
+
 def test_a_slice_delivering_the_command_table_claims_no_schema_change(
         tmp_db, feature_row):
     """The claim is a column, not a word sniffed out of prose: `migrate` is

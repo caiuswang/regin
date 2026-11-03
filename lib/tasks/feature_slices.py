@@ -18,6 +18,7 @@ import os
 from typing import Optional
 
 from lib.activity_log import get_activity_logger
+from lib.agent_sdk import worktree
 from lib.features import store as feature_store
 from lib.orm import SessionLocal
 from lib.orm.models.features import Feature
@@ -138,6 +139,51 @@ def default_tail_base(feature_id: int) -> str:
     return f"f{feature_id}/integration"
 
 
+def integration_branch(feature: Feature) -> str:
+    return feature.branch or default_tail_base(feature.id)
+
+
+def _start_point(feature: Feature, root) -> str:
+    if feature.project_id is not None:
+        with SessionLocal() as session:
+            repo = session.get(Repo, feature.project_id)
+        if repo is not None and repo.default_branch:
+            return repo.default_branch
+    return worktree.default_base(root)
+
+
+def _slice_feature(task_id) -> Optional[Feature]:
+    task = _get_task(task_id) if isinstance(task_id, int) else None
+    ident = slice_of(task) if task is not None else None
+    return feature_store.get(ident[0]) if ident is not None else None
+
+
+def ensure_integration_base(task_id, fields: dict) -> None:
+    """Create the feature's integration branch when a slice is armed on it.
+
+    The slice table names `f<id>/integration` as every slice's base, but no
+    step before the first launch ever made that branch, so arming the table
+    as written was refused until the operator ran `git branch` by hand. Only
+    the feature's own integration branch is created — any other unknown base
+    is still a typo, and `check_target` still refuses it.
+    """
+    feature = _slice_feature(task_id)
+    if feature is None:
+        return
+    params = fields["params"]
+    base = ((params.get("worktree") or {}).get("base") or "").strip()
+    if base != integration_branch(feature):
+        return
+    try:
+        root = worktree.repo_root(params.get("cwd")
+                                  or str(settings.project_root))
+        if worktree.create_branch(root, base, _start_point(feature, root)):
+            log.write("integration_branch_created", feature_id=feature.id,
+                      branch=base)
+    except worktree.WorktreeRefused:
+        return
+
+
 def transcribe_feature(feature_id: int, *,
                        branch_prefix: Optional[str] = None) -> Transcription:
     """`regin task transcribe`, for any caller — CLI, MCP, API and the UI
@@ -251,6 +297,7 @@ def _arm_one(feature_id: int, task_id,
     try:
         fields = arm_module.parse_arm(
             {k: v for k, v in item.items() if k != "task_id"})
+        ensure_integration_base(task_id, fields)
         arm_module.check_target(fields)
     except CaptureRejected as exc:
         return str(exc), exc.field

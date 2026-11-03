@@ -170,6 +170,18 @@ def _add_arguments(root: Path, branch: str, base: str) -> list[str]:
     return ["-b", branch, base]
 
 
+def create_branch(root: Path, branch: str, start: str) -> bool:
+    """Create `branch` at `start` unless it already exists; True only when
+    this call created it. A `start` that resolves to no commit creates
+    nothing, so the caller's own refusal still names the missing ref."""
+    if _branch_exists(root, branch) or not _ref_exists(root, start):
+        return False
+    _validate_branch(root, branch)
+    _git(["branch", branch, start], root)
+    log.write("branch_created", branch=branch, start=start)
+    return True
+
+
 def _unknown_base(base: str) -> WorktreeRefused:
     return WorktreeRefused(
         f"unknown base ref '{base}' — create it first: "

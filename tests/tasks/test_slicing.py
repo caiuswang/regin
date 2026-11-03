@@ -132,15 +132,29 @@ def test_slicing_refuses_two_slices_owning_one_schema_change():
     body = ACCEPTANCE + "\n" + _table(
         "| S0 | store | a new alembic revision for the runs table | R1 | "
         "test_a | — | master |",
-        "| S1 | reader | reads it | R2 | test_b | S0 | integration |",
+        "| S1 | reader | a new column on the runs table | R2 | test_b | — | "
+        "integration |",
         "| S2 | index | another alembic revision for the same table | R3 | "
         "test_c | S0 | integration |",
     )
     with pytest.raises(SlicingRefusal) as caught:
         check_slicing(body)
-    assert caught.value.rows == ["S0", "S2"]
-    assert "S0" in str(caught.value) and "S2" in str(caught.value)
+    assert caught.value.rows == ["S0", "S1", "S2"]
+    assert "S0" in str(caught.value) and "S1" in str(caught.value)
     assert "one slice" in str(caught.value)
+
+
+def test_slicing_accepts_schema_slices_a_dependency_chain_orders():
+    """Defect #394: S1 ← S3 ← S4 each add a table; each stacks on the last."""
+    body = ACCEPTANCE + "\n" + _table(
+        "| S0 | store | a new alembic revision for the runs table | R1 | "
+        "test_a | — | master |",
+        "| S1 | reader | reads it | R2 | test_b | S0 | integration |",
+        "| S2 | index | another alembic revision for the same table | R3 | "
+        "test_c | S1 | integration |",
+    )
+    rows = check_slicing(body)
+    assert check_schema_ownership(rows) == ["S0", "S2"]
 
 
 def test_one_slice_owning_the_schema_change_is_accepted():
@@ -150,12 +164,12 @@ def test_one_slice_owning_the_schema_change_is_accepted():
         "| S1 | reader | reads it | R2 | test_b, test_c | S0 | integration |",
     )
     rows = check_slicing(body)
-    assert check_schema_ownership(rows) == "S0"
+    assert check_schema_ownership(rows) == ["S0"]
     assert slices_owning_schema(rows) == ["S0"]
 
 
 def test_a_feature_with_no_schema_change_has_no_owner():
-    assert check_schema_ownership(parse_slice_table(SPEC)) is None
+    assert check_schema_ownership(parse_slice_table(SPEC)) == []
 
 
 def test_the_rendered_table_carries_the_base_heading_and_column():

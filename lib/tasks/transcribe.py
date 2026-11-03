@@ -34,6 +34,7 @@ from lib.orm.models.tasks import (
 from lib.tasks import deps as deps_module
 from lib.tasks import store
 from lib.tasks.slice_table import SliceRow, SliceTableError, parse_slice_table
+from lib.tasks.slicing import unordered_schema_owners
 
 log = get_activity_logger("tasks")
 
@@ -191,10 +192,12 @@ def _refuse_cycles(rows: list[SliceRow]) -> None:
 
 def _refuse_two_schema_slices(rows: list[SliceRow]) -> None:
     owners = [row.n for row in rows if row.owns_schema_change]
-    if len(owners) > 1:
+    clashing = unordered_schema_owners(rows, owners)
+    if clashing:
         raise TranscribeRefused(
-            "a schema change belongs to exactly one slice, but "
-            + ", ".join(owners) + " each claim one")
+            "a schema change belongs to one slice at a time, but "
+            + ", ".join(clashing)
+            + " each claim one with no dependency ordering them")
 
 
 def check_graph(rows: list[SliceRow]) -> None:

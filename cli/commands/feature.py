@@ -326,6 +326,9 @@ def spec_cmd(
 
 def _echo_problems(summary: dict) -> None:
     """What slicing will say about the draft just stored — told, not enforced."""
+    if summary["slices"]:
+        typer.echo("slices merge into: " + ", ".join(
+            f"{s['n']} → {s['base']}" for s in summary["slices"]))
     if not summary["count"]:
         typer.echo("problems: 0 — slice-check would accept this spec")
         return
