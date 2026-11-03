@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import InlineText from '../blocks/InlineText.vue'
 import ToneText from './ToneText.vue'
+import { useLocalePath } from '../../i18n/locale.js'
 
 const props = defineProps({
   n: { type: Number, required: true },
@@ -9,6 +10,7 @@ const props = defineProps({
   level: { type: Object, required: true },
 })
 
+const lp = useLocalePath()
 const headingId = computed(() => `l${props.n}-h`)
 const pips = computed(() => [1, 2, 3, 4].map((i) => (i < props.n ? 'is-passed' : i === props.n ? 'is-current' : '')))
 
@@ -50,7 +52,7 @@ const meterSpan = computed(() => {
           </div>
         </div>
         <p class="level-caption">{{ level.caption }}</p>
-        <RouterLink :to="level.link.to" class="level-link focus-visible:ring">{{ level.link.label }}</RouterLink>
+        <RouterLink :to="lp(level.link.to)" class="level-link focus-visible:ring">{{ level.link.label }}</RouterLink>
       </div>
       <figure class="land-shot">
         <div class="land-shot-frame">

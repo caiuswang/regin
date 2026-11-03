@@ -1,10 +1,13 @@
 <script setup>
 import PixelSprite from './play/PixelSprite.vue'
 import { BUG_PALETTE, BUG_ROWS, ROBOT_FRAME_1, ROBOT_FRAME_2, ROBOT_PALETTE } from '../content/play.js'
+import { useUi } from '../i18n/locale.js'
+
+const ui = useUi()
 </script>
 
 <template>
-  <div class="hero-scene" role="img" aria-label="A pixel robot walks the loop: spec, run, watch, then counts a defect.">
+  <div class="hero-scene" role="img" :aria-label="ui.heroSceneAria">
     <div class="rg-ground"></div>
     <div v-for="i in 4" :key="i" :class="['rg-pad', `rg-pad-${i - 1}`]" data-rg-anim></div>
     <div class="rg-robot" data-rg-anim aria-hidden="true">

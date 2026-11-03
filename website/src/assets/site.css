@@ -67,8 +67,10 @@
 
 :root {
   /* Fonts */
-  --font-display: "Silkscreen", ui-monospace, monospace;
-  --font-body: "Atkinson Hyperlegible Next", "AHN Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Neither Silkscreen nor Atkinson carries CJK; Chinese falls through to the
+     system stack, so no font is downloaded for it. */
+  --font-display: "Silkscreen", ui-monospace, monospace, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", "AHN Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-sans: var(--font-body);
   /* Type scale — every font-size on the site draws from these ten steps. */
@@ -281,6 +283,23 @@ a:hover { text-decoration: underline; }
   padding: 5px 12px;
 }
 .key-outline:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+
+.locale-switch { display: flex; align-items: center; gap: 2px; }
+.locale-key {
+  font-size: 13px;
+  line-height: 1;
+  padding: 5px 7px;
+  color: var(--muted);
+  border: var(--border-w) solid transparent;
+}
+.locale-key:hover { color: var(--ink); text-decoration: none; }
+.locale-key.is-current { color: var(--ink); border-color: var(--edge); }
+/* A phone header has no room for both locale keys beside the brand badge:
+   it keeps only the key that switches. */
+@media (max-width: 480px) {
+  .header-nav { gap: 10px; }
+  .brand-badge, .locale-key.is-current { display: none; }
+}
 
 .key-primary {
   align-self: flex-start;

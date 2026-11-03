@@ -1,8 +1,10 @@
 <script setup>
 import DocSections from '../components/blocks/DocSections.vue'
-import { CLI } from '../content/pages.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
-  <DocSections :sections="CLI" />
+  <DocSections :sections="content.pages.CLI" />
 </template>

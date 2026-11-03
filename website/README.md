@@ -66,3 +66,23 @@ These files restate regin concepts, so **update them alongside the corresponding
 change** — otherwise the site drifts from what regin actually does. Every artifact on the
 home page is real output with its feature or trace id and date named; don't replace one
 with an invented example.
+
+### Chinese (`/zh`)
+
+Every page also renders in Simplified Chinese under a `/zh` prefix (`/zh`, `/zh/pipeline`, …);
+English URLs carry no prefix. The language comes from the URL alone — `route.meta.locale`,
+set by the router, which registers each page once per locale.
+
+- **Copy:** `src/content/zh/` mirrors `src/content/` file for file, exporting the same names
+  in the same shapes. **An edit to an English content module is not done until its `zh/`
+  twin carries the same change.** Code blocks, commands, paths, settings keys and
+  identifiers stay byte-identical; only prose is translated.
+- **Anchors:** a Chinese doc section carries the English section's anchor as its third
+  tuple element — `['快速开始', [...], 's-quick-start']` — so `/x#s-…` and `/zh/x#s-…`
+  land on the same section.
+- **Interface text** written into components (header, world map, PREV/NEXT, copy button,
+  aria labels, 404) lives in `src/i18n/ui.js`, one column per locale with identical keys.
+  Components read anything a reader sees through `useContent()` / `useUi()` (`src/i18n/`);
+  importing an English module directly is only for locale-free data (sprites, map grids,
+  array lengths). Pixel-font HUD badges and level codes stay English.
+- `e2e/i18n.spec.js` holds the two locales to the same routes, section ids and code blocks.

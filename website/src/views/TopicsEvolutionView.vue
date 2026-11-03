@@ -1,8 +1,10 @@
 <script setup>
 import DocSections from '../components/blocks/DocSections.vue'
-import { EVOLUTION } from '../content/topics.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
-  <DocSections :sections="EVOLUTION" />
+  <DocSections :sections="content.topics.EVOLUTION" />
 </template>

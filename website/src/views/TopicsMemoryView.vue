@@ -1,8 +1,10 @@
 <script setup>
 import DocSections from '../components/blocks/DocSections.vue'
-import { MEMORY } from '../content/topics.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
-  <DocSections :sections="MEMORY" />
+  <DocSections :sections="content.topics.MEMORY" />
 </template>

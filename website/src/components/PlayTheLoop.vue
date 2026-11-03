@@ -7,8 +7,10 @@ import PlayGraph from './play/PlayGraph.vue'
 import PlayDefects from './play/PlayDefects.vue'
 import PlayShip from './play/PlayShip.vue'
 import Button from './ui/Button.vue'
+import { useUi } from '../i18n/locale.js'
 
 const { st, act, goStage, fix, done, actionLabel, track, hud, meta } = usePlayTheLoop()
+const ui = useUi()
 const SCREENS = [PlayFeature, PlayTasks, PlayGraph, PlayDefects, PlayShip]
 </script>
 
@@ -23,8 +25,8 @@ const SCREENS = [PlayFeature, PlayTasks, PlayGraph, PlayDefects, PlayShip]
       </span>
     </div>
     <div class="play-head">
-      <h2 id="play-h" class="play-title">Walk one feature from idea to ship.</h2>
-      <p class="play-lead">Feature #139 — the Pixel theme you're looking at — replayed in five screens. Press the button on each one.</p>
+      <h2 id="play-h" class="play-title">{{ ui.playTitle }}</h2>
+      <p class="play-lead">{{ ui.playLead }}</p>
     </div>
     <PlayTrack :track="track" @go="goStage" />
     <div class="play-body">

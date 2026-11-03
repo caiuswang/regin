@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 
 import { P_LEDGER } from '../../content/play.js'
+import { useContent } from '../../i18n/content.js'
 
 const props = defineProps({ st: { type: Object, required: true } })
-const lines = computed(() => P_LEDGER.slice(0, props.st.lines))
+const content = useContent()
+const lines = computed(() => content.value.play.P_LEDGER.slice(0, props.st.lines))
 </script>
 
 <template>

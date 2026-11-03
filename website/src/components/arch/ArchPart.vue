@@ -1,5 +1,6 @@
 <script setup>
 import Button from '../ui/Button.vue'
+import { fill, useUi } from '../../i18n/locale.js'
 
 defineProps({
   part: { type: Object, required: true },
@@ -8,6 +9,7 @@ defineProps({
   selected: { type: Boolean, default: false },
 })
 defineEmits(['select'])
+const ui = useUi()
 </script>
 
 <template>
@@ -18,7 +20,7 @@ defineEmits(['select'])
   >
     <span class="arch-part-name">{{ part.name }}</span>
     <span class="arch-part-sub">{{ part.sub }}</span>
-    <span v-if="badges.length" class="arch-badges" :aria-label="`step ${badges.join(' and ')}`">
+    <span v-if="badges.length" class="arch-badges" :aria-label="fill(ui.archStepAria, { n: badges.join(ui.archStepJoin) })">
       <b v-for="n in badges" :key="n">{{ n }}</b>
     </span>
     <slot />

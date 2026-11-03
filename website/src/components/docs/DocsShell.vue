@@ -1,5 +1,5 @@
 <script setup>
-import { levelLabel } from '../../content/docs.js'
+import { useContent } from '../../i18n/content.js'
 import WorldMap from './WorldMap.vue'
 import DocCard from './DocCard.vue'
 import PrevNext from './PrevNext.vue'
@@ -11,6 +11,7 @@ defineProps({
 })
 
 const sections = provideDocSections()
+const content = useContent()
 </script>
 
 <template>
@@ -19,7 +20,7 @@ const sections = provideDocSections()
     <div class="docs-main">
       <DocCard
         v-if="page" :key="page.path"
-        :level="levelLabel(page)" :hud="page.hud" :title="page.title" :lead="page.lead" :sections="sections"
+        :level="content.docs.levelLabel(page)" :hud="page.hud" :title="page.title" :lead="page.lead" :sections="sections"
       />
       <div class="docs-content">
         <slot />

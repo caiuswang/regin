@@ -1,12 +1,22 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { YOU, AGENT, SERVE, BANDS, PARTS, FLOWS } from '../../content/archmap.js'
+import { useContent } from '../../i18n/content.js'
+import { useUi } from '../../i18n/locale.js'
 import { ROBOT_FRAME_1, ROBOT_PALETTE } from '../../content/play.js'
 import { useFlowSteps } from './useFlowSteps.js'
 import ArchPart from './ArchPart.vue'
 import PixelSprite from '../play/PixelSprite.vue'
 import Button from '../ui/Button.vue'
 
+const content = useContent()
+const ui = useUi()
+const map = computed(() => content.value.archmap)
+const YOU = computed(() => map.value.YOU)
+const AGENT = computed(() => map.value.AGENT)
+const SERVE = computed(() => map.value.SERVE)
+const BANDS = computed(() => map.value.BANDS)
+const PARTS = computed(() => map.value.PARTS)
+const FLOWS = computed(() => map.value.FLOWS)
 const { flowIndex, flow, steps, badges, current, pick, clear } = useFlowSteps(FLOWS)
 const selected = ref(null)
 
@@ -20,7 +30,7 @@ function choose(i) {
   pick(i)
 }
 
-const detail = computed(() => PARTS[selected.value] || null)
+const detail = computed(() => PARTS.value[selected.value] || null)
 const bind = (part) => ({ part, badges: badges.value[part.id] || [], current: current.value === part.id, selected: selected.value === part.id })
 </script>
 
@@ -32,7 +42,7 @@ const bind = (part) => ({ part, badges: badges.value[part.id] || [], current: cu
       <span v-else>PICK A FLOW</span>
     </div>
 
-    <div class="arch-flows" role="group" aria-label="Flows">
+    <div class="arch-flows" role="group" :aria-label="ui.archFlowsAria">
       <Button
         v-for="(f, i) in FLOWS" :key="f.id" variant="bare" class="arch-flow"
         :class="{ 'is-on': i === flowIndex }" :aria-pressed="i === flowIndex" @click="choose(i)"
@@ -48,7 +58,7 @@ const bind = (part) => ({ part, badges: badges.value[part.id] || [], current: cu
       </div>
 
       <div class="arch-system">
-        <p class="arch-system-tab"><b>REGIN</b> wraps the agent you already use</p>
+        <p class="arch-system-tab"><b>REGIN</b> {{ ui.archSystemTab }}</p>
         <div class="arch-stack">
           <template v-for="(band, i) in BANDS" :key="band.id">
             <div class="arch-band-label" :class="[`row-${i + 1}`, `is-${band.id}`]">
@@ -67,7 +77,7 @@ const bind = (part) => ({ part, badges: badges.value[part.id] || [], current: cu
               <span class="arch-robot" aria-hidden="true"><PixelSprite :rows="ROBOT_FRAME_1" :palette="ROBOT_PALETTE" :px="5" /></span>
               <span class="arch-providers">
                 <span v-for="name in AGENT.providers" :key="name" class="arch-provider">{{ name }}</span>
-                <span class="arch-provider is-next">+ next adapter</span>
+                <span class="arch-provider is-next">{{ ui.archNextAdapter }}</span>
               </span>
             </ArchPart>
           </div>
@@ -84,13 +94,13 @@ const bind = (part) => ({ part, badges: badges.value[part.id] || [], current: cu
             <b>{{ i + 1 }}</b><span class="arch-step-part">{{ PARTS[id].name }}</span> {{ text }}
           </li>
         </ol>
-        <Button variant="bare" class="key-outline arch-clear" @click="clear">CLEAR</Button>
+        <Button variant="bare" class="key-outline arch-clear" @click="clear">{{ ui.archClear }}</Button>
       </template>
       <template v-else-if="detail">
         <p class="arch-panel-kicker">{{ detail.name }}</p>
         <p class="arch-panel-text">{{ detail.detail }}</p>
       </template>
-      <p v-else class="arch-panel-text">Four layers wrap the agent you already use, over one server. Pick a flow to follow it through them, or click any part to read what it does.</p>
+      <p v-else class="arch-panel-text">{{ ui.archIntro }}</p>
     </div>
   </figure>
 </template>

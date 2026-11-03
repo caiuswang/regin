@@ -1,9 +1,13 @@
 <script setup>
 import { computed } from 'vue'
 
-import { P_COLS, P_NODES, P_TIMELINE } from '../../content/play.js'
+import { P_COLS, P_TIMELINE } from '../../content/play.js'
+import { useContent } from '../../i18n/content.js'
+import { useUi } from '../../i18n/locale.js'
 
 const props = defineProps({ st: { type: Object, required: true } })
+const content = useContent()
+const ui = useUi()
 
 const ST_LABEL = { done: 'DONE', run: 'RUNNING', ready: 'READY', wait: 'WAITING' }
 const LAST_TICK = P_TIMELINE.length - 1
@@ -19,13 +23,13 @@ const cols = computed(() => P_COLS.map((col, ci) => ({
   key: ci,
   arrow: ci < P_COLS.length - 1,
   arrowDone: col.every((i) => nodeState(i, props.st.tick) === 'done'),
-  nodes: col.map((i) => ({ id: P_NODES[i][0], name: P_NODES[i][1], state: nodeState(i, props.st.tick) })),
+  nodes: col.map((i) => ({ id: content.value.play.P_NODES[i][0], name: content.value.play.P_NODES[i][1], state: nodeState(i, props.st.tick) })),
 })))
 
 const note = computed(() => {
-  if (props.st.tick === 0) return 'Only S1 has nothing upstream, so only S1 is ready.'
-  if (props.st.tick >= LAST_TICK) return 'Every slice done. 28 task runs, no hand-typed prompt.'
-  return 'Runs finish → dependents are re-checked and released.'
+  if (props.st.tick === 0) return ui.value.playGraphReady
+  if (props.st.tick >= LAST_TICK) return ui.value.playGraphDone
+  return ui.value.playGraphRunning
 })
 </script>
 

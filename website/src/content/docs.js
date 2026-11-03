@@ -2,6 +2,8 @@
 // PREV/NEXT, the router and document.title all read it; nothing else may
 // enumerate docs pages.
 
+import { docsNav } from './docs-nav.js'
+
 export const DOCS_PAGES = [
   {
     path: '/getting-started', view: 'GettingStartedView',
@@ -74,28 +76,4 @@ export const DOCS_PAGES = [
   },
 ]
 
-export function levelLabel(page) {
-  return `${page.group === 'REFERENCE' ? 'REF' : 'LEVEL'} ${page.code}`
-}
-
-export function pageFor(path) {
-  return DOCS_PAGES.find((page) => page.path === path) ?? null
-}
-
-export function neighbours(page) {
-  const i = DOCS_PAGES.indexOf(page)
-  return { prev: DOCS_PAGES[i - 1] ?? null, next: DOCS_PAGES[i + 1] ?? null }
-}
-
-// Sub-pages (those with a parent) are listed only while the reader is inside
-// that parent's section.
-export function worldMap(currentPath) {
-  const groups = []
-  for (const page of DOCS_PAGES) {
-    if (page.parent && currentPath !== page.parent && !currentPath?.startsWith(`${page.parent}/`)) continue
-    let group = groups.find((g) => g.label === page.group)
-    if (!group) groups.push((group = { label: page.group, pages: [] }))
-    group.pages.push(page)
-  }
-  return groups
-}
+export const { levelLabel, pageFor, neighbours, worldMap } = docsNav(DOCS_PAGES)

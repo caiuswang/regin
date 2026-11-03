@@ -1,8 +1,10 @@
 <script setup>
 import DocSections from '../components/blocks/DocSections.vue'
-import { GETTING_STARTED } from '../content/pages.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
-  <DocSections :sections="GETTING_STARTED" />
+  <DocSections :sections="content.pages.GETTING_STARTED" />
 </template>

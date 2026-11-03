@@ -1,5 +1,9 @@
 <script setup>
-import { LEDGER } from '../../content/pipeline.js'
+import { computed } from 'vue'
+import { useContent } from '../../i18n/content.js'
+
+const content = useContent()
+const LEDGER = computed(() => content.value.pipeline.LEDGER)
 </script>
 
 <!-- One line per template line would leak indentation into the <pre>. -->

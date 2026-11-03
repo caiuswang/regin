@@ -1,5 +1,6 @@
 // InlineText is the prototype's segment grammar: **bold**, `code`,
-// [label](to) and *emphasis* (rendered plain, as the prototype does).
+// [label](to) and *emphasis* (InlineText renders it plain, as the prototype
+// does; PlText renders <em>).
 const SEG_RE = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)/g
 const LINK_RE = /^\[([^\]]+)\]\(([^)]+)\)$/
 
@@ -16,7 +17,7 @@ export function segments(text) {
     if (t.startsWith('**')) return { kind: 'bold', t: t.slice(2, -2) }
     const link = t.match(LINK_RE)
     if (link) return { kind: 'link', t: link[1], href: siteHref(link[2]) }
-    if (t.startsWith('*') && t.endsWith('*') && t.length > 2) return { kind: 'plain', t: t.slice(1, -1) }
+    if (t.startsWith('*') && t.endsWith('*') && t.length > 2) return { kind: 'em', t: t.slice(1, -1) }
     return { kind: 'plain', t }
   })
 }

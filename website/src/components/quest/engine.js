@@ -131,7 +131,7 @@ export class QuestEngine {
 
   arrive(s) {
     if (s.log) this.hooks.onLog?.(s.log, this.round)
-    if (s.say) this.hooks.onSay?.(levelById[s.say[0]], s.say[1])
+    if (s.say) this.hooks.onSay?.(s.say[0], QUEST.indexOf(s))
     if (s.chest) this.chestOpen = true
     if (s.spawn) {
       this.bug = true

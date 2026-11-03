@@ -1,6 +1,7 @@
 <script setup>
 import Button from '../ui/Button.vue'
 import { jumpTo, sectionNumber } from './sections.js'
+import { useUi } from '../../i18n/locale.js'
 
 defineProps({
   level: { type: String, required: true },
@@ -9,6 +10,8 @@ defineProps({
   lead: { type: String, default: '' },
   sections: { type: Array, default: null },
 })
+
+const ui = useUi()
 </script>
 
 <template>
@@ -21,8 +24,8 @@ defineProps({
       <h1 class="doc-card-title">{{ title }}</h1>
       <p v-if="lead" class="doc-card-lead">{{ lead }}</p>
       <slot />
-      <nav v-if="sections?.length" class="stage-select" aria-label="On this page">
-        <span class="stage-select-label">STAGE SELECT</span>
+      <nav v-if="sections?.length" class="stage-select" :aria-label="ui.onThisPage">
+        <span class="stage-select-label">{{ ui.stageSelect }}</span>
         <div class="stage-select-chips">
           <Button
             v-for="(section, i) in sections" :key="section.id"

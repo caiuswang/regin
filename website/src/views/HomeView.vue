@@ -4,7 +4,9 @@ import LevelSection from '../components/landing/LevelSection.vue'
 import ContinueSection from '../components/landing/ContinueSection.vue'
 import HeroScene from '../components/HeroScene.vue'
 import PlayTheLoop from '../components/PlayTheLoop.vue'
-import { LAYERS, PILLARS } from '../content/features.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
@@ -14,8 +16,8 @@ import { LAYERS, PILLARS } from '../content/features.js'
     </HeroSection>
     <PlayTheLoop />
     <LevelSection
-      v-for="(level, i) in PILLARS" :key="level.layer"
-      :n="i + 1" :anchor="LAYERS[i].anchor" :level="level"
+      v-for="(level, i) in content.features.PILLARS" :key="level.layer"
+      :n="i + 1" :anchor="content.features.LAYERS[i].anchor" :level="level"
     />
     <ContinueSection />
   </div>

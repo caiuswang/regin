@@ -1,8 +1,10 @@
 <script setup>
 import DocSections from '../components/blocks/DocSections.vue'
-import { GUIDANCE } from '../content/pages.js'
+import { useContent } from '../i18n/content.js'
+
+const content = useContent()
 </script>
 
 <template>
-  <DocSections :sections="GUIDANCE" />
+  <DocSections :sections="content.pages.GUIDANCE" />
 </template>

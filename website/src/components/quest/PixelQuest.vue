@@ -1,16 +1,25 @@
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, reactive, watch, onMounted, onBeforeUnmount } from 'vue'
 import { LEVELS } from '../../content/quest.js'
-import { QuestEngine, VIEW, levelById } from './engine.js'
+import { QuestEngine, VIEW } from './engine.js'
 import { useLevelDrag } from './useLevelDrag.js'
 import { useTypewriter } from './useTypewriter.js'
 import Button from '../ui/Button.vue'
+import { useContent } from '../../i18n/content.js'
+import { fill, useUi } from '../../i18n/locale.js'
 
+// Positions and the script's timing come from the English module (the map is
+// the same in every locale); what the robot says is read per locale.
+const content = useContent()
+const ui = useUi()
+const levels = computed(() => content.value.quest.LEVELS)
+const levelFor = (id) => levels.value.find((l) => l.id === id)
 const stage = ref(null)
 const canvas = ref(null)
 const home = () => Object.fromEntries(LEVELS.map((l) => [l.id, { x: l.x, y: l.y }]))
 const positions = reactive(home())
-const speaker = ref(levelById.spec)
+const speakerId = ref('spec')
+const speaker = computed(() => levelFor(speakerId.value))
 const events = ref([])
 const round = ref(1)
 const playing = ref(false)
@@ -20,12 +29,19 @@ const { typed, type } = useTypewriter()
 let engine = null
 let observer = null
 
-function say(level, text) {
-  speaker.value = level
-  type(text)
+const lastStep = ref(null)
+const line = () => (lastStep.value == null ? levelFor(speakerId.value).detail : content.value.quest.QUEST[lastStep.value].say[1])
+
+function say(id, step) {
+  speakerId.value = id
+  lastStep.value = step ?? null
+  type(line())
 }
 
-const drag = useLevelDrag(stage, positions, (id) => say(levelById[id], levelById[id].detail))
+// The typed line is a snapshot; a locale switch re-types it in the new language.
+watch(content, () => { if (typed.value) type(line()) })
+
+const drag = useLevelDrag(stage, positions, (id) => say(id))
 
 function setPlaying(on) {
   playing.value = on
@@ -88,12 +104,12 @@ onBeforeUnmount(() => {
     <div ref="stage" class="quest-stage">
       <canvas
         ref="canvas" class="quest-canvas" :width="VIEW.width" :height="VIEW.height" role="img"
-        aria-label="A pixel map of the feature pipeline: spec, slice, transcribe, arm, run, finish and ship, with the defect and fix road leading back to run."
+        :aria-label="ui.questCanvasAria"
       />
       <Button
-        v-for="l in LEVELS" :key="l.id" variant="bare"
+        v-for="l in levels" :key="l.id" variant="bare"
         class="quest-level" :class="{ 'is-boss': l.id === 'defect' }" :style="box(l)"
-        :aria-label="`${l.code} ${l.name}. Drag or use arrow keys to move it; Enter to read about it.`"
+        :aria-label="fill(ui.questLevelAria, { code: l.code, name: l.name })"
         @pointerdown="drag.onPointerDown(l.id, $event)" @pointermove="drag.onPointerMove"
         @pointerup="drag.onPointerUp" @keydown="drag.onKey(l.id, $event)"
       >
@@ -116,9 +132,9 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <figcaption class="quest-controls">
-      <Button variant="bare" class="key-primary" @click="togglePlay">{{ playing ? '❚❚ PAUSE' : '▶ PLAY' }}</Button>
-      <Button variant="bare" class="key-outline" @click="resetMap">RESET MAP</Button>
-      <span class="quest-hint">Drag any level to reroute the road. Click one to read it.</span>
+      <Button variant="bare" class="key-primary" @click="togglePlay">{{ playing ? ui.questPause : ui.questPlay }}</Button>
+      <Button variant="bare" class="key-outline" @click="resetMap">{{ ui.questReset }}</Button>
+      <span class="quest-hint">{{ ui.questHint }}</span>
     </figcaption>
   </figure>
 </template>

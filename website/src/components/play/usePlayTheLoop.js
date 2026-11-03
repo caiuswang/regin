@@ -1,6 +1,10 @@
 import { computed, onUnmounted, reactive } from 'vue'
 
-import { ACTION_LABELS, P_DEFECTS, P_LEDGER, P_STAGES, P_TASKS, P_TIMELINE, PT } from '../../content/play.js'
+// Counts and timings come from the English module: every locale's play.js has
+// the same lengths. Only the labels are read per locale.
+import { P_DEFECTS, P_LEDGER, P_STAGES, P_TASKS, P_TIMELINE, PT } from '../../content/play.js'
+import { useContent } from '../../i18n/content.js'
+import { fill, useUi } from '../../i18n/locale.js'
 
 const LAST_STAGE = P_STAGES.length - 1
 const LAST_TICK = P_TIMELINE.length - 1
@@ -22,6 +26,9 @@ const TIMED = {
 }
 
 export function usePlayTheLoop() {
+  const content = useContent()
+  const ui = useUi()
+  const stages = () => content.value.play.P_STAGES
   const st = reactive({ stage: 0, reached: 0, busy: false, ...initialProgress() })
   let iv = null
 
@@ -75,12 +82,12 @@ export function usePlayTheLoop() {
 
   const actionLabel = computed(() => {
     if (st.busy) return '· · ·'
-    if (done.value) return st.stage === LAST_STAGE ? '↺ PLAY AGAIN' : `NEXT: ${P_STAGES[st.stage + 1].label} ▶`
-    if (st.stage === 0 && st.typed >= PT.length) return 'WRITE SPEC'
-    return ACTION_LABELS[st.stage]
+    if (done.value) return st.stage === LAST_STAGE ? ui.value.playAgain : fill(ui.value.playNext, { stage: stages()[st.stage + 1].label })
+    if (st.stage === 0 && st.typed >= PT.length) return ui.value.playWriteSpec
+    return content.value.play.ACTION_LABELS[st.stage]
   })
 
-  const track = computed(() => P_STAGES.map((m, i) => {
+  const track = computed(() => stages().map((m, i) => {
     const current = i === st.stage
     const ok = i < st.stage || (current && done.value) || i < st.reached
     return { label: m.label, code: `0-${i + 1}`, mark: (ok ? '★ ' : '') + `0-${i + 1}`, current, ok, locked: i > st.reached }
@@ -92,5 +99,5 @@ export function usePlayTheLoop() {
     openDefects: st.stage >= 3 ? st.fixed.filter((f) => !f).length : 0,
   }))
 
-  return { st, act, goStage, fix, done, actionLabel, track, hud, meta: computed(() => P_STAGES[st.stage]) }
+  return { st, act, goStage, fix, done, actionLabel, track, hud, meta: computed(() => stages()[st.stage]) }
 }

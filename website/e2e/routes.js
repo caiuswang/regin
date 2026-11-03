@@ -19,3 +19,7 @@ export const DOCS_ROUTES = [
 export const NOT_FOUND_ROUTE = '/no-such-page'
 
 export const ALL_ROUTES = ['/', ...DOCS_ROUTES, NOT_FOUND_ROUTE]
+
+// F196: every route has a Chinese twin under /zh.
+export const zhPath = (path) => (path === '/' ? '/zh' : `/zh${path}`)
+export const ZH_ROUTES = ALL_ROUTES.map(zhPath)
