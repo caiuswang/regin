@@ -259,9 +259,10 @@ def arm_slices(feature_id: int, items) -> dict:
         raise SlicesRejected("items must be a non-empty list")
     armed: list[int] = []
     refused: list[dict] = []
+    dropped: list[dict] = []
     for item in items:
         task_id = item.get("task_id") if isinstance(item, dict) else None
-        refusal = _arm_one(feature_id, task_id, item)
+        refusal = _arm_one(feature_id, task_id, item, dropped)
         if refusal is None:
             armed.append(task_id)
         else:
@@ -270,7 +271,10 @@ def arm_slices(feature_id: int, items) -> dict:
                             "reason": reason})
     log.write("slices_armed", feature_id=feature_id, armed=len(armed),
               refused=len(refused))
-    return {"armed": armed, "refused": refused}
+    out = {"armed": armed, "refused": refused}
+    if dropped:
+        out["dropped"] = dropped
+    return out
 
 
 def _arm_refusal(feature_id: int, task_id) -> Optional[str]:
@@ -288,15 +292,17 @@ def _arm_refusal(feature_id: int, task_id) -> Optional[str]:
     return None
 
 
-def _arm_one(feature_id: int, task_id,
-             item) -> Optional[tuple[str, Optional[str]]]:
-    """`(reason, field)` for a refused row, None once it is armed."""
+def _arm_one(feature_id: int, task_id, item,
+             dropped: list[dict]) -> Optional[tuple[str, Optional[str]]]:
+    """`(reason, field)` for a refused row, None once it is armed. Fields the
+    provider does not declare are appended to `dropped`."""
     refusal = _arm_refusal(feature_id, task_id)
     if refusal is not None:
         return refusal, "task_id"
     try:
         fields = arm_module.parse_arm(
             {k: v for k, v in item.items() if k != "task_id"})
+        lost = arm_module.take_dropped(fields)
         ensure_integration_base(task_id, fields)
         arm_module.check_target(fields)
     except CaptureRejected as exc:
@@ -305,6 +311,8 @@ def _arm_one(feature_id: int, task_id,
         store.arm_task(task_id, **fields)
     except store.TransitionRejected as exc:
         return str(exc), "status"
+    if lost:
+        dropped.append({"task_id": task_id, "fields": lost})
     try:
         runs.fire_if_ready(task_id)
     except Exception:  # noqa: BLE001 — a launch fault is not a failed arm

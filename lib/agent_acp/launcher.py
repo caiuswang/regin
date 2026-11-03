@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from lib.activity_log import get_activity_logger
+from lib.providers import launch_caps
 from lib.settings import settings
 
 from . import registry as acp_registry
@@ -82,13 +83,15 @@ class AcpRunHandle:
 
     def __init__(self, trace_id: str, future: Future,
                  client: AcpClient, session_id: str,
-                 cwd: str | None = None, model: str = "") -> None:
+                 cwd: str | None = None, model: str = "",
+                 effort: str = "") -> None:
         self.trace_id = trace_id
         self._future = future
         self._client = client
         self._session_id = session_id
         self._cwd = cwd
         self._model = model
+        self._effort = effort
         self._activity = AcpActivity()
         self.permissions = PermissionParks(trace_id)
         # Every turn that ran, launch turn first. Written by the pump thread
@@ -106,21 +109,25 @@ class AcpRunHandle:
         self._close_callbacks: list = []
         self._torn_down = False
 
-    # `session/set_model` is answered by the agent, so a reply is an
+    # Model and effort changes are answered by the agent, so a reply is an
     # acknowledgement. `session/set_mode` is not offered: the run's mode is the
     # unattended tier regin's permission parking is built on, and switching it
     # back to an asking mode cancels the next tool call (see `_open_session`).
-    LIVE_SETTINGS = frozenset({"model"})
+    LIVE_SETTINGS = frozenset({"model", "effort"})
 
     def settings_snapshot(self) -> dict:
-        return {"model": self._model or None, "effort": None,
+        return {"model": self._model or None, "effort": self._effort or None,
                 "permission_mode": None}
 
     def apply_setting(self, key: str, value: str) -> None:
-        if key not in self.LIVE_SETTINGS:
+        if key == "model":
+            _set_model(self._client, self._session_id, value)
+            self._model = value
+        elif key == "effort":
+            _set_effort(self._client, self._session_id, value)
+            self._effort = value
+        else:
             raise ValueError(f"{key} cannot change on a live run")
-        self._client.session_set_model(self._session_id, value)
-        self._model = value
 
     # ── completion: settles once, on a failed turn or the close (D6) ──
 
@@ -389,17 +396,56 @@ def _start_session(client: AcpClient, init: dict, cwd: str,
     return resume
 
 
+def _config_option(client: AcpClient, category: str) -> dict:
+    return next((o for o in client.config_options
+                 if isinstance(o, dict) and o.get("category") == category), {})
+
+
+def _set_model(client: AcpClient, session_id: str, model: str) -> None:
+    """Through the `model` config option when the agent offers one, so the
+    session's options refresh for the effort step; `session/set_model`
+    otherwise."""
+    option = _config_option(client, "model")
+    try:
+        if option.get("id"):
+            client.session_set_config_option(session_id, option["id"], model)
+        else:
+            client.session_set_model(session_id, model)
+    except AcpError as exc:
+        raise LaunchRefused(
+            f"the agent refused model {model!r}: {exc}") from exc
+
+
+def _set_effort(client: AcpClient, session_id: str, effort: str) -> None:
+    """The `thought_level` config option, read after the model is set — its
+    values change per model. A value the agent does not offer is refused
+    here rather than sent (I6)."""
+    option = _config_option(client, "thought_level")
+    offered = [o["value"] for o in launch_caps.option_values(
+        option.get("options"))]
+    if not option.get("id") or effort not in offered:
+        raise LaunchRefused(
+            f"the agent does not offer effort {effort!r}; it offers "
+            f"{', '.join(offered) or 'no thought_level option'}")
+    try:
+        client.session_set_config_option(session_id, option["id"], effort)
+    except AcpError as exc:
+        raise LaunchRefused(
+            f"the agent refused effort {effort!r} (it offers "
+            f"{', '.join(offered)}): {exc}") from exc
+
+
 def _open_session(client: AcpClient, cwd: str, model: str,
                   images: list | None, resume: str | None = None,
-                  mode: str | None = "yolo") -> str:
-    """Handshake + session/new (or session/load) + the unattended mode tier +
-    the armed model.
+                  mode: str | None = "yolo", effort: str = "") -> str:
+    """Handshake + session/new (or session/load), then R6's order: mode,
+    model, effort.
 
-    `mode` is the provider's unattended tier — kimi's yolo ("Ask When
-    Needed"), codebuddy's bypassPermissions. Routine calls never reach the
-    wire; what does parks for the operator (`permissions.PermissionParks`).
-    An armed model or image
-    the agent cannot take refuses the launch rather than running without it.
+    `mode` is the armed permission mode, else the provider's unattended
+    tier — kimi's yolo ("Ask When Needed"), codebuddy's bypassPermissions.
+    Routine calls never reach the wire; what does parks for the operator
+    (`permissions.PermissionParks`). An armed model, effort or image the
+    agent cannot take refuses the launch rather than running without it.
     """
     init = client.initialize()
     if images and not _accepts_images(init):
@@ -415,11 +461,9 @@ def _open_session(client: AcpClient, cwd: str, model: str,
         log.error("acp_set_mode_failed", trace_id=session_id, mode=mode,
                   exc_info=True)
     if model:
-        try:
-            client.session_set_model(session_id, model)
-        except AcpError as exc:
-            raise LaunchRefused(
-                f"the agent refused model {model!r}: {exc}") from exc
+        _set_model(client, session_id, model)
+    if effort:
+        _set_effort(client, session_id, effort)
     return session_id
 
 
@@ -511,8 +555,9 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     `permission_mode` is the operator's armed tier; an unarmed run falls back
     to the provider's own unattended one.
 
-    `effort` and `skill` are accepted and unused: ACP has no effort knob, and
-    an armed skill already rides the prompt as `skill_invocation` text.
+    `effort` is set through the session's `thought_level` config option.
+    `skill` is accepted and unused: an armed skill already rides the prompt
+    as `skill_invocation` text.
     """
     cwd = os.path.abspath(cwd or settings.project_root)
     own = client is None
@@ -521,14 +566,15 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     try:
         mode = (permission_mode or getattr(provider, "acp_unattended_mode", None)
                 or "yolo")
-        session_id = _open_session(client, cwd, model, images, resume, mode)
+        session_id = _open_session(client, cwd, model, images, resume, mode,
+                                   effort)
     except Exception:
         if own:
             client.close()
         raise
     future: Future = Future()
     handle = AcpRunHandle(session_id, future, client, session_id,
-                          cwd=cwd, model=model)
+                          cwd=cwd, model=model, effort=effort)
     client.on_update(handle._on_update)
     client.on_request("session/request_permission", handle.permissions.ask,
                       blocking=True)

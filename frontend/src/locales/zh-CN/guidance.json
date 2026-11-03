@@ -236,10 +236,6 @@
       "not_deployed": "未部署",
       "orphan": "孤立（源文件缺失）"
     },
-    "skill_scope": {
-      "global": "全局",
-      "project": "项目"
-    },
     "loading": "正在加载模式…",
     "tag_badge": "标签：{tag}",
     "batch_import": "批量导入",
@@ -420,7 +416,6 @@
     },
     "type_auto": "由已配置的规则引擎（如 grit）自动生成。可在技能详情页重新生成。",
     "type_pattern": "源：{path}。拉取会把部署端的修改合并回源。",
-    "n_global": "{n} 个全局",
     "n_project_deploys": "{n} 个项目部署",
     "n_drifted": "{n} 个已漂移",
     "all_in_sync": "全部已同步",
@@ -440,7 +435,10 @@
     "col_path": "路径",
     "also_in_projects": "另有 {n} 个项目",
     "no_project_deployments": "还没有项目级部署。打开任一模式技能，使用{action}将其部署到指定仓库。",
-    "push_to_project": "推送到项目"
+    "push_to_project": "推送到项目",
+    "n_global_for": "{name}：{n} 个全局",
+    "col_coverage": "Agent",
+    "type_external": "存在于 agent 技能目录中，但没有 regin pattern 源；此处只读。"
   },
   "skill_detail_view": {
     "loading": "正在加载技能…",
@@ -1557,5 +1555,14 @@
     "label_for": "将此查询标注给",
     "protect": "保护",
     "suppress": "抑制"
+  },
+  "skill_coverage": {
+    "scope": {
+      "global": "全局",
+      "project": "项目"
+    },
+    "not_visible": "该 agent 看不到此技能",
+    "tracked_via": "由 regin 部署在 {via} 技能目录",
+    "untracked_via": "位于 {via} 技能目录，未被 regin 记录"
   }
 }

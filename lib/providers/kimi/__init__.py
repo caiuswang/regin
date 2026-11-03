@@ -34,12 +34,14 @@ import shutil
 import time
 from pathlib import Path
 
-from lib.providers.base import (AgentProvider, LaunchCapabilities, PaneInput,
-                                ProviderCapabilities, SkillCatalogLayout)
+from lib.providers.base import (AgentProvider, LaunchCapabilities, ModelOption,
+                                PaneInput, ProviderCapabilities,
+                                SkillCatalogLayout)
 from hook_manager.core import HookPayload, HookResponse, PermissionRequestInfo
 
 
 _KIMI_HOME = Path.home() / ".kimi-code"
+_KIMI_CONFIG = _KIMI_HOME / "config.toml"
 _WORKSPACE_TRUST_DIR = _KIMI_HOME / "workspace-trust"
 
 # Probed on kimi 2.1.1: the composer row is `│ > …` inside its box; a long
@@ -256,17 +258,41 @@ class KimiProvider(AgentProvider):
     # lib.trace.kimi_transcript rather than Claude's read_usage.
 
     def launch_capabilities(self) -> LaunchCapabilities:
+        models, default_model = self._config_models()
         return {
             "launch_modes": ["sdk", "tmux"],
-            "fields": ["model"],
+            # The pane's argv takes `--model` and a fixed `--yolo`; the rest
+            # is set over ACP.
+            "fields": {"sdk": ["model", "permission_mode", "effort"],
+                       "tmux": ["model"]},
+            "models": models,
+            "default_model": default_model,
+            # ACP `modes.availableModes` ids (probed on kimi 2.1.1).
+            "permission_modes": ["yolo", "auto", "plan", "default"],
+            "default_permission_mode": self.acp_unattended_mode,
             "binary": "kimi",
             # `kimi` is a node script: a pane running it reports `node`
             # (probed on kimi 2.1.1 under tmux 3.6).
             "pane_commands": ["node"],
             "labels": {"sdk": "ACP", "tmux": "tmux"},
-            "models": [],
-            "default_model": "",
         }
+
+    def _config_models(self) -> tuple[list[ModelOption], str]:
+        """`[models.<id>]` from kimi's own config.toml, read rather than asked
+        for so the launch options never spawn an agent."""
+        import tomllib
+
+        path = self._path("config_path", _KIMI_CONFIG)
+        try:
+            config = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return [], ""
+        table = config.get("models")
+        models = [_kimi_model(key, entry) for key, entry in
+                  (table.items() if isinstance(table, dict) else ())
+                  if isinstance(entry, dict)]
+        default = config.get("default_model")
+        return models, default if isinstance(default, str) else ""
 
     def pane_session_id(self, cwd: str, env: dict[str, str]) -> str:
         """D5: kimi mints its own ids and `--session` only resumes one that
@@ -501,6 +527,11 @@ class KimiProvider(AgentProvider):
         # The TOML file Kimi reads hooks from.
         return self._path("hook_settings_path", _KIMI_HOME / "config.toml")
 
+    def mcp_config_path(self) -> Path:
+        # kimi has no `mcp` subcommand, so regin merges this JSON file itself.
+        # Resolved per call, not off `_KIMI_HOME`, so a redirected HOME holds.
+        return self._path("mcp_config_path", Path.home() / ".kimi-code" / "mcp.json")
+
     def hook_manager_config_path(self) -> Path:
         return self._path("hook_manager_config_path", _KIMI_HOME / "hook-manager-config.json")
 
@@ -535,3 +566,15 @@ class KimiProvider(AgentProvider):
     def parse_transcript(self, transcript_path: str, *, max_text_bytes: int | None = None):
         from lib.trace.kimi_transcript import read_usage_kimi
         return read_usage_kimi(transcript_path, max_text_bytes=max_text_bytes)
+
+
+def _kimi_model(key: str, entry: dict) -> ModelOption:
+    from lib.providers.launch_caps import model_option
+
+    efforts = entry.get("support_efforts")
+    efforts = [e for e in efforts if isinstance(e, str)] \
+        if isinstance(efforts, list) else []
+    label = entry.get("display_name")
+    default = entry.get("default_effort")
+    return model_option(key, label if isinstance(label, str) else "", efforts,
+                        default if isinstance(default, str) else "")

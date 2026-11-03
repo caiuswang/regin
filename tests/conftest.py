@@ -163,6 +163,31 @@ def _kimi_trust_stays_in_tmp(monkeypatch, tmp_path_factory):
     from lib.providers import kimi
     monkeypatch.setattr(kimi, "_WORKSPACE_TRUST_DIR",
                         tmp_path_factory.mktemp("kimi-trust"))
+    # Read, not written, but the developer's own model list would make every
+    # launch-options assertion depend on whose machine runs it.
+    monkeypatch.setattr(kimi, "_KIMI_CONFIG",
+                        tmp_path_factory.mktemp("kimi-config") / "config.toml")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _acp_options_cache_isolated(monkeypatch, tmp_path_factory):
+    """The cache a real codebuddy session leaves in the data dir would
+    otherwise change what every launch-options test sees."""
+    from lib.providers import launch_caps
+    root = tmp_path_factory.mktemp("acp-options")
+    monkeypatch.setattr(launch_caps, "acp_options_path",
+                        lambda pid: root / f"{pid}.json")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _shared_skills_dir_stays_in_tmp(monkeypatch, tmp_path_factory):
+    """Kimi and codex skill deploys write the shared `~/.agents/skills`;
+    without this a push test would land skills in the developer's home."""
+    from lib.skills import skill_targets
+    monkeypatch.setattr(skill_targets, "SHARED_GLOBAL_DIR",
+                        tmp_path_factory.mktemp("agents-skills"))
     yield
 
 

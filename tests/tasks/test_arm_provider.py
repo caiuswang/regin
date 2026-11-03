@@ -31,15 +31,21 @@ def test_arm_rejects_unknown_provider():
     assert err.value.field == "provider"
 
 
-def test_kimi_arm_skips_claude_only_params():
-    """permission_mode/effort are Claude vocabulary; a kimi arm drops them
-    instead of validating against words kimi has no use for."""
-    fields = parse_arm({"provider": "kimi", "permission_mode": "acceptEdits",
-                        "effort": "high"})
-    params = fields["params"]
-    assert params["provider"] == "kimi"
-    assert params["permission_mode"] == ""
-    assert params["effort"] == ""
+def test_kimi_arm_holds_claude_words_to_kimi_vocabulary():
+    """R5: kimi declares its own mode ids, so a Claude-only tier is refused
+    rather than sent to an agent with no such mode."""
+    with pytest.raises(CaptureRejected) as err:
+        parse_arm({"provider": "kimi", "permission_mode": "acceptEdits"})
+    assert err.value.field == "permission_mode"
+    assert parse_arm({"provider": "kimi", "permission_mode": "plan"}
+                     )["params"]["permission_mode"] == "plan"
+
+
+def test_kimi_tmux_arm_drops_what_its_pane_cannot_carry():
+    fields = parse_arm({"provider": "kimi", "launch": "tmux",
+                        "permission_mode": "plan"})
+    assert fields["params"]["permission_mode"] == ""
+    assert fields["dropped"] == ["permission_mode"]
 
 
 def test_claude_arm_still_validates_its_vocabulary():

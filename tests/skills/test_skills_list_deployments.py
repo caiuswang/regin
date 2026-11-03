@@ -31,6 +31,7 @@ def stubbed(monkeypatch):
                         lambda: [dict(d) for d in _DEPS])
     monkeypatch.setattr(sk, 'active_provider_skill_paths', lambda: {'p': 1})
     monkeypatch.setattr(sk, 'enabled_provider_skill_paths', lambda: [{'p': 1}])
+    monkeypatch.setattr(sk.skill_coverage, 'coverage_payload', lambda: {})
 
 
 def _get(client, qs=''):

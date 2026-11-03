@@ -538,20 +538,22 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Pattern deployments: tracks where each pattern has been deployed
--- as a Claude Code skill. scope='global' writes to ~/.claude/skills/,
--- scope='project' writes to <repo.path>/.claude/skills/ for the given project_id.
+-- Pattern deployments: tracks where each pattern has been deployed as an
+-- agent skill. `target` is the skill dir family written (claude / kimi /
+-- codebuddy / workbuddy / agents); which agents read it is derived, not stored.
+-- scope='global' writes to the target's home dir, scope='project' to its
+-- subpath under <repo.path> for the given project_id.
 -- Local-only: preserved across rebuilds.
 CREATE TABLE IF NOT EXISTS pattern_deployments (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     pattern_slug    TEXT NOT NULL,
     scope           TEXT NOT NULL,
     project_id      INTEGER,
-    provider        TEXT,
+    target          TEXT NOT NULL,
     deployed_path   TEXT NOT NULL,
     deployed_at     TEXT NOT NULL DEFAULT (datetime('now')),
     deployed_by     INTEGER,
-    UNIQUE(pattern_slug, scope, project_id, provider)
+    UNIQUE(pattern_slug, scope, project_id, target)
 );
 
 -- Structural projection of session_spans, dual-written by the ingest

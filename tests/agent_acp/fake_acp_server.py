@@ -14,7 +14,10 @@ it after, and FAKE_ACP_RECORD=<path> appends every request received to that
 file, one JSON object per line. FAKE_ACP_REQUIRE_ARG=<flag> exits unless argv
 carries that flag; FAKE_ACP_HOOK_PROVIDER=<id> runs regin's real PostToolUse
 hook (`--agent-type <id>`) for one Bash call at the start of each prompt turn.
-FAKE_ACP_PERMISSION=1 asks `session/request_permission` (codebuddy's option
+FAKE_ACP_SESSION_EXTRA=<json> merges keys (configOptions, models) into the
+session/new answer; session/set_config_option updates those configOptions and
+answers with them, swapping in FAKE_ACP_OPTIONS_BY_MODEL=<json {model:
+[configOptions]}>'s set when the model option changes. FAKE_ACP_PERMISSION=1 asks `session/request_permission` (codebuddy's option
 shape) at the start of each turn and waits for the answer, which it records;
 a `cancelled` answer ends the turn with stopReason `cancelled`, as codebuddy
 does. FAKE_ACP_QUESTION=1 makes that request kimi's AskUserQuestion shape
@@ -185,6 +188,7 @@ class _State:
         self.busy = os.environ.get("FAKE_ACP_BUSY") == "1"
         self.serial = os.environ.get("FAKE_ACP_SERIAL") == "1"
         self.stall = float(os.environ.get("FAKE_ACP_STALL", "0"))
+        self.config_options: list[dict] = []
 
 
 def _initialize(_params, msg_id, _state):
@@ -202,7 +206,9 @@ def _session_new(_params, msg_id, state):
     n = len(state.sessions) + 1
     sid = f"session_fake{n:04d}"
     state.sessions[sid] = 0
-    _respond(msg_id, {"sessionId": sid, "modes": MODES})
+    extra = json.loads(os.environ.get("FAKE_ACP_SESSION_EXTRA") or "{}")
+    state.config_options = extra.get("configOptions") or []
+    _respond(msg_id, {"sessionId": sid, "modes": MODES, **extra})
 
 
 def _session_load(params, msg_id, state):
@@ -221,6 +227,24 @@ def _session_load(params, msg_id, state):
 def _session_prompt(params, msg_id, state):
     _handle_prompt(params, msg_id, state.sessions, state.busy, state.serial,
                    state.open_turns, state.stall)
+
+
+def _session_set_config_option(params, msg_id, state):
+    """Answer with the refreshed options, as the agents do. A model change
+    swaps in that model's set from FAKE_ACP_OPTIONS_BY_MODEL, if given."""
+    options = state.config_options
+    target = next((o for o in options if o.get("id") == params.get("configId")),
+                  None)
+    if target is None:
+        _error(msg_id, -32602, f"unknown configId {params.get('configId')}")
+        return
+    by_model = json.loads(os.environ.get("FAKE_ACP_OPTIONS_BY_MODEL") or "{}")
+    if target.get("category") == "model" and params.get("value") in by_model:
+        state.config_options = options = by_model[params["value"]]
+    for opt in options:
+        if opt.get("id") == params.get("configId"):
+            opt["currentValue"] = params.get("value")
+    _respond(msg_id, {"configOptions": options})
 
 
 def _session_set_model(_params, msg_id, _state):
@@ -243,6 +267,7 @@ _HANDLERS = {
     "session/load": _session_load,
     "session/set_mode": lambda _p, msg_id, _s: _respond(msg_id, {}),
     "session/set_model": _session_set_model,
+    "session/set_config_option": _session_set_config_option,
     "session/prompt": _session_prompt,
     "session/cancel": lambda *_args: None,  # notification: nothing to answer
 }

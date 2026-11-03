@@ -66,15 +66,22 @@ class ClaudeProvider(AgentProvider):
 
     def launch_capabilities(self) -> LaunchCapabilities:
         from lib.agent_sdk import client
+        from lib.providers.launch_caps import model_option
         from lib.settings import settings
+        fields = ["model", "permission_mode", "effort"]
         return {
             "launch_modes": ["sdk", "tmux"],
-            "fields": ["model", "permission_mode", "effort"],
+            "fields": {"sdk": fields, "tmux": list(fields)},
+            "models": [model_option(m, efforts=client.EFFORT_LEVELS,
+                                    default_effort=settings.agent_sdk.effort)
+                       for m in client.MODEL_CHOICES],
+            "default_model": settings.agent_sdk.model or "",
+            "permission_modes": list(client.PERMISSION_MODES),
+            "default_permission_mode": (settings.agent_sdk.permission_mode
+                                        or "default"),
             "binary": "claude",
             "pane_commands": ["claude", "claude.exe", "node"],
             "labels": {"sdk": "Agent SDK", "tmux": "tmux"},
-            "models": list(client.MODEL_CHOICES),
-            "default_model": settings.agent_sdk.model or "",
         }
 
     def pane_argv(self, session_id: str, *, model: str = "", effort: str = "",

@@ -12,6 +12,7 @@ import Checkbox from '../components/ui/Checkbox.vue'
 import PatternFolderImportModal from '../components/PatternFolderImportModal.vue'
 import PatternCreateForm from '../components/PatternCreateForm.vue'
 import PatternTagPanel from '../components/PatternTagPanel.vue'
+import SkillCoverageBadges from '../components/SkillCoverageBadges.vue'
 import { useFlash } from '../composables/useFlash'
 import { useFeatures } from '../composables/useFeatures'
 import { useSkillImport } from '../composables/useSkillImport'
@@ -429,8 +430,8 @@ function skillStateLabel(state) {
               </template>
             </td>
             <td class="hidden sm:table-cell whitespace-nowrap">
-              <Badge v-if="skillBadge[data.skill_states[d.slug]]?.scope"
-                     color="gray" :label="t(`guidance.patterns_view.skill_scope.${skillBadge[data.skill_states[d.slug]].scope}`)" />
+              <SkillCoverageBadges v-if="data.skill_coverage?.[d.slug]"
+                :coverage="data.skill_coverage[d.slug]" :providers="data.coverage_providers || []" />
               <span v-else class="text-slate-400 text-[12px]">—</span>
             </td>
           </tr>

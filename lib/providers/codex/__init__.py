@@ -9,7 +9,9 @@ import os
 import re
 from pathlib import Path
 
-from lib.providers.base import AgentProvider, LaunchCapabilities, ProviderCapabilities
+from lib.providers.base import (AgentProvider, LaunchCapabilities, ModelOption,
+                                ProviderCapabilities)
+from lib.providers.launch_caps import model_option
 from hook_manager.core import HookPayload, HookResponse, PermissionOption, PermissionRequestInfo
 
 
@@ -72,6 +74,10 @@ class CodexProvider(AgentProvider):
 
     def project_skills_subpath(self) -> tuple[str, ...]:
         return (".agents", "skills")
+
+    def config_root(self) -> Path:
+        # Its skills dir is the shared `~/.agents`, which other agents create.
+        return Path.home() / ".codex"
 
     def build_permission_request_info(self, payload: HookPayload) -> PermissionRequestInfo | None:
         if payload.event != "PermissionRequest":
@@ -167,25 +173,30 @@ class CodexProvider(AgentProvider):
         # No tmux: a thread has no rollout before its first turn, so a pane
         # cannot `resume` an id fixed before it starts, and codex takes no
         # caller-chosen id.
+        from lib.agent_codex.launcher import UNATTENDED_MODE
+        from lib.agent_sdk import client
+        models = self._cached_models()
         return {
             "launch_modes": ["sdk"],
-            "fields": ["model", "permission_mode", "effort"],
+            "fields": {"sdk": ["model", "permission_mode", "effort"]},
+            "models": models,
+            "default_model": "",
+            "permission_modes": list(client.PERMISSION_MODES),
+            "default_permission_mode": UNATTENDED_MODE,
             "binary": "codex",
             "pane_commands": [],
             "labels": {"sdk": "app-server"},
-            "models": self._cached_models(),
-            "default_model": "",
         }
 
-    def _cached_models(self) -> list[str]:
-        """The slugs codex itself lists, from the cache it refreshes on its
+    def _cached_models(self) -> list[ModelOption]:
+        """The models codex itself lists, from the cache it refreshes on its
         own; regin never fetches the model list."""
         path = self._path("models_cache_path", Path.home() / ".codex" / "models_cache.json")
         try:
             models = json.loads(path.read_text(encoding="utf-8")).get("models") or []
         except (OSError, ValueError, AttributeError):
             return []
-        return [m["slug"] for m in models
+        return [_codex_model(m) for m in models
                 if isinstance(m, dict) and m.get("slug")
                 and m.get("visibility", "list") == "list"]
 
@@ -298,3 +309,11 @@ def _format_permission_reason(info: PermissionRequestInfo) -> str:
     if info.default_option_id:
         lines.append(f"Default option: {info.default_option_id}")
     return "\n".join(lines)
+
+
+def _codex_model(entry: dict) -> ModelOption:
+    levels = [level.get("effort") if isinstance(level, dict) else level
+              for level in entry.get("supported_reasoning_levels") or []]
+    return model_option(entry["slug"], entry.get("display_name") or "",
+                        [lvl for lvl in levels if isinstance(lvl, str) and lvl],
+                        entry.get("default_reasoning_level") or "")

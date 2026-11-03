@@ -86,7 +86,7 @@ def test_mcp_registration_respects_hooks_capability(home):
 
     results = {r.provider_id: r for r in register_all(_json_mcp_providers() + [hookless])}
 
-    assert set(results) == {"codebuddy", "workbuddy", "hookless"}
+    assert set(results) == {"codebuddy", "workbuddy", "kimi", "hookless"}
     servers = _servers(cfg)
     assert list(servers) == ["acme", MEMORY, REGIN]
     assert servers["acme"] == USER_SERVER
@@ -156,7 +156,27 @@ def test_unreadable_config_is_refused_not_overwritten(home):
 
 def test_providers_without_mcp_config_are_skipped(home):
     assert register_provider(build_provider("claude")) is None
-    assert {p.provider_id for p in _mcp_providers()} == {"codebuddy", "workbuddy", "codex"}
+    assert {p.provider_id for p in _mcp_providers()} == {"codebuddy", "workbuddy", "codex", "kimi"}
+
+
+def test_kimi_mcp_registration_writes_mcp_json(home, cli_out):
+    provider = build_provider("kimi")
+    cfg = home / ".kimi-code" / "mcp.json"
+    linear = {"url": "https://mcp.linear.app/mcp"}
+    _write(cfg, {"mcpServers": {"linear": linear}, "other": 1})
+
+    out = CliRunner().invoke(app, ["mcp", "register", "--provider", "kimi"])
+
+    assert out.exit_code == 0, out.output
+    assert provider.mcp_cli is None
+    assert provider.mcp_config_path() == cfg
+    servers = _servers(cfg)
+    assert list(servers) == ["linear", MEMORY, REGIN]
+    assert servers["linear"] == linear
+    assert json.loads(cfg.read_text())["other"] == 1
+    assert servers[REGIN] == server_entry(REGIN, hooks=True)
+    assert not (home / ".kimi-code" / "config.toml").exists()
+    assert register_provider(provider).changed is False
 
 
 def test_hooks_status_names_the_workbuddy_trust_step(home, monkeypatch, cli_out):

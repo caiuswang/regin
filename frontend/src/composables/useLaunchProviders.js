@@ -1,5 +1,10 @@
 import { computed } from 'vue'
 import { formatter } from '../i18n/active.js'
+import {
+  declares, effortChoices, modelEntry, modelIds, permissionChoices,
+} from '../utils/launchVocabulary.js'
+
+export { declares }
 
 // Sentinel for "not one of the offered aliases". The launch routes accept any
 // model string, so an operator pinning an exact id must stay able to say so —
@@ -9,12 +14,6 @@ export const CUSTOM_MODEL = '__custom__'
 // D1 of #140: a launch that names no provider runs on claude, whatever the
 // install's active provider is.
 export const DEFAULT_PROVIDER = 'claude'
-
-// No row means a server that serves no capabilities: every field is offered,
-// exactly as before providers were declared.
-export function declares(row, field) {
-  return !row || row.fields.includes(field)
-}
 
 export function launchDeclared(row, mode) {
   return !row || row.launch_modes.includes(mode)
@@ -62,18 +61,45 @@ export function useLaunchProviders(options) {
 
   function providerModels(id) {
     const row = providerRow(id)
-    return row ? row.models || [] : options.value?.models || []
+    return row ? modelIds(row) : options.value?.models || []
   }
 
   function modelOptions(id) {
     const row = providerRow(id)
     const configured = row ? row.default_model : options.value?.default_model
+    const models = row
+      ? row.models.map(m => ({ value: m.id, label: m.label || m.id }))
+      : (options.value?.models || []).map(m => ({ value: m, label: m }))
     return [
       deferOption(configured, 'CLI'),
-      ...providerModels(id).map(m => ({ value: m, label: m })),
+      ...models,
       { value: CUSTOM_MODEL, get label() { return formatter().t('common.launch.custom_model') } },
     ]
   }
 
-  return { providers, providerRow, providerOptions, providerModels, modelOptions }
+  // The efforts the chosen model takes, its own default named in the sentinel.
+  function effortOptions(id, model) {
+    const row = providerRow(id)
+    const values = row ? effortChoices(row, model) : options.value?.efforts || []
+    const configured = row ? modelEntry(row, model)?.default_effort : options.value?.default_effort
+    return [
+      deferOption(configured, 'CLI'),
+      ...values.map(e => ({ value: e, label: e })),
+    ]
+  }
+
+  function permissionModes(id) {
+    const row = providerRow(id)
+    return row ? permissionChoices(row) : options.value?.permission_modes || []
+  }
+
+  function defaultPermissionMode(id) {
+    const row = providerRow(id)
+    return (row ? row.default_permission_mode : options.value?.default_permission_mode) || 'default'
+  }
+
+  return {
+    providers, providerRow, providerOptions, providerModels, modelOptions,
+    effortOptions, permissionModes, defaultPermissionMode,
+  }
 }

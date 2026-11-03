@@ -26,9 +26,10 @@ import Select from '../ui/Select.vue'
 import Textarea from '../ui/Textarea.vue'
 import { useLaunchDraft } from '../../composables/useLaunchDraft.js'
 import {
-  CUSTOM_MODEL, DEFAULT_PROVIDER, declares, deferOption, useLaunchProviders,
+  CUSTOM_MODEL, DEFAULT_PROVIDER, declares, useLaunchProviders,
 } from '../../composables/useLaunchProviders.js'
 import { resumeKindLabel } from '../../utils/resumeKind.js'
+import { settleVocabulary, showsEffort } from '../../utils/launchVocabulary.js'
 import { slugifyBranch } from '../../utils/worktreeSlug.js'
 import { shortTraceId } from '../../utils/traceFormatters.js'
 
@@ -70,8 +71,10 @@ const {
 } = useLaunchDraft(props.scope || props.resumeFrom)
 const picking = ref(false)
 
-const { providerRow, providerOptions, providerModels, modelOptions: providerModelOptions } =
-  useLaunchProviders(opts)
+const {
+  providerRow, providerOptions, providerModels, modelOptions: providerModelOptions,
+  effortOptions: providerEffortOptions, permissionModes, defaultPermissionMode,
+} = useLaunchProviders(opts)
 
 // The pane a terminal launch opens is claude's TUI, so the provider pick is an
 // SDK-kind choice; a terminal launch reads claude's declarations whatever was
@@ -79,7 +82,22 @@ const { providerRow, providerOptions, providerModels, modelOptions: providerMode
 const launchProvider = computed(() => (
   kind.value === 'terminal' ? DEFAULT_PROVIDER : provider.value || DEFAULT_PROVIDER))
 const providerDecl = computed(() => providerRow(launchProvider.value))
-const shows = field => declares(providerDecl.value, field)
+const chosenModel = computed(() => (
+  model.value === CUSTOM_MODEL ? modelCustom.value.trim() : model.value))
+const shows = field => (field === 'effort'
+  ? showsEffort(providerDecl.value, chosenModel.value)
+  : declares(providerDecl.value, field))
+
+// I6: a provider, kind or model change clears an effort or mode the new
+// choice does not declare, rather than sending one the server refuses.
+function settleVocabularyPicks() {
+  const settled = settleVocabulary(providerDecl.value, {
+    model: chosenModel.value, effort: effort.value, permission_mode: mode.value,
+  })
+  effort.value = settled.effort
+  mode.value = settled.permission_mode
+}
+watch([providerDecl, chosenModel], settleVocabularyPicks)
 
 // A model is one CLI's id, so switching provider drops it rather than send
 // `opus` to kimi. A setter rather than a watcher: a resume pick assigns the
@@ -119,7 +137,7 @@ const cwdOptions = computed(() => {
 // labelled "default", which the CLI also has as a real mode — two options
 // reading "default" is a coin flip, not a choice.
 const modeOptions = computed(() => {
-  const cfg = opts.value?.default_permission_mode || 'default'
+  const cfg = defaultPermissionMode(launchProvider.value)
   return [
     {
       value: '',
@@ -127,7 +145,7 @@ const modeOptions = computed(() => {
         ? t('sessions.live_launch_sheet.use_server_setting')
         : t('sessions.live_launch_sheet.use_server_setting_of', { cfg }),
     },
-    ...(opts.value?.permission_modes || []).map(m => ({ value: m, label: m })),
+    ...permissionModes(launchProvider.value).map(m => ({ value: m, label: m })),
   ]
 })
 
@@ -135,10 +153,7 @@ const modeOptions = computed(() => {
 // saying "default": an operator who cannot see which model a blank field means
 // has no way to tell whether picking one changed anything.
 const modelOptions = computed(() => providerModelOptions(launchProvider.value))
-const effortOptions = computed(() => [
-  deferOption(opts.value?.default_effort, 'CLI'),
-  ...(opts.value?.efforts || []).map(e => ({ value: e, label: e })),
-])
+const effortOptions = computed(() => providerEffortOptions(launchProvider.value, chosenModel.value))
 
 // A resumed run keeps the trace it continues; a reopened terminal session does
 // not. Saying which stops the chip implying the tail below will keep growing
@@ -272,9 +287,6 @@ function settleProvider() {
   if (!provider.value || resume.value || !providerOptions.value.length) return
   if (!providerRow(provider.value)) providerPick.value = DEFAULT_PROVIDER
 }
-
-const chosenModel = computed(() => (
-  model.value === CUSTOM_MODEL ? modelCustom.value.trim() : model.value))
 
 // Invariant 4 of #140: a field the provider does not declare is not sent at
 // all — the server refuses it rather than let a CLI quietly ignore it.

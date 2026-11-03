@@ -72,7 +72,7 @@ def _seed_deployed(skills_dir: Path, skill_id: str, *,
     dep = skills_dir / skill_id
     dep.mkdir()
     pattern_deployments.record_deployment(
-        skill_id, "global", None, str(dep), provider="claude",
+        skill_id, "global", None, str(dep), target="claude",
     )
     # Real deploys write a shim SKILL.md + content.md; skill_sync reads
     # content.md first when present.

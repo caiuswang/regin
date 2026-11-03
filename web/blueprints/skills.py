@@ -29,7 +29,7 @@ from lib.skills.skill_deployer import (
 from lib import audit
 from lib.patterns import pattern_deployments
 from lib.rules import grit_rule_index
-from lib.skills import skill_registry, skill_sync
+from lib.skills import skill_coverage, skill_registry, skill_sync, skill_targets
 
 
 skills_bp = Blueprint('skills', __name__)
@@ -71,6 +71,7 @@ def api_skills():
     }
     if request.args.get('include_deployments') in ('1', 'true'):
         payload.update(_deployments_payload(pattern_deployments.list_deployments()))
+        payload.update(skill_coverage.coverage_payload())
     return jsonify(payload)
 
 
@@ -155,6 +156,11 @@ def api_skill_detail(skill_id):
 
 
 # ── Deployment: pull / push / push-to-project ──────────────────
+#
+# A push writes one copy per *target* (skill dir family), not per provider:
+# providers that read the shared `.agents/skills` get one copy there
+# (`lib.skills.skill_targets`, R1), and a recorded copy in such a provider's
+# own dir is retired in the same push so it never sees the skill twice (R2).
 
 @skills_bp.route('/api/skills/<skill_id>/pull', methods=['POST'])
 @require_editor
@@ -165,82 +171,125 @@ def api_skills_pull(skill_id):
     return jsonify({'ok': ok, 'msg': result})
 
 
+def _result_ok(result: str) -> bool:
+    return not result.startswith(('refused:', 'skipped:', 'confirm-force:'))
+
+
+def _global_plan(skill_id, providers) -> tuple[dict, str | None]:
+    """Targets a global push writes, the active provider's first: its copy
+    carries the drift check and is the only one an auto skill deploys to."""
+    plan = skill_targets.write_targets(providers)
+    active = skill_targets.reach(get_active_provider()).write_target
+    if skill_registry.get(skill_id)['type'] == 'auto':
+        plan = {t: pids for t, pids in plan.items() if t == active}
+    ordered = dict(sorted(plan.items(), key=lambda kv: kv[0] != active))
+    return ordered, active
+
+
+def _push_global_target(skill_id, target, active, force) -> tuple[str, str]:
+    if target == active:
+        return skill_sync.push(skill_id, force=force), skill_registry.deployed_path(skill_id)
+    path = os.path.join(str(skill_targets.global_dir(target)), skill_id)
+    return skill_sync.push_to_target_global(skill_id, target), path
+
+
 @skills_bp.route('/api/skills/<skill_id>/push', methods=['POST'])
 @require_editor
 @require_known_skill
 def api_skills_push(skill_id):
     data = request.get_json(silent=True) or {}
     force = data.get('force', False)
-    result = skill_sync.push(skill_id, force=force)
-    if result.startswith('confirm-force:'):
-        return jsonify({'ok': False, 'confirm_force': True, 'msg': result[len('confirm-force: '):]})
-    ok = not result.startswith(('refused:', 'skipped:'))
-    if ok:
-        user = get_current_user()
-        deployed = skill_registry.deployed_path(skill_id)
-        pattern_deployments.record_deployment(
-            skill_id, 'global', None, deployed,
-            user['id'] if user else None,
-            provider=get_active_provider().provider_id,
-        )
-        audit.log_action(
-            user['id'] if user else None,
-            user['username'] if user else 'anon',
-            'deploy_pattern',
-            f'pattern:{skill_id}',
-            {'scope': 'global', 'path': deployed,
-             'provider': get_active_provider().provider_id},
-        )
-    return jsonify({'ok': ok, 'msg': result})
+    providers = _enabled_skill_providers()
+    plan, active = _global_plan(skill_id, providers)
+    if not plan:
+        return jsonify({'ok': False, 'msg': 'refused: no enabled provider supports skills'})
+    user = get_current_user()
+    before = _recorded_targets(skill_id, 'global', None)
+    results = []
+    for target, pids in plan.items():
+        result, path = _push_global_target(skill_id, target, active, force)
+        if result.startswith('confirm-force:'):
+            return jsonify({'ok': False, 'confirm_force': True,
+                            'msg': result[len('confirm-force: '):]})
+        ok = _result_ok(result)
+        results.append({'target': target, 'providers': pids, 'ok': ok, 'msg': result})
+        if ok:
+            _record_deployment(skill_id, 'global', None, target, path, user)
+    retired = _retired_since(skill_id, 'global', None, providers, results, before)
+    return jsonify({
+        'ok': all(r['ok'] for r in results),
+        'msg': '; '.join(f"{r['target']}: {r['msg']}" for r in results),
+        'per_target': results,
+        'retired': retired,
+    })
 
 
-def _push_skill_to_provider(skill_id, provider, repo, force):
-    """Push one skill to one provider's project skills dir; return a result row."""
-    pid = provider.provider_id
-    target_dir = os.path.join(repo.path, *provider.project_skills_subpath())
+def _record_deployment(skill_id, scope, repo, target, deployed_path, user,
+                       action='deploy_pattern'):
+    """Write the pattern_deployments row + audit entry for one deploy."""
+    uid = user['id'] if user else None
+    pattern_deployments.record_deployment(
+        skill_id, scope, repo.id if repo else None, deployed_path, uid, target=target,
+    )
+    detail = {'scope': scope, 'path': deployed_path, 'target': target}
+    if repo is not None:
+        detail.update({'project_id': repo.id, 'project_name': repo.name})
+    audit.log_action(uid, user['username'] if user else 'anon',
+                     action, f'pattern:{skill_id}', detail)
+
+
+def _target_base(target, repo) -> str:
+    if repo is None:
+        return str(skill_targets.global_dir(target))
+    return os.path.join(repo.path, *skill_targets.project_subpath(target))
+
+
+def _recorded_targets(skill_id, scope, project_id) -> set[str]:
+    return {d['target'] for d in pattern_deployments.list_deployments(pattern_slug=skill_id)
+            if d['scope'] == scope and d['project_id'] == project_id}
+
+
+def _retired_since(skill_id, scope, project_id, providers, results, before) -> list[dict]:
+    """The recorded own-dir copies this push retired (R2 runs in the deployer
+    on every shared-dir write; this only reports what it removed)."""
+    written = [r['target'] for r in results if r['ok']]
+    after = _recorded_targets(skill_id, scope, project_id)
+    return [{'target': t, 'providers': pids}
+            for t, pids in skill_targets.redundant_targets(providers, written).items()
+            if t in before and t not in after]
+
+
+def _push_skill_to_target(skill_id, target, pids, repo, force):
+    """Push one skill to one target's project dir; return a result row."""
+    target_dir = _target_base(target, repo)
+    row = {'target': target, 'providers': pids, 'target_dir': target_dir}
     try:
         result = skill_sync.push(skill_id, force=force, target_dir=target_dir)
     except FileNotFoundError as exc:
-        return {'provider': pid, 'ok': False, 'msg': f'cannot deploy: {exc}'}
+        return {**row, 'ok': False, 'msg': f'cannot deploy: {exc}'}
     if result.startswith('confirm-force:'):
-        return {'provider': pid, 'ok': False, 'confirm_force': True,
+        return {**row, 'ok': False, 'confirm_force': True,
                 'msg': result[len('confirm-force: '):]}
-    ok = not result.startswith(('refused:', 'skipped:'))
-    return {'provider': pid, 'ok': ok, 'msg': result, 'target_dir': target_dir}
-
-
-def _record_project_deployment(skill_id, repo, provider_id, deployed_path, user,
-                               action='deploy_pattern'):
-    """Write the pattern_deployments row + audit entry for one project deploy."""
-    uid = user['id'] if user else None
-    pattern_deployments.record_deployment(
-        skill_id, 'project', repo.id, deployed_path, uid, provider=provider_id,
-    )
-    audit.log_action(
-        uid, user['username'] if user else 'anon',
-        action, f'pattern:{skill_id}',
-        {'scope': 'project', 'project_id': repo.id, 'project_name': repo.name,
-         'path': deployed_path, 'provider': provider_id},
-    )
+    return {**row, 'ok': _result_ok(result), 'msg': result}
 
 
 def _drift_response(results):
-    """JSON response if any provider reports drift needing force, else None."""
+    """JSON response if any target reports drift needing force, else None."""
     needs_force = [r for r in results if r.get('confirm_force')]
     if not needs_force:
         return None
-    drifted = ', '.join(r['provider'] for r in needs_force)
+    drifted = ', '.join(r['target'] for r in needs_force)
     return jsonify({
         'ok': False,
         'confirm_force': True,
         'msg': f"Drift detected on {drifted}. Force overwrite?",
-        'per_provider': results,
+        'per_target': results,
     })
 
 
-def _finalize_project_push(skill_id, repo, results):
-    """Turn per-provider push results into a JSON response, recording a
-    deployment row for each provider that succeeded."""
+def _finalize_project_push(skill_id, repo, results, providers, before):
+    """Turn per-target push results into a JSON response, recording a
+    deployment row for each target that succeeded."""
     drift = _drift_response(results)
     if drift is not None:
         return drift
@@ -250,19 +299,20 @@ def _finalize_project_push(skill_id, repo, results):
 
     user = get_current_user() if succeeded else None
     for r in succeeded:
-        _record_project_deployment(
-            skill_id, repo, r['provider'],
-            os.path.join(r['target_dir'], skill_id), user,
-        )
+        _record_deployment(skill_id, 'project', repo, r['target'],
+                           os.path.join(r['target_dir'], skill_id), user)
+    retired = _retired_since(skill_id, 'project', repo.id, providers, results, before)
 
     if failed:
-        problems = '; '.join(f"{r['provider']}: {r['msg']}" for r in failed)
-        return jsonify({'ok': False, 'msg': problems, 'per_provider': results})
+        problems = '; '.join(f"{r['target']}: {r['msg']}" for r in failed)
+        return jsonify({'ok': False, 'msg': problems, 'per_target': results,
+                        'retired': retired})
 
     return jsonify({
         'ok': True,
-        'msg': f'Pushed {skill_id} to {len(succeeded)} provider(s) in {repo.name}',
-        'per_provider': results,
+        'msg': f'Pushed {skill_id} to {len(succeeded)} target(s) in {repo.name}',
+        'per_target': results,
+        'retired': retired,
     })
 
 
@@ -287,9 +337,11 @@ def api_skills_push_to_project(skill_id):
     if repo is None:
         return jsonify({'ok': False, 'msg': f'project {project_id} not found or inactive'}), 404
 
-    results = [_push_skill_to_provider(skill_id, p, repo, force)
-               for p in _enabled_skill_providers()]
-    return _finalize_project_push(skill_id, repo, results)
+    providers = _enabled_skill_providers()
+    before = _recorded_targets(skill_id, 'project', repo.id)
+    results = [_push_skill_to_target(skill_id, t, pids, repo, force)
+               for t, pids in skill_targets.write_targets(providers).items()]
+    return _finalize_project_push(skill_id, repo, results, providers, before)
 
 
 # ── Deployment listing + removal ───────────────────────────────
@@ -325,25 +377,19 @@ def api_skills_backfill_deployment(skill_id):
     if repo is None:
         return jsonify({'ok': False, 'msg': f'project {project_id} not found'}), 404
 
-    # If caller specifies a provider, backfill only that one; otherwise scan
-    # every enabled provider's project skills dir.
     providers, err = _providers_for_request(data.get('provider'))
     if err:
         return err
 
     user = get_current_user()
     recorded = []
-    for provider in providers:
-        pid = provider.provider_id
-        target_dir = os.path.join(repo.path, *provider.project_skills_subpath())
-        deployed_path_val = os.path.join(target_dir, skill_id)
+    for target in _read_targets(providers):
+        deployed_path_val = os.path.join(_target_base(target, repo), skill_id)
         if not os.path.isdir(deployed_path_val):
             continue
-        _record_project_deployment(
-            skill_id, repo, pid, deployed_path_val, user,
-            action='backfill_deployment',
-        )
-        recorded.append(pid)
+        _record_deployment(skill_id, 'project', repo, target, deployed_path_val,
+                           user, action='backfill_deployment')
+        recorded.append(target)
 
     if not recorded:
         return jsonify({
@@ -357,21 +403,79 @@ def api_skills_backfill_deployment(skill_id):
     })
 
 
+def _read_targets(providers) -> list[str]:
+    out: list[str] = []
+    for p in providers:
+        for t in skill_targets.reach(p).reads:
+            if t not in out:
+                out.append(t)
+    return out
+
+
+def _undeploy_targets(skill_id, scope, project_id, args):
+    """R3: resolve which targets an undeploy removes.
+
+    `target=T` removes T. `provider=P` removes P's copy unless it sits in a
+    target another enabled provider also reads — that is a 409 naming the
+    co-readers, so the caller can undeploy the target instead. Neither removes
+    every enabled provider's write target plus any target holding a row.
+    Returns `(targets, error_response)`.
+    """
+    recorded = _recorded_targets(skill_id, scope, project_id)
+    target = args.get('target')
+    if target:
+        if not skill_targets.is_target_id(target):
+            return None, (jsonify({'ok': False, 'msg': f'unknown target: {target}'}), 400)
+        return [target], None
+    providers = _enabled_skill_providers()
+    pid = args.get('provider')
+    if not pid:
+        planned = list(skill_targets.write_targets(providers))
+        return planned + sorted(recorded - set(planned)), None
+    if not is_provider_id(pid):
+        return None, (jsonify({'ok': False, 'msg': f'unknown provider: {pid}'}), 400)
+    reach = skill_targets.reach_by_id(pid)
+    targets = [t for t in reach.reads if t in recorded] or [
+        t for t in (reach.write_target,) if t]
+    return _refuse_shared(skill_id, pid, targets, providers)
+
+
+def _refuse_shared(skill_id, pid, targets, providers):
+    for target in targets:
+        co_readers = [q for q in skill_targets.readers(target, providers) if q != pid]
+        if co_readers:
+            return None, (jsonify({
+                'ok': False,
+                'msg': (f'{skill_id} for {pid} is in the shared {target} skills dir, '
+                        f'also read by {", ".join(co_readers)}; undeploy target '
+                        f'{target} instead'),
+                'target': target,
+                'co_readers': co_readers,
+            }), 409)
+    return targets, None
+
+
+def _losing_providers(targets) -> list[str]:
+    out: set[str] = set()
+    for t in targets:
+        out.update(skill_targets.all_skill_readers(t))
+    return sorted(out)
+
+
 @skills_bp.route('/api/skills/<skill_id>/project-deployment/<int:project_id>', methods=['DELETE'])
 @require_editor
 @require_known_skill
 def api_skills_remove_project_deployment(skill_id, project_id):
-    providers, err = _providers_for_request(request.args.get('provider'))
-    if err:
-        return err
-
     with SessionLocal() as session:
         repo = session.get(Repo, project_id)
     if repo is None:
         return jsonify({'ok': False, 'msg': f'project {project_id} not found'}), 404
 
-    fs_removed_any, row_removed_any, provider_ids = _undeploy_from_project(
-        skill_id, repo, providers)
+    targets, err = _undeploy_targets(skill_id, 'project', repo.id, request.args)
+    if err:
+        return err
+
+    removed_targets = _undeploy_from_project(skill_id, repo, targets)
 
     # Also strip the pattern's grit rules from the repo's `.grit/` (mirror of
     # the sync done on project push). Best-effort — never block the undeploy.
@@ -382,34 +486,26 @@ def api_skills_remove_project_deployment(skill_id, project_id):
         pass
 
     _audit_project_undeploy(get_current_user(), skill_id, repo, {
-        'filesystem_removed': fs_removed_any, 'row_removed': row_removed_any,
-        'providers': provider_ids})
+        'targets': targets, 'removed': removed_targets})
     return jsonify({
         'ok': True,
         'msg': f'removed {skill_id} from {repo.name}'
-               f' (files: {_yes_no(fs_removed_any)}, row: {_yes_no(row_removed_any)})',
+               f' ({", ".join(removed_targets) or "nothing deployed"})',
+        'targets': removed_targets,
+        'providers_losing': _losing_providers(removed_targets),
     })
 
 
-def _yes_no(flag) -> str:
-    return "yes" if flag else "no"
-
-
-def _undeploy_from_project(skill_id, repo, providers) -> tuple[bool, bool, list]:
-    fs_removed_any = False
-    row_removed_any = False
-    provider_ids = []
-    for provider in providers:
-        pid = provider.provider_id
-        provider_ids.append(pid)
-        target_dir = os.path.join(repo.path, *provider.project_skills_subpath())
-        fs_removed = undeploy_skill(skill_id, target_dir=target_dir)
+def _undeploy_from_project(skill_id, repo, targets) -> list[str]:
+    removed = []
+    for target in targets:
+        fs_removed = undeploy_skill(skill_id, target_dir=_target_base(target, repo))
         row_removed = pattern_deployments.remove_deployment(
-            skill_id, 'project', repo.id, provider=pid,
+            skill_id, 'project', repo.id, target=target,
         )
-        fs_removed_any = fs_removed_any or fs_removed
-        row_removed_any = row_removed_any or row_removed
-    return fs_removed_any, row_removed_any, provider_ids
+        if fs_removed or row_removed:
+            removed.append(target)
+    return removed
 
 
 def _audit_project_undeploy(user, skill_id, repo, outcome: dict) -> None:
@@ -444,8 +540,7 @@ def _providers_for_request(requested_provider):
     A blank value fans out over every enabled provider. A non-blank value is
     validated against the registry first so a malformed `?provider=` returns a
     400 instead of letting `build_provider` raise an uncaught ValueError (a
-    500) — matching the guard the diagnostics/schema-drift/settings blueprints
-    already apply. Returns `(providers, error)` where `error` is a ready
+    500). Returns `(providers, error)` where `error` is a ready
     `(json, status)` response tuple, or None when the resolution succeeded.
     """
     if not requested_provider:
@@ -462,28 +557,30 @@ def _providers_for_request(requested_provider):
 @require_editor
 @require_known_skill
 def api_skills_undeploy(skill_id):
-    # Undeploy from every enabled provider's global skills dir. Disable linked
-    # rules only on the first call to avoid redundant rule edits.
-    msgs = []
-    providers = _enabled_skill_providers()
-    for idx, provider in enumerate(providers):
-        target_dir = str(provider.global_skills_dir())
+    """Remove the global copies; linked rules are disabled once, not per target."""
+    args = {**request.args, **(request.get_json(silent=True) or {})}
+    targets, err = _undeploy_targets(skill_id, 'global', None, args)
+    if err:
+        return err
+    msgs, removed = [], []
+    for idx, target in enumerate(targets):
         try:
             result = skill_sync.undeploy(
-                skill_id, target_dir=target_dir,
-                provider_id=provider.provider_id,
+                skill_id, target_dir=str(skill_targets.global_dir(target)),
                 disable_linked_rules=(idx == 0),
             )
-            # Drop the global ledger row too — undeploy removes the files but
-            # not the deployment record, so without this the ledger keeps
-            # reporting the skill as globally deployed after it's gone.
-            pattern_deployments.remove_deployment(
-                skill_id, 'global', None, provider=provider.provider_id,
+            # undeploy removes the files, not the record; without this the
+            # ledger keeps reporting the skill as globally deployed.
+            row_removed = pattern_deployments.remove_deployment(
+                skill_id, 'global', None, target=target,
             )
-            msgs.append(f'{provider.provider_id}: {result}')
+            if result.startswith('removed') or row_removed:
+                removed.append(target)
+            msgs.append(f'{target}: {result}')
         except Exception as exc:
-            msgs.append(f'{provider.provider_id}: {exc}')
-    return jsonify({'ok': True, 'msg': '; '.join(msgs)})
+            msgs.append(f'{target}: {exc}')
+    return jsonify({'ok': True, 'msg': '; '.join(msgs), 'targets': removed,
+                    'providers_losing': _losing_providers(removed)})
 
 
 # ── Auto-skill regeneration (grit-rules and friends) ───────

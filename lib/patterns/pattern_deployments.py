@@ -1,9 +1,10 @@
 """Track where each pattern has been deployed as an agent skill.
 
-`scope='global'` → deployed to the active provider's global skills dir
-(e.g. `~/.claude/skills/` or `~/.kimi-code/skills/`).
-`scope='project'` → deployed to `<repo.path>/<provider-project-subpath>/`,
-with `project_id` set.
+A row is keyed by `target` — the skill dir family written
+(`lib.skills.skill_targets`) — not by the agent reading it.
+`scope='global'` → deployed to the target's home dir (e.g. `~/.claude/skills/`
+or `~/.agents/skills/`). `scope='project'` → deployed to
+`<repo.path>/<target-project-subpath>/`, with `project_id` set.
 
 The DB row is a best-effort record: the authoritative state is the on-disk
 skill directory. Helpers here only read/write the row — callers are
@@ -22,10 +23,11 @@ from lib.orm.models import PatternDeployment, Repo, User
 from lib.activity_log import get_activity_logger as _get_activity_logger
 
 
-def _active_provider_id() -> str:
-    """Return the active provider id without creating a circular import."""
-    from lib.providers import active_provider_id
-    return active_provider_id()
+def _active_write_target() -> str:
+    """The target a deploy for the active provider writes (no import cycle)."""
+    from lib.providers import get_active_provider
+    from lib.skills import skill_targets
+    return skill_targets.reach(get_active_provider()).write_target or "claude"
 
 
 def _patterns_log():
@@ -36,7 +38,7 @@ def record_deployment(pattern_slug: str, scope: str,
                       project_id: Optional[int],
                       deployed_path: str,
                       user_id: Optional[int] = None,
-                      provider: Optional[str] = None) -> None:
+                      target: Optional[str] = None) -> None:
     """Upsert a deployment row.
 
     SQLite's UNIQUE constraint treats NULL as distinct from NULL, so we
@@ -44,12 +46,12 @@ def record_deployment(pattern_slug: str, scope: str,
     (project_id IS NULL) case. Delete any matching row in the same
     transaction and insert fresh, in one commit.
     """
-    provider = provider or _active_provider_id()
+    target = target or _active_write_target()
     with SessionLocal() as session:
         stmt = select(PatternDeployment).where(
             PatternDeployment.pattern_slug == pattern_slug,
             PatternDeployment.scope == scope,
-            PatternDeployment.provider == provider,
+            PatternDeployment.target == target,
         )
         if project_id is None:
             stmt = stmt.where(PatternDeployment.project_id.is_(None))
@@ -64,13 +66,13 @@ def record_deployment(pattern_slug: str, scope: str,
 
         session.add(PatternDeployment(
             pattern_slug=pattern_slug, scope=scope, project_id=project_id,
-            provider=provider, deployed_path=deployed_path, deployed_by=user_id,
+            target=target, deployed_path=deployed_path, deployed_by=user_id,
         ))
         session.commit()
     _patterns_log().write(
         "deployment_recorded",
         pattern_slug=pattern_slug, scope=scope, project_id=project_id,
-        provider=provider, deployed_path=deployed_path, user_id=user_id,
+        target=target, deployed_path=deployed_path, user_id=user_id,
     )
 
 
@@ -91,21 +93,19 @@ def is_recorded_path(skill_dir: str) -> bool:
 
 def list_deployments(pattern_slug: Optional[str] = None,
                      project_id: Optional[int] = None,
-                     provider: Optional[str] = None) -> list[dict]:
+                     target: Optional[str] = None) -> list[dict]:
     """Return deployments joined with repo/user metadata.
 
     Filters by any combination of `pattern_slug`, `project_id`, and
-    `provider`. Shape matches the legacy dict (project_name, project_path,
-    deployed_by_username) so blueprints consuming this keep working
-    unchanged; a ``provider`` key is also included for multi-provider
-    surfaces.
+    `target`. Each dict carries project_name, project_path and
+    deployed_by_username alongside the row's columns.
     """
     with SessionLocal() as session:
         stmt = (
             select(
                 PatternDeployment.id, PatternDeployment.pattern_slug,
                 PatternDeployment.scope, PatternDeployment.project_id,
-                PatternDeployment.provider, PatternDeployment.deployed_path,
+                PatternDeployment.target, PatternDeployment.deployed_path,
                 PatternDeployment.deployed_at, PatternDeployment.deployed_by,
                 Repo.name.label("project_name"),
                 Repo.path.label("project_path"),
@@ -118,8 +118,8 @@ def list_deployments(pattern_slug: Optional[str] = None,
             stmt = stmt.where(PatternDeployment.pattern_slug == pattern_slug)
         if project_id is not None:
             stmt = stmt.where(PatternDeployment.project_id == project_id)
-        if provider is not None:
-            stmt = stmt.where(PatternDeployment.provider == provider)
+        if target is not None:
+            stmt = stmt.where(PatternDeployment.target == target)
         stmt = stmt.order_by(
             PatternDeployment.scope, Repo.name, PatternDeployment.deployed_at.desc(),
         )
@@ -129,57 +129,51 @@ def list_deployments(pattern_slug: Optional[str] = None,
         return [dict(r._mapping) for r in rows]
 
 
+def _read_targets(provider: Optional[str]) -> list[str]:
+    from lib.providers import enabled_provider_ids
+    from lib.skills import skill_targets
+    targets: list[str] = []
+    for pid in [provider] if provider else enabled_provider_ids():
+        targets.extend(t for t in skill_targets.reach_by_id(pid).reads if t not in targets)
+    return targets
+
+
 def untracked_project_deployments(pattern_slug: str,
                                    provider: Optional[str] = None) -> list[dict]:
     """Project skill dirs present on disk but missing a DB row.
 
-    Scans each registered repo's project skills dir for a
-    `<pattern_slug>` directory that no `pattern_deployments` row covers.
-    When `provider` is given only that provider's subpath is scanned;
-    otherwise all enabled providers are scanned. Deployments that landed on
-    disk outside the two web endpoints (manual copies, external skills, a
-    pre-ledger deploy) show up here so the UI can offer a one-click backfill.
+    Scans each registered repo, in every target the given provider reads (all
+    enabled providers when `provider` is None), for a `<pattern_slug>`
+    directory no `pattern_deployments` row covers — manual copies, external
+    skills, a pre-ledger deploy — so the UI can offer a one-click backfill.
     Rows are shaped like `list_deployments` output plus `tracked=False`.
     """
-    from lib.providers import build_provider, enabled_provider_ids
+    from lib.skills import skill_targets
 
-    if provider:
-        provider_ids = [provider]
-    else:
-        provider_ids = enabled_provider_ids()
-
-    # Bucket already-tracked project deployments by their effective provider in
-    # a single query. A legacy row with provider=NULL predates multi-provider
-    # support and belongs to the active provider — without this defense it is
-    # invisible to the per-provider scan and the same on-disk skill dir gets
-    # re-reported as "untracked".
-    active = _active_provider_id()
-    tracked_by_provider: dict[str, set] = {}
-    for d in list_deployments(pattern_slug=pattern_slug):
-        if d["scope"] != "project":
-            continue
-        eff = d.get("provider") or active
-        tracked_by_provider.setdefault(eff, set()).add(d["project_id"])
+    targets = _read_targets(provider)
+    tracked: set[tuple[str, int]] = {
+        (d["target"], d["project_id"])
+        for d in list_deployments(pattern_slug=pattern_slug)
+        if d["scope"] == "project"
+    }
 
     with SessionLocal() as session:
-        repos = session.exec(select(Repo)).all()
-        repos = [(r.id, r.name, r.path) for r in repos]
+        repos = [(r.id, r.name, r.path) for r in session.exec(select(Repo)).all()]
 
     out: list[dict] = []
-    for pid in provider_ids:
-        subpath = build_provider(pid).project_skills_subpath()
-        tracked_ids = tracked_by_provider.get(pid, set())
+    for target in targets:
+        subpath = skill_targets.project_subpath(target)
         for repo_id, repo_name, repo_path in repos:
-            if repo_id in tracked_ids:
+            if (target, repo_id) in tracked:
                 continue
             deployed_path = os.path.join(repo_path, *subpath, pattern_slug)
             if os.path.isdir(deployed_path):
                 out.append({
-                    "id": f"untracked:{pid}:{repo_id}",
+                    "id": f"untracked:{target}:{repo_id}",
                     "pattern_slug": pattern_slug,
                     "scope": "project",
                     "project_id": repo_id,
-                    "provider": pid,
+                    "target": target,
                     "deployed_path": deployed_path,
                     "deployed_at": None,
                     "deployed_by": None,
@@ -193,7 +187,7 @@ def untracked_project_deployments(pattern_slug: str,
 
 def remove_deployment(pattern_slug: str, scope: str,
                       project_id: Optional[int] = None,
-                      provider: Optional[str] = None) -> bool:
+                      target: Optional[str] = None) -> bool:
     """Delete a deployment row. Returns True if a row was removed."""
     with SessionLocal() as session:
         stmt = select(PatternDeployment).where(
@@ -204,8 +198,8 @@ def remove_deployment(pattern_slug: str, scope: str,
             stmt = stmt.where(PatternDeployment.project_id.is_(None))
         else:
             stmt = stmt.where(PatternDeployment.project_id == project_id)
-        if provider is not None:
-            stmt = stmt.where(PatternDeployment.provider == provider)
+        if target is not None:
+            stmt = stmt.where(PatternDeployment.target == target)
 
         rows = session.exec(stmt).all()
         for row in rows:
@@ -216,6 +210,6 @@ def remove_deployment(pattern_slug: str, scope: str,
         _patterns_log().write(
             "deployment_removed",
             pattern_slug=pattern_slug, scope=scope, project_id=project_id,
-            provider=provider, removed_count=removed_count,
+            target=target, removed_count=removed_count,
         )
     return removed_count > 0

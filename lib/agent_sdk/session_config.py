@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from typing import Literal, TypedDict
 
-from lib.agent_sdk import client, registry
+from lib.agent_sdk import registry
+from lib.providers import launch_caps
 
 SETTING_KEYS = ("model", "effort", "permission_mode")
 
@@ -46,10 +47,10 @@ class SessionConfig(TypedDict):
 
 def _choices(key: str, caps: dict) -> list[str]:
     if key == "permission_mode":
-        return list(client.PERMISSION_MODES)
+        return list(caps["permission_modes"])
     if key == "effort":
-        return list(client.EFFORT_LEVELS)
-    return list(caps.get("models") or [])
+        return launch_caps.effort_union(caps)
+    return launch_caps.model_ids(caps)
 
 
 def _recorded(trace_id: str) -> dict:
@@ -89,7 +90,7 @@ def _offline_reason(trace_id: str) -> str:
 def _setting(key: str, value: str | None, caps: dict, live, offline: str
              ) -> Setting:
     out: Setting = {"key": key, "effective": value or None}
-    if key not in caps["fields"]:
+    if key not in launch_caps.fields_for(caps, "sdk"):
         return {**out, "mode": "readonly", "reason": "not_supported"}
     choices = _choices(key, caps)
     if not choices:

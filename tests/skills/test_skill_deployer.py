@@ -36,7 +36,7 @@ def _make_pattern_source(root, procedure_id, body="## Body\n\nguide body"):
 def _record(skill_dir):
     from lib.patterns import pattern_deployments
     pattern_deployments.record_deployment(
-        skill_dir.name, "global", None, str(skill_dir), provider="claude",
+        skill_dir.name, "global", None, str(skill_dir), target="claude",
     )
 
 
@@ -356,7 +356,7 @@ def test_skill_md_form_of_deployed_path_counts_as_recorded(tmp_skills_dir, tmp_p
     skill_dir = tmp_skills_dir / "legacy"
     skill_dir.mkdir()
     pattern_deployments.record_deployment(
-        "legacy", "global", None, str(skill_dir / "SKILL.md"), provider="claude",
+        "legacy", "global", None, str(skill_dir / "SKILL.md"), target="claude",
     )
     skill_deployer.deploy_pattern_as_skill(str(src), "legacy", "Legacy")
     assert (skill_dir / "SKILL.md").exists()

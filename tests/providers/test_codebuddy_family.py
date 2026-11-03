@@ -167,7 +167,7 @@ def test_existing_skill_dirs_unchanged(pid, subpath):
 @pytest.mark.parametrize("pid", ["claude", "kimi", "codex", "generic"])
 def test_new_seams_default_to_none(pid):
     p = build_provider(pid)
-    if pid != "codex":
+    if pid not in ("codex", "kimi"):
         assert p.mcp_config_path() is None
     if pid != "kimi":
         assert p.acp_argv() is None

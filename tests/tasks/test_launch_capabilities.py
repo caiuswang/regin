@@ -32,7 +32,9 @@ class _SdkOnlyProvider(AgentProvider):
         self._overrides = overrides or {}
 
     def launch_capabilities(self):
-        return {"launch_modes": ["sdk"], "fields": [], "binary": "sdkonly",
+        return {"launch_modes": ["sdk"], "fields": {"sdk": []},
+                "models": [], "default_model": "", "permission_modes": [],
+                "default_permission_mode": "", "binary": "sdkonly",
                 "pane_commands": [], "labels": {"sdk": "Sdk"}}
 
 
@@ -45,12 +47,14 @@ def sdk_only(monkeypatch):
 def test_provider_declares_launch_capabilities():
     claude = build_provider("claude").launch_capabilities()
     assert claude["launch_modes"] == ["sdk", "tmux"]
-    assert claude["fields"] == ["model", "permission_mode", "effort"]
+    assert claude["fields"] == {"sdk": ["model", "permission_mode", "effort"],
+                                "tmux": ["model", "permission_mode", "effort"]}
     assert claude["binary"] == "claude"
 
     kimi = build_provider("kimi").launch_capabilities()
     assert kimi["launch_modes"] == ["sdk", "tmux"]
-    assert kimi["fields"] == ["model"]
+    assert kimi["fields"] == {"sdk": ["model", "permission_mode", "effort"],
+                              "tmux": ["model"]}
     assert kimi["binary"] == "kimi"
     assert kimi["labels"]["sdk"] == "ACP"
 
@@ -58,8 +62,10 @@ def test_provider_declares_launch_capabilities():
     # `--permission-mode` choices and the ACP `session/set_mode` ids are one
     # vocabulary, so it declares the shared `permission_mode` field.
     codebuddy = build_provider("codebuddy").launch_capabilities()
-    assert codebuddy["fields"] == ["model", "permission_mode"]
-    assert codebuddy["models"] == list(CODEBUDDY_MODELS)
+    assert codebuddy["fields"] == {
+        "sdk": ["model", "permission_mode", "effort"],
+        "tmux": ["model", "permission_mode"]}
+    assert [m["id"] for m in codebuddy["models"]] == list(CODEBUDDY_MODELS)
     assert "bypassPermissions" in client.PERMISSION_MODES
 
 
@@ -67,7 +73,7 @@ def test_provider_declares_launch_capabilities():
 def test_provider_without_channel_declares_nothing(provider_id):
     caps = build_provider(provider_id).launch_capabilities()
     assert caps["launch_modes"] == []
-    assert caps["fields"] == []
+    assert caps["fields"] == {}
 
 
 @pytest.mark.parametrize("provider_id", ["generic"])
@@ -91,11 +97,14 @@ def test_arm_accepts_launch_mode_provider_declares():
         assert fields["params"]["launch"] == mode
 
 
-def test_arm_rejects_field_provider_does_not_declare(sdk_only):
-    with pytest.raises(CaptureRejected) as err:
-        parse_arm({"provider": "sdkonly", "model": "m1"})
-    assert err.value.field == "model"
-    assert "sdkonly" in str(err.value)
+def test_arm_drops_and_reports_field_provider_does_not_declare(sdk_only):
+    """R5: arm drops an undeclared field and names the drop, rather than
+    refusing the arm or losing the value silently."""
+    fields = parse_arm({"provider": "sdkonly", "model": "m1",
+                        "effort": "high"})
+    assert fields["params"]["model"] == ""
+    assert fields["params"]["effort"] == ""
+    assert fields["dropped"] == ["model", "effort"]
 
 
 def test_claude_arm_unchanged():
@@ -140,17 +149,23 @@ def test_launch_options_lists_providers_with_availability(flask_client,
     assert set(rows) == {"claude", "kimi", "codebuddy", "codex"}
     assert rows["codex"]["available"] is False
     assert rows["codebuddy"]["available"] is False
-    assert rows["codebuddy"]["fields"] == ["model", "permission_mode"]
-    assert rows["codebuddy"]["models"] == list(CODEBUDDY_MODELS)
-    assert rows["kimi"] == {
-        "id": "kimi", "display_name": "Kimi Code", "binary": "kimi",
-        "available": True, "launch_modes": ["sdk", "tmux"],
-        "fields": ["model"], "labels": {"sdk": "ACP", "tmux": "tmux"},
-        "models": [], "default_model": ""}
+    assert rows["codebuddy"]["fields"]["tmux"] == ["model", "permission_mode"]
+    assert [m["id"] for m in rows["codebuddy"]["models"]] == \
+        list(CODEBUDDY_MODELS)
+    kimi = rows["kimi"]
+    assert (kimi["display_name"], kimi["binary"], kimi["available"]) == \
+        ("Kimi Code", "kimi", True)
+    assert kimi["launch_modes"] == ["sdk", "tmux"]
+    assert kimi["labels"] == {"sdk": "ACP", "tmux": "tmux"}
+    assert kimi["permission_modes"] == ["yolo", "auto", "plan", "default"]
+    assert kimi["default_permission_mode"] == "yolo"
     assert rows["claude"]["available"] is False
     assert rows["claude"]["launch_modes"] == ["sdk", "tmux"]
     assert rows["claude"]["binary"] == "claude"
-    assert rows["claude"]["models"] == list(client.MODEL_CHOICES)
+    assert [m["id"] for m in rows["claude"]["models"]] == \
+        list(client.MODEL_CHOICES)
+    assert rows["claude"]["models"][0]["efforts"] == \
+        list(client.EFFORT_LEVELS)
 
 
 def test_doctor_reports_task_launch_providers(monkeypatch):

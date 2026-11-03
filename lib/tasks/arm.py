@@ -17,8 +17,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from lib.agent_sdk import client, worktree
-from lib.providers import registry
+from lib.agent_sdk import worktree
+from lib.providers import launch_caps, registry
 from lib.tasks.capture import CaptureRejected
 
 ARM_FIELDS = frozenset({
@@ -191,41 +191,51 @@ def _launch_choice(payload: dict, provider: str, caps: dict) -> str:
     return value or LAUNCH_SDK
 
 
-def _model(payload: dict, provider: str, caps: dict) -> str:
-    value = _string(payload, "model", _ID_MAX)
-    if value and "model" not in caps["fields"]:
-        raise CaptureRejected(f"{provider} does not accept a model", "model")
+def _declared(payload: dict, key: str, declared: list[str],
+              dropped: list[str]) -> str:
+    """The field's value, or "" when the provider does not declare it for the
+    chosen launch mode — dropped and named in `dropped` (R5), so a value with
+    no setting on that CLI is neither sent nor silently lost."""
+    value = _string(payload, key, _ID_MAX)
+    if value and key not in declared:
+        dropped.append(key)
+        return ""
     return value
 
 
-def _vocabulary_field(payload: dict, key: str, allowed, caps: dict) -> str:
-    """A field in the CLI's own enum vocabulary, or "" when the provider does
-    not declare it.
+def _vocabulary(provider: str, caps: dict, model: str, mode: str,
+                effort: str) -> None:
+    """`permission_mode` and `effort` in the provider's own vocabulary, the
+    effort held to the chosen model's set when the provider lists that
+    model."""
+    refusal = mode and launch_caps.mode_refusal(caps, mode)
+    if refusal:
+        raise CaptureRejected(f"{provider}: {refusal}", "permission_mode")
+    refusal = effort and launch_caps.effort_refusal(caps, model, effort)
+    if refusal:
+        raise CaptureRejected(f"{provider}: {refusal}", "effort")
 
-    These mirror `claude_agent_sdk`'s enums, so a provider without them drops
-    the values instead of dying on words that have no use there (feature #140).
-    """
-    if key not in caps["fields"]:
-        return ""
-    return _choice(payload, key, allowed)
 
-
-def _params(payload: dict, provider: str, caps: dict) -> dict:
+def _params(payload: dict, provider: str, caps: dict,
+            dropped: list[str]) -> dict:
     """The launch parameters in the launcher's own vocabulary."""
+    launch = _launch_choice(payload, provider, caps)
+    declared = launch_caps.fields_for(caps, launch)
+    model, mode, effort = (_declared(payload, key, declared, dropped)
+                           for key in ("model", "permission_mode", "effort"))
+    _vocabulary(provider, caps, model, mode, effort)
     return {
         "cwd": _string(payload, "cwd", _PATH_MAX),
-        "model": _model(payload, provider, caps),
-        "permission_mode": _vocabulary_field(
-            payload, "permission_mode", client.PERMISSION_MODES, caps),
-        "effort": _vocabulary_field(
-            payload, "effort", client.EFFORT_LEVELS, caps),
+        "model": model,
+        "permission_mode": mode,
+        "effort": effort,
         # On by default: a task run left open after `task finish` idles on a
         # `max_concurrent_runs` slot until someone stops it by hand.
         "one_shot": _flag(payload, "one_shot", default=True),
         "env": _env(payload),
         "worktree": _worktree(payload),
         "skill": _skill(payload),
-        "launch": _launch_choice(payload, provider, caps),
+        "launch": launch,
         "provider": provider,
     }
 
@@ -253,8 +263,8 @@ def check_target(fields: dict) -> None:
 
 
 def parse_arm(payload) -> dict:
-    """`{params, autorun}` for `store.arm_task`, or
-    `CaptureRejected` naming the offending field.
+    """`{params, autorun, dropped}` — `take_dropped` leaves what
+    `store.arm_task` takes — or `CaptureRejected` naming the offending field.
 
     An empty body is valid: it arms the task with the install's own defaults.
     """
@@ -267,7 +277,16 @@ def parse_arm(payload) -> dict:
         raise CaptureRejected(f"unknown field: {unknown[0]}", unknown[0])
     provider = _choice(payload, "provider",
                        registry.list_provider_ids()) or "claude"
+    dropped: list[str] = []
     return {
-        "params": _params(payload, provider, _launch_capabilities(provider)),
+        "params": _params(payload, provider, _launch_capabilities(provider),
+                          dropped),
         "autorun": int(_flag(payload, "autorun")),
+        "dropped": dropped,
     }
+
+
+def take_dropped(fields: dict) -> list[str]:
+    """Remove and return the fields `parse_arm` dropped, leaving exactly what
+    `store.arm_task` takes."""
+    return fields.pop("dropped", [])

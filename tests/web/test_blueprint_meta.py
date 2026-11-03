@@ -122,7 +122,7 @@ def test_repo_detail_returns_envelope(flask_client, tmp_db):
         ))
         session.add(PatternDeployment(
             pattern_slug="p1", scope="project", project_id=detail_id,
-            deployed_path="/repo-detail/.claude/skills/p1",
+            target="claude", deployed_path="/repo-detail/.claude/skills/p1",
         ))
         session.commit()
 

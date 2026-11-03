@@ -82,7 +82,7 @@ def test_claude_project_push_and_unpush(flask_client, harness):
     dep = flask_client.get("/api/skills/demo-skill/deployments").get_json()
     proj = [d for d in dep["deployments"] if d["scope"] == "project"]
     assert len(proj) == 1, proj
-    assert proj[0]["provider"] == "claude"
+    assert proj[0]["target"] == "claude"
     assert proj[0]["tracked"] is True
     assert not any(d.get("tracked") is False for d in dep["deployments"]), "no phantom untracked"
 
@@ -104,13 +104,14 @@ def test_kimi_project_push_and_unpush(flask_client, harness):
                           json={"project_id": rid})
     body = r.get_json()
     assert body["ok"], body
-    landed = repo / ".kimi-code" / "skills" / "demo-skill" / "SKILL.md"
-    assert landed.is_file(), "kimi project push must land in .kimi-code/skills"
+    landed = repo / ".agents" / "skills" / "demo-skill" / "SKILL.md"
+    assert landed.is_file(), "kimi project push must land in the shared .agents/skills"
+    assert not (repo / ".kimi-code" / "skills" / "demo-skill").exists()
 
     dep = flask_client.get("/api/skills/demo-skill/deployments").get_json()
     proj = [d for d in dep["deployments"] if d["scope"] == "project"]
     assert len(proj) == 1, proj
-    assert proj[0]["provider"] == "kimi"
+    assert proj[0]["target"] == "agents"
     assert not any(d.get("tracked") is False for d in dep["deployments"])
 
     r = flask_client.delete(f"/api/skills/demo-skill/project-deployment/{rid}")
@@ -129,14 +130,14 @@ def test_both_providers_push_lands_in_both(flask_client, harness):
     body = r.get_json()
     assert body["ok"], body
     claude_landed = repo / ".claude" / "skills" / "demo-skill" / "SKILL.md"
-    kimi_landed = repo / ".kimi-code" / "skills" / "demo-skill" / "SKILL.md"
+    kimi_landed = repo / ".agents" / "skills" / "demo-skill" / "SKILL.md"
     assert claude_landed.is_file() and kimi_landed.is_file(), "must land in BOTH"
-    providers_in_resp = {p["provider"] for p in body["per_provider"]}
-    assert providers_in_resp == {"claude", "kimi"}, providers_in_resp
+    targets_in_resp = {p["target"]: p["providers"] for p in body["per_target"]}
+    assert targets_in_resp == {"claude": ["claude"], "agents": ["kimi"]}, targets_in_resp
 
     dep = flask_client.get("/api/skills/demo-skill/deployments").get_json()
-    proj = sorted(d["provider"] for d in dep["deployments"] if d["scope"] == "project")
-    assert proj == ["claude", "kimi"], proj
+    proj = sorted(d["target"] for d in dep["deployments"] if d["scope"] == "project")
+    assert proj == ["agents", "claude"], proj
     assert not any(d.get("tracked") is False for d in dep["deployments"])
 
     # Unpush with no provider arg removes BOTH.
@@ -158,7 +159,7 @@ def test_untracked_detection_and_backfill(flask_client, harness):
     dep = flask_client.get("/api/skills/demo-skill/deployments").get_json()
     untracked = [d for d in dep["deployments"] if d.get("tracked") is False]
     assert len(untracked) == 1, untracked
-    assert untracked[0]["provider"] == "claude"
+    assert untracked[0]["target"] == "claude"
 
     # Backfill records the row.
     r = flask_client.post("/api/skills/demo-skill/backfill-deployment",
@@ -207,7 +208,7 @@ def test_global_undeploy_across_providers(flask_client, harness):
         d.mkdir(parents=True)
         (d / "SKILL.md").write_text("deployed\n")
         pattern_deployments.record_deployment(
-            "demo-skill", "global", None, str(d), provider=pid,
+            "demo-skill", "global", None, str(d), target=pid,
         )
 
     r = flask_client.post("/api/skills/demo-skill/undeploy")

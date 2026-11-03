@@ -44,7 +44,7 @@ def _seed_full(slug):
         session.add(PatternEmbedding(pattern_id=doc.id, content_hash="h",
                                      model_id="m", dim=1, vector=b"\0"))
         session.add(PatternDeployment(pattern_slug=slug, scope="user",
-                                      deployed_path="/x"))
+                                      target="claude", deployed_path="/x"))
         session.commit()
         return doc.id
 

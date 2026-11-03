@@ -332,17 +332,17 @@ async function removeProjectDeployment(projectId, projectName) {
       <div v-if="globalDeployment"
         class="flex items-center gap-3 px-3 py-2 bg-blue-50/50 border border-blue-100 rounded-md text-sm mb-3">
         <Badge color="blue" :label="t('guidance.skills_view.scope.global')" />
-        <Badge color="gray" :label="providerBadge(globalDeployment.provider)" />
+        <Badge color="gray" :label="providerBadge(globalDeployment.target)" />
         <code class="text-xs text-gray-600 flex-1 truncate">{{ globalDeployment.deployed_path }}</code>
         <span class="text-xs text-gray-400 tabular-nums">{{ globalDeployment.deployed_at }}</span>
       </div>
 
       <!-- Project rows -->
       <ul v-if="projectDeployments.length" class="space-y-2 mb-4">
-        <li v-for="d in projectDeployments" :key="`${d.id}:${d.provider || 'active'}`"
+        <li v-for="d in projectDeployments" :key="`${d.id}:${d.target}`"
           class="group flex items-center gap-3 px-3 py-2 bg-green-50/40 border border-green-100 hover:bg-green-50 rounded-md text-sm transition-colors">
           <Badge color="green" :label="t('guidance.skills_view.scope.project')" />
-          <Badge color="gray" :label="providerBadge(d.provider)" />
+          <Badge color="gray" :label="providerBadge(d.target)" />
           <span class="font-medium text-green-800">{{ d.project_name }}</span>
           <code class="text-xs text-gray-500 flex-1 truncate" :title="d.deployed_path">{{ d.deployed_path }}</code>
           <span class="text-xs text-gray-400 tabular-nums">{{ d.deployed_at }}</span>

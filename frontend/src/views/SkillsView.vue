@@ -8,6 +8,7 @@ import Button from '../components/ui/Button.vue'
 import Icon from '../components/ui/Icon.vue'
 import PatternCreateForm from '../components/PatternCreateForm.vue'
 import PatternFolderImportModal from '../components/PatternFolderImportModal.vue'
+import SkillCoverageBadges from '../components/SkillCoverageBadges.vue'
 import { useSkillImport } from '../composables/useSkillImport'
 import { useProviderPaths } from '../composables/useProviderPaths'
 
@@ -41,6 +42,11 @@ const { provider, enabledProviders, globalDir, projectSubpath, providerName, pro
 const deploymentsBySkill = computed(() => data.value?.deployments_by_skill || {})
 const deploymentsByProject = computed(() => data.value?.deployments_by_project || [])
 const projectDeployments = computed(() => (data.value?.deployments || []).filter(d => d.scope === 'project'))
+const coverageProviders = computed(() => data.value?.coverage_providers || [])
+const globalCounts = computed(() => data.value?.global_counts || {})
+const coverageById = computed(() =>
+  Object.fromEntries((data.value?.skills || []).map(r => [r.id, r.coverage])))
+const externalSkills = computed(() => (data.value?.skills || []).filter(r => r.origin === 'external'))
 
 function projectCount(skillId) {
   return (deploymentsBySkill.value[skillId] || []).filter(d => d.scope === 'project').length
@@ -71,7 +77,12 @@ function typeDescription(typeName) {
          owns only its own counts and actions, which stand in the shell's
          header so every page's actions sit where the eye already looks. -->
     <Teleport defer to="#library-actions">
-      <Badge color="blue" :label="t('guidance.skills_view.n_global', { n: data.total })" />
+      <Badge
+        v-for="p in coverageProviders"
+        :key="`global-${p.id}`"
+        color="blue"
+        :label="t('guidance.skills_view.n_global_for', { name: p.name, n: globalCounts[p.id] || 0 })"
+      />
       <Badge color="green" :label="t('guidance.skills_view.n_project_deploys', { n: projectDeployments.length }, projectDeployments.length)" />
       <Badge v-if="data.drift_count" color="yellow" :label="t('guidance.skills_view.n_drifted', { n: data.drift_count })" />
       <Badge v-else color="gray" :label="t('guidance.skills_view.all_in_sync')" />
@@ -119,7 +130,7 @@ function typeDescription(typeName) {
         <div class="overflow-x-auto">
         <table class="tbl skills-tbl skills-tbl-global">
           <thead>
-            <tr><th>{{ t('guidance.skills_view.col_skill') }}</th><th>{{ providerName }}</th><th>{{ t('guidance.skills_view.col_scope') }}</th><th>{{ t('guidance.skills_view.col_source') }}</th></tr>
+            <tr><th>{{ t('guidance.skills_view.col_skill') }}</th><th>{{ providerName }}</th><th>{{ t('guidance.skills_view.col_scope') }}</th><th>{{ t('guidance.skills_view.col_coverage') }}</th><th>{{ t('guidance.skills_view.col_source') }}</th></tr>
           </thead>
           <tbody>
             <tr v-for="r in data.by_type[typeName]" :key="r.id">
@@ -140,6 +151,7 @@ function typeDescription(typeName) {
                 <Badge v-if="stateBadge[r.state]?.scope" color="gray" :label="t(`guidance.skills_view.scope.${stateBadge[r.state].scope}`)" />
                 <span v-else class="text-slate-400 text-[12px]">—</span>
               </td>
+              <td><SkillCoverageBadges :coverage="coverageById[r.id]" :providers="coverageProviders" /></td>
               <td class="text-slate-500 truncate" :title="r.source"><code class="cell-code">{{ r.source }}</code></td>
             </tr>
           </tbody>
@@ -147,6 +159,29 @@ function typeDescription(typeName) {
         </div>
       </Card>
     </template>
+
+    <Card v-if="externalSkills.length" :no-padding="true" class="mb-5">
+      <div class="card-group-header">
+        <h3 class="card-group-title">
+          <code>external</code>
+          <span class="text-xs text-slate-400 font-normal ml-1">{{ t('guidance.skills_view.skill_count', { n: externalSkills.length }, externalSkills.length) }}</span>
+        </h3>
+        <p class="card-group-meta">{{ t('guidance.skills_view.type_external') }}</p>
+      </div>
+      <div class="overflow-x-auto">
+      <table class="tbl skills-tbl skills-tbl-external">
+        <thead>
+          <tr><th>{{ t('guidance.skills_view.col_skill') }}</th><th>{{ t('guidance.skills_view.col_coverage') }}</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in externalSkills" :key="r.id">
+            <td><code>{{ r.id }}</code></td>
+            <td><SkillCoverageBadges :coverage="r.coverage" :providers="coverageProviders" /></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </Card>
 
     <i18n-t keypath="guidance.skills_view.per_project_heading" tag="h2" class="section-heading" scope="global">
       <template #dir><code class="cell-code">&lt;repo&gt;/{{ projectSubpath }}/</code></template>
@@ -174,7 +209,7 @@ function typeDescription(typeName) {
           <tr><th>{{ t('guidance.skills_view.col_skill') }}</th><th>{{ t('guidance.skills_view.col_provider') }}</th><th>{{ t('guidance.skills_view.col_deployed_at') }}</th><th>{{ t('guidance.skills_view.col_path') }}</th></tr>
         </thead>
         <tbody>
-          <tr v-for="d in proj.items" :key="`${d.id}:${d.provider || 'active'}`">
+          <tr v-for="d in proj.items" :key="`${d.id}:${d.target}`">
             <td>
               <router-link :to="`/skills/${d.pattern_slug}`"
                 class="table-link focus-visible:outline-2 focus-visible:outline-blue-500">
@@ -182,7 +217,7 @@ function typeDescription(typeName) {
               </router-link>
             </td>
             <td>
-              <Badge color="gray" :label="providerBadge(d.provider)" />
+              <Badge color="gray" :label="providerBadge(d.target)" />
             </td>
             <td class="text-xs text-slate-500 tabular-nums">{{ d.deployed_at }}</td>
             <td class="text-slate-500 truncate" :title="d.deployed_path"><code class="cell-code">{{ d.deployed_path }}</code></td>
@@ -204,10 +239,13 @@ function typeDescription(typeName) {
 }
 @media (min-width: 768px) {
   .skills-tbl { table-layout: fixed; }
-  .skills-tbl-global th:nth-child(1) { width: 30%; }
-  .skills-tbl-global th:nth-child(2) { width: 14%; }
-  .skills-tbl-global th:nth-child(3) { width: 10%; }
-  .skills-tbl-global th:nth-child(4) { width: 46%; }
+  .skills-tbl-global th:nth-child(1) { width: 24%; }
+  .skills-tbl-global th:nth-child(2) { width: 12%; }
+  .skills-tbl-global th:nth-child(3) { width: 9%; }
+  .skills-tbl-global th:nth-child(4) { width: 27%; }
+  .skills-tbl-global th:nth-child(5) { width: 28%; }
+  .skills-tbl-external th:nth-child(1) { width: 30%; }
+  .skills-tbl-external th:nth-child(2) { width: 70%; }
   .skills-tbl-project th:nth-child(1) { width: 30%; }
   .skills-tbl-project th:nth-child(2) { width: 18%; }
   .skills-tbl-project th:nth-child(3) { width: 22%; }

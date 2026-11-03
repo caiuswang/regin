@@ -97,8 +97,8 @@ def _seed_deployment(db_path: Path, slug: str, scope: str,
     try:
         conn.execute(
             "INSERT INTO pattern_deployments "
-            "(pattern_slug, scope, project_id, deployed_path) "
-            "VALUES (?, ?, ?, '/x')",
+            "(pattern_slug, scope, project_id, target, deployed_path) "
+            "VALUES (?, ?, ?, 'claude', '/x')",
             (slug, scope, project_id),
         )
         conn.commit()

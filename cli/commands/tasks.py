@@ -437,6 +437,7 @@ def _arm_here(task_id: int, payload: dict) -> dict:
 
     try:
         fields = arm.parse_arm(payload)
+        dropped = arm.take_dropped(fields)
         feature_slices.ensure_integration_base(task_id, fields)
         arm.check_target(fields)
         task = store.arm_task(task_id, **fields)
@@ -447,7 +448,10 @@ def _arm_here(task_id: int, payload: dict) -> dict:
     if task is None:
         _refuse_arm("task_id", f"no task #{task_id}")
     typer.echo("task arm: regin is not running — armed here", err=True)
-    return {"task": task, "armed": runs.armed_attempt(task_id)}
+    result = {"task": task, "armed": runs.armed_attempt(task_id)}
+    if dropped:
+        result["dropped"] = dropped
+    return result
 
 
 def _render_arm(result: dict) -> None:
@@ -457,6 +461,9 @@ def _render_arm(result: dict) -> None:
     for key in ("cwd", "provider", "launch", "worktree", "skill"):
         if params.get(key):
             print(f"{key + ':':<10} {_json.dumps(params[key])}")
+    if result.get("dropped"):
+        print(f"{'dropped:':<10} {', '.join(result['dropped'])} "
+              f"(not declared by {params.get('provider') or 'claude'})")
 
 
 def _open_loopback(request, timeout: float):

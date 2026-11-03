@@ -521,6 +521,7 @@ def api_arm_task(task_id: int):
     """
     try:
         fields = arm.parse_arm(request.get_json(silent=True))
+        dropped = arm.take_dropped(fields)
         feature_slices.ensure_integration_base(task_id, fields)
         arm.check_target(fields)
     except capture.CaptureRejected as exc:
@@ -537,7 +538,10 @@ def api_arm_task(task_id: int):
     # have finished long before anyone armed it, and no completion is left to
     # notice.
     _fire_after_write(task_id)
-    return jsonify(_detail(store.get_task(task_id), task_id))
+    body = _detail(store.get_task(task_id), task_id)
+    if dropped:
+        body["dropped"] = dropped
+    return jsonify(body)
 
 
 @tasks_bp.route('/api/tasks/<int:task_id>/arm-proposal', methods=['GET'])

@@ -32,7 +32,7 @@ def _seed(doc_tags, repo="demo"):
             s.flush()
             s.add(PatternDeployment(
                 pattern_slug=slug, scope="project",
-                project_id=repo_row.id,
+                project_id=repo_row.id, target="claude",
                 deployed_path=f"/tmp/{repo}/.claude/skills/{slug}",
             ))
             for tag_name, tag_cat in tags:

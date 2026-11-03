@@ -37,21 +37,38 @@ class SkillCatalogLayout:
     plugins: bool = False
 
 
+LaunchMode = Literal["sdk", "tmux"]
+LaunchField = Literal["model", "permission_mode", "effort"]
+
+
+class ModelOption(TypedDict):
+    """One model the sheet offers. `efforts` empty means the model has no
+    effort knob; `default_effort` empty means the agent's own default."""
+
+    id: str
+    label: str
+    efforts: list[str]
+    default_effort: str
+
+
 class LaunchCapabilities(TypedDict):
     """How a task run may be launched through one provider.
 
     `launch_modes` is the provider's own meaning of each value: `sdk` is its
     structured channel (claude_agent_sdk, kimi's ACP), `tmux` a pane. Empty
-    means the provider cannot launch a task run at all.
+    means the provider cannot launch a task run at all. `fields` is per mode
+    because a pane's argv carries less than the structured channel does.
     """
 
-    launch_modes: list[Literal["sdk", "tmux"]]
-    fields: list[Literal["model", "permission_mode", "effort"]]
+    launch_modes: list[LaunchMode]
+    fields: dict[str, list[LaunchField]]
+    models: list[ModelOption]
+    default_model: str
+    permission_modes: list[str]
+    default_permission_mode: str
     binary: str
     pane_commands: list[str]
     labels: dict[str, str]
-    models: list[str]
-    default_model: str
 
 
 @dataclass(frozen=True)
@@ -174,9 +191,10 @@ class AgentProvider:
         The default declares no launch channel, so arming a provider that has
         not opted in is refused rather than quietly launched as Claude.
         """
-        return {"launch_modes": [], "fields": [], "binary": "",
-                "pane_commands": [], "labels": {}, "models": [],
-                "default_model": ""}
+        return {"launch_modes": [], "fields": {}, "models": [],
+                "default_model": "", "permission_modes": [],
+                "default_permission_mode": "", "binary": "",
+                "pane_commands": [], "labels": {}}
 
     def pane_session_id(self, cwd: str, env: dict[str, str]) -> str:
         """The id a new pane session will run under, fixed before the pane
@@ -402,6 +420,10 @@ class AgentProvider:
 
     def global_skills_dir(self) -> Path:
         raise NotImplementedError
+
+    def config_root(self) -> Path:
+        """The CLI's per-user config dir; its existence means it is installed."""
+        return self.global_skills_dir().parent
 
     def project_skills_subpath(self) -> tuple[str, ...]:
         """Relative subpath used for per-project deployment targets."""

@@ -13,19 +13,25 @@ import { settle } from './helpers/overflow.js'
 
 test.use({ viewport: { width: 375, height: 667 } })
 
+const ALL = ['model', 'permission_mode', 'effort']
 const CLAUDE = {
   id: 'claude', display_name: 'Claude Code', binary: 'claude', available: true,
-  launch_modes: ['sdk', 'tmux'], fields: ['model', 'permission_mode', 'effort'],
-  labels: { sdk: 'Agent SDK', tmux: 'tmux' }, models: ['claude-opus-5'], default_model: '',
+  launch_modes: ['sdk', 'tmux'], fields: { sdk: ALL, tmux: ALL },
+  labels: { sdk: 'Agent SDK', tmux: 'tmux' },
+  models: [{ id: 'claude-opus-5', label: 'claude-opus-5', efforts: ['high'], default_effort: '' }],
+  default_model: '',
+  permission_modes: ['default', 'acceptEdits'], default_permission_mode: 'default',
 }
+// A provider that declares only a model, which is what kimi was before F206.
 const KIMI = {
   id: 'kimi', display_name: 'Kimi Code', binary: 'kimi', available: true,
-  launch_modes: ['sdk'], fields: ['model'], labels: { sdk: 'ACP' },
-  models: [], default_model: '',
+  launch_modes: ['sdk'], fields: { sdk: ['model'] }, labels: { sdk: 'ACP' },
+  models: [], default_model: '', permission_modes: [], default_permission_mode: '',
 }
 const OTHER = {
   id: 'othercli', display_name: 'Other CLI', binary: 'othercli', available: false,
-  launch_modes: ['sdk'], fields: [], labels: {}, models: [], default_model: '',
+  launch_modes: ['sdk'], fields: { sdk: [] }, labels: {}, models: [], default_model: '',
+  permission_modes: [], default_permission_mode: '',
 }
 
 const OPTIONS = {
@@ -176,4 +182,34 @@ test('a terminal launch is claude\'s pane, so it offers no provider', async ({ p
 
   await expect(page.getByTestId('live-launch-provider')).toHaveCount(0)
   await expect(page.getByTestId('live-launch-mode')).toBeVisible()
+})
+
+const KIMI_F206 = {
+  ...KIMI,
+  fields: { sdk: ALL, tmux: ['model'] },
+  models: [
+    { id: 'kimi-code/k3', label: 'K3', efforts: ['low', 'high'], default_effort: 'high' },
+    { id: 'kimi-code/hs', label: 'Highspeed', efforts: [], default_effort: '' },
+  ],
+  default_model: 'kimi-code/hs',
+  permission_modes: ['yolo', 'plan'], default_permission_mode: 'yolo',
+}
+
+test('switching provider clears an effort and mode the new one does not declare', async ({ page }) => {
+  const posted = await openSheet(page, { providers: [CLAUDE, KIMI_F206] })
+
+  await pick(page, 'live-launch-effort', 'high')
+  await pick(page, 'live-launch-mode', 'acceptEdits')
+  await pick(page, 'live-launch-provider', 'Kimi Code')
+  // Kimi's default model has no effort knob.
+  await expect(page.getByTestId('live-launch-effort')).toHaveCount(0)
+  await pick(page, 'live-launch-model', 'K3')
+  await expect(page.getByTestId('live-launch-effort')).toBeVisible()
+  await page.getByTestId('live-launch-prompt').fill('hello kimi')
+  await page.getByTestId('live-launch-go').click()
+  await settle(page)
+
+  expect(posted[0]).toMatchObject({ provider: 'kimi', model: 'kimi-code/k3' })
+  expect(posted[0]).not.toHaveProperty('effort')
+  expect(posted[0]).not.toHaveProperty('permission_mode')
 })

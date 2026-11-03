@@ -496,12 +496,18 @@ Collection (hooks, transcripts, skills) was provider-neutral first; the *launch*
 | Field | Meaning | Read by |
 |---|---|---|
 | `launch_modes` | `sdk` = the provider's structured channel (Claude: the Agent SDK; kimi, codebuddy: ACP), `tmux` = a pane. Empty = the provider cannot launch a run, and arming it is a 400 (never a silent fall-back to Claude) | `arm.py`, `runs._channel_launcher`, `tmux_runs._pane_provider`, `agent_runs._refuse_undeclared` |
-| `fields` | Which of `model`, `permission_mode`, `effort` the provider accepts. An undeclared field is a 400 naming it | `arm.py`, `agent_runs._refuse_undeclared`, the arm sheets |
+| `fields` | Per launch mode, which of `model`, `permission_mode`, `effort` the provider accepts (kimi's pane takes only `model`). An undeclared field is a 400 naming it on `POST /api/agent-runs`; arm drops it and reports it as `dropped` | `arm.py`, `agent_runs._refuse_undeclared`, `session_config`, the sheets |
 | `binary` | The executable `which` must find for the provider to be `available` | launch-options, `lib/doctor.py`, `tmux_runs._pane_provider` |
 | `pane_commands` | Foreground process names a pane running this provider reports (kimi is a node script, so `node`); the bridge pane guard admits them next to `settings.agent_bridge.allowed_pane_commands` | `lib/providers/registry.py`, bridge registration |
 | `labels` | UI names for each launch mode (`sdk` → "ACP" for kimi) | arm and launch sheets |
-| `models` | Model aliases offered in the menu; empty means a free-text model id | arm and launch sheets |
-| `default_model` | The server-configured default model | arm and launch sheets |
+| `models` | `ModelOption`s `{id, label, efforts, default_effort}` offered in the menu; empty means a free-text model id. `efforts: []` = the model has no effort knob, so the sheet hides the control. Sources: claude `MODEL_CHOICES` × `EFFORT_LEVELS`; kimi `~/.kimi-code/config.toml` `[models.*]` (`support_efforts`); codex `~/.codex/models_cache.json` (`supported_reasoning_levels`, so `ultra` is legal there); codebuddy the ACP options cache, falling back to `MODELS` | arm and launch sheets, R5 validation |
+| `default_model` | The model an unarmed run gets (claude: `agent_sdk.model`; kimi: config.toml `default_model`) | arm and launch sheets |
+| `permission_modes` | This provider's mode vocabulary (kimi: `yolo, auto, plan, default`; others Claude's enum) — the sheet's menu and the server's check | sheets, `arm.py`, `agent_runs._launch_params` |
+| `default_permission_mode` | What an unarmed run gets (kimi `yolo`, codebuddy/codex `bypassPermissions`) | sheets |
+
+**Effort validation (F206 R5).** An effort for a model the provider lists must be in that model's `efforts`; for an unlisted (custom) model it must be in the union, and the agent stays the final authority. The same check runs on `POST /api/agent-runs`, task arm and slice arm (`lib/providers/launch_caps.py`), so the menu offered and the set enforced are one object.
+
+**ACP options cache.** Every ACP `session/new` / `session/load` writes the `configOptions` and `models` it returned to `<data_dir>/acp_options/<provider>.json` (`AcpClient._cache_options`). `launch_capabilities()` reads that file and never spawns an agent, so codebuddy's real per-model efforts (`models.availableModels[]._meta.effortOptions`) appear after its first session.
 
 `GET /api/agent-runs/launch-options` publishes the declarations per provider plus `available`; the arm and `/live` launch sheets render from it, and `regin doctor` reports a *Task launch providers* group from the same data. A request without a `provider` arms Claude — `active_provider` is not consulted; Resume uses the provider that recorded the session.
 

@@ -59,7 +59,7 @@ def _assert_deployed_skill(home, root: str) -> None:
 
 def _ledger_rows() -> dict:
     rows = pattern_deployments.list_deployments(pattern_slug=SLUG)
-    return {r['provider']: (r['scope'], r['deployed_path']) for r in rows}
+    return {r['target']: (r['scope'], r['deployed_path']) for r in rows}
 
 
 def test_skills_deploy_to_codebuddy_family_dirs(env):

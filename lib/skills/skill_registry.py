@@ -20,7 +20,6 @@ them with the `regin-skillhub` CLI.
 import os
 
 from lib.settings import settings
-from lib.providers import get_active_provider
 
 
 _DEFAULT_SKILLS_DIR = str(settings.skills_dir)
@@ -184,7 +183,8 @@ def deployed_path(skill_id):
     if str(settings.skills_dir) != _DEFAULT_SKILLS_DIR:
         base = str(settings.skills_dir)
     else:
-        base = str(get_active_provider().global_skills_dir())
+        from lib.skills.skill_deployer import active_global_dir
+        base = active_global_dir()
     return os.path.join(base, skill_id)
 
 

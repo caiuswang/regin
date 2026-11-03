@@ -144,8 +144,8 @@ def test_live_launch_routes_kimi_to_acp_channel(flask_client, enabled,
 
 
 @pytest.mark.parametrize("body, needle", [
-    ({"provider": "kimi", "permission_mode": "plan"}, "permission_mode"),
-    ({"provider": "kimi", "effort": "high"}, "effort"),
+    ({"provider": "kimi", "permission_mode": "acceptEdits"}, "permission_mode"),
+    ({"provider": "kimi", "effort": "xhigh"}, "effort"),
     ({"provider": "nope"}, "unknown provider"),
     ({"provider": "generic"}, "no launch channel"),
     ({"provider": "kimi", "kind": "terminal"}, "terminal"),

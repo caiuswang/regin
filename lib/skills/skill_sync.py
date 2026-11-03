@@ -394,7 +394,7 @@ def _iter_extra_files(root):
 
 # ---------- push ----------------------------------------------------------
 
-def push(skill_id, force=False, target_dir=None, provider_id=None):
+def push(skill_id, force=False, target_dir=None, provider_id=None, target=None):
     """Copy the source into a skills directory.
 
     When `target_dir` is None, deploys to the global `~/.claude/skills/`
@@ -403,15 +403,23 @@ def push(skill_id, force=False, target_dir=None, provider_id=None):
     there instead; drift check is skipped because project deployments are
     treated as downstream copies that get overwritten on each push.
 
-    `provider_id` naming a provider other than the active one deploys into
-    that provider's global skills dir. Drift is tracked only against the
-    active provider's copy, so that push overwrites like a project push.
+    `target` (or `provider_id`, resolved to the target that provider's
+    deploys write — `lib.skills.skill_targets`) other than the active
+    provider's deploys into that target's global dir. Drift is tracked only
+    against the active provider's copy, so that push overwrites like a
+    project push.
 
     Refuses the global push when the deployed copy differs from source,
     unless `force=True`. Source is never modified.
     """
-    if provider_id and provider_id != get_active_provider().provider_id and target_dir is None:
-        return _push_to_provider_global(skill_id, provider_id)
+    if target_dir is None and (target or provider_id):
+        refused = _provider_refusal(provider_id)
+        if refused:
+            return refused
+        from lib.skills import skill_targets
+        target = target or skill_targets.reach_by_id(provider_id).write_target
+        if target != skill_targets.reach(get_active_provider()).write_target:
+            return push_to_target_global(skill_id, target)
     ok, provider_name = _provider_supports_skills()
     if not ok:
         return f"refused: skill deployment is not supported for {provider_name}"
@@ -487,12 +495,20 @@ def _push_pattern(skill_id, target_dir):
     return f"pushed pattern {skill_id} -> {path}{extra}"
 
 
-def _push_to_provider_global(skill_id, provider_id):
+def _provider_refusal(provider_id) -> str | None:
+    if not provider_id:
+        return None
     from lib.providers import build_provider
-    from lib.skills.skill_deployer import UnrecordedSkillDirError, deploy_pattern_as_skill
     provider = build_provider(provider_id)
     if not provider.capabilities.skills:
         return f"refused: skill deployment is not supported for {provider.display_name}"
+    return None
+
+
+def push_to_target_global(skill_id, target):
+    """Deploy a pattern skill into one target's global dir, overwriting."""
+    from lib.skills import skill_targets
+    from lib.skills.skill_deployer import UnrecordedSkillDirError, deploy_pattern_as_skill
     if skill_registry.get(skill_id)['type'] != 'pattern':
         return f"skipped: {skill_id} is an auto skill and deploys only to the active provider"
     if not source_exists(skill_id):
@@ -500,7 +516,7 @@ def _push_to_provider_global(skill_id, provider_id):
     title = _read_title(source_skill_md(skill_id)) or skill_id
     try:
         path = deploy_pattern_as_skill(source_path(skill_id), skill_id, title,
-                                       target_dir=str(provider.global_skills_dir()))
+                                       target_dir=str(skill_targets.global_dir(target)))
     except UnrecordedSkillDirError as exc:
         return f"refused: {exc}"
     return f"pushed pattern {skill_id} -> {path}"

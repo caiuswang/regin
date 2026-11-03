@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import shutil
+from dataclasses import asdict
 from datetime import datetime, timezone
 
 import yaml
@@ -25,7 +26,7 @@ from lib.orm.models import DocTag, PatternDeployment, PatternDoc, Tag
 from lib import audit, experiments
 from lib.patterns import pattern_deployments
 from lib.providers import active_provider_skill_paths, enabled_provider_skill_paths
-from lib.skills import skill_registry, skill_sync
+from lib.skills import skill_coverage, skill_registry, skill_sync
 
 from web.blueprints.patterns import patterns_bp
 from web.blueprints.patterns._helpers import (
@@ -88,25 +89,14 @@ def api_patterns():
         )
         tags_rows = [dict(r._mapping) for r in session.exec(tag_pop_stmt).all()]
 
-    # Build the skills registry once and derive a procedure_id → skill_id
-    # reverse index, so the per-row sync-state lookup is a dict get instead
-    # of a fresh _build_skills() + linear scan per pattern.
-    skills_snapshot = skill_registry.snapshot()
-    proc_to_skill = skill_registry.procedure_to_skill_id_map(skills_snapshot)
-
     result_docs = []
-    skill_states_map: dict[str, str] = {}
     for d in docs:
         entry = _pattern_to_dict(d)
         entry["tag_names"] = ", ".join(tags_by_doc.get(d.id, []))
         # Description is intentionally omitted from the list payload to keep
         # this endpoint cheap — clients that need it call GET /api/patterns/<slug>.
         result_docs.append(entry)
-        sid = proc_to_skill.get(d.slug)
-        if sid:
-            skill_states_map[d.slug] = skill_sync.state(
-                sid, entry=skills_snapshot[sid],
-            )
+    skill_states_map, skill_coverage_map, coverage_providers = _skill_maps(docs)
 
     return jsonify({
         "docs": result_docs,
@@ -115,7 +105,27 @@ def api_patterns():
         "tag_filter": tag_filter,
         "cat_filter": cat_filter,
         "skill_states": skill_states_map,
+        "skill_coverage": skill_coverage_map,
+        "coverage_providers": coverage_providers,
     })
+
+
+def _skill_maps(docs) -> tuple[dict, dict, list]:
+    """Sync state and per-agent coverage for each doc that backs a skill."""
+    # Build the skills registry once and derive a procedure_id → skill_id
+    # reverse index, so the per-row sync-state lookup is a dict get instead
+    # of a fresh _build_skills() + linear scan per pattern.
+    skills_snapshot = skill_registry.snapshot()
+    proc_to_skill = skill_registry.procedure_to_skill_id_map(skills_snapshot)
+    coverage = skill_coverage.CoverageIndex()
+    states: dict[str, str] = {}
+    covered: dict[str, list] = {}
+    for d in docs:
+        sid = proc_to_skill.get(d.slug)
+        if sid:
+            states[d.slug] = skill_sync.state(sid, entry=skills_snapshot[sid])
+            covered[d.slug] = [asdict(c) for c in coverage.coverage(sid)]
+    return states, covered, [asdict(p) for p in coverage.providers]
 
 
 @patterns_bp.route("/api/patterns/route")

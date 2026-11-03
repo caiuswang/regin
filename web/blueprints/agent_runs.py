@@ -20,7 +20,7 @@ from flask import Blueprint, request, jsonify
 from lib.auth import get_current_user, require_editor
 from lib.agent_bridge import launch as terminal_launch
 from lib.agent_sdk import client, resumable, store, supervisor, worktree
-from lib.providers import registry as provider_registry
+from lib.providers import launch_caps, registry as provider_registry
 from lib.providers.base import provider_for_trace
 from lib.settings import settings
 from lib.tasks import message_gate, skill_catalog, slots
@@ -157,8 +157,9 @@ def _refuse_undeclared(payload: dict, provider) -> None:
     caps = provider.launch_capabilities()
     if not caps["launch_modes"]:
         raise _BadRequest(f"{provider.provider_id} has no launch channel")
+    declared = launch_caps.fields_for(caps, "sdk")
     for field in _PROVIDER_FIELDS:
-        if _text(payload, field, _ID_MAX) and field not in caps["fields"]:
+        if _text(payload, field, _ID_MAX) and field not in declared:
             raise _BadRequest(
                 f"{provider.provider_id} does not accept {field}")
 
@@ -189,18 +190,22 @@ def _launch_params(payload: dict, provider=None) -> dict:
     regin broke. `model` is deliberately NOT checked — the sheet's menu is a
     convenience, not the set of models the install can serve.
     """
+    caps = (provider or provider_registry.build_provider(_DEFAULT_PROVIDER)
+            ).launch_capabilities()
+    model = _text(payload, "model", _ID_MAX)
     mode = _text(payload, "permission_mode", _ID_MAX)
-    if mode and mode not in client.PERMISSION_MODES:
-        raise _BadRequest(f"unknown permission_mode {mode!r}")
+    refusal = mode and launch_caps.mode_refusal(caps, mode)
     effort = _text(payload, "effort", _ID_MAX)
-    if effort and effort not in client.EFFORT_LEVELS:
-        raise _BadRequest(f"unknown effort {effort!r}")
+    refusal = refusal or (effort and launch_caps.effort_refusal(
+        caps, model, effort))
+    if refusal:
+        raise _BadRequest(refusal)
     channel = provider is not None and provider.channel_launcher() is not None
     target = _channel_resume_target if channel else _resume_target
     resume, trace_id = target(_text(payload, "resume", _ID_MAX))
     return {
         "cwd": _text(payload, "cwd", _PATH_MAX) or None,
-        "model": _text(payload, "model", _ID_MAX),
+        "model": model,
         "effort": effort,
         "permission_mode": mode,
         "one_shot": bool(payload.get("one_shot")),
@@ -495,7 +500,7 @@ def _launch_on_channel(provider, runner, prompt: str, params: dict,
             runner, prompt[:_PROMPT_MAX], cwd=params["cwd"],
             model=params["model"], one_shot=params["one_shot"],
             permission_mode=params["permission_mode"],
-            resume=params["resume"])
+            effort=params["effort"], resume=params["resume"])
     except Exception as exc:  # noqa: BLE001 — each channel raises its own refusal
         return jsonify({"launched": False, "detail": str(exc), **made})
     return jsonify({"launched": True, "trace_id": trace_id,

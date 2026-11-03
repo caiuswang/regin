@@ -16,7 +16,7 @@ from pathlib import Path
 
 from lib import settings as settings_mod
 from lib.providers.base import (AgentProvider, LaunchCapabilities,
-                                ProviderCapabilities)
+                                ProviderCapabilities, SkillCatalogLayout)
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,13 @@ class CodeBuddyFamilyProvider(AgentProvider):
     def project_skills_subpath(self) -> tuple[str, ...]:
         return (".codebuddy", "skills")
 
+    def skill_catalog_layout(self) -> SkillCatalogLayout:
+        # Probed on codebuddy 2.172.1 (`codebuddy -p`, list your skills): a
+        # project `.codebuddy/skills` skill was listed, a project
+        # `.agents/skills` one and the `~/.agents/skills` set were not. The
+        # binary's `~/.agents/skills/` string sits only in a path allowlist.
+        return SkillCatalogLayout(skill_dirs=((".codebuddy", "skills"),))
+
     def _skill_rel(self, skill_id: str, leaf: str) -> str:
         return f"{self.family.root_dirname}/skills/{skill_id}/{leaf}"
 
@@ -198,19 +205,27 @@ class CodeBuddyProvider(CodeBuddyFamilyProvider):
     family = CODEBUDDY
 
     def launch_capabilities(self) -> LaunchCapabilities:
+        from lib.agent_sdk import client
+        from lib.providers import launch_caps
+        cache = launch_caps.read_acp_options(self.provider_id)
+        models = launch_caps.acp_models(cache) or [
+            launch_caps.model_option(m) for m in MODELS]
         return {
             "launch_modes": ["sdk", "tmux"],
             # The permission tiers `--permission-mode` takes and the ones its
             # ACP `session/set_mode` answers to are Claude's own six, so the
-            # shared vocabulary — arm's validation, the sheet's menu — fits
-            # without a second list.
-            "fields": ["model", "permission_mode"],
+            # shared vocabulary fits without a second list. Effort has no
+            # pane flag; it is set over ACP.
+            "fields": {"sdk": ["model", "permission_mode", "effort"],
+                       "tmux": ["model", "permission_mode"]},
+            "models": models,
+            "default_model": "",
+            "permission_modes": list(client.PERMISSION_MODES),
+            "default_permission_mode": self.acp_unattended_mode,
             "binary": "codebuddy",
             # `codebuddy` is a `#!/usr/bin/env node` script.
             "pane_commands": ["node"],
             "labels": {"sdk": "ACP", "tmux": "tmux"},
-            "models": list(MODELS),
-            "default_model": "",
         }
 
     def pane_argv(self, session_id: str, *, model: str = "", effort: str = "",

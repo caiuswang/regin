@@ -6,20 +6,35 @@
 import { test, expect } from './auth-fixture.js'
 import { pickChoice } from './helpers/choice.js'
 
+const ALL = ['model', 'permission_mode', 'effort']
+const model = (id, efforts = [], label = id) => ({ id, label, efforts, default_effort: '' })
 const CLAUDE = {
   id: 'claude', display_name: 'Claude Code', binary: 'claude', available: true,
-  launch_modes: ['sdk', 'tmux'], fields: ['model', 'permission_mode', 'effort'],
-  labels: { sdk: 'Agent SDK', tmux: 'tmux' }, models: ['opus', 'sonnet'], default_model: '',
+  launch_modes: ['sdk', 'tmux'], fields: { sdk: ALL, tmux: ALL },
+  labels: { sdk: 'Agent SDK', tmux: 'tmux' },
+  models: [model('opus', ['high', 'xhigh']), model('sonnet', ['high', 'xhigh'])], default_model: '',
+  permission_modes: ['default', 'acceptEdits'], default_permission_mode: 'default',
 }
+// A provider that declares only a model, which is what kimi was before F206.
 const KIMI = {
   id: 'kimi', display_name: 'Kimi Code', binary: 'kimi', available: true,
-  launch_modes: ['sdk'], fields: ['model'], labels: { sdk: 'ACP' },
-  models: [], default_model: '',
+  launch_modes: ['sdk'], fields: { sdk: ['model'] }, labels: { sdk: 'ACP' },
+  models: [], default_model: '', permission_modes: [], default_permission_mode: '',
+}
+// F206: kimi as its config.toml and ACP modes describe it.
+const KIMI_F206 = {
+  ...KIMI,
+  launch_modes: ['sdk', 'tmux'], labels: { sdk: 'ACP', tmux: 'tmux' },
+  fields: { sdk: ALL, tmux: ['model'] },
+  models: [model('kimi-code/k3', ['low', 'high', 'max'], 'K3'),
+           model('kimi-code/kimi-for-coding-highspeed', [], 'K2.7 Code Highspeed')],
+  default_model: 'kimi-code/kimi-for-coding-highspeed',
+  permission_modes: ['yolo', 'auto', 'plan', 'default'], default_permission_mode: 'yolo',
 }
 const CODEX = {
   id: 'codex2', display_name: 'Other CLI', binary: 'othercli', available: false,
-  launch_modes: ['sdk'], fields: [], labels: { sdk: 'Channel' },
-  models: [], default_model: '',
+  launch_modes: ['sdk'], fields: { sdk: [] }, labels: { sdk: 'Channel' },
+  models: [], default_model: '', permission_modes: [], default_permission_mode: '',
 }
 
 const TASK = {
@@ -208,4 +223,50 @@ test('test_slice_arm_sheet_offers_provider', async ({ page }) => {
   await page.getByTestId('slice-arm-submit').click()
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0].items[0]).toMatchObject({ task_id: 81, provider: 'kimi' })
+})
+
+test('test_arm_sheet_clears_effort_on_provider_switch', async ({ page }) => {
+  const { posted } = await openArmSheet(page, { providers: [CLAUDE, KIMI_F206] })
+  await pick(page, 'task-arm-effort', 'xhigh')
+  await expect(page.getByTestId('task-arm-effort')).toContainText('xhigh')
+
+  await pick(page, 'task-arm-provider', 'Kimi Code')
+  // Unset model is kimi's default, highspeed, which has no effort knob.
+  await expect(page.getByTestId('task-arm-effort')).toHaveCount(0)
+  await pick(page, 'task-arm-model', 'K2.7 Code Highspeed')
+  await expect(page.getByTestId('task-arm-effort')).toHaveCount(0)
+  // Kimi's own modes, not Claude's.
+  await page.getByTestId('task-arm-mode').click()
+  await expect(page.getByRole('option', { name: 'yolo', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'acceptEdits', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByTestId('task-arm-submit').click()
+
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0]).toMatchObject({ provider: 'kimi', model: 'kimi-code/kimi-for-coding-highspeed' })
+  expect(posted[0]).not.toHaveProperty('effort')
+})
+
+test('test_arm_sheet_offers_the_picked_models_efforts', async ({ page }) => {
+  const { posted } = await openArmSheet(page, { providers: [CLAUDE, KIMI_F206] })
+  await pick(page, 'task-arm-provider', 'Kimi Code')
+  await pick(page, 'task-arm-model', 'K3')
+  await page.getByTestId('task-arm-effort').click()
+  await expect(page.getByRole('option', { name: 'max', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'xhigh', exact: true })).toHaveCount(0)
+  await page.getByRole('option', { name: 'max', exact: true }).click()
+  // Switching to a model without the knob clears the pick rather than send it.
+  await pick(page, 'task-arm-model', 'K2.7 Code Highspeed')
+  await expect(page.getByTestId('task-arm-effort')).toHaveCount(0)
+  await pick(page, 'task-arm-model', 'K3')
+  await expect(page.getByTestId('task-arm-effort')).not.toContainText('max')
+  // A pane launch carries only the model for kimi.
+  await pickChoice(page, 'task-arm-launch', 'tmux')
+  await expect(page.getByTestId('task-arm-mode')).toHaveCount(0)
+  await expect(page.getByTestId('task-arm-effort')).toHaveCount(0)
+  await page.getByTestId('task-arm-submit').click()
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0]).toMatchObject({ provider: 'kimi', model: 'kimi-code/k3', launch: 'tmux' })
+  expect(posted[0]).not.toHaveProperty('effort')
+  expect(posted[0]).not.toHaveProperty('permission_mode')
 })

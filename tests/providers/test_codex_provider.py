@@ -136,7 +136,8 @@ def test_skills_deploy_to_the_agents_dir(_isolate, tmp_db, tmp_path, monkeypatch
     msg = skill_sync.push(slug, provider_id="codex")
 
     assert msg.startswith("pushed pattern"), msg
-    skill_md = _isolate / ".agents" / "skills" / slug / "SKILL.md"
+    from lib.skills import skill_targets
+    skill_md = skill_targets.global_dir("agents") / slug / "SKILL.md"
     assert skill_md.is_file()
     _, fm, _ = skill_md.read_text(encoding="utf-8").split("---", 2)
     assert yaml.safe_load(fm)["name"] == slug

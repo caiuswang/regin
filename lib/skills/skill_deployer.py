@@ -40,15 +40,13 @@ def _ensure_owned(skill_dir: str, action: str) -> bool:
 
 
 def _ledger_key(target_dir) -> tuple[str, int | None, str]:
-    """(scope, project_id, provider) for a deploy into `target_dir`.
+    """(scope, project_id, target) for a deploy into `target_dir`.
 
-    Enabled providers are tried first so one sharing a skills dir with
-    another keeps its attribution; the rest follow because a push may name
-    any registered provider, and an unmatched dir is booked as a project
-    deploy of the *active* provider.
+    A dir that matches no target's global dir or registered-repo subpath is
+    booked as a project deploy of the active provider's write target.
     """
-    from lib.providers import build_provider, enabled_provider_ids, list_provider_ids
-    active = get_active_provider().provider_id
+    from lib.skills import skill_targets
+    active = skill_targets.reach(get_active_provider()).write_target or 'claude'
     if not target_dir:
         return 'global', None, active
     base = os.path.abspath(target_dir)
@@ -57,15 +55,13 @@ def _ledger_key(target_dir) -> tuple[str, int | None, str]:
     from sqlmodel import select
     with SessionLocal() as session:
         repos = [(r.id, r.path) for r in session.exec(select(Repo)).all()]
-    enabled = enabled_provider_ids()
-    for pid in enabled + [p for p in list_provider_ids() if p not in enabled]:
-        provider = build_provider(pid)
-        if base == os.path.abspath(str(provider.global_skills_dir())):
-            return 'global', None, pid
-        subpath = provider.project_skills_subpath()
+    for target in skill_targets.TARGET_IDS:
+        if base == os.path.abspath(str(skill_targets.global_dir(target))):
+            return 'global', None, target
+        subpath = skill_targets.project_subpath(target)
         for repo_id, repo_path in repos:
             if base == os.path.abspath(os.path.join(repo_path, *subpath)):
-                return 'project', repo_id, pid
+                return 'project', repo_id, target
     return 'project', None, active
 
 
@@ -73,11 +69,53 @@ def _record_owned(procedure_id: str, skill_dir: str, target_dir, recorded: bool)
     if recorded:
         return
     from lib.patterns import pattern_deployments
-    scope, project_id, provider = _ledger_key(target_dir)
+    scope, project_id, target = _ledger_key(target_dir)
     pattern_deployments.record_deployment(
         procedure_id, scope, project_id, os.path.abspath(skill_dir),
-        provider=provider,
+        target=target,
     )
+
+
+def retire_shadowed_copies(procedure_id: str, target_dir=None) -> list[dict]:
+    """R2: after a deploy into the shared dir, drop each recorded copy in an
+    own dir whose provider now reads the shared one, so it sees one copy.
+
+    Driven by the ledger row's own `deployed_path`, never by a recomputed
+    dir, so a dir regin has no row for is never reached.
+    """
+    from lib.patterns import pattern_deployments
+    from lib.providers import get_enabled_providers
+    from lib.skills import skill_targets
+    scope, project_id, target = _ledger_key(target_dir)
+    if target != skill_targets.SHARED:
+        return []
+    providers = [p for p in get_enabled_providers() if p.capabilities.skills]
+    redundant = skill_targets.redundant_targets(providers, [target])
+    retired = []
+    for row in pattern_deployments.list_deployments(pattern_slug=procedure_id):
+        if (row['scope'], row['project_id']) != (scope, project_id) or row['target'] not in redundant:
+            continue
+        skill_dir = _row_skill_dir(row['deployed_path'])
+        if os.path.basename(skill_dir) != procedure_id:
+            continue
+        undeploy_skill(procedure_id, target_dir=os.path.dirname(skill_dir))
+        pattern_deployments.remove_deployment(procedure_id, scope, project_id, target=row['target'])
+        retired.append({'target': row['target'], 'providers': redundant[row['target']]})
+    return retired
+
+
+def _row_skill_dir(deployed_path: str) -> str:
+    path = os.path.abspath(deployed_path)
+    return os.path.dirname(path) if os.path.basename(path) == 'SKILL.md' else path
+
+
+def active_global_dir() -> str:
+    """Global dir of the target the active provider's deploys write."""
+    from lib.skills import skill_targets
+    target = skill_targets.reach(get_active_provider()).write_target
+    if target is None:
+        return str(get_active_provider().global_skills_dir())
+    return str(skill_targets.global_dir(target))
 
 
 def _resolve_base(target_dir) -> str:
@@ -87,7 +125,7 @@ def _resolve_base(target_dir) -> str:
     # Back-compat: tests monkey-patch settings.skills_dir.
     if str(settings.skills_dir) != _DEFAULT_SKILLS_DIR:
         return str(settings.skills_dir)
-    return str(get_active_provider().global_skills_dir())
+    return active_global_dir()
 
 
 def get_skill_path(procedure_id, target_dir=None):
@@ -198,6 +236,7 @@ def deploy_pattern_as_skill(pattern_source_dir, procedure_id, title, target_dir=
     get_activity_logger('patterns').write(
         'skill_deployed', procedure_id=procedure_id, path=str(deployed_skill_md),
     )
+    retire_shadowed_copies(procedure_id, target_dir)
     return deployed_skill_md
 
 
@@ -319,6 +358,7 @@ def deploy_rules_index_skill(rules_md_path: str) -> str:
             shutil.rmtree(grit_dest)
         shutil.copytree(grit_src, grit_dest)
 
+    retire_shadowed_copies(RULES_INDEX_SKILL_ID)
     return skill_path
 
 

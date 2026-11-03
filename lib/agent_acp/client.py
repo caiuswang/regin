@@ -92,6 +92,7 @@ class AcpClient:
         self._update_listeners: list[object] = []
         self._send_lock = threading.Lock()
         self._closed = False
+        self.config_options: list[dict] = []
 
     # ── lifecycle ──────────────────────────────────────────────
 
@@ -148,6 +149,8 @@ class AcpClient:
                     timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> str:
         result = self._request("session/new", {"cwd": cwd, "mcpServers": []},
                                timeout=timeout)
+        self._cache_options(result)
+        self._remember_options(result)
         return result["sessionId"]
 
     def session_load(self, session_id: str, cwd: str,
@@ -155,8 +158,22 @@ class AcpClient:
         """Take over an existing session under its own id. The agent replays
         the conversation as `session/update` notifications before answering;
         only an agent declaring `loadSession` serves this."""
-        self._request("session/load", {"sessionId": session_id, "cwd": cwd,
-                                       "mcpServers": []}, timeout=timeout)
+        result = self._request("session/load", {"sessionId": session_id,
+                                                "cwd": cwd, "mcpServers": []},
+                               timeout=timeout)
+        self._cache_options(result)
+        self._remember_options(result)
+
+    def _remember_options(self, result) -> None:
+        """The session's current `configOptions`. Agents return the refreshed
+        set on every change, and the thought_level values differ per model."""
+        if isinstance(result, dict) and "configOptions" in result:
+            self.config_options = list(result.get("configOptions") or [])
+
+    def _cache_options(self, result) -> None:
+        if self._provider is not None:
+            from lib.providers.launch_caps import write_acp_options
+            write_acp_options(self._provider.provider_id, result)
 
     def session_set_mode(self, session_id: str, mode: str,
                          timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> None:
@@ -169,6 +186,15 @@ class AcpClient:
         self._request("session/set_model",
                       {"sessionId": session_id, "modelId": model},
                       timeout=timeout)
+
+    def session_set_config_option(self, session_id: str, config_id: str,
+                                  value: str,
+                                  timeout: float = DEFAULT_HANDSHAKE_TIMEOUT
+                                  ) -> None:
+        result = self._request("session/set_config_option",
+                               {"sessionId": session_id, "configId": config_id,
+                                "value": value}, timeout=timeout)
+        self._remember_options(result)
 
     def session_prompt(self, session_id: str, text: str,
                        on_chunk: object = None,

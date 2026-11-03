@@ -1,9 +1,10 @@
 import { computed, ref } from 'vue'
 import api from '../api'
 import {
-  CUSTOM_MODEL, DEFAULT_PROVIDER, declares, deferOption, launchDeclared, useLaunchProviders,
+  CUSTOM_MODEL, DEFAULT_PROVIDER, declares, launchDeclared, useLaunchProviders,
 } from './useLaunchProviders.js'
 import { formatter } from '../i18n/active.js'
+import { settleVocabulary, showsEffort } from '../utils/launchVocabulary.js'
 
 export { CUSTOM_MODEL, DEFAULT_PROVIDER, declares }
 
@@ -60,9 +61,13 @@ export function armDraft(task) {
   }
 }
 
-// Invariant 4: a field the provider does not declare is not sent at all —
-// the server refuses an undeclared model, and an absent key is the only
-// honest way to say "this provider has no such setting".
+function chosenModel(draft) {
+  return draft.model === CUSTOM_MODEL ? draft.modelCustom.trim() : draft.model
+}
+
+// Invariant 4: a field the provider does not declare for the chosen launch
+// mode is not sent at all — an absent key is the only honest way to say "this
+// provider has no such setting".
 function armBody(draft, row) {
   const body = {
     provider: draft.provider || DEFAULT_PROVIDER,
@@ -70,12 +75,10 @@ function armBody(draft, row) {
     one_shot: draft.one_shot,
     autorun: draft.autorun,
   }
-  if (declares(row, 'model')) {
-    body.model = draft.model === CUSTOM_MODEL ? draft.modelCustom.trim() : draft.model
-  }
-  if (declares(row, 'permission_mode')) body.permission_mode = draft.permission_mode
-  if (declares(row, 'effort')) body.effort = draft.effort
   const launch = draft.launch || 'sdk'
+  if (declares(row, 'model', launch)) body.model = chosenModel(draft)
+  if (declares(row, 'permission_mode', launch)) body.permission_mode = draft.permission_mode
+  if (showsEffort(row, chosenModel(draft), launch)) body.effort = draft.effort
   if (launchDeclared(row, launch)) body.launch = launch
   if (draft.useWorktree && draft.worktreeBranch.trim()) {
     body.worktree = {
@@ -134,14 +137,20 @@ export function useTaskArm() {
       draft.provider = DEFAULT_PROVIDER
       draft.model = ''
     }
-    const offered = {
-      cwd: [...workspaceRoots.value, ...(options.value?.cwds || [])],
-      permission_mode: options.value?.permission_modes || [],
-      effort: options.value?.efforts || [],
-    }
-    for (const [field, values] of Object.entries(offered)) {
-      if (draft[field] && !values.includes(draft[field])) draft[field] = ''
-    }
+    const cwds = [...workspaceRoots.value, ...(options.value?.cwds || [])]
+    if (draft.cwd && !cwds.includes(draft.cwd)) draft.cwd = ''
+    settleDraftVocabulary(draft)
+  }
+
+  // I6: a provider, model or launch-mode switch clears what the new choice
+  // does not declare, rather than arming a value the server would refuse.
+  function settleDraftVocabulary(draft) {
+    Object.assign(draft, settleVocabulary(providerRow(draft.provider), {
+      model: chosenModel(draft),
+      effort: draft.effort,
+      permission_mode: draft.permission_mode,
+      mode: draft.launch || 'sdk',
+    }))
   }
 
   // What the task was armed with may be a model id the alias menu does not
@@ -188,6 +197,7 @@ export function useTaskArm() {
 
   const {
     providers, providerRow, providerOptions, providerModels, modelOptions,
+    effortOptions: providerEffortOptions, permissionModes, defaultPermissionMode,
   } = useLaunchProviders(options)
 
   function launchOptions(id) {
@@ -222,8 +232,8 @@ export function useTaskArm() {
     const root = workspaces.value.find(w => samePath(w.root_path, cwd))
     return root && !root.is_git ? formatter().t('pipeline.use_task_arm.non_git_root') : ''
   }
-  const modeOptions = computed(() => {
-    const cfg = options.value?.default_permission_mode || 'default'
+  function modeOptions(providerId) {
+    const cfg = defaultPermissionMode(providerId)
     return [
       {
         value: '',
@@ -231,13 +241,17 @@ export function useTaskArm() {
           ? formatter().t('pipeline.use_task_arm.use_server_setting')
           : formatter().t('common.launch.use_server_setting_of', { configured: cfg }),
       },
-      ...(options.value?.permission_modes || []).map(m => ({ value: m, label: m })),
+      ...permissionModes(providerId).map(m => ({ value: m, label: m })),
     ]
-  })
-  const effortOptions = computed(() => [
-    deferOption(options.value?.default_effort, 'CLI'),
-    ...(options.value?.efforts || []).map(e => ({ value: e, label: e })),
-  ])
+  }
+
+  function effortOptions(draft) {
+    return providerEffortOptions(draft.provider, chosenModel(draft))
+  }
+
+  function effortShown(draft) {
+    return showsEffort(providerRow(draft.provider), chosenModel(draft), draft.launch || 'sdk')
+  }
 
   async function arm(task, draft) {
     saving.value = true
@@ -260,6 +274,7 @@ export function useTaskArm() {
     skillCatalog, skillsLoaded, loadSkills, pruneUnavailableSkills, skillMissing,
     cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
     providers, providerRow, providerOptions, launchOptions,
+    effortShown, settleDraftVocabulary,
     loadOptions, adoptUnlisted, pruneUnlisted, arm,
   }
 }

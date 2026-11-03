@@ -81,10 +81,13 @@ def launch_provider_rows() -> list[dict]:
             "binary": caps["binary"],
             "available": shutil.which(caps["binary"]) is not None,
             "launch_modes": list(caps["launch_modes"]),
-            "fields": list(caps["fields"]),
+            "fields": {mode: list(names)
+                       for mode, names in caps["fields"].items()},
             "labels": dict(caps["labels"]),
-            "models": list(caps.get("models", [])),
-            "default_model": caps.get("default_model", ""),
+            "models": [dict(m) for m in caps["models"]],
+            "default_model": caps["default_model"],
+            "permission_modes": list(caps["permission_modes"]),
+            "default_permission_mode": caps["default_permission_mode"],
         })
     return rows
 

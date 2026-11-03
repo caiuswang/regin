@@ -72,8 +72,8 @@ def test_cmd_init_force_clears_db_rows_deployments_and_jwt_secret(
         )
         conn.execute(
             "INSERT INTO pattern_deployments "
-            "(pattern_slug, scope, project_id, deployed_path) "
-            "VALUES (?, ?, ?, ?)",
+            "(pattern_slug, scope, project_id, target, deployed_path) "
+            "VALUES (?, ?, ?, 'claude', ?)",
             ("demo-skill", "project", None, str(deployed_dir)),
         )
         conn.commit()

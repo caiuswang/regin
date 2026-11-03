@@ -16,7 +16,7 @@ from lib.agent_codex.launcher import CodexRunHandle
 from lib.agent_sdk import registry, session_config
 from lib.agent_sdk import runner as runner_mod
 from lib.agent_sdk.registry import LiveSettings
-from lib.providers import registry as provider_registry
+from lib.providers import launch_caps, registry as provider_registry
 from lib.settings import settings
 
 from tests.agent_sdk.test_runner_session import (  # noqa: F401
@@ -27,8 +27,8 @@ from tests.agent_sdk.test_runner_session import (  # noqa: F401
 # (model, effort, permission_mode) while that channel holds the session.
 _LIVE_MATRIX = {
     "claude": (runner_mod.AgentRunner, ("live", "resume", "live")),
-    "kimi": (AcpRunHandle, ("live", "readonly", "readonly")),
-    "codebuddy": (AcpRunHandle, ("live", "readonly", "resume")),
+    "kimi": (AcpRunHandle, ("live", "resume", "resume")),
+    "codebuddy": (AcpRunHandle, ("live", "resume", "resume")),
     "codex": (CodexRunHandle, ("resume", "resume", "resume")),
 }
 
@@ -97,7 +97,8 @@ def _check_offered(cfg):
 def _check_offline(session, pid):
     # Nothing live, resumable: every declared field is a resume input.
     session.update(live=None, resumable=True, pane=False)
-    declared = set(_provider(pid).launch_capabilities()["fields"])
+    declared = set(launch_caps.fields_for(
+        _provider(pid).launch_capabilities(), "sdk"))
     cfg = session_config.session_config("t-1")
     offered = {s["key"] for s in cfg["settings"]
                if s.get("reason") != "no_choices"}

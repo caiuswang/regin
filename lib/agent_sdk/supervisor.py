@@ -359,7 +359,7 @@ def launch(prompt: str, *, cwd: str | None = None,
 
 def launch_channel(runner, prompt: str, *, cwd: str | None = None,
                    model: str = "", permission_mode: str = "",
-                   one_shot: bool = False,
+                   effort: str = "", one_shot: bool = False,
                    resume: str | None = None) -> str:
     """`launch` for a provider whose session runs over its own structured
     channel (`AgentProvider.channel_launcher`, kimi's ACP).
@@ -379,8 +379,8 @@ def launch_channel(runner, prompt: str, *, cwd: str | None = None,
     revived = store.revive_trace_session(resume) if resume else []
     try:
         handle = runner(prompt, cwd=cwd, model=model,
-                        permission_mode=permission_mode, one_shot=one_shot,
-                        resume=resume)
+                        permission_mode=permission_mode, effort=effort,
+                        one_shot=one_shot, resume=resume)
     except BaseException:
         registry.release_run(resume or "", token)
         _undo_revive(resume or "", revived)

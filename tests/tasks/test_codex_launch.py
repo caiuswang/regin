@@ -242,7 +242,7 @@ def test_codex_cannot_launch_in_tmux(flask_client):
     codex = next(r for r in rows if r["id"] == "codex")
     assert codex["launch_modes"] == ["sdk"]
     assert codex["labels"] == {"sdk": "app-server"}
-    assert codex["fields"] == ["model", "permission_mode", "effort"]
+    assert codex["fields"] == {"sdk": ["model", "permission_mode", "effort"]}
     with pytest.raises(CaptureRejected) as err:
         parse_arm({"provider": "codex", "launch": "tmux"})
     assert err.value.field == "launch"
@@ -255,7 +255,8 @@ def test_models_come_from_the_codex_models_cache(tmp_path):
         {"slug": "codex-auto-review", "visibility": "hide"},
         {"slug": "gpt-b"}]}))
     provider = CodexProvider({"models_cache_path": str(cache)})
-    assert provider.launch_capabilities()["models"] == ["gpt-a", "gpt-b"]
+    assert [m["id"] for m in provider.launch_capabilities()["models"]] == \
+        ["gpt-a", "gpt-b"]
     missing = CodexProvider({"models_cache_path": str(tmp_path / "none.json")})
     assert missing.launch_capabilities()["models"] == []
 

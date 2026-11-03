@@ -136,7 +136,7 @@ def _forget_and_remove(row: dict, skill_dir: str) -> None:
     from lib.patterns import pattern_deployments
     _remove_path(Path(skill_dir))
     pattern_deployments.remove_deployment(
-        row['pattern_slug'], row['scope'], row['project_id'], row['provider'])
+        row['pattern_slug'], row['scope'], row['project_id'], row['target'])
 
 
 def _plan_skills(plan: Plan) -> None:

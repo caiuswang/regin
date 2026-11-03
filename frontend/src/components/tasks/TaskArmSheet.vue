@@ -37,7 +37,7 @@ const {
   options, loading, error, saving, armError,
   skillCatalog, loadSkills, pruneUnavailableSkills, skillMissing,
   cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
-  providerRow, providerOptions, launchOptions,
+  providerRow, providerOptions, launchOptions, effortShown, settleDraftVocabulary,
   loadOptions, adoptUnlisted, pruneUnlisted, arm,
 } = useTaskArm()
 
@@ -125,7 +125,9 @@ watch(() => draft.cwd, cwd => { if (skillsFollowCwd) loadSkills(cwd, draft.provi
 // Launch mode is per slice, never remembered (D1 of #120), and offered only
 // as the picked provider declares it.
 const provider = computed(() => providerRow(draft.provider))
-const shows = field => declares(provider.value, field)
+const shows = field => (field === 'effort'
+  ? effortShown(draft)
+  : declares(provider.value, field, draft.launch || 'sdk'))
 const launchChoices = computed(() => launchOptions(draft.provider))
 const missingBinary = computed(() => provider.value && !provider.value.available
   ? provider.value.binary || provider.value.id : '')
@@ -138,7 +140,13 @@ watch(() => draft.provider, () => {
   draft.model = ''
   draft.modelCustom = ''
   if (!launchChoices.value.some(o => o.value === draft.launch)) draft.launch = ''
+  settleDraftVocabulary(draft)
   loadSkills(draft.cwd, draft.provider)
+})
+// Efforts are per model and fields per launch mode, so either change can
+// strand a value the new choice does not declare.
+watch(() => [draft.model, draft.modelCustom, draft.launch], () => {
+  if (!prefilling.value) settleDraftVocabulary(draft)
 })
 
 onMounted(async () => {
@@ -298,7 +306,7 @@ async function submit() {
           id="task-arm-mode"
           v-model="draft.permission_mode"
           block
-          :options="modeOptions"
+          :options="modeOptions(draft.provider)"
           data-pl-part="input"
           data-pl-field="mode"
           data-testid="task-arm-mode"
@@ -333,7 +341,7 @@ async function submit() {
           id="task-arm-effort"
           v-model="draft.effort"
           block
-          :options="effortOptions"
+          :options="effortOptions(draft)"
           data-pl-part="input"
           data-pl-field="effort"
           data-testid="task-arm-effort"
