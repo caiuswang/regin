@@ -5,6 +5,7 @@ manages it explicitly). The legacy ``/api/settings/rescan`` endpoint
 was removed alongside the auto-discovery model.
 """
 
+import os
 from dataclasses import asdict
 
 from flask import Blueprint, request, jsonify
@@ -109,12 +110,16 @@ def _coerce_block(fields: list[dict], body: dict) -> "tuple[dict, list[str]]":
     return updates, errors
 
 
+def _jsonable(value):
+    return os.fspath(value) if isinstance(value, os.PathLike) else value
+
+
 def _field_payload(current, defaults, field: dict) -> dict:
     """One field's metadata + live value + default, mapping a None model value
     to the field's `null_as` sentinel so a plain number input can represent it
     (the inverse of the PUT-side fold in _coerce_scalar)."""
-    value = getattr(current, field["key"])
-    default = getattr(defaults, field["key"])
+    value = _jsonable(getattr(current, field["key"]))
+    default = _jsonable(getattr(defaults, field["key"]))
     sentinel = field.get("null_as")
     if sentinel is not None:
         value = sentinel if value is None else value
@@ -230,6 +235,17 @@ def api_tasks_settings():
 @require_editor
 def api_update_tasks_settings():
     return _block_put('tasks')
+
+
+@settings_bp.route('/api/settings/archive')
+def api_archive_settings():
+    return _block_get('archive')
+
+
+@settings_bp.route('/api/settings/archive', methods=['PUT'])
+@require_editor
+def api_update_archive_settings():
+    return _block_put('archive')
 
 
 @settings_bp.route('/api/settings/task-integrations')

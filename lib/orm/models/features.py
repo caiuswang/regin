@@ -131,6 +131,10 @@ class Feature(Base, table=True):
     #: age cut-off, never a concurrency version.
     archived_at: Optional[str] = Field(
         default=None, sa_column=Column("archived_at", Text))
+    #: `archive_packages.id` holding this feature's moved rows, or None while
+    #: they are hot. Cold implies archived; archived does not imply cold.
+    cold_package_id: Optional[int] = Field(
+        default=None, sa_column=Column("cold_package_id", Integer))
 
 
 class FeatureEvent(Base, table=True):

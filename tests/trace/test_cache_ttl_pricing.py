@@ -202,10 +202,11 @@ def _column(path, table: str) -> tuple:
     return (r[2].upper(), bool(r[3]), r[4], r[0])
 
 
-def _orm_column(model, table_cols: int) -> tuple:
+def _orm_column(model) -> tuple:
     col = model.__table__.c['cache_creation_1h_tokens']
     default = col.server_default.arg.text if col.server_default is not None else None
-    return ('INTEGER', not col.nullable, default, table_cols - 1)
+    position = list(model.__table__.c.keys()).index('cache_creation_1h_tokens')
+    return ('INTEGER', not col.nullable, default, position)
 
 
 def test_cache_1h_schema_parity(tmp_db, tmp_path):
@@ -213,7 +214,11 @@ def test_cache_1h_schema_parity(tmp_db, tmp_path):
     conn = sqlite3.connect(str(fresh))
     conn.executescript(engine.load_schema_sql())
     conn.close()
+    # 0053's column first: re-added by a later revision, it lands last.
     _stamp_at_previous_head_with([
+        "DROP INDEX idx_sessions_cold_package",
+        "ALTER TABLE sessions DROP COLUMN cold_package_id",
+        "ALTER TABLE features DROP COLUMN cold_package_id",
         "ALTER TABLE turn_usage DROP COLUMN cache_creation_1h_tokens",
         "ALTER TABLE sessions DROP COLUMN cache_creation_1h_tokens",
     ])
@@ -224,9 +229,7 @@ def test_cache_1h_schema_parity(tmp_db, tmp_path):
                          ('sessions', SessionModel)):
         migrated = _column(tmp_db, table)
         assert migrated == _column(fresh, table), table
-        n_cols = len(sqlite3.connect(str(fresh)).execute(
-            f"PRAGMA table_info('{table}')").fetchall())
-        assert migrated == _orm_column(model, n_cols), table
+        assert migrated == _orm_column(model), table
 
 
 def test_sdk_turn_row_carries_the_1h_split():

@@ -67,7 +67,7 @@ def _walk(client, extra="", base=bench.LIST):
 def _responses(client, meta):
     ctx = bench._context(client, Path(engine.DB_PATH), meta)
     out = {}
-    for sc in bench.SCENARIOS:
+    for sc in bench.HOT_SCENARIOS:
         if sc.before:
             continue
         out[sc.name] = bench.normalized(client.get(sc.url(ctx)).get_json())
@@ -179,7 +179,60 @@ def test_sessions_rerun_evidence_recorded():
         assert evidence["runs"] >= 30, name
         assert evidence["environment"]["dataset"] == full, name
         _assert_archive_share(name, evidence["environment"].get("archive"), full)
-    assert set(runs["live"]["scenarios"]) == {s.name for s in bench.SCENARIOS}
-    assert len(bench.benefit(runs["live"], runs["archived90"])) == 2 * len(bench.SCENARIOS)
+    assert set(runs["live"]["scenarios"]) == {s.name for s in bench.HOT_SCENARIOS}
+    assert len(bench.benefit(runs["live"], runs["archived90"])) == 2 * len(bench.HOT_SCENARIOS)
     assert set(runs["browser_live"]["scenarios"]) == {
         "list_first_readable", "detail_first_readable", "detail_expand"}
+
+
+#: F200's gate on cold archiving: the file shrinks by at least this share of
+#: the dry-run estimate once VACUUMed, and no hot scenario's p95 regresses
+#: more than `bench.MAX_REGRESSION` against the all-live run of the same build.
+MIN_SHRINK_OF_ESTIMATE = 0.80
+#: Above this 1-min load average a p95 over 30 samples swung ±60% between
+#: identical runs (F200 S3), so the timing comparison says nothing.
+QUIET_LOAD = 2.0
+
+
+def _f200_runs() -> dict:
+    return {name: json.loads((RESULTS / f"sessions_f200_{name}.json").read_text())
+            for name in ("live", "cold90")}
+
+
+def _assert_shrink(cold: dict) -> None:
+    shrink = cold["db_bytes_before"] - cold["db_bytes_after"]
+    assert cold["estimated_bytes"], cold
+    assert shrink >= MIN_SHRINK_OF_ESTIMATE * cold["estimated_bytes"], cold
+
+
+def _assert_same_build(runs: dict) -> None:
+    full = dataset.DatasetSpec().__dict__
+    for name, evidence in runs.items():
+        assert evidence["runs"] >= 30, name
+        assert evidence["environment"]["dataset"] == full, name
+    assert runs["live"]["environment"]["git"] == runs["cold90"]["environment"]["git"]
+
+
+def _assert_cold_map_cheap(scenarios: dict) -> None:
+    for mode in ("cold", "warm"):
+        assert (scenarios["detail_cold"][mode]["wall"]["p95"]
+                <= scenarios["list_first"][mode]["wall"]["p95"]), mode
+
+
+def test_archive_cold_benefit():
+    """The committed cold-archive run: 90% of the sessions selected for a
+    real sweep + VACUUM, against an all-live run of the same build."""
+    runs = _f200_runs()
+    _assert_same_build(runs)
+    cold = runs["cold90"]["environment"]["cold"]
+    assert cold["fraction"] == 0.9 and cold["cold_sessions"] > 0
+    _assert_shrink(cold)
+    rows = bench.benefit(runs["live"], runs["cold90"])
+    assert len(rows) == 2 * len(bench.HOT_SCENARIOS)
+    _assert_cold_map_cheap(runs["cold90"]["scenarios"])
+    loads = {n: r["environment"]["load_avg"][0] for n, r in runs.items()}
+    if max(loads.values()) > QUIET_LOAD:
+        pytest.skip(f"p95 regression gate not evaluable: runs recorded under"
+                    f" 1-min load {loads}; re-run both on a quiet machine")
+    regressed = [r for r in rows if r["p95_change"] > bench.MAX_REGRESSION]
+    assert not regressed, regressed

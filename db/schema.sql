@@ -438,8 +438,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     active_work_ms        INTEGER,
     cwd           TEXT,                -- starting cwd from the session.start span
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    cache_creation_1h_tokens INTEGER      -- 1h-TTL share of cache_creation_tokens
+    cache_creation_1h_tokens INTEGER,     -- 1h-TTL share of cache_creation_tokens
+    -- archive_packages.id holding this session's detail, or NULL while the
+    -- detail is in this database. The row itself stays: it is the stub.
+    cold_package_id INTEGER
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_cold_package ON sessions(cold_package_id);
 -- The list's full keyset order. With last_seen alone the trace_id tie-breaker
 -- forced a temp B-tree sort of every row, and each row's correlated
 -- turn_state subqueries ran before LIMIT could stop it.
@@ -1036,7 +1040,30 @@ CREATE TABLE IF NOT EXISTS features (
     -- archive state: tasks, defects and sessions derive theirs from it. Display
     -- only — never an age cut-off or a concurrency version.
     archived_at  TEXT,
+    -- archive_packages.id holding this feature's tasks, defects and session
+    -- detail, or NULL while they are in this database. Set only on an
+    -- archived feature: cold implies archived, never the reverse.
+    cold_package_id INTEGER,
     CONSTRAINT uq_features_origin_ref UNIQUE (origin, external_ref)
+);
+
+-- The registry of cold archive packages. The zip under `dir` is only a file;
+-- this row is what says it holds the only copy of what its stubs point at.
+-- `dir` is the archive directory at registration, so changing
+-- settings.archive.dir later never orphans an older package.
+CREATE TABLE IF NOT EXISTS archive_packages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind            TEXT NOT NULL,
+    subject         TEXT NOT NULL,
+    dir             TEXT NOT NULL,
+    path            TEXT NOT NULL,
+    sha256          TEXT NOT NULL,
+    byte_size       INTEGER NOT NULL,
+    format          TEXT NOT NULL,
+    schema_revision TEXT NOT NULL,
+    row_counts_json TEXT NOT NULL DEFAULT '{}',
+    created_at      TEXT NOT NULL,
+    restored_at     TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_features_project ON features(project_id);
 

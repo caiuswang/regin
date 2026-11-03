@@ -95,6 +95,9 @@
       "linear_enabled": "Enabled",
       "linear_api_key": "API key",
       "linear_timeout_seconds": "Request timeout (s)"
+    },
+    "archive": {
+      "dir": "Archive directory"
     }
   },
   "settings_groups": {
@@ -118,7 +121,8 @@
     "steering": "Steering",
     "telegram": "Telegram",
     "topic_routing": "Topic routing",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "cold_archive": "Cold archive"
   },
   "inbox": {
     "types": {
@@ -289,6 +293,10 @@
       "topic_evolution": {
         "title": "Topic Evolution",
         "description": "Code-driven co-evolution of the topic graph and agent memory: follow git renames, flag content drift, propose wiki refreshes, cascade staleness onto linked memories, and expire stale proposals. Everything is off until enabled; saved to the shared topic_evolution config (no restart)."
+      },
+      "archive": {
+        "title": "Cold archive",
+        "description": "Where cold archive packages are written. Existing packages stay where they were written."
       }
     },
     "reset_options": {
@@ -640,6 +648,9 @@
       "linear_enabled": "Mute switch for this tracker — off means Linear claims no pasted reference, without deleting the key below.",
       "linear_api_key": "A Linear personal API key (Settings → Security & access → Personal API keys). Read-only use: regin fetches an issue's title, state, assignee and labels and writes nothing back. Empty = Linear off. Stored machine-local.",
       "linear_timeout_seconds": "How long one Linear GraphQL call may take before the link records the failure and keeps its last snapshot."
+    },
+    "archive": {
+      "dir": "Where `regin archive pack` and `sweep` write packages. Empty = the archive folder under the data directory. Changing it moves nothing: each package stays registered under the directory it was written to. Stored machine-local."
     }
   },
   "settings_field_add_labels": {

@@ -60,7 +60,7 @@ const providerSupportedEvents = ref({})
 const selectedProvider = ref('claude')
 const handlerLoading = ref({})
 
-const SECTIONS = ['config', 'providers', 'hooks', 'install', 'triggers', 'agent-memory', 'agent-messages', 'agent-bridge', 'agent-sdk', 'tasks', 'task-integrations', 'topic-evolution', 'grading', 'api-keys', 'debug']
+const SECTIONS = ['config', 'providers', 'hooks', 'install', 'triggers', 'agent-memory', 'agent-messages', 'agent-bridge', 'agent-sdk', 'tasks', 'task-integrations', 'archive', 'topic-evolution', 'grading', 'api-keys', 'debug']
 const activeSection = useTabRoute({ param: 'section', default: 'config', valid: SECTIONS })
 
 // ── Nested settings blocks (Agent Memory, Agent Messages) ──────
@@ -93,6 +93,10 @@ const BLOCK_META = {
   'task-integrations': {
     title: 'shell.settings.blocks.task_integrations.title',
     description: 'shell.settings.blocks.task_integrations.description',
+  },
+  'archive': {
+    title: 'shell.settings.blocks.archive.title',
+    description: 'shell.settings.blocks.archive.description',
   },
   'topic-evolution': {
     title: 'shell.settings.blocks.topic_evolution.title',

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RuleEngineConfig(BaseModel):
@@ -204,3 +204,22 @@ class TraceRetentionConfig(BaseModel):
     auto_reap: bool = False
     interval_hours: float = 24.0
     idle_minutes: int = 60
+
+
+class ArchiveConfig(BaseModel):
+    """Where cold archive packages are written (`regin archive pack`).
+
+    `dir` None resolves to `<data_dir>/archive`, so it follows
+    REGIN_DATA_DIR. Changing it does not move existing packages: each
+    registry row keeps the directory it was written under."""
+
+    dir: Optional[Path] = None
+
+    @field_validator("dir", mode="before")
+    @classmethod
+    def _blank_is_default(cls, value):
+        # A cleared settings field arrives as "", which Path() would read as
+        # the current directory rather than "use the default".
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value

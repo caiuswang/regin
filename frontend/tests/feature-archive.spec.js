@@ -33,14 +33,13 @@ test('test_feature_archive_ui_flow', async ({ page }) => {
   await api.post(`/features/${shipped.id}/ship`)
   const building = await api.post('/features', { title: `${tag} building` })
 
-  // A feature that is not published: the confirm names it and stays shut.
+  // A feature still being built: the confirm says it abandons first.
   await page.goto(workbenchPath(building.id))
   await openMoreMenu(page)
   await page.getByTestId('archive-feature').click()
   const dialog = page.getByTestId('feature-archive-dialog')
-  await expect(dialog.getByTestId(`archive-blocker-feature-${building.id}`))
-    .toContainText('only a shipped feature archives')
-  await expect(dialog.getByTestId('feature-archive-confirm')).toBeDisabled()
+  await expect(dialog.getByTestId('archive-pane-abandon')).toContainText('abandon it first')
+  await expect(dialog.getByTestId('feature-archive-confirm')).toHaveText('Abandon and archive')
   await page.keyboard.press('Escape')
   expect((await api.get(`/features/${building.id}`)).archive_state).toBe('live')
 
@@ -49,9 +48,10 @@ test('test_feature_archive_ui_flow', async ({ page }) => {
   await expect(page.getByTestId('reopen-feature')).toBeVisible()
   await openMoreMenu(page)
   await page.getByTestId('archive-feature').click()
-  await expect(dialog.getByTestId('feature-archive-ready')).toBeVisible()
   await expect(dialog.getByTestId('feature-archive-counts')).toContainText('0 tasks')
+  await expect(dialog.getByTestId('feature-archive-confirm')).toHaveText('Archive')
   await dialog.getByTestId('feature-archive-confirm').click()
+  await dialog.getByTestId('cold-archive-close').click()
   await expect(page.getByTestId('feature-archived-banner')).toBeVisible()
   await expect(page.getByTestId('reopen-feature')).toHaveCount(0)
   await expect(page.getByTestId('feature-more')).toHaveCount(0)

@@ -4,6 +4,7 @@
     python -m tests.perf.sessions_bench compare baseline.json after.json
     python -m tests.perf.sessions_bench run --archive-fraction 0.9 --out archived.json
     python -m tests.perf.sessions_bench benefit live.json archived.json
+    python -m tests.perf.sessions_bench run --cold-fraction 0.9 --out cold.json
 
 `run` builds (or reuses) the fixed-seed dataset, copies it to a scratch file
 — the late-event scenario writes — and drives each scenario through the real
@@ -21,6 +22,15 @@ alone buys the default (`archive=hide`) list against an all-live run of the
 same build. The synthetic features carry no lifecycle, so the mark is written
 directly rather than through the eligibility rules — eligibility decides
 *whether* a feature may archive, not what the archived rows cost to read.
+
+`--cold-fraction` instead selects the oldest share of the dataset's sessions
+(the 10k-span session the detail scenarios read stays hot) and runs the real
+`regin archive sweep` over them by explicit `--trace` scope, then VACUUMs.
+Sweep eligibility decides what actually goes cold — the dataset's live-owned,
+active and test sessions are held — so the run records the selected, cold
+and held counts beside the dry-run byte estimate and the file size before and
+after. A cold run adds `detail_cold`: the map of a cold session, which must
+answer 409.
 
 Timing numbers are a dedicated acceptance run on a quiet machine, not part of
 the ordinary suite; `test_sessions_performance_regression` only checks the
@@ -117,6 +127,8 @@ class Scenario:
     name: str
     url: Callable[[dict], str]
     before: Callable[[dict], None] | None = None
+    status: int = 200
+    cold_only: bool = False
 
 
 def _late_event(ctx):
@@ -147,7 +159,19 @@ SCENARIOS = (
     Scenario("detail_history", lambda c: f"/api/sessions/{c['big']}/map?shallow=1&limit=50&before_id={c['oldest']}"),
     Scenario("detail_expand", lambda c: f"/api/sessions/{c['big']}/spans/{c['prompt']}/children"),
     Scenario("detail_late_refresh", lambda c: f"/api/sessions/{c['big']}/map?shallow=1&limit=50", _late_event),
+    Scenario("detail_cold", lambda c: f"/api/sessions/{c['cold']}/map?shallow=1&limit=50",
+             status=409, cold_only=True),
 )
+
+
+#: What an all-live run measures; a cold run adds the `cold_only` ones.
+HOT_SCENARIOS = tuple(s for s in SCENARIOS if not s.cold_only)
+
+
+def _selected(only: tuple, cold: bool):
+    for sc in SCENARIOS if cold else HOT_SCENARIOS:
+        if not only or sc.name in only:
+            yield sc
 
 
 def _build_bench_engine(original, url: str):
@@ -247,7 +271,7 @@ def _measure(client, scenario, ctx, cold: bool) -> dict:
     t = time.perf_counter()
     resp = client.get(scenario.url(ctx))
     wall = time.perf_counter() - t
-    assert resp.status_code == 200, (scenario.name, resp.status_code)
+    assert resp.status_code == scenario.status, (scenario.name, resp.status_code)
     return {"wall": wall * 1000, "sql": _Clock.sql * 1000,
             "projection": _Clock.projection * 1000,
             "serialize": _Clock.serialize * 1000, "bytes": len(resp.data)}
@@ -284,7 +308,8 @@ def _environment(spec, src: Path) -> dict:
             "sqlite": sqlite3.sqlite_version, "machine": platform.platform(),
             "cpu": platform.processor(), "dataset": spec.__dict__,
             "dataset_version": dataset.DATASET_VERSION, "concurrency": 1,
-            "dataset_file": src.name, "session_indexes": _session_indexes(src)}
+            "dataset_file": src.name, "session_indexes": _session_indexes(src),
+            "load_avg": [round(x, 2) for x in os.getloadavg()]}
 
 
 def archive_share(db: Path, fraction: float) -> dict:
@@ -309,6 +334,35 @@ def archive_share(db: Path, fraction: float) -> dict:
             "hidden_sessions": hidden, "sessions": sessions}
 
 
+def _file_bytes(db: Path) -> int:
+    return sum(p.stat().st_size for p in (db, db.with_name(db.name + "-wal"))
+               if p.exists())
+
+
+def cold_share(db: Path, fraction: float, meta: dict) -> dict:
+    """Sweep the oldest `fraction` of sessions cold through the real path."""
+    from lib.archive.sweep import SweepSelection, sweep
+    conn = sqlite3.connect(str(db))
+    try:
+        traces = [r[0] for r in conn.execute(
+            "SELECT trace_id FROM sessions WHERE trace_id <> ?"
+            " ORDER BY last_seen, trace_id", (meta["big"],))]
+    finally:
+        conn.close()
+    picked = tuple(traces[:round((len(traces) + 1) * fraction)])
+    selection = SweepSelection(trace_ids=picked)
+    estimate = sweep(selection, dry_run=True)
+    before = _file_bytes(db)
+    result = sweep(selection, vacuum=True)
+    assert result["vacuumed"], "VACUUM was skipped"
+    return {"fraction": fraction, "sessions": len(traces) + 1,
+            "selected": len(picked), "cold_sessions": len(result["sessions"]),
+            "held_sessions": len(result["held_sessions"]),
+            "estimated_bytes": estimate["estimated_bytes"],
+            "db_bytes_before": before, "db_bytes_after": _file_bytes(db),
+            "rows": result["tables"], "sample_cold": result["sessions"][0]}
+
+
 def prepare(spec: dataset.DatasetSpec, cache_dir: Path = DEFAULT_CACHE,
             archive_fraction: float = 0.0) -> tuple[Path, Path, dict, dict | None]:
     """A fresh scratch copy of the cached dataset, archived as asked."""
@@ -323,19 +377,29 @@ def prepare(spec: dataset.DatasetSpec, cache_dir: Path = DEFAULT_CACHE,
     return src, work, meta, archived
 
 
+def _cold_setup(work: Path, fraction: float, meta: dict) -> dict:
+    import tempfile
+    from lib.settings import settings
+    settings.archive.dir = Path(tempfile.mkdtemp(prefix="regin-bench-archive-"))
+    return cold_share(work, fraction, meta)
+
+
 def run(spec: dataset.DatasetSpec, runs: int, cache_dir: Path = DEFAULT_CACHE,
-        only: tuple = (), archive_fraction: float = 0.0) -> dict:
+        only: tuple = (), archive_fraction: float = 0.0,
+        cold_fraction: float = 0.0) -> dict:
     src, work, meta, archived = prepare(spec, cache_dir, archive_fraction)
     app, client = _client(work)
+    cold = _cold_setup(work, cold_fraction, meta) if cold_fraction else None
     _install_probes(app)
     ctx = _context(client, work, meta)
     environment = _environment(spec, src)
     if archived:
         environment["archive"] = archived
+    if cold:
+        environment["cold"] = cold
+        ctx["cold"] = cold["sample_cold"]
     results = {"environment": environment, "runs": runs, "scenarios": {}}
-    for sc in SCENARIOS:
-        if only and sc.name not in only:
-            continue
+    for sc in _selected(only, bool(cold)):
         cold = [_measure(client, sc, ctx, True) for _ in range(runs)]
         _measure(client, sc, ctx, False)
         warm = [_measure(client, sc, ctx, False) for _ in range(runs)]
@@ -400,6 +464,7 @@ def _main(argv=None):
     r.add_argument("--small", action="store_true")
     r.add_argument("--only", nargs="*", default=())
     r.add_argument("--archive-fraction", type=float, default=0.0)
+    r.add_argument("--cold-fraction", type=float, default=0.0)
     c = sub.add_parser("compare")
     c.add_argument("baseline")
     c.add_argument("after")
@@ -410,7 +475,8 @@ def _main(argv=None):
     if args.cmd == "run":
         spec = dataset.SMALL if args.small else dataset.DatasetSpec()
         result = run(spec, args.runs, only=tuple(args.only),
-                     archive_fraction=args.archive_fraction)
+                     archive_fraction=args.archive_fraction,
+                     cold_fraction=args.cold_fraction)
         Path(args.out).write_text(json.dumps(result, indent=1) + "\n")
         return 0
     if args.cmd == "benefit":

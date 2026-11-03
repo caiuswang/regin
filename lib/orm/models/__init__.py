@@ -10,6 +10,7 @@ from __future__ import annotations
 from lib.orm.models.agent_messages import AgentMessage, RateLimitAlert
 from lib.orm.models.agent_runs import AgentRun, AgentRunSession
 from lib.orm.models.api_keys import ApiKey
+from lib.orm.models.archive import ArchivePackage
 from lib.orm.models.comments import Comment, CommentAttachment, CommentThread
 from lib.orm.models.defects import Defect, DefectAttachment
 from lib.orm.models.features import SessionFeature
@@ -46,6 +47,7 @@ __all__ = [
     "AgentRunSession",
     "AgentTask",
     "ApiKey",
+    "ArchivePackage",
     "Comment",
     "CommentAttachment",
     "CommentThread",

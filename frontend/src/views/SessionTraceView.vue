@@ -57,6 +57,7 @@ import { onTraceSpans, setTraceInterest } from '../composables/useTraceSpanEvent
 import { useSuccessorFollow } from '../composables/useSuccessorFollow'
 import { useQueuedPrompts } from '../composables/useQueuedPrompts.js'
 import TraceQueuedPrompts from '../components/TraceQueuedPrompts.vue'
+import SessionColdPane from '../components/trace/SessionColdPane.vue'
 import { restoreToComposer, cancelComposerRestore } from '../composables/useComposerRestore.js'
 
 const { t } = useI18n()
@@ -87,6 +88,10 @@ function onQueueRestore({ id, text }) {
 // /map leaves it on screen forever.
 const loadErrorDetail = ref('')
 const loadFailed = ref(false)
+// A cold-archived session's detail reads answer 409 `{cold}`: not a failure
+// to retry, but a package the operator can restore.
+const coldPackage = ref(null)
+const canRestoreCold = api.getStoredUser()?.role !== 'viewer'
 const reloading = ref(false)
 // Detail of a failed reload AFTER a good initial load. The loaded spans are
 // still worth reading, so this never replaces the pane the way `loadFailed`
@@ -1182,6 +1187,7 @@ async function runInitialLoad() {
   loading.value = true
   loadFailed.value = false
   loadErrorDetail.value = ''
+  coldPackage.value = null
   // These three swallow their own rejections, so they never need awaiting on
   // the failure path.
   const rollupP = fetchToolRollup()
@@ -1190,8 +1196,11 @@ async function runInitialLoad() {
   try {
     await loadSession()
   } catch (e) {
-    loadFailed.value = true
-    loadErrorDetail.value = loadErrorText(e)
+    if (e?.status === 409 && e.body?.cold) coldPackage.value = e.body.cold
+    else {
+      loadFailed.value = true
+      loadErrorDetail.value = loadErrorText(e)
+    }
     // Nothing loaded, so there is no tail to reconcile: leaving the scroll
     // pull-to-refresh armed would just re-throw against the same dead endpoint.
     liveSyncActive.value = false
@@ -1617,6 +1626,7 @@ watch(turnsSidebarShown, (shown) => {
       @click="runInitialLoad"
     >{{ t('common.actions.retry') }}</Button>
   </div>
+  <SessionColdPane v-else-if="coldPackage" :pkg="coldPackage" :can-restore="canRestoreCold" @restored="runInitialLoad" />
   <div v-else-if="!sessionKnown" class="empty-state">
     {{ t('sessions.session_trace_view.no_spans') }}
   </div>

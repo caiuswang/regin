@@ -1722,8 +1722,6 @@
     "dialog_body": "Archiving takes this feature and what only it owns out of the default lists. Nothing is deleted or rewritten; unarchive puts it back.",
     "loading": "Checking what archiving would hide…",
     "counts": "{tasks} tasks · {defects} defects · {exclusive} sessions hidden · {shared} shared sessions stay visible",
-    "blocked_heading": "Archiving is blocked by:",
-    "ready": "Nothing blocks it.",
     "confirm": "Archive",
     "archiving": "Archiving…",
     "cancel": "Cancel",
@@ -1751,6 +1749,32 @@
       "run": "Run",
       "schedule": "Schedule",
       "dependency": "Dependent task"
-    }
+    },
+    "abandon_confirm": "Abandon and archive",
+    "recheck": "Recheck",
+    "pane": {
+      "abandon": "Abandon first",
+      "abandon_hint": "the button below abandons it, then archives.",
+      "abandon_none": "The stage is already final.",
+      "settle": "Settled with the archive",
+      "manual": "Handle by hand",
+      "none": "Nothing.",
+      "unchecked": "Unchecked items are not settled by the archive — handle them by hand, then recheck."
+    },
+    "cold": {
+      "archived": "Archived.",
+      "explain": "Optionally move its attachments and exclusive-session detail out of the database into a package on disk. The stubs stay; restore brings the rest back.",
+      "estimating": "Estimating what would move…",
+      "estimate": "About {bytes} across {rows} rows · {sessions} sessions go cold · {shared} shared stay hot",
+      "unknown_bytes": "unknown size",
+      "confirm": "Cold-archive to disk",
+      "packing": "Packing…",
+      "packed": "Package {id} written; {sessions} sessions are now cold.",
+      "skip": "Not now",
+      "close": "Close",
+      "refused": "Cold archive refused",
+      "unsent": "Cold archive not sent: {error}"
+    },
+    "row_menu": "Actions for feature #{id}"
   }
 }

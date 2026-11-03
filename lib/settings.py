@@ -56,6 +56,7 @@ from lib.settings_models.memory import (
     TopicProposalExternalAgent,
 )
 from lib.settings_models.providers import (
+    ArchiveConfig,
     GraderAspect,
     GraderConfig,
     ProviderConfig,
@@ -394,6 +395,9 @@ class Settings(BaseSettings):
 
     # ── Trace retention (opt-in prune of superseded pending spans) ──
     trace_retention: TraceRetentionConfig = Field(default_factory=TraceRetentionConfig)
+
+    # ── Cold archive packages (lib/archive) ──
+    archive: ArchiveConfig = Field(default_factory=ArchiveConfig)
 
     # ── Cross-session agent memory (lib/memory, separate DB) ──
     agent_memory: AgentMemoryConfig = Field(default_factory=AgentMemoryConfig)

@@ -203,6 +203,9 @@ def create_app(replica: bool = False):
     from web.blueprints.features import features_bp
     app.register_blueprint(features_bp)
 
+    from web.blueprints.archive import archive_bp
+    app.register_blueprint(archive_bp)
+
     from web.blueprints.project_stages import project_stages_bp
     app.register_blueprint(project_stages_bp)
 
@@ -582,6 +585,20 @@ def _install_request_logging(app: Flask) -> None:
         return jsonify({"ok": False, "error": str(exc),
                         "blockers": [{"kind": "session", "id": t}
                                      for t in exc.trace_ids]}), 409
+
+    from lib.archive import core as archive_core
+
+    @app.errorhandler(archive_core.SessionCold)
+    def _refuse_cold_read(exc):
+        return jsonify({"error": str(exc), "cold": exc.package}), 409
+
+    @app.errorhandler(archive_core.ArchiveRefused)
+    def _refuse_archive_state(exc):
+        return jsonify({"error": str(exc)}), 409
+
+    @app.errorhandler(archive_core.UnknownPackage)
+    def _unknown_package(exc):
+        return jsonify({"error": str(exc)}), 404
 
     @app.errorhandler(archive_module.ArchiveFilterRejected)
     def _refuse_archive_filter(exc):

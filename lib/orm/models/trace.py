@@ -261,6 +261,9 @@ class Session(Base, table=True):
     # The 1h-TTL share of `cache_creation_tokens`, summed from turn_usage.
     cache_creation_1h_tokens: Optional[int] = Field(
         default=None, sa_column=Column("cache_creation_1h_tokens", Integer))
+    #: `archive_packages.id` holding this session's detail, or None while hot.
+    cold_package_id: Optional[int] = Field(
+        default=None, sa_column=Column("cold_package_id", Integer))
 
 
 class TurnUsage(Base, table=True):

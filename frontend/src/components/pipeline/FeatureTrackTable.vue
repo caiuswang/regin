@@ -85,6 +85,7 @@ function cost(row) {
               <FeatureFollowsChips :ids="row.follows || []" />
               <FeatureNextStep :step="row.next_step" />
             </span>
+            <span v-if="$slots.actions" class="ftt-actions"><slot name="actions" :row="row" /></span>
           </span>
           <span role="cell">
             <PlSlot name="StageTrack" :stage="row.stage" :live="row.next_step?.kind === 'watch'" :open-defects="row.defects.open">
@@ -145,7 +146,8 @@ function cost(row) {
 .ftt-feature { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .ftt-feature .ftt-toggle { width: 24px; height: 24px; flex: none; margin-left: -0.4rem; }
 .ftt-id { font-size: 12px; color: var(--color-fg-faint); flex: none; }
-.ftt-name { display: flex; flex-direction: column; min-width: 0; }
+.ftt-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ftt-actions { flex: none; }
 .ftt-title {
     font-size: 13.5px; font-weight: 600; color: var(--color-fg); text-decoration: none;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

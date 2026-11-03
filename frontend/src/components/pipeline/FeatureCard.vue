@@ -25,6 +25,7 @@ const { t } = useI18n()
       <router-link :to="`/features/${feature.id}`" class="fc-title focus-visible:outline-2 focus-visible:outline-blue-500">{{ feature.title }}</router-link>
       <ArchivedChip v-if="feature.archive_state === 'archived'" />
       <span class="fc-ago" data-pl-part="card-meta">{{ fmtAgo(feature.last_activity, AGO_COMPACT) }}</span>
+      <slot name="actions" :row="feature" />
     </header>
     <div class="fc-line">
       <PlSlot name="StageTrack" :stage="feature.stage" compact />

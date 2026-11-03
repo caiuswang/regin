@@ -523,6 +523,16 @@ _TASK_INTEGRATIONS_FIELDS: list[dict] = [
 ]
 
 
+_ARCHIVE_FIELDS: list[dict] = [
+    {"key": "dir", "group": "Cold archive", "type": "string", "null_as": "",
+     "label": "Archive directory",
+     "description": "Where `regin archive pack` and `sweep` write packages. "
+                    "Empty = the archive folder under the data directory. Changing it moves nothing: "
+                    "each package stays registered under the directory it "
+                    "was written to. Stored machine-local."},
+]
+
+
 def _settings_blocks() -> dict:
     """Registry of round-trippable nested settings blocks. `scope` routes the
     write: agent_messages goes local because webhook_url can hold a secret
@@ -532,7 +542,7 @@ def _settings_blocks() -> dict:
     bridge token and a git-tracked terminal switch would hand everyone who
     pulls a shell; tasks because a git-tracked `capture_enabled` would arm the
     key-authenticated capture route for everyone who pulls."""
-    from lib.settings import (AgentBridgeConfig, AgentMemoryConfig,
+    from lib.settings import (AgentBridgeConfig, ArchiveConfig, AgentMemoryConfig,
                               AgentMessagesConfig, AgentSdkConfig,
                               TaskIntegrationsConfig, TasksConfig,
                               TopicEvolutionConfig)
@@ -564,4 +574,7 @@ def _settings_blocks() -> dict:
                               "fields": _TASK_INTEGRATIONS_FIELDS,
                               "scope": "local",
                               "label": "Task integration settings"},
+        "archive": {"attr": "archive", "model": ArchiveConfig,
+                    "fields": _ARCHIVE_FIELDS, "scope": "local",
+                    "label": "Archive settings"},
     }

@@ -65,12 +65,14 @@ function handleUnauthorized() {
 async function requestError(res) {
   const text = await res.text()
   let msg = text
+  let body = null
   try {
-    const parsed = JSON.parse(text)
-    msg = parsed.error || parsed.msg || text
+    body = JSON.parse(text)
+    msg = body.error || body.msg || text
   } catch { /* a non-JSON body is already its own message */ }
   const err = new Error(msg || t('common.errors.server_error', { status: res.status }))
   err.status = res.status
+  err.body = body
   return err
 }
 

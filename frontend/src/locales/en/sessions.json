@@ -1661,7 +1661,14 @@
     "end_of_timeline": "End of timeline",
     "back_to_top": "Back to the top of this session",
     "top": "Top",
-    "turn_label": "turn #{n}"
+    "turn_label": "turn #{n}",
+    "cold": {
+      "title": "This session is cold-archived in package {id}",
+      "created": "Packed {at}. Its spans are on disk, not in the database.",
+      "restore": "Restore",
+      "restoring": "Restoring…",
+      "refused": "Restore refused"
+    }
   },
   "row_titles": {
     "failed": "Failed",

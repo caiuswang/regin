@@ -33,6 +33,8 @@ import FeatureTrackTable from '../components/pipeline/FeatureTrackTable.vue'
 import FeatureCard from '../components/pipeline/FeatureCard.vue'
 import TriageRail from '../components/pipeline/TriageRail.vue'
 import TriageSheet from '../components/pipeline/TriageSheet.vue'
+import FeatureArchiveDialog from '../components/features/FeatureArchiveDialog.vue'
+import FeatureRowMenu from '../components/features/FeatureRowMenu.vue'
 
 const route = useRoute()
 const isCurrentTab = usePipelineTabActive()
@@ -106,6 +108,7 @@ const draft = ref(state.value.q)
 // Any navigation drops an unsubmitted term: the box describes the rows below.
 watch(() => route.fullPath, () => { draft.value = state.value.q })
 const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
+const canOpenTrace = computed(() => api.getStoredUser()?.role === 'admin')
 const { openCreate, created } = usePipelineCreate()
 const { revision } = usePipelineCounts()
 const triaging = ref(false)
@@ -136,6 +139,21 @@ async function openSecret() {
 }
 const rail = ref(null)
 const railFolded = ref(true)
+
+const archiveTarget = ref(null)
+const archiveOpen = ref(false)
+function openArchive(feature) {
+  archiveTarget.value = feature
+  archiveOpen.value = true
+}
+// One dialog for the whole list, pointed at whichever row's menu opened it.
+const rowWriteFailed = ref('')
+async function unarchive(feature) {
+  rowWriteFailed.value = ''
+  const res = await api.post(`/features/${feature.id}/unarchive`)
+  if (res?.ok === false) rowWriteFailed.value = t('pipeline.feature_archive.unarchive_failed', { error: res.msg })
+  else reload()
+}
 
 // A deep link to `?triage=<id>` must arrive unfolded so the requested card is
 // visible and focused; otherwise the rail starts folded (D1).
@@ -258,9 +276,17 @@ useTaskShortcuts({
         </ListStatus>
 
         <div v-if="status === 'rows'" :class="{ 'is-busy': loading }">
-          <FeatureTrackTable v-if="isMdUp" :rows="items" />
+          <FeatureTrackTable v-if="isMdUp" :rows="items">
+            <template v-if="canWrite" #actions="{ row }">
+              <FeatureRowMenu :feature="row" @archive="openArchive" @unarchive="unarchive" />
+            </template>
+          </FeatureTrackTable>
           <div v-else class="fv-cards">
-            <FeatureCard v-for="f in cards" :key="f.id" :feature="f" />
+            <FeatureCard v-for="f in cards" :key="f.id" :feature="f">
+              <template v-if="canWrite" #actions="{ row }">
+                <FeatureRowMenu :feature="row" @archive="openArchive" @unarchive="unarchive" />
+              </template>
+            </FeatureCard>
           </div>
         </div>
 
@@ -297,6 +323,15 @@ useTaskShortcuts({
       </section>
     </div>
 
+    <FeatureArchiveDialog
+      v-if="archiveTarget"
+      v-model:open="archiveOpen"
+      :feature-id="archiveTarget.id"
+      :title="archiveTarget.title"
+      :can-open-trace="canOpenTrace"
+      @archived="reload"
+    />
+    <p v-if="rowWriteFailed" class="fv-row-fail" role="alert" data-testid="features-row-failed">{{ rowWriteFailed }}</p>
     <TriageSheet
       v-if="!isMdUp"
       v-model:open="triaging"
@@ -345,6 +380,7 @@ useTaskShortcuts({
 }
 .fv-cards { display: flex; flex-direction: column; gap: 0.6rem; }
 .is-busy { opacity: 0.6; }
+.fv-row-fail { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--color-red-700); }
 .fv-triage-card {
     display: flex; align-items: center; gap: 0.75rem;
     border: 1px solid var(--color-amber-300); border-radius: var(--radius-xl);

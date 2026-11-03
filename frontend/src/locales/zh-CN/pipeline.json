@@ -1722,8 +1722,6 @@
     "dialog_body": "归档后，此 feature 及仅由它拥有的记录从默认列表隐藏。不删除也不改写任何内容，取消归档即可恢复。",
     "loading": "正在检查归档会隐藏哪些记录…",
     "counts": "{tasks} 个任务 · {defects} 个缺陷 · 隐藏 {exclusive} 个会话 · {shared} 个共享会话保持可见",
-    "blocked_heading": "以下对象阻止归档：",
-    "ready": "没有阻塞项。",
     "confirm": "归档",
     "archiving": "归档中…",
     "cancel": "取消",
@@ -1751,6 +1749,32 @@
       "run": "运行",
       "schedule": "调度",
       "dependency": "依赖任务"
-    }
+    },
+    "abandon_confirm": "放弃并归档",
+    "recheck": "重新检查",
+    "pane": {
+      "abandon": "先放弃",
+      "abandon_hint": "下方按钮会先放弃，再归档。",
+      "abandon_none": "阶段已是终态。",
+      "settle": "随归档了结",
+      "manual": "须手动处理",
+      "none": "无。",
+      "unchecked": "未勾选的项不会随归档了结——请手动处理后重新检查。"
+    },
+    "cold": {
+      "archived": "已归档。",
+      "explain": "可选：把它的附件与独占会话明细从数据库移到磁盘上的归档包。存根保留，取回即可还原。",
+      "estimating": "正在估算将移走的数据…",
+      "estimate": "约 {bytes}，共 {rows} 行 · {sessions} 个会话转冷 · {shared} 个共享会话保持热态",
+      "unknown_bytes": "大小未知",
+      "confirm": "冷归档到磁盘",
+      "packing": "打包中…",
+      "packed": "已写入归档包 {id}；{sessions} 个会话已转冷。",
+      "skip": "暂不",
+      "close": "关闭",
+      "refused": "冷归档被拒绝",
+      "unsent": "冷归档未发送：{error}"
+    },
+    "row_menu": "feature #{id} 的操作"
   }
 }

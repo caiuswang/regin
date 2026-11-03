@@ -159,23 +159,33 @@ def test_feature_archive_blockers(flask_client, shipped, native_task,
         "dependency": lambda: _depend_on(native_task, feature_row, task),
     }[blocker]()
 
+    category = {"feature": "stage_blocker", "run": "blockers",
+                "dependency": "blockers"}.get(blocker, "cascadable")
+
     dry = runner.invoke(app, ["feature", "archive", str(fid), "--dry-run",
                               "--json"])
     assert dry.exit_code == 0, dry.output
     preview = json.loads(dry.output)
-    named = {(b["kind"], b["id"]) for b in preview["blockers"]}
-    assert (blocker, str(expected)) in named
+    assert (blocker, str(expected)) in _named(preview)[category]
     api_preview = flask_client.get(
         f"/api/features/{fid}/archive-preview").get_json()
     assert api_preview == preview
 
     resp = flask_client.post(f"/api/features/{fid}/archive", headers=EDITOR)
     assert resp.status_code == 409
-    assert (blocker, str(expected)) in {
-        (b["kind"], b["id"]) for b in resp.get_json()["preview"]["blockers"]}
+    assert (blocker, str(expected)) in _named(
+        resp.get_json()["preview"])[category]
     assert _archived_at(fid) is None
     assert flask_client.post("/api/features/999999/archive",
                              headers=EDITOR).status_code == 404
+
+
+def _named(preview: dict) -> dict[str, set]:
+    """Each preview category as a set of `(kind, id)`."""
+    stage = preview["stage_blocker"]
+    return {"stage_blocker": {(stage["kind"], stage["id"])} if stage else set(),
+            **{key: {(b["kind"], b["id"]) for b in preview[key]}
+               for key in ("blockers", "cascadable")}}
 
 
 def _depend_on(native_task, feature_row, task: int) -> int:
@@ -518,3 +528,211 @@ def test_session_clause_with_no_archived_ids_adds_nothing():
     assert "owners" not in sql
     bound = str(archive.session_clause(col, archive.HIDE, ["t1"]))
     assert "json_each" in bound and "owners" not in bound
+
+
+# ── F200 S1: the abandon path and `--cascade` ─────────────────
+
+
+def _cascade(client, fid: int):
+    return client.post(f"/api/features/{fid}/archive", headers=EDITOR,
+                       json={"cascade": True})
+
+
+def _abandoned(feature_row, title: str = "given up") -> int:
+    from lib.features import store
+    fid = feature_row(title, stage="restarted").id
+    store.abandon(fid)
+    return fid
+
+
+def test_feature_archive_from_abandoned(flask_client, feature_row,
+                                        native_task, defect_row):
+    fid = feature_row("half done", stage="restarted").id
+    task = native_task(title="never started", status="idea", feature_id=fid)
+    defect_row(fid, symptom="still broken")
+    defect = _sql("SELECT id FROM defects WHERE feature_id = :f", f=fid)[0][0]
+
+    before = _named(archive.preview(fid).to_dict())
+    assert before["stage_blocker"] == {("feature", str(fid))}
+
+    abandon = runner.invoke(app, ["feature", "abandon", str(fid)])
+    assert abandon.exit_code == 0, abandon.output
+    dry = runner.invoke(app, ["feature", "archive", str(fid), "--dry-run",
+                              "--json"])
+    assert dry.exit_code == 0, dry.output
+    named = _named(json.loads(dry.output))
+    assert named == {"stage_blocker": set(), "blockers": set(),
+                     "cascadable": {("task", str(task)),
+                                    ("defect", str(defect))}}
+    assert _archived_at(fid) is None
+
+    # Without --cascade the cascadable items still refuse, and nothing moves.
+    plain = runner.invoke(app, ["feature", "archive", str(fid)])
+    assert plain.exit_code == 1
+    assert "--cascade settles task" in plain.output
+    assert _archived_at(fid) is None
+    assert _sql("SELECT status FROM agent_tasks WHERE id = :t",
+                t=task)[0][0] == "idea"
+
+
+def test_feature_archive_cascade_commits_atomically(
+        flask_client, feature_row, native_task, defect_row, session_row,
+        monkeypatch):
+    fid = _abandoned(feature_row)
+    task = native_task(title="idle", status="idea", feature_id=fid)
+    _sql("INSERT INTO agent_task_schedules (task_id, kind, run_at, tz,"
+         " enabled) VALUES (:t, 'at', '2030-01-01T00:00:00Z', 'UTC', 1)",
+         t=task)
+    defect_row(fid, symptom="never fixed")
+    defect = _sql("SELECT id FROM defects WHERE feature_id = :f", f=fid)[0][0]
+    session_row("orphan-session", title="crashed")
+    _sql("UPDATE sessions SET status = NULL, ended_at = NULL"
+         " WHERE trace_id = 'orphan-session'")
+    attribution.attribute(fid, "orphan-session",
+                          attributing_trace="orphan-session")
+    events: list = []
+
+    class _Recorder:
+        def write(self, event, **kw):
+            events.append((event, kw))
+
+        def read(self, event, **kw):
+            pass
+    monkeypatch.setattr(archive, "log", _Recorder())
+
+    resp = _cascade(flask_client, fid)
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    assert body["state"] == "archived"
+    assert body["cascaded"] == {"tasks": 1, "schedules": 1, "defects": 1,
+                                "sessions": 1}
+    assert _sql("SELECT status FROM agent_tasks WHERE id = :t",
+                t=task)[0][0] == "archived"
+    assert _sql("SELECT enabled FROM agent_task_schedules WHERE task_id = :t",
+                t=task)[0][0] == 0
+    assert tuple(_sql(
+        "SELECT status, triage_state, triage_reason, closed_at IS NOT NULL"
+        " FROM defects WHERE id = :d", d=defect)[0]) == (
+        "closed", "declined", f"archived with feature #{fid}", 1)
+    assert tuple(_sql(
+        "SELECT status, ended_reason, ended_at IS NOT NULL FROM sessions"
+        " WHERE trace_id = 'orphan-session'")[0]) == ("ended", "manual", 1)
+    assert _archived_at(fid) is not None
+    assert ("feature_archive_cascaded",
+            {"feature_id": fid, **body["cascaded"]}) in events
+
+    # A failure after the cascade writes but before commit leaves nothing.
+    fid2 = _abandoned(feature_row, "second")
+    task2 = native_task(title="idle 2", status="queued", feature_id=fid2)
+    settle = archive._settle
+
+    def settle_then_fail(session, *args):
+        settle(session, *args)
+        assert session.execute(text(
+            "SELECT status FROM agent_tasks WHERE id = :t"
+        ).bindparams(t=task2)).scalar() == "archived"
+        raise RuntimeError("injected")
+    with pytest.MonkeyPatch.context() as scoped:
+        scoped.setattr(archive, "_settle", settle_then_fail)
+        with pytest.raises(RuntimeError, match="injected"):
+            archive.archive(fid2, cascade=True)
+    assert _archived_at(fid2) is None
+    assert _sql("SELECT status FROM agent_tasks WHERE id = :t",
+                t=task2)[0][0] == "queued"
+
+    # Idempotent: a second cascade on an archived feature settles nothing.
+    again = _cascade(flask_client, fid).get_json()
+    assert again["archived_at"] == body["archived_at"]
+    assert set(again["cascaded"].values()) == {0}
+
+
+def test_feature_archive_cascade_refuses_whole(flask_client, feature_row,
+                                               native_task, defect_row,
+                                               task_run_row):
+    fid = _abandoned(feature_row)
+    task = native_task(title="busy", status="idea", feature_id=fid)
+    run = task_run_row(task, status="running", ended_at=None)
+    run_id = run if isinstance(run, int) else run.id
+    defect_row(fid, symptom="open bug")
+    snapshot = _snapshot()
+
+    resp = _cascade(flask_client, fid)
+    assert resp.status_code == 409
+    named = _named(resp.get_json()["preview"])
+    assert ("run", str(run_id)) in named["blockers"]
+    assert ("defect", _sql("SELECT id FROM defects WHERE feature_id = :f",
+                           f=fid)[0][0].__str__()) in named["cascadable"]
+    assert _sql("SELECT status FROM defects WHERE feature_id = :f",
+                f=fid)[0][0] == "open"
+    assert _archived_at(fid) is None
+    assert _snapshot() == snapshot
+
+    cli = runner.invoke(app, ["feature", "archive", str(fid), "--cascade"])
+    assert cli.exit_code == 1
+    assert f"blocked by run {run_id}" in cli.output
+    assert _snapshot() == snapshot
+
+
+def test_feature_archive_cascade_spares_shared(flask_client, feature_row,
+                                               native_task, session_row):
+    a = _abandoned(feature_row, "A")
+    b = feature_row("B still live", stage="restarted").id
+    up = native_task(title="A's task", status="idea", feature_id=a)
+    down = native_task(title="B waits", status="armed", feature_id=b)
+    _sql("INSERT INTO agent_task_deps (task_id, depends_on_id, kind)"
+         " VALUES (:d, :u, 'requires')", d=down, u=up)
+    session_row("shared-live", title="both")
+    _sql("UPDATE sessions SET status = 'active' WHERE trace_id = 'shared-live'")
+    for fid in (a, b):
+        attribution.attribute(fid, "shared-live",
+                              attributing_trace="shared-live")
+
+    preview = archive.preview(a).to_dict()
+    named = _named(preview)
+    assert ("dependency", str(down)) in named["blockers"]
+    assert not any(kind == "session" for kind, _ in
+                   named["blockers"] | named["cascadable"])
+    assert preview["shared_sessions"] == 1
+
+    resp = _cascade(flask_client, a)
+    assert resp.status_code == 409
+    assert ("dependency", str(down)) in _named(
+        resp.get_json()["preview"])["blockers"]
+    assert _sql("SELECT status FROM sessions WHERE trace_id = 'shared-live'"
+                )[0][0] == "active"
+    assert _sql("SELECT status FROM agent_tasks WHERE id = :t",
+                t=up)[0][0] == "idea"
+    assert _archived_at(a) is None
+
+    # With the edge gone, the cascade archives A and still leaves the
+    # session B shares exactly as it was.
+    _sql("DELETE FROM agent_task_deps WHERE task_id = :d", d=down)
+    resp = _cascade(flask_client, a)
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["cascaded"]["sessions"] == 0
+    assert _sql("SELECT status FROM sessions WHERE trace_id = 'shared-live'"
+                )[0][0] == "active"
+
+
+def test_feature_unarchive_keeps_cascade(flask_client, feature_row,
+                                         native_task, defect_row, session_row):
+    fid = _abandoned(feature_row)
+    task = native_task(title="idle", status="armed", feature_id=fid)
+    defect_row(fid, symptom="dropped")
+    session_row("solo", title="solo")
+    _sql("UPDATE sessions SET status = 'active' WHERE trace_id = 'solo'")
+    attribution.attribute(fid, "solo", attributing_trace="solo")
+    cli = runner.invoke(app, ["feature", "archive", str(fid), "--cascade"])
+    assert cli.exit_code == 0, cli.output
+    assert "cascaded:" in cli.output
+
+    out = runner.invoke(app, ["feature", "unarchive", str(fid), "--json"])
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output)["state"] == "live"
+    assert _archived_at(fid) is None
+    assert _sql("SELECT status FROM defects WHERE feature_id = :f",
+                f=fid)[0][0] == "closed"
+    assert _sql("SELECT status FROM agent_tasks WHERE id = :t",
+                t=task)[0][0] == "archived"
+    assert _sql("SELECT status FROM sessions WHERE trace_id = 'solo'"
+                )[0][0] == "ended"

@@ -147,6 +147,36 @@ def _protected_hits(conn, ops, existing: set[str]) -> list[str]:
     return sorted(hits)
 
 
+def _cold_stub_hits(conn, ops, existing: set[str]) -> list[str]:
+    """Cold session stubs a planned `sessions` delete would hit. The stub is
+    the only pointer from this database to the package holding its detail."""
+    if "sessions" not in existing:
+        return []
+    hits: set[str] = set()
+    for _label, tables, where_expr, params in ops:
+        if "sessions" in tables:
+            rows = conn.execute(
+                f"SELECT trace_id FROM sessions WHERE ({where_expr})"
+                " AND cold_package_id IS NOT NULL", params).fetchall()
+            hits.update(r["trace_id"] for r in rows)
+    return sorted(hits)
+
+
+def _refuse_protected(conn, ops, existing: set[str]) -> list[str]:
+    from lib.features.archive import ProtectedByArchive  # noqa: PLC0415
+    from lib.archive.core import ProtectedByColdPackage  # noqa: PLC0415
+
+    cold = _cold_stub_hits(conn, ops, existing)
+    if cold:
+        log.read("trace_prune_refused", sessions=len(cold), cold=True)
+        raise ProtectedByColdPackage(cold)
+    blocked = _protected_hits(conn, ops, existing)
+    if blocked:
+        log.read("trace_prune_refused", sessions=len(blocked))
+        raise ProtectedByArchive(blocked, "prune")
+    return blocked
+
+
 def _vacuum() -> bool:
     """Reclaim freed pages to the OS. Runs on its own autocommit connection
     (VACUUM cannot run inside a transaction). Returns False if the DB is busy
@@ -166,6 +196,17 @@ def _vacuum() -> bool:
         conn.close()
 
 
+def _run_ops(conn, ops, existing: set[str], dry_run: bool) -> dict[str, int]:
+    """Count (dry run) or delete each planned op; rows per table."""
+    by_table: dict[str, int] = {}
+    for _label, tables, where_expr, params in ops:
+        step = (_rows_for if dry_run else _delete_for)(
+            conn, tables, where_expr, params, existing)
+        for table, n in step.items():
+            by_table[table] = by_table.get(table, 0) + n
+    return by_table
+
+
 def prune_trace_data(*, purge_test: bool = False, orphans: bool = False,
                      days: int = 0, drop_sessions: bool = False,
                      dry_run: bool = True, vacuum: bool = False) -> dict:
@@ -181,17 +222,9 @@ def prune_trace_data(*, purge_test: bool = False, orphans: bool = False,
     conn = get_connection()
     try:
         existing = _existing_tables(conn)
-        blocked = _protected_hits(conn, ops, existing)
-        if blocked and not dry_run:
-            from lib.features.archive import ProtectedByArchive  # noqa: PLC0415
-            log.read("trace_prune_refused", sessions=len(blocked))
-            raise ProtectedByArchive(blocked, "prune")
-        by_table: dict[str, int] = {}
-        for _label, tables, where_expr, params in ops:
-            step = (_rows_for if dry_run else _delete_for)(
-                conn, tables, where_expr, params, existing)
-            for table, n in step.items():
-                by_table[table] = by_table.get(table, 0) + n
+        blocked = (_protected_hits(conn, ops, existing) if dry_run
+                   else _refuse_protected(conn, ops, existing))
+        by_table = _run_ops(conn, ops, existing, dry_run)
         if not dry_run:
             conn.commit()
     finally:

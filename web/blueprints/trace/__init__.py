@@ -40,6 +40,7 @@ trace_bp = Blueprint('trace', __name__)
 # Keep these AFTER trace_bp is defined so the submodules can import it.
 from web.blueprints.trace import (  # noqa: E402,F401
     agent_messages,
+    cold,
     ingest_errors,
     mcp_calls,
     prompt_images,

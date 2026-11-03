@@ -95,6 +95,9 @@
       "linear_enabled": "启用",
       "linear_api_key": "API key",
       "linear_timeout_seconds": "请求超时（秒）"
+    },
+    "archive": {
+      "dir": "归档目录"
     }
   },
   "settings_groups": {
@@ -118,7 +121,8 @@
     "steering": "引导",
     "telegram": "Telegram",
     "topic_routing": "主题路由",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "cold_archive": "冷归档"
   },
   "inbox": {
     "types": {
@@ -289,6 +293,10 @@
       "topic_evolution": {
         "title": "主题演化",
         "description": "由代码驱动的主题图与智能体记忆协同演化：跟踪 git 重命名、标记内容漂移、提出 wiki 刷新建议、将过时状态级联到关联记忆，并使过期提议失效。全部默认关闭，启用后才生效；保存到共享的 topic_evolution 配置（无需重启）。"
+      },
+      "archive": {
+        "title": "冷归档",
+        "description": "冷归档包的写入目录。已有的包仍留在写入时的目录。"
       }
     },
     "reset_options": {
@@ -640,6 +648,9 @@
       "linear_enabled": "该追踪器的静音开关——关闭后 Linear 不再认领粘贴的引用，但不删除下方的 key。",
       "linear_api_key": "Linear 个人 API key（Settings → Security & access → Personal API keys）。只读使用：regin 读取 issue 的标题、状态、负责人和标签，从不回写。留空 = 关闭 Linear。仅存于本机。",
       "linear_timeout_seconds": "一次 Linear GraphQL 调用最长可用多久，超时后链接记录失败并保留上一次的快照。"
+    },
+    "archive": {
+      "dir": "`regin archive pack` 与 `sweep` 写入归档包的目录。留空 = 数据目录下的 archive 文件夹。修改它不会移动任何文件：每个包仍登记在写入时的目录下。仅保存在本机。"
     }
   },
   "settings_field_add_labels": {

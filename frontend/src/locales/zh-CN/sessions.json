@@ -1661,7 +1661,14 @@
     "end_of_timeline": "时间线结束",
     "back_to_top": "返回此会话顶部",
     "top": "顶部",
-    "turn_label": "第 {n} 轮"
+    "turn_label": "第 {n} 轮",
+    "cold": {
+      "title": "此会话已冷归档到归档包 {id}",
+      "created": "打包于 {at}。其 spans 在磁盘上，不在数据库中。",
+      "restore": "取回",
+      "restoring": "取回中…",
+      "refused": "取回被拒绝"
+    }
   },
   "row_titles": {
     "failed": "失败",

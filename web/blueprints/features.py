@@ -159,9 +159,11 @@ def api_feature_archive_preview(feature_id):
 @features_bp.route("/api/features/<int:feature_id>/archive", methods=["POST"])
 @require_editor
 def api_feature_archive(feature_id):
-    """Archive; 409 with the preview when a blocker refuses it."""
+    """Archive; 409 with the preview when a blocker refuses it. `{cascade:
+    true}` settles the cascadable items in the same transaction."""
+    cascade = _payload().get("cascade") is True
     try:
-        return jsonify(archive_module.archive(feature_id))
+        return jsonify(archive_module.archive(feature_id, cascade=cascade))
     except feature_store.FeatureError:
         return jsonify({"error": f"no feature {feature_id}"}), 404
 

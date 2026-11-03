@@ -438,12 +438,19 @@ def archive_cmd(
         None, "--ref", help="Name the feature by its tracker reference"),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the preview and blockers; write nothing"),
+    cascade: bool = typer.Option(
+        False, "--cascade",
+        help="Settle idle tasks, enabled schedules, open defects and unended "
+             "exclusive sessions in the same transaction"),
     as_json: bool = typer.Option(False, "--json", help="Print JSON"),
 ) -> None:
-    """Hide a shipped feature and what only it owns from the default lists.
+    """Hide a shipped, escaped or abandoned feature and what only it owns
+    from the default lists.
 
-    Nothing is moved or deleted; `regin feature unarchive` restores it. Refused
-    — with every blocker named — while anything under it is still open.
+    Nothing is moved or deleted; `regin feature unarchive` restores visibility
+    (it does not undo a cascade). Refused — with every blocker named — while
+    anything under it is still open; `--cascade` settles what it can, and
+    writes nothing when anything else still blocks.
     """
     from lib.features import archive  # noqa: PLC0415
     feature_id = _resolve(key, ref)
@@ -451,7 +458,7 @@ def archive_cmd(
         _echo_preview(archive.preview(feature_id), as_json)
         return
     try:
-        result = archive.archive(feature_id)
+        result = archive.archive(feature_id, cascade=cascade)
     except archive.ArchiveBlocked as exc:
         _echo_preview(exc.preview, as_json, err=True)
         raise typer.Exit(1) from None
@@ -465,9 +472,16 @@ def unarchive_cmd(
         None, "--ref", help="Name the feature by its tracker reference"),
     as_json: bool = typer.Option(False, "--json", help="Print JSON"),
 ) -> None:
-    """Return an archived feature to the working set."""
+    """Return an archived feature to the working set, restoring its cold
+    package first when it has one."""
+    from lib.archive.core import ArchiveRefused  # noqa: PLC0415
     from lib.features import archive  # noqa: PLC0415
-    _echo_state(archive.unarchive(_resolve(key, ref)), as_json)
+    try:
+        result = archive.unarchive(_resolve(key, ref))
+    except ArchiveRefused as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    _echo_state(result, as_json)
 
 
 def _echo_state(result: dict, as_json: bool) -> None:
@@ -475,7 +489,10 @@ def _echo_state(result: dict, as_json: bool) -> None:
         typer.echo(json.dumps(result))
         return
     stamp = f"  {result['archived_at']}" if result["archived_at"] else ""
-    typer.echo(f"#{result['feature_id']}  {result['state']}{stamp}")
+    settled = ", ".join(f"{n} {kind}" for kind, n in
+                        (result.get("cascaded") or {}).items() if n)
+    typer.echo(f"#{result['feature_id']}  {result['state']}{stamp}"
+               + (f"  cascaded: {settled}" if settled else ""))
 
 
 def _echo_preview(preview, as_json: bool, err: bool = False) -> None:
@@ -486,11 +503,17 @@ def _echo_preview(preview, as_json: bool, err: bool = False) -> None:
                f"defects={preview.defects}  "
                f"sessions={preview.exclusive_sessions} exclusive / "
                f"{preview.shared_sessions} shared", err=err)
-    if not preview.blockers:
-        typer.echo("eligible — nothing blocks archiving", err=err)
-    for blocker in preview.blockers:
-        typer.echo(f"  blocked by {blocker['kind']} {blocker['id']}: "
+    if preview.stage_blocker:
+        blocker = preview.stage_blocker
+        typer.echo(f"  abandon first: {blocker['kind']} {blocker['id']}: "
                    f"{blocker['reason']}", err=err)
+    for label, items in (("blocked by", preview.blockers),
+                         ("--cascade settles", preview.cascadable)):
+        for item in items:
+            typer.echo(f"  {label} {item['kind']} {item['id']}: "
+                       f"{item['reason']}", err=err)
+    if not (preview.stage_blocker or preview.blockers or preview.cascadable):
+        typer.echo("eligible — nothing blocks archiving", err=err)
 
 
 @feature_app.command("refresh")

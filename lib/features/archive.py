@@ -38,10 +38,12 @@ ONLY = "only"
 SHOW = "show"
 ARCHIVE_FILTERS: tuple[str, ...] = (HIDE, ONLY, SHOW)
 
-#: Stages a feature may be archived from: it has been published. `abandoned`
-#: is not one — the spec names an unpublished feature as a blocker.
-_ARCHIVABLE_STAGES = ("shipped", "escaped")
+#: Stages a feature may be archived from: published, or given up on.
+#: `spec`/`building` must be abandoned first — archiving never decides that.
+_ARCHIVABLE_STAGES = ("shipped", "escaped", "abandoned")
 _TERMINAL_TASK = ("done", "failed", "archived")
+#: Task statuses `--cascade` may file away: nothing has started executing.
+_CASCADABLE_TASK = ("idea", "armed", "queued")
 _OPEN_RUN = ("armed", "starting", "running")
 _ENDED_SESSION = "ended"
 
@@ -70,11 +72,14 @@ class FeatureArchived(RuntimeError):
 class ArchiveBlocked(RuntimeError):
     """The eligibility rules refused; nothing was written."""
 
-    def __init__(self, preview: "ArchivePreview"):
+    def __init__(self, preview: "ArchivePreview", cascade: bool = False):
         self.preview = preview
-        named = ", ".join(f"{b['kind']} {b['id']}" for b in preview.blockers)
+        refusing = preview.refusing(cascade)
+        named = ", ".join(f"{b['kind']} {b['id']}" for b in refusing)
+        hint = ("" if cascade or preview.blockers or preview.stage_blocker
+                else " — `--cascade` settles these")
         super().__init__(
-            f"feature {preview.feature_id} cannot be archived: {named}")
+            f"feature {preview.feature_id} cannot be archived: {named}{hint}")
 
 
 class ProtectedByArchive(RuntimeError):
@@ -97,10 +102,22 @@ class ArchivePreview:
     defects: int = 0
     exclusive_sessions: int = 0
     shared_sessions: int = 0
+    #: Must be handled by hand; `--cascade` never touches these.
     blockers: list[dict] = field(default_factory=list)
+    #: What `--cascade` settles in the archive's own transaction.
+    cascadable: list[dict] = field(default_factory=list)
+    #: The stage is not terminal — abandon the feature first.
+    stage_blocker: Optional[dict] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def refusing(self, cascade: bool) -> list[dict]:
+        """Everything that refuses an archive asked with `cascade`."""
+        out = ([self.stage_blocker] if self.stage_blocker else []) + self.blockers
+        if not out and not cascade:
+            out = list(self.cascadable)
+        return out
 
 
 def parse_filter(raw: Optional[str], default: str = HIDE) -> str:
@@ -255,8 +272,11 @@ def refuse_archived_session(trace_id: str) -> None:
 
 
 def refuse_protected(trace_ids: Iterable[str], verb: str = "delete") -> None:
+    ids = list(trace_ids)
+    from lib.archive.registry import refuse_cold_stub_delete  # noqa: PLC0415
+    refuse_cold_stub_delete(ids)
     with SessionLocal() as session:
-        hit = protected_among(session, trace_ids)
+        hit = protected_among(session, ids)
     if hit:
         log.read("archive_protected_refusal", verb=verb, sessions=len(hit))
         raise ProtectedByArchive(hit, verb)
@@ -373,32 +393,50 @@ def _member_sessions(session, feature_id: int) -> dict[str, list[int]]:
     return out
 
 
-def _feature_blockers(feature_id: int) -> list[dict]:
+def _stage_blocker(feature_id: int) -> Optional[dict]:
     from lib.features import events  # noqa: PLC0415
     stage = events.stage(feature_id)
     if stage in _ARCHIVABLE_STAGES:
-        return []
-    return [{"kind": "feature", "id": str(feature_id),
-             "reason": f"stage is {stage}; only a shipped feature archives"}]
+        return None
+    return {"kind": "feature", "id": str(feature_id),
+            "reason": f"stage is {stage}; abandon it first"}
 
 
-def _session_blockers(session, members: dict) -> list[dict]:
-    if not members:
+def _open_sessions(session, members: dict, exclusive: set) -> list[dict]:
+    """Unended sessions only this feature (or archived ones) own. A session a
+    live feature still shares is neither blocking nor touched."""
+    ids = sorted(exclusive)
+    if not ids:
         return []
     rows = session.execute(text(
         "SELECT trace_id, status FROM sessions WHERE trace_id IN :ids"
-    ).bindparams(bindparam("ids", sorted(members), expanding=True))).all()
+        " ORDER BY trace_id"
+    ).bindparams(bindparam("ids", ids, expanding=True))).all()
     return [{"kind": "session", "id": trace,
              "reason": f"session has not ended (status {status or 'unknown'})"}
             for trace, status in rows if status != _ENDED_SESSION]
 
 
-def _task_blockers(session, feature_id: int) -> tuple[int, list[dict]]:
+def _classify_tasks(tasks: list) -> tuple[list[dict], list[dict]]:
+    """`(blockers, cascadable)` by task status alone."""
+    out, cascadable = [], []
+    for tid, status in tasks:
+        if status in _TERMINAL_TASK:
+            continue
+        settles = status in _CASCADABLE_TASK
+        (cascadable if settles else out).append({
+            "kind": "task", "id": str(tid),
+            "reason": f"task is {status}; "
+                      + ("--cascade archives it" if settles else "stop it first")})
+    return out, cascadable
+
+
+def _task_blockers(session, feature_id: int
+                   ) -> tuple[int, list[dict], list[dict]]:
+    """`(task count, blockers, cascadable)` among this feature's tasks."""
     tasks = _q(session, "SELECT id, status FROM agent_tasks"
                " WHERE feature_id = :f ORDER BY id", f=feature_id)
-    out = [{"kind": "task", "id": str(tid),
-            "reason": f"task is {status}, not done/failed/archived"}
-           for tid, status in tasks if status not in _TERMINAL_TASK]
+    out, cascadable = _classify_tasks(tasks)
     runs = _q(session,
               "SELECT r.id, r.task_id, r.status FROM agent_task_runs r"
               " JOIN agent_tasks t ON t.id = r.task_id"
@@ -413,9 +451,10 @@ def _task_blockers(session, feature_id: int) -> tuple[int, list[dict]]:
                    " JOIN agent_tasks t ON t.id = s.task_id"
                    " WHERE t.feature_id = :f AND s.enabled = 1"
                    " ORDER BY s.task_id", f=feature_id)
-    out += [{"kind": "schedule", "id": str(tid),
-             "reason": f"task {tid} has an enabled schedule"}
-            for (tid,) in schedules]
+    cascadable += [{"kind": "schedule", "id": str(tid),
+                    "reason": f"task {tid} has an enabled schedule;"
+                              " --cascade disables it"}
+                   for (tid,) in schedules]
     deps = _q(session,
               "SELECT d.task_id, d.depends_on_id FROM agent_task_deps d"
               " JOIN agent_tasks up ON up.id = d.depends_on_id"
@@ -430,7 +469,7 @@ def _task_blockers(session, feature_id: int) -> tuple[int, list[dict]]:
     out += [{"kind": "dependency", "id": str(down),
              "reason": f"live task {down} depends on task {up}"}
             for down, up in deps]
-    return len(tasks), out
+    return len(tasks), out, cascadable
 
 
 def _preview(session, feature_id: int) -> ArchivePreview:
@@ -438,22 +477,21 @@ def _preview(session, feature_id: int) -> ArchivePreview:
     archived = {r[0] for r in _q(
         session, "SELECT id FROM features WHERE archived_at IS NOT NULL")}
     archived.add(feature_id)
-    exclusive = sum(1 for owners in members.values()
-                    if all(o in archived for o in owners))
-    task_count, task_blockers = _task_blockers(session, feature_id)
+    exclusive = {trace for trace, owners in members.items()
+                 if all(o in archived for o in owners)}
+    task_count, blockers, cascadable = _task_blockers(session, feature_id)
     defects = _q(session, "SELECT id, status FROM defects"
                  " WHERE feature_id = :f ORDER BY id", f=feature_id)
-    blockers = (_feature_blockers(feature_id)
-                + [{"kind": "defect", "id": str(did),
-                    "reason": "defect is still open"}
-                   for did, status in defects if status == "open"]
-                + _session_blockers(session, members)
-                + task_blockers)
+    cascadable += ([{"kind": "defect", "id": str(did),
+                     "reason": "defect is still open; --cascade declines it"}
+                    for did, status in defects if status == "open"]
+                   + _open_sessions(session, members, exclusive))
     return ArchivePreview(feature_id=feature_id, tasks=task_count,
                           defects=len(defects),
-                          exclusive_sessions=exclusive,
-                          shared_sessions=len(members) - exclusive,
-                          blockers=blockers)
+                          exclusive_sessions=len(exclusive),
+                          shared_sessions=len(members) - len(exclusive),
+                          blockers=blockers, cascadable=cascadable,
+                          stage_blocker=_stage_blocker(feature_id))
 
 
 def preview(feature_id: int) -> ArchivePreview:
@@ -466,12 +504,60 @@ def preview(feature_id: int) -> ArchivePreview:
 
 # ── the two verbs ─────────────────────────────────────────────
 
-def archive(feature_id: int) -> dict:
+def _ids(items: list[dict], kind: str) -> list[str]:
+    return [b["id"] for b in items if b["kind"] == kind]
+
+
+def _in(session, sql: str, ids: list, **binds) -> None:
+    if ids:
+        session.execute(text(sql).bindparams(
+            bindparam("ids", ids, expanding=True), **binds))
+
+
+_SETTLED = ("tasks", "schedules", "defects", "sessions")
+
+
+def _settle(session, feature_id: int, cascadable: list[dict]) -> dict:
+    """Settle every cascadable item inside the caller's transaction.
+
+    Each write leaves its own trace — `archived` task status, a disabled
+    schedule, a declined defect with its reason, a `manual` session end —
+    the same writes the per-object verbs make, so nothing reads as deleted.
+    """
+    now = _now()
+    tasks = [int(i) for i in _ids(cascadable, "task")]
+    schedules = [int(i) for i in _ids(cascadable, "schedule")]
+    defects = [int(i) for i in _ids(cascadable, "defect")]
+    sessions = _ids(cascadable, "session")
+    _in(session, "UPDATE agent_tasks SET status = 'archived', updated_at = :n"
+        f" WHERE id IN :ids AND status IN"
+        f" ({', '.join(repr(s) for s in _CASCADABLE_TASK)})", tasks, n=now)
+    _in(session, "UPDATE agent_task_schedules SET enabled = 0,"
+        " updated_at = :n WHERE task_id IN :ids AND enabled = 1",
+        schedules, n=now)
+    _in(session, "UPDATE defects SET status = 'closed',"
+        " triage_state = 'declined', triage_reason = :r, closed_at = :n,"
+        " updated_at = :n, activity_seq = activity_seq + 1"
+        " WHERE id IN :ids AND status = 'open'", defects,
+        r=f"archived with feature #{feature_id}", n=now)
+    # Mirrors `api_session_close`: setting `ended_at` is what keeps the
+    # sessions upsert from flipping the row back to active on a late span.
+    _in(session, "UPDATE sessions SET status = 'ended', ended_reason = 'manual',"
+        " ended_at = COALESCE(ended_at, :n) WHERE trace_id IN :ids"
+        " AND (status IS NULL OR status <> 'ended')", sessions,
+        n=datetime.now().isoformat())
+    return {"tasks": len(tasks), "schedules": len(schedules),
+            "defects": len(defects), "sessions": len(sessions)}
+
+
+def archive(feature_id: int, cascade: bool = False) -> dict:
     """Archive the feature, re-checking eligibility under the write lock.
 
+    With `cascade`, the cascadable items are settled and the feature archived
+    in one transaction — or, when anything else blocks, nothing is written.
     Idempotent: an archived feature stays archived with its original
-    `archived_at`. Raises `ArchiveBlocked` (nothing written) or
-    `FeatureError` for an unknown id.
+    `archived_at` and nothing is cascaded again. Raises `ArchiveBlocked`
+    (nothing written) or `FeatureError` for an unknown id.
     """
     from lib.features.store import FeatureError  # noqa: PLC0415
     with SessionLocal() as session:
@@ -481,25 +567,41 @@ def archive(feature_id: int) -> dict:
             raise FeatureError(f"no feature {feature_id}") from None
         if current:
             session.rollback()
-            return state(feature_id)
+            return {**state(feature_id), "cascaded": dict.fromkeys(_SETTLED, 0)}
         found = _preview(session, feature_id)
-        if found.blockers:
+        refusing = found.refusing(cascade)
+        if refusing:
             session.rollback()
             log.read("feature_archive_blocked", feature_id=feature_id,
-                     blockers=len(found.blockers))
-            raise ArchiveBlocked(found)
+                     blockers=len(refusing), cascade=cascade)
+            raise ArchiveBlocked(found, cascade)
+        cascaded = _settle(session, feature_id, found.cascadable)
         session.execute(text(
             "UPDATE features SET archived_at = :at WHERE id = :f"
         ).bindparams(at=_now(), f=feature_id))
         session.commit()
+    if found.cascadable:
+        log.write("feature_archive_cascaded", feature_id=feature_id,
+                  **cascaded)
     log.write("feature_archived", feature_id=feature_id, tasks=found.tasks,
               defects=found.defects, sessions=found.exclusive_sessions)
-    return state(feature_id)
+    return {**state(feature_id), "cascaded": cascaded}
 
 
 def unarchive(feature_id: int) -> dict:
-    """Return the feature to the working set. Idempotent."""
+    """Return the feature to the working set. Idempotent.
+
+    A cascade is not undone: abandoning work is the decision, archiving only
+    filed it, so unarchiving restores visibility and nothing else. A cold
+    feature's package is restored first; when that is refused, `archived_at`
+    is left as it was.
+    """
+    from lib.archive.registry import cold_package_for_feature  # noqa: PLC0415
     from lib.features.store import FeatureError  # noqa: PLC0415
+    package_id = cold_package_for_feature(feature_id)
+    if package_id is not None:
+        from lib.archive.restore import restore  # noqa: PLC0415
+        restore(package_id)
     with SessionLocal() as session:
         try:
             current = _lock(session, feature_id)
