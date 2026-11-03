@@ -174,6 +174,9 @@ def test_header_serves_the_same_display_title(client, db):
 
 
 def test_migration_removes_auto_feature_tags(tmp_db, db):
+    db.execute("DROP TABLE session_retries")
+    db.execute("DROP TABLE session_quotas")
+    db.commit()
     command.stamp(db_migrate._config(), "0038")
     _session(db, 'T')
     db.executemany("INSERT INTO session_tags (trace_id, tag, source)"

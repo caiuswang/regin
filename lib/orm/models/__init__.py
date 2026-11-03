@@ -72,3 +72,5 @@ __all__ = [
     "SessionSpan", "Session", "SkillRead", "PlanSession", "TurnUsage",
     "SessionRepo", "SessionTag", "PromptImage", "BridgeAttachment",
 ]
+
+from lib.orm.models.session_quota import SessionQuota, SessionRetry

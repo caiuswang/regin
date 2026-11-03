@@ -163,7 +163,10 @@ def process_due(now: Optional[datetime] = None) -> int:
 
 
 def _timeout() -> Optional[float]:
-    earliest = schedules.earliest()
+    from lib.trace.session_quota_retry import earliest as quota_earliest
+    candidates = [value for value in (schedules.earliest(), quota_earliest())
+                  if value is not None]
+    earliest = min(candidates) if candidates else None
     if earliest is None:
         return None
     return max(0.0, (earliest - schedules.now_utc()).total_seconds())
@@ -176,6 +179,8 @@ def run_forever(stop: Optional[threading.Event] = None) -> None:
         schedules.WAKE.clear()
         try:
             process_due()
+            from lib.trace.session_quota_retry import process_due as quota_due
+            quota_due()
         except Exception:  # noqa: BLE001 — the thread must outlive a bad pass
             log.error("task_scheduler_pass_failed", exc_info=True)
         schedules.WAKE.wait(_timeout())

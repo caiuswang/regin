@@ -718,6 +718,10 @@ def ingest_session_spans(normalised: list[tuple]) -> tuple[int, int]:
     finally:
         conn.close()
 
+    from lib.trace.session_quota import refresh_batch
+    refresh_batch({span["trace_id"] for span, _ in normalised
+                   if span.get("name") in ("tool.failure", "assistant_response")})
+
     inserted = len(normalised) - skipped
     _trace_log().write(
         'spans_ingested', inserted=inserted, skipped=skipped,

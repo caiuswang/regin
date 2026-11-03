@@ -12,6 +12,7 @@ import { runStateOf } from '../utils/liveRows.js'
 import TurnUsageFooter from './conversation/TurnUsageFooter.vue'
 import RewindCard from './conversation/RewindCard.vue'
 import ConversationFooter from './conversation/ConversationFooter.vue'
+import SessionQuotaStatus from './trace/SessionQuotaStatus.vue'
 import FoldStrip from './conversation/cards/FoldStrip.vue'
 import CarriedSpan from './conversation/CarriedSpan.vue'
 import SpineFoldToggle from './conversation/SpineFoldToggle.vue'
@@ -996,6 +997,8 @@ function revealFolds(entry) {
           />
 
           <SpineLiveNode :live="liveNode" />
+
+          <SessionQuotaStatus v-if="!scopeAgent" :trace-id="traceId" :revision="spans" />
 
           <!-- Terminator: the feed has a bottom, so a reader who reaches it knows
                there is nothing further to load rather than guessing. -->

@@ -37,6 +37,8 @@ def at_0036(tmp_db):
     defect-sourced task, one hand-captured task and one feature."""
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE session_retries")
+        conn.execute("DROP TABLE session_quotas")
         # 0053's, 0052's, 0044's and 0038's columns first: a column re-added by a later
         # revision lands last, so leaving it in place would reorder the replayed table.
         conn.execute("ALTER TABLE features DROP COLUMN cold_package_id")
@@ -90,7 +92,7 @@ def test_agent_tasks_auto_title_backfilled_for_defect_tasks(at_0036):
 
 def test_schema_sql_matches_alembic_head(tmp_path, at_0036):
     head = ScriptDirectory.from_config(db_migrate._config()).get_current_head()
-    assert head == "0054"
+    assert head == "0055"
 
     command.upgrade(db_migrate._config(), "head")
     fresh = tmp_path / "fresh.db"

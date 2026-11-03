@@ -44,6 +44,7 @@ from web.blueprints.trace import (  # noqa: E402,F401
     ingest_errors,
     mcp_calls,
     prompt_images,
+    quota,
     sessions,
     skill_reads,
     spans_ingest,

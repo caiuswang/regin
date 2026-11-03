@@ -186,6 +186,8 @@ def at_0037(tmp_db):
     feature and its spec step as the old verb created it."""
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE session_retries")
+        conn.execute("DROP TABLE session_quotas")
         conn.execute("DROP TABLE project_stages")
         conn.execute("DELETE FROM prompt_templates WHERE kind = 'stage'")
         conn.execute("ALTER TABLE agent_tasks DROP COLUMN stage_key")

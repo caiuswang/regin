@@ -1840,5 +1840,22 @@
       "terminal_pane": "通过终端窗格驱动 — regin 无法在那里确认地修改它。",
       "not_resumable": "没有实时控制通道，且无法从这里恢复此会话。"
     }
+  },
+  "quota": {
+    "label": "账户配额",
+    "limited": "{provider} {kind}用量已达上限",
+    "reset_time": "服务商重置时间：{time} {timezone}",
+    "manual_only": "重置时间不可用。请使用会话输入框手动重试。",
+    "attempting": "正在重试保留的提示词，仅尝试一次…",
+    "consent": "配额恢复时自动重试",
+    "scheduled": "已安排一次重试。取消勾选即可取消。",
+    "recovered": "后续 {provider} 响应已确认配额限制解除。",
+    "reload": "重新加载配额状态",
+    "refresh_failed": "无法刷新配额状态。",
+    "save_failed": "无法保存重试设置。",
+    "five_hour": "5 小时",
+    "weekly": "每周",
+    "monthly": "每月",
+    "other": "账户"
   }
 }

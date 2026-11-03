@@ -1840,5 +1840,22 @@
       "terminal_pane": "Driven through a terminal pane — regin has no acknowledged way to change it there.",
       "not_resumable": "No live control channel, and this session cannot be resumed from here."
     }
+  },
+  "quota": {
+    "label": "Account quota",
+    "limited": "{provider} {kind} limit reached",
+    "reset_time": "Provider reset time: {time} {timezone}",
+    "manual_only": "Reset time unavailable. Retry manually using the session composer.",
+    "attempting": "Retrying the preserved prompt once…",
+    "consent": "Retry automatically when available",
+    "scheduled": "One retry scheduled. Uncheck to cancel.",
+    "recovered": "A later {provider} response cleared the observed quota limit.",
+    "reload": "Reload quota status",
+    "refresh_failed": "Quota status could not be refreshed.",
+    "save_failed": "Could not save retry preference.",
+    "five_hour": "5-hour",
+    "weekly": "weekly",
+    "monthly": "monthly",
+    "other": "usage"
   }
 }

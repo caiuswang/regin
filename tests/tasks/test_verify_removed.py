@@ -104,6 +104,8 @@ def db_at_0039(tmp_db):
     attempt in it."""
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE session_retries")
+        conn.execute("DROP TABLE session_quotas")
         conn.execute("DROP INDEX IF EXISTS idx_feature_links_other")
         conn.execute("DROP TABLE feature_links")
         conn.execute(f"ALTER TABLE agent_task_runs ADD COLUMN {_RETIRED[1]}"
