@@ -541,6 +541,7 @@ def test_f218_approval_delivery_failure(flask_client, approval_handle, fake_code
     monkeypatch.setattr(handle._client, "_send", fail_reply)
     decision = _decide(flask_client, handle, "allow", target).get_json()
     assert decision["delivered"] is False
+    assert decision["request_closed"] is True
     row = list_bridge_messages(handle.trace_id)[0]
     assert (row["id"], row["delivered"], row["delivery_detail"]) == (
         decision["id"], 0, decision["detail"])

@@ -23,6 +23,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
+import CodexApprovalScope from './CodexApprovalScope.vue'
+import api from '../../api'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { askQuestions } from '../../utils/blockerAsk'
 
@@ -36,13 +38,13 @@ const props = defineProps({
 
 const router = useRouter()
 const { t } = useI18n()
-const { answerBlocker, decideBlocker } = useNotificationCenter()
+const { answerBlocker, decideBlocker, approvalSending } = useNotificationCenter()
 
 const phase = ref('ready')
 const detail = ref('')
 const staged = ref('')
 
-const sending = computed(() => phase.value === 'sending')
+const sending = computed(() => phase.value === 'sending' || approvalSending(props.row))
 const isPlan = computed(() => props.row.kind === 'plan')
 const multiSelect = computed(
   () => askQuestions(props.row).some(question => question.multiSelect))
@@ -50,6 +52,11 @@ const canAnswer = computed(
   () => props.row.answerable === 'question' && !multiSelect.value)
 const canDecide = computed(() => props.row.answerable === 'decision')
 const options = computed(() => props.row.options || [])
+const decisionOptions = computed(() => {
+  if (!props.row.approval) return ['allow', 'deny']
+  return api.getStoredUser()?.role === 'viewer' ? [] : props.row.decision_options
+})
+const stagedDecision = computed(() => decisionOptions.value.includes(staged.value) ? staged.value : '')
 
 const allowLabel = computed(() => (isPlan.value ? t('misc.blocker_actions.approve_plan') : t('misc.blocker_actions.allow')))
 const denyLabel = computed(() => (isPlan.value ? t('misc.blocker_actions.reject_plan') : t('misc.blocker_actions.deny')))
@@ -76,13 +83,14 @@ function pick(option) {
 }
 
 function confirmDecision() {
-  const behavior = staged.value
+  const behavior = stagedDecision.value
   if (!behavior) return
   send(() => decideBlocker(props.row, behavior))
 }
 </script>
 
 <template>
+  <CodexApprovalScope v-if="row.approval" :approval="row.approval" />
   <div class="blocker-actions" :class="{ 'blocker-actions-compact': compact }">
     <!-- Answerable question: the span's options, verbatim and in its order. -->
     <template v-if="canAnswer">
@@ -102,11 +110,13 @@ function confirmDecision() {
 
     <!-- Allow / deny: staged, then confirmed. -->
     <template v-else-if="canDecide">
-      <template v-if="!staged">
-        <Button size="sm" variant="primary" :disabled="sending" @click="staged = 'allow'">
+      <template v-if="!stagedDecision">
+        <Button v-if="decisionOptions.includes('allow')" size="sm" variant="primary"
+                :disabled="sending" @click="staged = 'allow'">
           {{ allowLabel }}
         </Button>
-        <Button size="sm" variant="secondary" :disabled="sending" @click="staged = 'deny'">
+        <Button v-if="decisionOptions.includes('deny')" size="sm" variant="secondary"
+                :disabled="sending" @click="staged = 'deny'">
           {{ denyLabel }}
         </Button>
       </template>
@@ -144,7 +154,7 @@ function confirmDecision() {
     </Button>
   </div>
 
-  <p v-if="phase === 'failed'" class="blocker-send-failed" role="status">
+  <p v-if="phase === 'failed' && !row.approval" class="blocker-send-failed" role="status">
     {{ t('misc.blocker_actions.not_delivered', { detail }) }}
   </p>
 </template>

@@ -1388,6 +1388,33 @@
     "failed_as_of": "The tracker could not answer — {error}. The stage beside it is unchanged, still as of {time}. Every other figure on this page is local and unaffected.",
     "claimed": "claimed {time}"
   },
+  "codex_approval": {
+    "heading": "Codex approval",
+    "command": "Command",
+    "cwd": "Working directory",
+    "host": "Host",
+    "protocol": "Protocol",
+    "paths": "Files to change",
+    "grantRoot": "Requested grant root",
+    "reason": "Reason",
+    "network": "Network access",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "read": "Read",
+    "write": "Write",
+    "deny": "No access",
+    "glob": "Path pattern",
+    "globDepth": "Path pattern scan depth",
+    "turn": "These permissions apply to this turn only.",
+    "not_delivered": "Could not deliver Codex request {requestId} in {session}. {detail}",
+    "special": {
+      "root": "File system root",
+      "minimal": "Minimal file system scope",
+      "project_roots": "Project roots",
+      "tmpdir": "System temporary directory",
+      "slash_tmp": "/tmp"
+    }
+  },
   "blocker_actions": {
     "approve_plan": "Approve plan",
     "allow": "Allow",

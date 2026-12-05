@@ -1388,6 +1388,33 @@
     "failed_as_of": "追踪器无法应答 —— {error}。旁边的阶段保持不变，仍截至 {time}。本页其他数字均为本地数据，不受影响。",
     "claimed": "已声明交付 {time}"
   },
+  "codex_approval": {
+    "heading": "Codex 审批",
+    "command": "命令",
+    "cwd": "工作目录",
+    "host": "主机",
+    "protocol": "协议",
+    "paths": "拟修改的文件",
+    "grantRoot": "请求授权的根目录",
+    "reason": "请求原因",
+    "network": "网络访问",
+    "enabled": "启用",
+    "disabled": "禁用",
+    "read": "读取",
+    "write": "写入",
+    "deny": "禁止访问",
+    "glob": "路径模式",
+    "globDepth": "路径模式扫描深度",
+    "turn": "这些权限仅适用于本回合。",
+    "not_delivered": "会话 {session} 中的 Codex 审批决定未交付（请求 {requestId}）。{detail}",
+    "special": {
+      "root": "文件系统根目录",
+      "minimal": "最小文件系统范围",
+      "project_roots": "项目根目录",
+      "tmpdir": "系统临时目录",
+      "slash_tmp": "/tmp"
+    }
+  },
   "blocker_actions": {
     "approve_plan": "批准计划",
     "allow": "允许",

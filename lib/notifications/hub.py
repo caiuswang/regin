@@ -62,6 +62,8 @@ COUNTS_EVENT = "counts"
 # this is what tells it the session moved again — without it a session that
 # goes quiet and then resumes would wait for a human to scroll.
 TRACE_SPANS_EVENT = "trace_spans"
+CODEX_APPROVALS_EVENT = "codex_approvals_changed"
+CODEX_APPROVALS_TOPIC = "codex-approvals"
 
 # Raised when a `/clear`ed session's replacement becomes resolvable, naming the
 # PREDECESSOR as `trace_id` — the id the stranded page is mounted on.

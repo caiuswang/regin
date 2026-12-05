@@ -40,6 +40,7 @@ const submitLabel = computed(() => (questions.value.length > 1
   : t('misc.inline_requests.submit')))
 
 const kindLabel = computed(() => {
+  if (props.row.approval) return t('misc.codex_approval.heading')
   if (props.row.kind === 'question') return t('misc.inline_requests.kind_question')
   if (props.row.kind === 'plan') return t('misc.inline_requests.kind_plan')
   return t('misc.inline_requests.kind_permission')
@@ -98,6 +99,8 @@ async function submit() {
       surface="inline"
       :disabled="sending"
     />
+
+    <BlockerActions v-else-if="row.approval" :row="row" :show-live="false" />
 
     <template v-else-if="canDecide">
       <div class="inline-request-question">{{ row.question || row.title }}</div>

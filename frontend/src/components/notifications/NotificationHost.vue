@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import NotificationToast from './NotificationToast.vue'
+import ApprovalDeliveryError from './ApprovalDeliveryError.vue'
 import { useBreakpoint } from '../../composables/useBreakpoint'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 
@@ -11,7 +12,7 @@ import { useNotificationCenter } from '../../composables/useNotificationCenter'
 // `fold`, not `drop`, for ✕ and Open: neither marks the message read, so it
 // stays counted in the Inbox badge. `drop` is for messages that are no longer
 // unread.
-const { toasts, fold, markRead, onOpen } = useNotificationCenter()
+const { toasts, fold, markRead, onOpen, popoutVisible } = useNotificationCenter()
 const router = useRouter()
 // Matches the shell's own `max-width: 767px` mobile branch in AppLayout.
 const { isMdUp } = useBreakpoint()
@@ -31,6 +32,7 @@ onOpen(open)
 
 <template>
   <div class="toast-host" :class="{ 'toast-host-mobile': isMobile }" aria-live="polite">
+    <ApprovalDeliveryError v-if="!popoutVisible" />
     <NotificationToast
       v-for="message in visible"
       :key="message.id"

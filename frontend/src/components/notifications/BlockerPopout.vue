@@ -15,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import BlockerActions from './BlockerActions.vue'
 import BlockerAnswer from './BlockerAnswer.vue'
+import ApprovalDeliveryError from './ApprovalDeliveryError.vue'
 import { useBreakpoint } from '../../composables/useBreakpoint'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { useSheetDrag } from '../../composables/useSheetDrag'
@@ -49,7 +50,8 @@ const question = computed(() => blocker.value?.question || blocker.value?.title 
 // ride the card — the pop-out reads them, it does not need new server fields.
 const context = computed(() => blocker.value?.header || '')
 const agent = computed(
-  () => blocker.value?.tool_name || blocker.value?.requested_permission || '')
+  () => blocker.value?.approval ? t('misc.codex_approval.heading')
+    : blocker.value?.tool_name || blocker.value?.requested_permission || '')
 const meta = computed(() => [
   blocker.value?.session_title, agent.value, t('misc.blocker_head.waiting', { span: blockerWaitedFor.value }),
 ].filter(Boolean).join(' · '))
@@ -201,6 +203,7 @@ onUnmounted(() => {
       </div>
 
       <div class="blocker-popout-body">
+        <ApprovalDeliveryError />
         <!-- Answerable question: the span's questions and options, verbatim
              and in their order. Radios, not buttons — picking is not sending.
              Keyed by card so the pager cannot carry one agent's step position
@@ -212,7 +215,7 @@ onUnmounted(() => {
           :disabled="sending"
         />
 
-        <template v-else>
+        <template v-else-if="!blocker.approval">
           <div class="blocker-popout-question">{{ question }}</div>
           <p v-if="context" class="blocker-popout-context">{{ context }}</p>
         </template>

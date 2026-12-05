@@ -39,7 +39,7 @@ from flask import Blueprint, Response, request, jsonify
 
 from lib.auth import get_current_user, require_editor
 from lib.agent_acp import registry as acp_registry
-from lib.agent_codex.approvals import CodexPermissions, TARGET_PREFIX
+from lib.agent_codex.approvals import ApprovalResolution, CodexPermissions, TARGET_PREFIX
 from lib.settings import settings
 from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
                               attachments, attach, mod_channel,
@@ -665,11 +665,12 @@ def _codex_decide(trace_id: str, target: str, payload: dict, sender: str | None)
     handle = acp_registry.get(trace_id)
     permissions = getattr(handle, "permissions", None)
     if isinstance(permissions, CodexPermissions):
-        delivered, detail = permissions.resolve({"behavior": behavior, "reason": reason}, target)
+        result = permissions.resolve_approval(target, behavior)
     else:
-        delivered, detail = False, "该审批请求已失效或不属于此会话。"
-    store.mark_delivered(row_id, delivered, detail, path="codex")
-    return jsonify({"delivered": delivered, "detail": detail, "id": row_id})
+        result = ApprovalResolution(False, "该审批请求已失效或不属于此会话。", True)
+    store.mark_delivered(row_id, result.delivered, result.detail, path="codex")
+    return jsonify({"delivered": result.delivered, "detail": result.detail,
+                    "request_closed": result.request_closed, "id": row_id})
 
 
 @bridge_bp.route('/api/sessions/<trace_id>/bridge-decide', methods=['POST'])

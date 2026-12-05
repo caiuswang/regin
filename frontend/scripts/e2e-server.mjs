@@ -30,6 +30,16 @@ mkdirSync(join(SCRATCH_DIR, 'db'), { recursive: true })
 // `regin init` creates the data dir but not the activity log's, and loguru
 // only reports the miss on every request via a stderr traceback.
 mkdirSync(join(SCRATCH_DIR, 'data', 'logs'), { recursive: true })
+const binDir = join(SCRATCH_DIR, 'bin')
+mkdirSync(binDir, { recursive: true })
+env.REGIN_E2E_ORIGINAL_PATH = env.PATH
+env.PATH = `${binDir}:${env.PATH}`
+writeFileSync(join(binDir, 'codex'), `#!/bin/sh
+if [ "$1" = app-server ] && [ -f .f218-codex-fixture ]; then
+  exec "${PY}" "${resolve(ROOT, 'frontend/tests/fixtures/f218_codex_app_server.py')}" "$@"
+fi
+PATH="$REGIN_E2E_ORIGINAL_PATH" exec codex "$@"
+`, { mode: 0o755 })
 // The suite's own shared settings (specs rely on its configured rule engines),
 // not the committed `config/settings.json`, which ships neutral defaults; and
 // never `settings.local.json` — machine-specific overrides are exactly the

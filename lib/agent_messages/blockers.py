@@ -842,6 +842,8 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
 
 def _key_for(park: dict) -> str:
     from lib.agent_messages.event_notify import PERM_KEY, PLAN_KEY
+    if 'approval' in park:
+        return park['approval']['target']
     return PLAN_KEY if park['kind'] == 'plan' else PERM_KEY
 
 
@@ -884,7 +886,9 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
             sdk_owned=bridge['sdk_owned']),
     }
     if 'approval' in park:
-        card.update(approval=park['approval'], decision_options=park['decision_options'])
+        options = park['decision_options']
+        card.update(approval=park['approval'], decision_options=options,
+                    answerable='decision' if options else None)
     return card
 
 

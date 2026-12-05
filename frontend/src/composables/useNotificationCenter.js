@@ -3,7 +3,7 @@ import api from '../api'
 import { notificationTier } from '../constants/inboxTypes'
 import { useNotificationPrefs } from './useNotificationPrefs'
 import { useOsNotifications } from './useOsNotifications'
-import { useRealtime } from './useRealtime'
+import { setInterests, useRealtime } from './useRealtime'
 import { formatter } from '../i18n/active.js'
 import { fmtDuration } from '../utils/time.js'
 import { askQuestions, answerPayload } from '../utils/blockerAsk'
@@ -84,6 +84,8 @@ const choices = ref({})
 // pop-out drops its whole selection on close, and closing a modal must not
 // wipe a draft staged on a different surface.
 const inlineChoices = ref({})
+const sendingApprovals = ref(new Set())
+const approvalDeliveryError = ref(null)
 const resumedTraceId = ref(null)
 const suppressed = ref(false)
 const now = ref(Date.now())
@@ -597,10 +599,43 @@ function answerBlockerStaged(row, staged) {
 }
 
 function decideBlocker(row, behavior, reason) {
+  if (row.approval) return decideApproval(row, behavior)
   return deliver(row, 'bridge-decide', {
     behavior, reason: reason || undefined,
     tool_use_id: row?.span_id || undefined,
   })
+}
+
+function approvalSending(row) {
+  return sendingApprovals.value.has(cardKey(row))
+}
+
+async function decideApproval(row, behavior) {
+  if (!row.decision_options.includes(behavior) || approvalSending(row)) {
+    return { delivered: false }
+  }
+  const key = cardKey(row)
+  sendingApprovals.value.add(key)
+  let result
+  try {
+    result = await api.post(`/sessions/${encodeURIComponent(row.trace_id)}/bridge-decide`, {
+      behavior,
+      tool_use_id: row.approval.target,
+    })
+  } catch {
+    result = { delivered: false }
+  }
+  if (result?.request_closed) clearBlocker(row, { resumed: false })
+  if (!result?.delivered) {
+    approvalDeliveryError.value = {
+      session: row.session_title || row.trace_id,
+      requestId: JSON.stringify(row.approval.requestId),
+      detail: result?.detail || formatter().t('misc.blocker_actions.send_failed'),
+    }
+  }
+  await refreshBlockers()
+  sendingApprovals.value.delete(key)
+  return result || { delivered: false }
 }
 
 function reset() {
@@ -608,6 +643,8 @@ function reset() {
   foldedIds.value = new Set()
   seen.clear()
   parkedSince.clear()
+  sendingApprovals.value.clear()
+  approvalDeliveryError.value = null
   for (const timer of foldTimers.values()) clearTimeout(timer)
   foldTimers.clear()
   clearInterval(reconcileTimer)
@@ -654,11 +691,12 @@ async function refreshBlockers({ retries = 1 } = {}) {
   const generation = ++refreshGen
   let rows = null
   let silencedRows = []
+  let parked = []
   try {
     const data = await api.get('/agent-messages/blockers')
     rows = data.blockers || []
     silencedRows = data.silenced || []
-    applyParked(data.parked || [])
+    parked = data.parked || []
   } catch {
     // The stream's own row stands — but a row raised off a frame is on screen
     // WITHOUT its options or its answer channel until an enrichment lands, and
@@ -675,6 +713,7 @@ async function refreshBlockers({ retries = 1 } = {}) {
   // arrived would re-install the card that frame had just retired — the
   // banner re-asking a question the operator already answered.
   if (generation !== refreshGen) return
+  applyParked(parked)
   const anchor = blocker.value
   for (const row of rows) {
     stampParked(row)
@@ -762,11 +801,14 @@ export function useNotificationCenter() {
         if (!counts.inbox_unread) foldedIds.value = new Set()
       },
       refresh: hydrate,
+      onSubscribed: refreshBlockers,
       onEvent: (name, payload) => {
         if (name === 'notification') ingest(payload)
         else if (name === 'resolved') retire(payload)
+        else if (name === 'codex_approvals_changed') refreshBlockers()
       },
     })
+    setInterests('notification-center', ['codex-approvals'])
   }
   return {
     toasts, folded, blocker, blockers, silenced, blockerFolded, resumedTraceId,
@@ -778,6 +820,7 @@ export function useNotificationCenter() {
     openPopout, closePopout, openDecision, setBlockerAnswer,
     nextBlocker, prevBlocker, showBlockerAt,
     answerBlocker, answerBlockerAll, answerBlockerStaged, decideBlocker,
+    approvalSending, approvalDeliveryError,
     answersFor, requestsForTrace,
     setSuppressed: (value) => { suppressed.value = !!value },
     onOpen: (handler) => { openHandler = handler },
