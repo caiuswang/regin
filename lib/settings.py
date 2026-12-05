@@ -252,7 +252,7 @@ class Settings(BaseSettings):
             "live_session",
             "notifications", "tasks", "defects", "features",
             "memory", "grader",
-            "goal", "gate", "prompts", "fulltext", "refs", "files", "other",
+            "goal", "gate", "prompts", "fulltext", "refs", "files", "workbench", "other",
         ]
     )
 

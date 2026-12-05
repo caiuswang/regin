@@ -19,7 +19,7 @@ import typer
 
 from lib.activity_log import configure_activity_log, get_activity_logger
 from lib.logging_setup import configure_logging
-from cli.commands import archive, bridge, db, defects, events, feature, gate, goal, grader, hooks, logs, mcp, memory, messages, meta, patterns, repo, route, rules, schema, server, session, skills, stats, tasks, topics, trace, uninstall, usage, users, wiki, workspace
+from cli.commands import archive, bridge, db, defects, events, extension, feature, gate, goal, grader, hooks, logs, mcp, memory, messages, meta, patterns, repo, route, rules, schema, server, session, skills, stats, tasks, topics, trace, uninstall, usage, users, wiki, workbench, workspace
 
 
 app = typer.Typer(
@@ -113,6 +113,8 @@ app.add_typer(archive.archive_app)  # archive pack / restore / ls / verify / rm
 app.add_typer(tasks.tasks_app)  # task add / list / show (captured ideas)
 app.add_typer(usage.usage_app)  # usage measure (rate-limit alerts)
 app.add_typer(workspace.workspace_app)  # workspace add / list / remove
+app.add_typer(workbench.workbench_app)  # workbench show / apply / reset
+app.add_typer(extension.extension_app)  # extension list / install / trust / enable
 
 
 __all__ = ["app"]

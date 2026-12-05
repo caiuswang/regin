@@ -1,0 +1,16 @@
+schema: workbench-extension/v1
+id: project-notes
+name: Project notes
+version: 0.1.0
+api: 1
+entry: main.js
+contributes:
+  surfaces:
+    - {key: panel, slot: overview.panel, title: Project notes, export: NotesPanel}
+    - {key: section, slot: feature.section, title: Project notes, export: NotesSection}
+  themes:
+    - {key: paper, label: Paper, css: paper.css}
+  stage_templates:
+    - {key: design-review, label: Design review, role: spec, prompt_file: prompts/design-review.md}
+  layout_presets:
+    - {key: notes-first, label: Notes first, file: presets/notes-first.yaml}

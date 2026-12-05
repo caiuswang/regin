@@ -4,11 +4,61 @@ task's sessions and stop showing N runs of one skill as N identical titles."""
 from __future__ import annotations
 
 from typer.testing import CliRunner
+from sqlmodel import text
 
 from cli.app import app
 from lib.features import attribution, ledger
+from lib.features.cost import facts_for
+from lib.orm import SessionLocal
 
 runner = CliRunner()
+
+
+def test_feature_workbench_session_icons_match_global_sessions(
+        session_row, task_lane, feature_row, counted_queries, flask_client):
+    from lib.auth import create_token
+    from lib.providers import canonical_agent_kind
+
+    feature = feature_row()
+    agents = ["claude", "openai", "kimi-code", "codebuddy", "workbuddy",
+              "future-agent", None, "codex", "claude"]
+    origins = ["session"] * 7 + ["workflow", "llm-stage"]
+    traces = [f"session-{i}" for i in range(len(agents))]
+    task_lane(42, feature.id, [(trace, "done") for trace in traces + ["missing"]])
+    for trace, agent, origin in zip(traces, agents, origins):
+        session_row(trace, cost=1.5, title="Claude gpt-5 kimi", input_tokens=11,
+                    output_tokens=22, cache_read_tokens=33, cache_creation_tokens=44)
+        with SessionLocal() as session:
+            session.exec(text(
+                "UPDATE sessions SET agent_type=:agent, origin=:origin WHERE trace_id=:trace"
+            ).bindparams(agent=agent, origin=origin, trace=trace))
+            session.commit()
+
+    with counted_queries() as queries:
+        facts = facts_for(traces + ["missing"])
+    assert queries.value == 1
+    assert facts["missing"].known is False
+    for trace in traces:
+        assert list(facts[trace].tokens.values()) == [11, 22, 33, 44]
+
+    report = ledger.build(feature.id).to_dict()
+    response = flask_client.get(f"/api/features/{feature.id}", headers={
+        "Authorization": f"Bearer {create_token(2, 'ed', 'editor')}"})
+    assert response.status_code == 200
+    assert response.get_json()["sessions"] == report["sessions"]
+    rows = report["sessions"]["rows"]
+    assert [row["trace_id"] for row in rows] == ["missing"] + traces
+    by_trace = {row["trace_id"]: row for row in rows}
+    for trace, agent, origin in zip(traces, agents, origins):
+        row = by_trace[trace]
+        assert (row["agent_type"], row["agent_kind"], row["origin"]) == (
+            agent, canonical_agent_kind(agent), origin)
+        assert (row["task_id"], row["provenance"], row["cost_usd"]) == (42, "run", 1.5)
+    missing = by_trace["missing"]
+    assert (missing["agent_type"], missing["agent_kind"], missing["origin"]) == (None, None, None)
+    assert report["cost"]["usd"] == 1.5 * len(traces)
+    assert report["cost"]["sessions"] == len(traces) + 1
+    assert report["tokens"] == {"input": 99, "output": 198, "cache_read": 297, "cache_creation": 396}
 
 
 def _rows(feature_id):

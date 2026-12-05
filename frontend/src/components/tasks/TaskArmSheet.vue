@@ -18,7 +18,7 @@ import { CUSTOM_MODEL, declares, useTaskArm } from '../../composables/useTaskArm
 import api from '../../api'
 import {
   blankArmDraft, cwdWithin, forgetArm, hasRecalledValues, prefilledArmDraft,
-  projectCwd, rememberArm, seededArmDraft,
+  projectCwd, rememberArm, seededArmDraft, readArmSources,
 } from '../../composables/useArmPrefs.js'
 import { useProjects } from '../../composables/useProjects.js'
 import { ADD_PROJECT_VALUE, withAddProject } from '../../composables/useAddProject.js'
@@ -35,13 +35,13 @@ const { t } = useI18n()
 
 const {
   options, loading, error, saving, armError,
-  skillCatalog, loadSkills, pruneUnavailableSkills, skillMissing,
+  skillCatalog, skillsLoaded, skillsLoading, skillsError, loadSkills, pruneUnavailableSkills, skillMissing,
   cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
   providerRow, providerOptions, launchOptions, effortShown, settleDraftVocabulary,
   loadOptions, adoptUnlisted, pruneUnlisted, arm,
 } = useTaskArm()
 
-const { items: projects, ensure: ensureProjects, byId } = useProjects()
+const { items: projects, ensure: ensureProjects, error: projectError, byId } = useProjects()
 
 const seeded = seededArmDraft(props.task)
 const armCount = ref(0)
@@ -64,11 +64,15 @@ let higher = {}
 // and until the first skill menu has pruned the recalled skills, or Arm could
 // send a remembered skill the run's directory lacks.
 const prefilling = ref(true)
+const prefillError = ref('')
+const vocabularyNote = ref('')
 
 // Seeded after the recall banner is settled: a cwd that came from the task's
 // own project is not a carry-over from another task, and must not raise it.
 function seedProjectCwd() {
   if (props.task?.armed?.params || attemptCwd.value) return
+  if (Object.hasOwn(higher.proposal || {}, 'cwd') || Object.hasOwn(higher.proposal?.params || {}, 'cwd')
+    || Object.hasOwn(higher.lastRun?.params || {}, 'cwd')) return
   const cwd = projectCwd(props.task, projects.value)
   if (cwd !== null) draft.cwd = cwd
 }
@@ -86,27 +90,10 @@ const baseNote = computed(() => {
   })
 })
 
-async function integrationBranch(task) {
-  if (task.feature_id == null) return ''
-  const branches = await api.get(`/features/${task.feature_id}/branches`).catch(() => null)
-  return branches?.integration?.name || ''
-}
-
-// Sources 2 and 3 of R4b, and the feature's integration branch as a base.
-// None is an error when absent: a task that is no slice has no proposal
-// (404), a task never run has no attempt, and a feature may name no branch.
-async function readHigherSources(task) {
-  const [proposal, history, integration] = await Promise.all([
-    api.get(`/tasks/${task.id}/arm-proposal`).catch(() => null),
-    api.get(`/tasks/${task.id}/runs`).catch(() => null),
-    integrationBranch(task),
-  ])
-  return { proposal, lastRun: history?.runs?.[0] || null, integration }
-}
 
 async function layerHigherSources() {
   if (props.task?.armed?.params || props.task?.id == null) return
-  const { proposal, lastRun, integration } = await readHigherSources(props.task)
+  const { proposal, lastRun, integration } = await readArmSources(props.task)
   featureIntegration.value = integration
   if (!proposal && !lastRun && !integration) return
   higher = { proposal, lastRun, integration }
@@ -120,10 +107,27 @@ async function layerHigherSources() {
 // Registered in setup so it stops with the sheet; it starts answering only
 // after mount, whose own load has already read the first cwd.
 let skillsFollowCwd = false
-watch(() => draft.cwd, cwd => { if (skillsFollowCwd) loadSkills(cwd, draft.provider) })
+watch(() => [draft.cwd, draft.provider], () => {
+  if (skillsFollowCwd) refreshSkills()
+}, { flush: 'sync' })
 
-// Launch mode is per slice, never remembered (D1 of #120), and offered only
-// as the picked provider declares it.
+async function refreshSkills() {
+  await loadSkills(draft.cwd, draft.provider)
+  if (!skillsLoaded.value) return
+  const before = draft.skills.length
+  pruneUnavailableSkills(draft)
+  if (before !== draft.skills.length) vocabularyNote.value = t('pipeline.task_arm_sheet.incompatible_cleared')
+}
+
+function settleVocabulary() {
+  const before = JSON.stringify([draft.effort, draft.permission_mode])
+  settleDraftVocabulary(draft)
+  if (before !== JSON.stringify([draft.effort, draft.permission_mode])) {
+    vocabularyNote.value = t('pipeline.task_arm_sheet.incompatible_cleared')
+  }
+}
+
+// Launch modes follow the selected provider capabilities.
 const provider = computed(() => providerRow(draft.provider))
 const shows = field => (field === 'effort'
   ? effortShown(draft)
@@ -140,35 +144,46 @@ watch(() => draft.provider, () => {
   draft.model = ''
   draft.modelCustom = ''
   if (!launchChoices.value.some(o => o.value === draft.launch)) draft.launch = ''
-  settleDraftVocabulary(draft)
-  loadSkills(draft.cwd, draft.provider)
+  settleVocabulary()
 })
 // Efforts are per model and fields per launch mode, so either change can
 // strand a value the new choice does not declare.
 watch(() => [draft.model, draft.modelCustom, draft.launch], () => {
-  if (!prefilling.value) settleDraftVocabulary(draft)
+  if (!prefilling.value) settleVocabulary()
 })
 
-onMounted(async () => {
+onMounted(prepare)
+
+async function prepare() {
+  prefilling.value = true
+  prefillError.value = ''
   try {
     await settleDraft()
+  } catch (error) {
+    prefillError.value = error.message
   } finally {
     prefilling.value = false
     skillsFollowCwd = true
   }
-})
+}
 
 async function settleDraft() {
   await Promise.all([loadOptions(), ensureProjects(), layerHigherSources()])
+  if (props.task.project_id != null && projectError.value) throw new Error(projectError.value)
   if (recalled.value) {
-    pruneUnlisted(draft)
+    const before = JSON.stringify(draft)
+    pruneUnlisted(draft, recalledFields)
+    if (before !== JSON.stringify(draft)) vocabularyNote.value = t('pipeline.task_arm_sheet.incompatible_cleared')
     recalled.value = hasRecalledValues(draft)
   }
   seedProjectCwd()
   adoptUnlisted(draft)
+  settleVocabulary()
   await loadSkills(draft.cwd, draft.provider)
   if (recalledFields.includes('skills')) {
+    const before = draft.skills.length
     pruneUnavailableSkills(draft)
+    if (before !== draft.skills.length) vocabularyNote.value = t('pipeline.task_arm_sheet.incompatible_cleared')
     recalled.value = hasRecalledValues(draft)
   }
 }
@@ -216,7 +231,11 @@ const cwdMismatch = computed(() => {
 
 const { flash } = useFlash()
 
+const blocked = computed(() => saving.value || loading.value || prefilling.value || !!error.value
+  || !!prefillError.value || !skillsLoaded.value || skillsLoading.value || draft.skills.some(skillMissing))
+
 async function submit() {
+  if (blocked.value) return
   if (!await arm(props.task, draft)) return
   armCount.value += 1
   rememberArm(draft)
@@ -240,10 +259,11 @@ async function submit() {
   >
     <template #mark><PlGlyph kind="dialog.arm" :scale="2" /></template>
     <div v-if="loading || prefilling" class="task-arm-note">{{ t('pipeline.task_arm_sheet.reading') }}</div>
-    <div v-else-if="error" class="live-launch-warn" data-testid="task-arm-error">
-      {{ error }}
+    <div v-else-if="error || prefillError" class="live-launch-warn" data-testid="task-arm-error">
+      {{ error || prefillError }}
+      <Button @click="prepare">{{ t('common.actions.retry') }}</Button>
     </div>
-    <div v-else class="live-launch" data-testid="task-arm-form">
+    <fieldset v-else class="live-launch task-arm-fields" :disabled="saving" data-testid="task-arm-form">
       <p v-if="recalled" class="task-arm-recalled" data-pl-part="dialog-note" data-testid="task-arm-recalled">
         <span>{{ t('pipeline.task_arm_sheet.recalled') }}</span>
         <Button variant="ghost" size="sm" data-pl-part="key" data-testid="task-arm-reset" @click="resetDraft">
@@ -389,6 +409,12 @@ async function submit() {
         data-testid="task-arm-preview"
       />
 
+      <p v-if="vocabularyNote" role="status" class="task-arm-note">{{ vocabularyNote }}</p>
+      <p v-if="skillsLoading" role="status" class="task-arm-note">{{ t('pipeline.task_arm_sheet.reading') }}</p>
+      <p v-if="skillsError" role="alert" class="live-launch-warn">
+        {{ skillsError }}
+        <Button @click="refreshSkills">{{ t('common.actions.retry') }}</Button>
+      </p>
       <p v-if="armError" class="live-launch-warn" role="alert" data-testid="task-arm-refusal">
         {{ armError.message }}
         <span v-if="armError.field"> {{ t('pipeline.task_arm_sheet.rejected_field') }} <code>{{ armError.field }}</code></span>
@@ -401,13 +427,13 @@ async function submit() {
           <template #flag><code>agent_sdk.enabled</code></template>
         </i18n-t>
       </p>
-    </div>
+    </fieldset>
 
     <template #footer>
       <Button variant="ghost" data-pl-part="key" @click="emit('close')">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
-        :disabled="saving || loading || prefilling || !!error"
+        :disabled="blocked"
         data-pl-part="key--primary"
         data-pl-mark="✦"
         data-testid="task-arm-submit"
@@ -421,6 +447,7 @@ async function submit() {
 </template>
 
 <style scoped>
+.task-arm-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .task-arm-sec { display: contents; }
 
 .task-arm-note {

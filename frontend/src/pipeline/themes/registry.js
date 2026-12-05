@@ -17,4 +17,12 @@ export function isThemeId(value) {
   return typeof value === 'string' && Object.hasOwn(THEMES, value)
 }
 
+// An extension's theme: `<extension-id>.<key>` (R2). Whether it is offered
+// on a project is the server's answer, so the shape is all this checks.
+const EXTENSION_THEME_RE = /^[a-z0-9][a-z0-9-]*\.[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+export function isExtensionThemeId(value) {
+  return typeof value === 'string' && !value.startsWith('core.') && EXTENSION_THEME_RE.test(value)
+}
+
 export { classic as classicTheme }

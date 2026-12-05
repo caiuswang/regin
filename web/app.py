@@ -209,6 +209,12 @@ def create_app(replica: bool = False):
     from web.blueprints.project_stages import project_stages_bp
     app.register_blueprint(project_stages_bp)
 
+    from web.blueprints.workbench import workbench_bp
+    app.register_blueprint(workbench_bp)
+
+    from web.blueprints.extensions import extensions_bp
+    app.register_blueprint(extensions_bp)
+
     from web.blueprints.defects import defects_bp
     app.register_blueprint(defects_bp)
 

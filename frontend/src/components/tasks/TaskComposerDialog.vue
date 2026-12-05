@@ -13,6 +13,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
+import CreationKindSelector from '../pipeline/CreationKindSelector.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
 import AddProjectLink from '../projects/AddProjectLink.vue'
@@ -32,6 +33,8 @@ import { carriedProject, projectOptions, useProjects }
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
+  composer: { type: Boolean, default: false },
+  seed: { type: Object, default: null },
   projects: { type: Array, default: () => [] },
   // The Tasks toolbar's project — a repo id, `none`, or `''` for every one.
   project: { type: String, default: '' },
@@ -40,7 +43,7 @@ const props = defineProps({
   // project and outranks the toolbar's: a step is filed where its feature is.
   feature: { type: Object, default: null },
 })
-const emit = defineEmits(['created'])
+const emit = defineEmits(['created', 'switch-kind'])
 const { t } = useI18n()
 
 // A theme may draw these as keys, so each carries its bar glyph too.
@@ -58,8 +61,9 @@ const STAGE_CHOICES = [
 ]
 const stageChoices = computed(() => STAGE_CHOICES.map(s => ({ value: s.value, label: t(s.labelKey) })))
 
-const { saving, formError, create } = useTaskMutations()
+const { formError, create } = useTaskMutations()
 const { items: projectList, ensure: ensureProjects } = useProjects()
+const saving = ref(false)
 const draft = ref(emptyDraft())
 const titleInput = ref(null)
 // Bound to no task: a composer image has no row to hang off until the capture
@@ -76,28 +80,15 @@ let placedProject = null
 // The images cannot survive a close: they are browser blobs held against a
 // task id that does not exist yet, and a thumbnail still sitting there on the
 // next open would belong to an idea that was never captured.
-watch(open, async (isOpen) => {
-  if (!isOpen) {
-    resetImages()
-    return
-  }
-  const was = draft.value.feature_id
+function prefillFeature() {
   if (props.feature?.id) {
     draft.value.feature_id = prefilled = String(props.feature.id)
   } else if (prefilled && draft.value.feature_id === prefilled) {
     draft.value.feature_id = prefilled = ''
   }
-  const fresh = !draft.value.title && !draft.value.body
-  // A project this dialog chose follows the feature it was chosen for; one the
-  // operator picked stays theirs.
-  const ours = placedProject !== null && draft.value.project_id === placedProject
-  await nextTick()
-  titleInput.value?.focus()
-  // A starting value: a half-typed idea reopened keeps the project the
-  // operator already picked for it. Read off the list once it has loaded, as
-  // NewFeatureDialog does — a dialog opened before the repos answered would
-  // otherwise carry nothing, and its `@` would search every project.
-  if (!fresh && !(draft.value.feature_id !== was && ours)) return
+}
+
+async function prefillProject() {
   const before = draft.value.project_id
   const start = props.feature && 'project_id' in props.feature
     ? props.feature.project_id : props.project
@@ -106,7 +97,35 @@ watch(open, async (isOpen) => {
   if (draft.value.project_id === before) {
     draft.value.project_id = placedProject = carriedProject(start, projectList.value)
   }
-})
+}
+
+let visited = false
+watch(open, async (isOpen) => {
+  if (!isOpen) {
+    if (!props.composer) resetImages()
+    return
+  }
+  if (props.composer && visited) return
+  visited = true
+  const was = draft.value.feature_id
+  prefillFeature()
+  const fresh = !draft.value.title && !draft.value.body
+  // A project this dialog chose follows the feature it was chosen for; one the
+  // operator picked stays theirs.
+  const ours = placedProject !== null && draft.value.project_id === placedProject
+  if (props.seed) {
+    draft.value.title = props.seed.title || ''
+    draft.value.body = props.seed.body || ''
+  }
+  await nextTick()
+  titleInput.value?.focus()
+  // A starting value: a half-typed idea reopened keeps the project the
+  // operator already picked for it. Read off the list once it has loaded, as
+  // NewFeatureDialog does — a dialog opened before the repos answered would
+  // otherwise carry nothing, and its `@` would search every project.
+  if (!fresh && !(draft.value.feature_id !== was && ours)) return
+  await prefillProject()
+}, { immediate: true })
 // The stage is a step's place in ONE feature: moved to another, or cleared,
 // it would name a step nobody chose for it.
 watch(() => draft.value.feature_id, () => { draft.value.kind = 'task' })
@@ -142,12 +161,19 @@ async function onDrop(e) {
 async function submit() {
   // The editor's Mod-Enter reaches here without the disabled button between.
   if (saving.value) return
-  const task = await create(draft.value)
-  if (!task) return
-  await flushImages(task.id)
-  reset()
-  open.value = false
-  emit('created', task)
+  saving.value = true
+  try {
+    const task = await create(draft.value)
+    if (!task) return
+    await flushImages(task.id)
+    reset()
+    open.value = false
+    emit('created', task)
+  } catch (e) {
+    formError.value = e?.message || String(e)
+  } finally {
+    saving.value = false
+  }
 }
 
 function reset() {
@@ -158,7 +184,8 @@ function reset() {
 
 <template>
   <Dialog
-    v-model:open="open"
+    :open="open"
+    @update:open="value => { if (!saving) open = value }"
     :title="t('pipeline.task_composer_dialog.title')"
     :description="t('pipeline.task_composer_dialog.description')"
     :kicker="t('pipeline.task_composer_dialog.kicker')"
@@ -168,6 +195,8 @@ function reset() {
     data-testid="task-composer"
   >
     <template #mark><PlGlyph kind="dialog.task" :scale="2" /></template>
+    <CreationKindSelector v-if="composer" kind="task" :disabled="saving"
+      @select="kind => $emit('switch-kind', { kind, title: draft.title, body: draft.body })" />
     <form class="space-y-3" @submit.prevent="submit" @paste="onPaste"
           @dragover.prevent @drop="onDrop">
       <div>
@@ -271,7 +300,7 @@ function reset() {
     </form>
 
     <template #footer>
-      <Button variant="secondary" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="secondary" data-pl-part="key" :disabled="saving" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"

@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
+import CreationKindSelector from '../pipeline/CreationKindSelector.vue'
 import Textarea from '../ui/Textarea.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import FeaturePicker from '../pipeline/FeaturePicker.vue'
@@ -21,10 +22,12 @@ import { attachmentFilesFrom } from '../../utils/attachmentFiles'
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
+  composer: { type: Boolean, default: false },
+  seed: { type: Object, default: null },
   // `{ id, title }` — shown as the picker's chip, so it reads as a choice.
   feature: { type: Object, default: null },
 })
-const emit = defineEmits(['created'])
+const emit = defineEmits(['created', 'switch-kind'])
 const { t } = useI18n()
 
 const symptom = ref('')
@@ -56,15 +59,21 @@ function reset() {
 // The dialog outlives the page that prefilled it, so a prefill the operator
 // left untouched is withdrawn when a page naming no feature opens it again.
 let prefilled = ''
+let visited = false
 watch(open, (isOpen) => {
   if (!isOpen) {
-    resetImages()
-  } else if (props.feature?.id) {
+    if (!props.composer) resetImages()
+    return
+  }
+  if (props.composer && visited) return
+  visited = true
+  if (props.seed) symptom.value = props.seed.title || ''
+  if (props.feature?.id) {
     featureId.value = prefilled = String(props.feature.id)
   } else if (prefilled && featureId.value === prefilled) {
     featureId.value = prefilled = ''
   }
-})
+}, { immediate: true })
 
 async function onPaste(e) {
   if (!attachmentFilesFrom(e.clipboardData).length) return
@@ -100,13 +109,16 @@ async function submit() {
 
 <template>
   <Dialog
-    v-model:open="open"
+    :open="open"
+    @update:open="value => { if (!saving) open = value }"
     :title="t('misc.new_defect_dialog.title')"
     :description="t('misc.new_defect_dialog.description')"
     :kicker="t('misc.new_defect_dialog.kicker')"
     data-pl-part="dialog"
   >
     <template #mark><PlGlyph kind="defect.wild" :scale="2" /></template>
+    <CreationKindSelector v-if="composer" kind="defect" :disabled="saving"
+      @select="kind => $emit('switch-kind', { kind, title: symptom })" />
     <form class="nd-form" data-testid="new-defect" @submit.prevent="submit" @paste="onPaste">
       <label class="nd-label" for="nd-symptom" data-pl-part="field-label">{{ t('misc.new_defect_dialog.symptom') }}</label>
       <MarkdownEditor
@@ -154,7 +166,7 @@ async function submit() {
     </form>
 
     <template #footer>
-      <Button variant="ghost" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="ghost" data-pl-part="key" :disabled="saving" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"

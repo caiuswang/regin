@@ -1,4 +1,5 @@
 <script setup>
+import BatchArmSheet from '../tasks/BatchArmSheet.vue'
 // The tasks that are this feature's steps — listed, and captured.
 //
 // The edge existed in the data layer the whole time (`agent_tasks.feature_id`
@@ -9,11 +10,6 @@
 //
 // Listing is scoped SERVER-side. A client-side filter over one keyset page
 // answers a different question than this heading claims to ask.
-//
-// No Run here, deliberately: run control stays on the task page. Launch opens
-// the task page's own arm sheet, so execution parameters keep one writer in
-// the browser; the row's ⋯ menu otherwise carries navigation, dependencies and
-// the row's membership in this feature (feature #185).
 //
 // No create form either: `+ task` asks the page for the shell's composer, so a
 // step captured here carries every field a capture anywhere else does.
@@ -27,6 +23,9 @@ import Checkbox from '../ui/Checkbox.vue'
 import FeatureTaskBulkBar from './FeatureTaskBulkBar.vue'
 import FeatureTaskMenu from './FeatureTaskMenu.vue'
 import FeatureTaskMoveDialog from './FeatureTaskMoveDialog.vue'
+import TaskPrimaryAction from '../tasks/TaskPrimaryAction.vue'
+import TaskVerbMenu from '../tasks/TaskVerbMenu.vue'
+import TaskRefusal from '../tasks/TaskRefusal.vue'
 import TaskSheets from '../tasks/TaskSheets.vue'
 import FeatureStepDialog from './FeatureStepDialog.vue'
 import FeatureTaskSessions from './FeatureTaskSessions.vue'
@@ -72,7 +71,8 @@ const selected = ref([])
 const verbs = useFeatureTaskVerbs(() => props.featureId, () => emit('changed'), {
   armed: (id) => { selected.value = selected.value.filter(x => x !== id) },
 })
-const { refusals, busy, sheet, moving } = verbs
+const { refusals, busy, busyId, executionRefusals, sheet, moving } = verbs
+const actionBusy = computed(() => busy.value || busyId.value != null)
 const chosen = computed(() => items.value.filter(task => selected.value.includes(task.id)))
 const armable = computed(() => chosen.value.filter(offersArm))
 function toggle(id, on) {
@@ -80,8 +80,8 @@ function toggle(id, on) {
 }
 // A moved row leaves the selection by leaving the list (`load` prunes it), an
 // armed one as its sheet reports it; a refused or skipped one stays selected.
-const armSelected = () => verbs.armMany(armable.value)
-const sheetKey = computed(() => (sheet.value ? `${sheet.value.kind}:${sheet.value.task.id}` : ''))
+const armSelected = () => verbs.armMany(chosen.value)
+const sheetKey = computed(() => (sheet.value ? `${sheet.value.kind}:${sheet.value.task?.id || 'batch'}` : ''))
 
 // Creation order, oldest first, and no regrouping by kind: grouping put a new
 // fix task after the build step but ahead of every free-form task, so the row
@@ -142,7 +142,7 @@ defineExpose({ load })
         <div class="ft-actions">
           <FeatureTaskBulkBar
             v-if="canWrite && chosen.length"
-            :count="chosen.length" :armable="armable.length" :busy="busy"
+            :count="chosen.length" :armable="armable.length" :busy="actionBusy"
             @arm="armSelected" @move="verbs.startMove(chosen)" @clear="selected = []"
           />
           <div class="ft-links">
@@ -221,6 +221,8 @@ defineExpose({ load })
             <span class="ledger-ellipsis ft-name">{{ taskTitle(task) }}</span>
           </router-link>
           <span class="ledger-cell" data-cell="relations">
+            <TaskPrimaryAction :task="task" :can-write="canWrite" :busy="actionBusy" @verb="v => verbs.act(v, task)" />
+            <TaskVerbMenu v-if="canWrite" :task="task" :busy="actionBusy" @verb="v => verbs.act(v, task)" />
             <router-link
               v-if="task.waits_on"
               :to="`/tasks/${task.waits_on.id}`"
@@ -243,8 +245,9 @@ defineExpose({ load })
             :can-open-trace="canOpenTrace"
           />
           <span v-if="canWrite" class="ledger-cell ft-menu" data-cell="menu">
-            <FeatureTaskMenu :task="task" :busy="busy" @verb="v => verbs.act(v, task)" />
+            <FeatureTaskMenu :task="task" :busy="actionBusy" @verb="v => verbs.act(v, task)" />
           </span>
+          <TaskRefusal v-if="executionRefusals[task.id]" class="ft-refusal" :refusal="executionRefusals[task.id]" />
           <p
             v-if="refusals[task.id]" class="ft-fail ft-refusal" role="alert"
             :data-testid="`feature-task-refusal-${task.id}`"
@@ -256,7 +259,8 @@ defineExpose({ load })
       <!-- Keyed per task: an arm sheet reads its task once, at mount, so a
            queue that only swapped the prop would arm the next task with the
            previous one's draft. -->
-      <TaskSheets :key="sheetKey" :sheet="sheet" @close="verbs.sheetClosed" @done="verbs.sheetDone" />
+      <BatchArmSheet v-if="sheet?.kind === 'batch-arm'" :tasks="sheet.tasks" @close="verbs.sheetClosed" @accepted="verbs.batchAccepted" />
+      <TaskSheets v-else :key="sheetKey" :sheet="sheet" @close="verbs.sheetClosed" @done="verbs.sheetDone" />
       <FeatureTaskMoveDialog
         :tasks="moving" :feature-id="featureId"
         @close="moving = null" @picked="verbs.moveTo"

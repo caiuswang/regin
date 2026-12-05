@@ -18,6 +18,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
+import SessionAgentIcon from '../sessions/SessionAgentIcon.vue'
 import { gapList, gapTotal, money } from '../../utils/ledgerFormat'
 import { SESSIONS_ANCHOR } from '../../utils/featureLinks'
 
@@ -60,6 +61,7 @@ function provenanceTag(r) {
 
     <ul v-else class="ledger-list ledger-grid ev-list">
       <li v-for="r in rows" :key="r.trace_id" class="ledger-row ev-row" data-pl-part="ledger-row">
+        <SessionAgentIcon :s="r" size="sm" />
         <span class="ev-date">{{ r.date }}</span>
         <component
           :is="canOpenTrace ? 'router-link' : 'span'"

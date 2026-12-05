@@ -136,6 +136,13 @@ export const KIND_META = {
     icon: 'file',
     tagStyle: 'diff',
   }),
+  // Not a searched corpus: the commands extensions registered, matched by title.
+  command: labelled({
+    labelKey: 'misc.search_docs.kind.command',
+    accent: 'var(--color-fg-subtle)',
+    icon: 'layout-grid',
+    tagStyle: 'plain',
+  }),
 }
 
 const CATEGORY_TINTS = new Set([

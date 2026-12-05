@@ -96,7 +96,7 @@ test('test_declare_without_follows_sends_none', async ({ page }) => {
   expect(sent.posts[0]).not.toHaveProperty('follows')
 })
 
-test('test_declare_follows_kept_across_close', async ({ page }) => {
+test('test_declare_follows_discarded_on_cancel', async ({ page }) => {
   await stub(page)
   const dialog = await openFromIndex(page)
   await dialog.getByTestId('declare-title').fill('draft')
@@ -106,11 +106,8 @@ test('test_declare_follows_kept_across_close', async ({ page }) => {
   await expect(dialog).toBeHidden()
 
   await page.getByTestId('declare-feature').click()
-  await expect(dialog.getByTestId('declare-title')).toHaveValue('draft')
-  await expect(dialog.getByTestId('declare-follows-picker-chosen')).toContainText('#242')
-
-  await dialog.getByTestId('declare-discard').click()
-  await page.getByTestId('declare-feature').click()
+  await expect(dialog.getByTestId('declare-title')).toHaveValue('')
+  await expect(dialog.getByTestId('declare-follows-picker-chosen')).toHaveCount(0)
   await expect(dialog.getByTestId('declare-follows-picker')).toHaveValue('')
 })
 

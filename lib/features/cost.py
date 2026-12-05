@@ -48,6 +48,8 @@ class SessionFacts:
     active_work_ms: Optional[int] = None
     tokens: dict = field(default_factory=dict)
     known: bool = True
+    agent_type: Optional[str] = None
+    origin: Optional[str] = None
 
     @property
     def no_usage_captured(self) -> bool:
@@ -136,13 +138,14 @@ def facts_for(trace_ids) -> dict:
     with SessionLocal() as session:
         rows = session.exec(text(
             f"SELECT trace_id, title, started_at, cost_usd, active_work_ms, "
-            f"{columns} FROM sessions WHERE trace_id IN :ids"
+            f"agent_type, origin, {columns} FROM sessions WHERE trace_id IN :ids"
         ).bindparams(bindparam("ids", ids, expanding=True))).all()
     for row in rows:
         out[row[0]] = SessionFacts(
             trace_id=row[0], title=row[1], started_at=row[2],
             cost_usd=row[3], active_work_ms=row[4],
-            tokens=dict(zip(_TOKEN_COLUMNS, row[5:])))
+            agent_type=row[5], origin=row[6],
+            tokens=dict(zip(_TOKEN_COLUMNS, row[7:])))
     return out
 
 

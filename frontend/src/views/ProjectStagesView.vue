@@ -4,13 +4,15 @@
 // features with no project read it, and a project copies it on its first write.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '../api'
 import Card from '../components/Card.vue'
+import ExtensionTemplatePicker from '../components/projects/ExtensionTemplatePicker.vue'
 import NewStageForm from '../components/projects/NewStageForm.vue'
 import OutputLanguageField from '../components/projects/OutputLanguageField.vue'
 import PromptLocaleField from '../components/projects/PromptLocaleField.vue'
 import TaskPromptsSection from '../components/projects/TaskPromptsSection.vue'
+import WorkbenchEditor from '../components/projects/WorkbenchEditor.vue'
 import StageRow from '../components/projects/StageRow.vue'
 import { useConfirm } from '../composables/useConfirm'
 import { useFlash } from '../composables/useFlash'
@@ -20,6 +22,7 @@ import { useProjects } from '../composables/useProjects'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const publish = usePipelineHeaderPublisher()
 const { confirm } = useConfirm()
 const { flash } = useFlash()
@@ -27,6 +30,11 @@ const { flash } = useFlash()
 const isDefault = computed(() => route.params.id === 'default')
 const projectId = computed(() => (isDefault.value ? null : route.params.id))
 const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
+// Copying an extension's stage template is an admin act (R6), unlike adding a stage.
+const isAdmin = computed(() => api.getStoredUser()?.role === 'admin')
+const PAGE_TABS = ['settings', 'workbench']
+const tab = computed(() => (route.query.tab === 'workbench' ? 'workbench' : 'settings'))
+const pickTab = next => router.replace({ query: { ...route.query, tab: next === 'settings' ? undefined : next } })
 
 const { items: projects, ensure: ensureProjects, error: projectsError } = useProjects()
 ensureProjects()
@@ -166,6 +174,16 @@ function onDrop(target) {
       </div>
     </section>
 
+    <nav class="pj-tabs" role="tablist" :aria-label="t('pipeline.project_stages.tabs_aria')" data-pl-part="tabs">
+      <button
+        v-for="key in PAGE_TABS" :key="key" type="button" role="tab" class="pj-tab" data-pl-part="tab"
+        :aria-selected="tab === key" :data-pl-on="tab === key || undefined" :data-testid="`project-tab-${key}`"
+        @click="pickTab(key)"
+      >{{ t(`pipeline.project_stages.tab_${key}`) }}</button>
+    </nav>
+
+    <WorkbenchEditor v-if="tab === 'workbench'" :project-id="projectId" />
+    <template v-else>
     <TaskPromptsSection v-if="project" :project-id="projectId" :refresh-key="promptRev" />
 
     <section class="pl-panel pj-panel" data-pl-part="panel" data-testid="project-stages" aria-labelledby="pj-stages-title">
@@ -210,8 +228,10 @@ function onDrop(target) {
       </template>
       <footer v-if="canWrite && !error" class="pl-panel__foot pj-foot" data-pl-part="panel-foot">
         <NewStageForm ref="form" :busy="busy" :error="addError" @add="add" />
+        <ExtensionTemplatePicker v-if="isAdmin" kind="stage_templates" :project-id="projectId" @applied="load" />
       </footer>
     </section>
+    </template>
   </div>
 </template>
 
@@ -239,5 +259,12 @@ function onDrop(target) {
     font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-fg-subtle);
 }
 .pj-foot { padding: 0.75rem 1.1rem; }
+.pj-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--color-border); }
+.pj-tab {
+    padding: 0.4rem 0.8rem; margin-bottom: -1px; border-bottom: 2px solid transparent;
+    font-size: 12.5px; color: var(--color-fg-muted); background: none; cursor: pointer;
+}
+.pj-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-accent, currentColor); font-weight: 600; }
+.pj-tab:focus-visible { outline: 2px solid var(--color-accent, currentColor); outline-offset: 2px; }
 .pj-back::before { content: "←"; margin-right: 0.3rem; }
 </style>

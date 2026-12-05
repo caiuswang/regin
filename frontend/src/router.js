@@ -13,6 +13,7 @@ const TriggersRawView = () => import('./views/TriggersRawView.vue')
 const SkillsView = () => import('./views/SkillsView.vue')
 const LibraryView = () => import('./views/LibraryView.vue')
 const PipelineView = () => import('./views/PipelineView.vue')
+const ExtensionPageView = () => import('./views/ExtensionPageView.vue')
 const FeaturesView = () => import('./views/FeaturesView.vue')
 const FeatureLedgerView = () => import('./views/FeatureLedgerView.vue')
 const FeatureOverview = () => import('./components/features/FeatureOverview.vue')
@@ -143,6 +144,7 @@ const routes = [
   { path: '/terminal/:id', name: 'terminal', component: TerminalPageView,
     meta: { chromeless: true, fixedViewport: true } },
   { path: '/settings', name: 'settings', component: SettingsView },
+  { path: '/x/:ext/:key', name: 'extension-page', component: ExtensionPageView },
   { path: '/audit', name: 'audit', component: AuditView },
   { path: '/schema-drift', name: 'schema-drift', component: SchemaDriftView },
   { path: '/payload-log', name: 'payload-log', component: PayloadLogView },

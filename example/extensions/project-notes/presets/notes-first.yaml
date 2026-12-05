@@ -1,0 +1,7 @@
+schema: workbench-layout/v1
+slots:
+  overview.panel:
+    order: [project-notes.panel]
+  feature.section:
+    order: [core.spec, project-notes.section]
+    open: [core.spec, project-notes.section]

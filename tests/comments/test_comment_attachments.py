@@ -196,6 +196,9 @@ def test_comment_images_schema_parity(tmp_db, tmp_path):
 
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE extension_data")
+        conn.execute("DROP TABLE workbench_extensions")
+        conn.execute("DROP TABLE workbench_layouts")
         conn.execute("DROP TABLE session_retries")
         conn.execute("DROP TABLE session_quotas")
         conn.execute("DROP TABLE comment_attachments")

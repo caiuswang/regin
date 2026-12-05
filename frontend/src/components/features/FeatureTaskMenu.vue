@@ -1,15 +1,11 @@
 <script setup>
-// A workbench task row's ⋯ menu. Only what the row can do now is drawn (I1):
-// the live session only while a run has announced one, Launch only when the
-// server offers `arm` for the row. Everything else here is either navigation
-// or the row's membership in this feature, which any state may change.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Button from '../ui/Button.vue'
 import DropdownMenu from '../ui/DropdownMenu.vue'
 import Icon from '../ui/Icon.vue'
-import { liveTrace, offersArm } from '../../composables/useFeatureTaskVerbs.js'
+import { liveTrace } from '../../composables/useFeatureTaskVerbs.js'
 
 const props = defineProps({
   task: { type: Object, required: true },
@@ -29,8 +25,6 @@ const items = computed(() => {
   return [
     { key: 'open', onSelect: go(`/tasks/${task.id}`) },
     trace && { key: 'live', onSelect: go(`/trace/sessions/${trace}`) },
-    offersArm(task) && { key: 'arm', onSelect: verb('arm'), write: true },
-    { key: 'deps', onSelect: verb('deps'), write: true },
     { separator: true },
     { key: 'move', onSelect: verb('move'), write: true },
     { key: 'detach', onSelect: verb('detach'), write: true, danger: true },

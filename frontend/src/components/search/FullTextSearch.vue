@@ -14,6 +14,7 @@ import { useMediaQuery } from '../../composables/useMediaQuery.js'
 import { useQuickCapture } from '../../composables/useQuickCapture.js'
 import { trackWalkOrigin, useEntityWalk } from '../../composables/useEntityWalk.js'
 import { useCopy } from '../../composables/useCopy.js'
+import { useFlash } from '../../composables/useFlash.js'
 import { openFilePreview } from '../../composables/useFilePreview.js'
 import {
   MIN_ID_CHARS, NARROW_MAX_PX, SCOPES, caretAtEnd, facetTitle, hitLines, kindCount, lookupNote,
@@ -23,6 +24,7 @@ import {
 const { t } = useI18n()
 const router = useRouter()
 const search = useFullTextSearch()
+const { flash } = useFlash()
 const capture = useQuickCapture()
 // One shell, two payloads (spec §01): when the query is empty on the Sessions
 // facet, or is a `#<id>` address, the ROW BODY, the PREVIEW BODY and the
@@ -290,6 +292,10 @@ function openRow(row) {
   const query = search.trimmed.value
   search.rememberQuery(query)
   search.closePalette()
+  if (doc.kind === 'command') {
+    Promise.resolve().then(doc.run).catch(e => flash(e?.message || String(e), 'error'))
+    return
+  }
   if (doc.kind === 'span' && search.source.value?.openSpan) {
     // The query travels with the hit: the preview marks the matched term, and
     // the reader you land in is where you actually need to find it.

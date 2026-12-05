@@ -2,15 +2,14 @@ import { ref } from 'vue'
 import api from '../api'
 import { formatter } from '../i18n/active.js'
 import { useConfirm } from './useConfirm.js'
+import { useTaskVerbs } from './useTaskVerbs.js'
 import { taskTitle } from '../utils/taskTitle.js'
 
 /**
  * The workbench's task-row verbs (feature #185): what each row's ⋯ menu and
  * the selection bar carry out, through endpoints that already exist.
  *
- * Arming goes through the task page's own arm sheet — one per task, in turn,
- * for a selection — so the browser keeps a single writer of execution
- * parameters. A refusal stays on its row (`refusals[id]`), never a toast.
+ * Single and batch arming share the existing validated task arm endpoint.
  */
 
 /** Whether the server offers `arm` for this row, as its primary or in its menu. */
@@ -33,7 +32,9 @@ export function useFeatureTaskVerbs(featureId, changed, { armed = () => {} } = {
   const busy = ref(false)
   const sheet = ref(null)
   const moving = ref(null)
-  let armQueue = []
+  const taskVerbs = useTaskVerbs(changed, {
+    openSheet: (kind, task) => { sheet.value = { kind, task } },
+  })
 
   function refuse(id, message) {
     refusals.value = { ...refusals.value, [id]: message }
@@ -96,43 +97,39 @@ export function useFeatureTaskVerbs(featureId, changed, { armed = () => {} } = {
     return ok ? patchEach(tasks, feature.id) : 0
   }
 
-  function nextArm() {
-    const task = armQueue.shift()
-    sheet.value = task ? { kind: 'arm', task } : null
-  }
-
-  async function armMany(tasks) {
-    const { t } = formatter()
-    const ok = await confirm(t('misc.feature_task_verbs.arm_many_title', { n: tasks.length }),
-      t('misc.feature_task_verbs.arm_many_body', { n: tasks.length }), false)
-    if (!ok) return false
-    armQueue = [...tasks]
-    nextArm()
+  function armMany(tasks) {
+    if (!tasks.some(offersArm)) return false
+    sheet.value = { kind: 'batch-arm', tasks }
     return true
   }
 
-  // An armed sheet advances the queue; a closed one ends it — the operator
-  // stopped there, and the rest stay as they were.
-  async function sheetDone() {
-    const done = sheet.value
-    if (done) clear(done.task.id)
-    if (done?.kind === 'arm') armed(done.task.id)
-    nextArm()
+  async function batchAccepted(id) {
+    clear(id)
+    armed(id)
     await changed()
   }
-  function sheetClosed() {
-    armQueue = []
+
+  async function sheetDone() {
+    const done = sheet.value
+    if (done?.task) clear(done.task.id)
+    if (done?.kind === 'arm') armed(done.task.id)
     sheet.value = null
+    await changed()
   }
+  function sheetClosed() { sheet.value = null }
 
   function act(verb, task) {
+    if (busy.value || taskVerbs.busyId.value != null) return undefined
     if (verb === 'arm' || verb === 'deps') {
-      armQueue = []
       sheet.value = { kind: verb, task }
     } else if (verb === 'move') startMove([task])
     else if (verb === 'detach') return detach(task)
+    else return taskVerbs.act(verb, task).then(async result => {
+      if (result === false) await changed()
+      return result
+    })
     return undefined
   }
 
-  return { refusals, busy, sheet, moving, act, armMany, startMove, moveTo, sheetDone, sheetClosed, prune }
+  return { executionRefusals: taskVerbs.refusals, busyId: taskVerbs.busyId, refusals, busy, sheet, moving, act, armMany, startMove, moveTo, sheetDone, sheetClosed, batchAccepted, prune }
 }

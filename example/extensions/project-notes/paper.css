@@ -1,0 +1,9 @@
+/* Scoped to the theme's own id, so it is inert whenever another theme is on. */
+html[data-pl-theme="project-notes.paper"] {
+  --pl-page: #f6f1e7;
+  --pl-paper: #fffaf0;
+}
+html[data-pl-theme="project-notes.paper"] [data-pl-part="panel"] {
+  background: #fffaf0;
+  border-color: #d9cdb4;
+}

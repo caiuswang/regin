@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '../ui/Select.vue'
-import { usePipelineTheme } from '../../composables/usePipelineTheme'
+import { choiceLabel, usePipelineTheme } from '../../composables/usePipelineTheme'
 
 const { t } = useI18n()
 const { themes, preference, activeId, setPreference } = usePipelineTheme()
-const options = computed(() => themes.map(entry => ({ value: entry.id, label: t(entry.labelKey) })))
+const options = computed(() => themes.value.map(entry => ({ value: entry.id, label: choiceLabel(t, entry) })))
 // Names the theme on screen: after a failed load that is classic, though the
 // stored preference still says otherwise.
 const model = computed({ get: () => activeId.value ?? preference.value, set: setPreference })

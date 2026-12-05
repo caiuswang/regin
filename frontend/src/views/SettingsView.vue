@@ -14,6 +14,7 @@ import SettingsRuleTriggers from '../components/SettingsRuleTriggers.vue'
 import SettingsBlock from '../components/SettingsBlock.vue'
 import SettingsProviders from '../components/SettingsProviders.vue'
 import SettingsApiKeys from '../components/SettingsApiKeys.vue'
+import SettingsExtensions from '../components/SettingsExtensions.vue'
 import GradeAspectsConfig from '../components/GradeAspectsConfig.vue'
 import NotificationPrefsCard from '../components/notifications/NotificationPrefsCard.vue'
 import LocaleSwitcher from '../components/LocaleSwitcher.vue'
@@ -60,7 +61,7 @@ const providerSupportedEvents = ref({})
 const selectedProvider = ref('claude')
 const handlerLoading = ref({})
 
-const SECTIONS = ['config', 'providers', 'hooks', 'install', 'triggers', 'agent-memory', 'agent-messages', 'agent-bridge', 'agent-sdk', 'tasks', 'task-integrations', 'archive', 'topic-evolution', 'grading', 'api-keys', 'debug']
+const SECTIONS = ['config', 'providers', 'hooks', 'install', 'triggers', 'agent-memory', 'agent-messages', 'agent-bridge', 'agent-sdk', 'tasks', 'task-integrations', 'archive', 'topic-evolution', 'grading', 'api-keys', 'extensions', 'debug']
 const activeSection = useTabRoute({ param: 'section', default: 'config', valid: SECTIONS })
 
 // ── Nested settings blocks (Agent Memory, Agent Messages) ──────
@@ -474,6 +475,16 @@ watch([activeSection, selectedProvider], ([section]) => {
         <button
           type="button"
           class="sv-nav-item focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+          :class="{ active: activeSection === 'extensions' }"
+          data-testid="settings-nav-extensions"
+          @click="activeSection = 'extensions'"
+        >
+          {{ t('shell.settings.nav.extensions') }}
+        </button>
+
+        <button
+          type="button"
+          class="sv-nav-item focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
           :class="{ active: activeSection === 'debug' }"
           @click="activeSection = 'debug'"
         >
@@ -573,6 +584,10 @@ watch([activeSection, selectedProvider], ([section]) => {
       <!-- API keys -->
       <template v-else-if="activeSection === 'api-keys'">
         <SettingsApiKeys />
+      </template>
+
+      <template v-else-if="activeSection === 'extensions'">
+        <SettingsExtensions />
       </template>
 
       <!-- Rule Triggers -->

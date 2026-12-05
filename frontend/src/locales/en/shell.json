@@ -263,6 +263,7 @@
       "triggers": "Rule Triggers",
       "grading": "Grading",
       "api_keys": "API keys",
+      "extensions": "Extensions",
       "debug": "Payload Debugger"
     },
     "blocks": {
@@ -392,6 +393,41 @@
     "revoked": "revoked",
     "revoke": "Revoke",
     "revoke_aria": "Revoke {name}"
+  },
+  "settings_extensions": {
+    "title": "Extensions",
+    "desc": "Folders with a regin-extension.yaml, from the user location (data_dir/extensions) or a repo's .regin/extensions. A repo extension's code is served only after an admin trusts it; enabling switches it on for a project or for all of them.",
+    "read_only": "Extensions are trusted and enabled by admins.",
+    "loading": "loading…",
+    "empty": "No extensions found. Put a folder in the user location, or run `regin extension install FOLDER_OR_GIT_URL`.",
+    "load_failed": "Could not load extensions",
+    "action_failed": "The extension change was refused",
+    "scope_label": "Enable / disable for",
+    "scope_all": "All projects",
+    "on": "on",
+    "off": "off",
+    "location_user": "user",
+    "location_repo": "repo {repo}",
+    "code_changed": "code changed since it was trusted",
+    "trust": "Trust",
+    "untrust": "Untrust",
+    "enable": "Enable",
+    "disable": "Disable",
+    "trust_title": "Trust extension {id}?",
+    "trust_message": "{id} from repo {repo} (code {fingerprint}) will run in this page with your privileges, and with the privileges of everyone who opens a project it is enabled on. There is no sandbox. Trust lasts until its code changes.",
+    "state": {
+      "trusted": "trusted",
+      "discovered": "discovered",
+      "invalid": "invalid"
+    },
+    "col": {
+      "extension": "Extension",
+      "location": "Location",
+      "trust": "Trust",
+      "fingerprint": "Fingerprint",
+      "enabled": "Enabled",
+      "actions": "Actions"
+    }
   },
   "settings_hook_installers": {
     "title": "Hook Installers",
@@ -913,5 +949,14 @@
     "gate": "gate",
     "notify": "notify",
     "trace": "trace"
+  },
+  "extension_runtime": {
+    "failed": "Extension {id} failed: {message}",
+    "loading": "Loading {title}…",
+    "safe_mode": "Safe mode: no extension code is loaded on this page.",
+    "safe_mode_exit": "Reload without safe mode",
+    "page_missing": "No extension page {id}/{key}.",
+    "page_safe": "This page belongs to extension {id}, which safe mode does not load.",
+    "nav_group": "Extensions"
   }
 }

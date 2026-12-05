@@ -9,6 +9,7 @@ import {
 import { listDrillId, usePaletteDrill } from './usePaletteDrill.js'
 import { chainSection, deskSections, usePaletteHome } from './usePaletteHome.js'
 import { useTraceSearchSource } from './useTraceSearchSource.js'
+import { extensionCommands } from '../workbench/runtime.js'
 
 const FACET_KEY = 'regin.search.facet'
 const SCOPE_KEY = 'regin.search.scope'
@@ -276,13 +277,30 @@ export function useFullTextSearch() {
     }
   }))
 
+  // Extension commands (R5: absent when their extension failed) match the
+  // query by title. They come after the searched kinds and outside their
+  // counts, so ↵ on a query never runs a command the reader did not reach.
+  const commandGroup = computed(() => {
+    if (mode.value !== 'search' || activeKind.value) return null
+    const q = trimmed.value.toLowerCase()
+    const rows = extensionCommands.value
+      .filter(c => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
+      .map(c => ({ type: 'doc', key: `command:${c.id}`, hits: 0, doc: {
+        kind: 'command', id: c.id, title: c.title, sub: c.extension, crumb: c.extension, body: '', run: c.run,
+      } }))
+    return rows.length
+      ? { kind: 'command', status: 'ok', pending: false, failed: false, rows, total: rows.length, more: null }
+      : null
+  })
+
   const groups = computed(() => {
     if (mode.value !== 'search') return []
-    return KIND_ORDER
+    const commands = commandGroup.value ? [commandGroup.value] : []
+    return [...KIND_ORDER
       .filter(k => activeKinds.value.includes(k))
       .filter(k => !activeKind.value || k === activeKind.value)
       .map(groupFor)
-      .filter(g => g.rows.length || g.pending || g.failed)
+      .filter(g => g.rows.length || g.pending || g.failed), ...commands]
   })
 
   const drillView = computed(() => {

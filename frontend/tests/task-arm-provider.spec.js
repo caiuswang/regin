@@ -270,3 +270,56 @@ test('test_arm_sheet_offers_the_picked_models_efforts', async ({ page }) => {
   expect(posted[0]).not.toHaveProperty('effort')
   expect(posted[0]).not.toHaveProperty('permission_mode')
 })
+
+test('test_arm_submit_waits_for_current_options_and_skill_validation', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('regin.tasks.arm.last', JSON.stringify({
+    provider: 'claude', model: 'opus', effort: 'high', launch: 'tmux', skills: ['review'],
+  })))
+  const posted = []
+  const errors = []
+  await page.route('**/api/tasks/64/comments', route => route.fulfill({ json: { comments: [] } }))
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/api/tasks/64/runs', route => route.fulfill({ json: { runs: [] } }))
+  await page.route('**/api/tasks/64/arm-proposal', route => route.fulfill({ status: 404, json: {} }))
+  await page.route(/\/api\/tasks\/64(\?|$)/, route => route.fulfill({ json: { task: TASK, armed: null } }))
+  await page.route('**/api/tasks/64/arm', route => {
+    posted.push(route.request().postDataJSON())
+    return route.fulfill({ json: { task: TASK } })
+  })
+  let optionsRoute
+  let releaseOptions
+  const optionsWaiting = new Promise(resolve => { releaseOptions = resolve })
+  await page.route('**/api/agent-runs/launch-options', async route => {
+    optionsRoute = route
+    await optionsWaiting
+    await route.fulfill({ json: { enabled: true, providers: [CLAUDE, KIMI_F206], cwds: [] } })
+  })
+  const pendingSkills = []
+  await page.route('**/api/agent-runs/skill-options*', route => {
+    pendingSkills.push(route)
+  })
+  await page.goto('/tasks/64')
+  await page.getByTestId('task-detail-actions').getByTestId('task-menu').click()
+  await page.getByTestId('task-verb-arm').click()
+  await expect.poll(() => !!optionsRoute).toBe(true)
+  await expect(page.getByTestId('task-arm-submit')).toBeDisabled()
+  releaseOptions()
+  await expect.poll(() => pendingSkills.length).toBe(1)
+  await expect(page.getByTestId('task-arm-submit')).toBeDisabled()
+  await pendingSkills[0].fulfill({ json: { skills: [{ name: 'review' }] } })
+  await expect(page.getByTestId('task-arm-submit')).toBeEnabled()
+  await pick(page, 'task-arm-provider', 'Kimi Code')
+  await expect.poll(() => pendingSkills.length).toBe(2)
+  await expect(page.getByTestId('task-arm-submit')).toBeDisabled()
+  await pick(page, 'task-arm-provider', 'Claude Code')
+  await expect.poll(() => pendingSkills.length).toBe(3)
+  await pendingSkills[2].fulfill({ json: { skills: [] } })
+  await expect(page.getByText('Unsupported choices were cleared', { exact: false })).toBeVisible()
+  await expect(page.getByTestId('task-arm-submit')).toBeEnabled()
+  await pendingSkills[1].fulfill({ json: { skills: [{ name: 'review' }] } })
+  await page.getByTestId('task-arm-submit').click()
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0]).not.toHaveProperty('skill')
+  expect(posted[0].provider).toBe('claude')
+  expect(errors).toEqual([])
+})

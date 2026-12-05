@@ -1511,3 +1511,42 @@ CREATE TABLE session_retries (
 );
 CREATE INDEX ix_session_retries_run_at ON session_retries (run_at);
 CREATE INDEX ix_session_retries_trace_id ON session_retries (trace_id);
+
+-- A project's workbench layout (`workbench-layout/v1`): which surfaces show in
+-- each slot, in what order. `project_id IS NULL` is the global layout; the
+-- coalesce index keeps that row unique too, which UNIQUE (project_id) cannot.
+CREATE TABLE workbench_layouts (
+	id INTEGER NOT NULL,
+	project_id INTEGER,
+	layout VARCHAR NOT NULL,
+	version INTEGER NOT NULL,
+	updated_at VARCHAR NOT NULL,
+	PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX uq_workbench_layouts_scope ON workbench_layouts (coalesce(project_id, 0));
+
+-- Whether a workbench extension is on for one project or (`project_id IS
+-- NULL`) for all of them. A project's row beats the global one. Orthogonal to
+-- trust, which lives in <data_dir>/trusted_extensions.json.
+CREATE TABLE workbench_extensions (
+	id INTEGER NOT NULL,
+	extension_id VARCHAR NOT NULL,
+	project_id INTEGER,
+	enabled BOOLEAN NOT NULL,
+	updated_at VARCHAR NOT NULL,
+	PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX uq_workbench_extensions_scope ON workbench_extensions (extension_id, coalesce(project_id, 0));
+
+-- A workbench extension's key-value store (`ctx.storage`), namespaced by
+-- extension and project (`project_id IS NULL`: no project). `value` is JSON.
+CREATE TABLE extension_data (
+	id INTEGER NOT NULL,
+	extension_id VARCHAR NOT NULL,
+	project_id INTEGER,
+	"key" VARCHAR NOT NULL,
+	value VARCHAR NOT NULL,
+	updated_at VARCHAR NOT NULL,
+	PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX uq_extension_data_scope ON extension_data (extension_id, coalesce(project_id, 0), "key");

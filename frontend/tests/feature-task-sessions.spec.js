@@ -43,6 +43,76 @@ const TASKS = [
   { id: 8, title: 'Write spec', status: 'done', kind: 'spec', run_count: 0 },
 ]
 
+const AGENTS = [
+  ['claude', 'claude', 'session'], ['openai', 'codex', 'session'],
+  ['kimi', 'kimi', 'session'], ['codebuddy', 'codebuddy', 'session'],
+  ['workbuddy', 'workbuddy', 'session'], ['future-agent', 'generic', 'session'],
+  [null, null, null], ['claude', 'claude', 'workflow'], ['codex', 'codex', 'llm-stage'],
+]
+
+for (const theme of ['classic', 'pixel']) {
+  for (const locale of ['en', 'zh-CN']) {
+    test(`test_feature_workbench_session_icons_match_global_sessions ${theme} ${locale}`, async ({ page }) => {
+      const errors = []
+      const rowFetches = []
+      page.on('pageerror', error => errors.push(error.message))
+      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+      page.on('response', response => {
+        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
+      page.on('request', req => {
+        if (/\/api\/sessions\//.test(new URL(req.url()).pathname)) rowFetches.push(req.url())
+      })
+      await page.addInitScript(({ theme, locale }) => {
+        localStorage.setItem('regin_pipeline_theme', theme)
+        localStorage.setItem('regin_locale', locale)
+      }, { theme, locale })
+      const sessions = AGENTS.map(([agent_type, agent_kind, origin], i) => ({
+        ...SESSIONS[0], trace_id: `agent-${i}`, short_trace: `agent-${i}`,
+        title: 'Claude gpt-5 kimi', display_title: 'Claude gpt-5 kimi', command: null,
+        agent_type, agent_kind, origin, cost_usd: 1.5,
+        status: 'ended', started_at: '2026-10-01T10:00:00', last_seen: '2026-10-01T11:00:00',
+        repos: [], features: [], tags: [], span_count: 1, prompts: 1,
+      }))
+      await page.route('**/api/sessions?*', route => route.fulfill({ json: {
+        items: sessions, sessions, pagination: { next_cursor: null, has_next: false, size: 50 },
+        tag_counts: {}, builtin_tags: [], server_now: '2026-10-01T12:00:00',
+      } }))
+      await page.route(/\/api\/features\/135$/, route => route.fulfill({ json: {
+        ...ledger(), sessions: { rows: sessions, gaps: {} },
+      } }))
+      await page.route('**/api/features/135/slices', route => route.fulfill({ json: { items: [] } }))
+      await page.route('**/api/features/135/branches', route => route.fulfill({ json: { branches: [] } }))
+      await page.goto('/trace/sessions')
+      const globalIcons = page.locator('.srow .agent-icon')
+      await expect(globalIcons).toHaveCount(sessions.length)
+      const readIcons = locator => locator.evaluateAll(icons => icons.map(el => ({
+        label: el.getAttribute('aria-label'), title: el.title,
+        tone: [...el.classList].find(c => c.startsWith('agent-icon--') && !c.includes('size')),
+        mark: el.querySelector('img')?.getAttribute('src') || el.querySelector('svg')?.innerHTML,
+      })))
+      const expected = await readIcons(globalIcons)
+      await page.goto(workbenchPath(135, 'feature-sessions'))
+      await page.getByTestId('feature-task-sessions-7').click()
+      const evidence = page.locator('#feature-sessions .ev-row')
+      const expanded = page.getByTestId('feature-task-sessions-list-7').locator('li')
+      for (const width of [1440, 375]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const rows of [evidence, expanded]) {
+          await expect(rows).toHaveCount(sessions.length)
+          expect(await readIcons(rows.locator('.agent-icon'))).toEqual(expected)
+          const hrefs = await rows.locator('a[href^="/trace/sessions/"]').evaluateAll(links => links.map(a => a.getAttribute('href')))
+          expect(hrefs).toEqual(sessions.map(s => `/trace/sessions/${s.trace_id}`))
+          const sizes = await rows.locator('.agent-icon').evaluateAll(icons => icons.map(el => el.getBoundingClientRect().width))
+          expect(sizes.every(size => size >= 20)).toBe(true)
+        }
+      }
+      expect(rowFetches).toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route(/\/api\/features\/\d+$/, (route) => route.fulfill({ json: ledger() }))
   await page.route('**/api/tasks?**', (route) =>

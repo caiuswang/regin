@@ -22,6 +22,9 @@ import { scopeOf, scopeQuery, usePipelineScope, SCOPE_ALL } from '../composables
 import { useTaskShortcuts } from '../composables/useTaskShortcuts'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { usePipelineLive } from '../composables/usePipelineEvents'
+import { useWorkbenchSlot } from '../composables/useWorkbenchLayout.js'
+import ExtensionSurface from '../components/workbench/ExtensionSurface.vue'
+import { isCoreId } from '../workbench/runtime.js'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -31,10 +34,12 @@ const { revision } = usePipelineCounts()
 const { isMdUp } = useBreakpoint()
 
 const scope = computed(() => scopeOf(route.query))
+const { order: panelOrder } = useWorkbenchSlot('overview.panel', scope)
 const data = ref(null)
 const error = ref('')
 const missing = ref(false)
 const loading = ref(false)
+const busy = computed(() => ({ 'is-busy': loading.value }))
 let issued = 0
 
 async function load() {
@@ -120,41 +125,56 @@ onActivated(() => { if (arrived) load(); arrived = true })
 
     <template v-else>
       <p v-if="error" class="ov-stale" role="status">{{ t('misc.overview_view.stale', { error }) }}</p>
-      <PlSlot name="OverviewLoop" :loop="data.loop" :ready="data.run_next.ready" :compact="!isMdUp" :scope="scopeQuery(scope)" />
+      <!-- One grid in the `overview.panel` slot's order, so a layout can move
+           a panel past any other: the loop, the project head and the
+           projects span it, the rest pair up. -->
 
-      <PlSlot
-        name="ProjectScopePanel"
-        v-if="data.project_head && isMdUp"
-        :head="data.project_head"
-        :features-to="featuresTo()"
-        :manage-to="`/projects/${scope}`"
-        @all="setScope(SCOPE_ALL)"
-      />
-
-      <div class="ov-grid" :class="{ 'is-busy': loading }">
-        <FeaturesInFlightPanel :flight="data.features_in_flight" :parts="featureParts" :features-to="featuresTo" />
-        <NeedsDecisionPanel
-          :decision="data.needs_decision"
-          :compact="!isMdUp"
-          :features-to="featuresTo"
-          @triage="triaging = true"
-        />
-        <RunNextPanel
-          class="ov-wide" :run-next="data.run_next" :running="data.running" :recently-done="data.recently_done"
-          :compact="!isMdUp" :tasks-to="tasksTo" @ran="changed"
-        />
-        <LooseTasksPanel v-if="data.loose_tasks?.total" class="ov-wide" :loose="data.loose_tasks" :tasks-to="tasksTo" />
+      <div class="ov-grid">
+        <template v-for="id in panelOrder" :key="id">
+          <PlSlot
+            v-if="id === 'core.loop'" name="OverviewLoop" class="ov-wide"
+            :loop="data.loop" :ready="data.run_next.ready" :compact="!isMdUp" :scope="scopeQuery(scope)"
+          />
+          <PlSlot
+            v-else-if="id === 'core.project-scope' && data.project_head && isMdUp"
+            name="ProjectScopePanel" class="ov-wide"
+            :head="data.project_head"
+            :features-to="featuresTo()"
+            :manage-to="`/projects/${scope}`"
+            @all="setScope(SCOPE_ALL)"
+          />
+          <FeaturesInFlightPanel
+            v-else-if="id === 'core.features-in-flight'" :class="busy"
+            :flight="data.features_in_flight" :parts="featureParts" :features-to="featuresTo"
+          />
+          <NeedsDecisionPanel
+            v-else-if="id === 'core.needs-decision'" :class="busy"
+            :decision="data.needs_decision"
+            :compact="!isMdUp"
+            :features-to="featuresTo"
+            @triage="triaging = true"
+          />
+          <RunNextPanel
+            v-else-if="id === 'core.run-next'" :class="['ov-wide', busy]"
+            :run-next="data.run_next" :running="data.running" :recently-done="data.recently_done"
+            :compact="!isMdUp" :tasks-to="tasksTo" @ran="changed"
+          />
+          <LooseTasksPanel
+            v-else-if="id === 'core.loose-tasks' && data.loose_tasks?.total" :class="['ov-wide', busy]"
+            :loose="data.loose_tasks" :tasks-to="tasksTo"
+          />
+          <PlSlot
+            v-else-if="id === 'core.projects' && data.projects"
+            name="ProjectsPanel" class="ov-wide"
+            :panel="data.projects"
+            :compact="!isMdUp"
+            @pick="setScope"
+            @all="picker()?.click()"
+            @added="projectAdded"
+          />
+          <ExtensionSurface v-else-if="!isCoreId(id)" :id="id" :project="scope" />
+        </template>
       </div>
-
-      <PlSlot
-        name="ProjectsPanel"
-        v-if="data.projects"
-        :panel="data.projects"
-        :compact="!isMdUp"
-        @pick="setScope"
-        @all="picker()?.click()"
-        @added="projectAdded"
-      />
     </template>
 
     <TriageSheet v-model:open="triaging" :scope="scope" @changed="changed" />
@@ -168,7 +188,7 @@ onActivated(() => { if (arrived) load(); arrived = true })
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .ov-grid > .ov-wide { grid-column: 1 / -1; }
-.ov-grid.is-busy { opacity: 0.7; }
+.ov-grid > .is-busy { opacity: 0.7; }
 .ov-loading, .ov-stale { font-size: 12.5px; color: var(--color-fg-muted); }
 .ov-error {
     display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;

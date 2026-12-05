@@ -263,6 +263,7 @@
       "triggers": "规则触发",
       "grading": "评分",
       "api_keys": "API 密钥",
+      "extensions": "扩展",
       "debug": "Payload 调试器"
     },
     "blocks": {
@@ -392,6 +393,41 @@
     "revoked": "已吊销",
     "revoke": "吊销",
     "revoke_aria": "吊销 {name}"
+  },
+  "settings_extensions": {
+    "title": "扩展",
+    "desc": "带有 regin-extension.yaml 的文件夹，来自用户位置（data_dir/extensions）或某个仓库的 .regin/extensions。仓库扩展的代码只有在管理员信任后才会提供；启用则为某个项目或全部项目打开它。",
+    "read_only": "扩展由管理员信任和启用。",
+    "loading": "加载中…",
+    "empty": "未找到扩展。把文件夹放到用户位置，或运行 `regin extension install FOLDER_OR_GIT_URL`。",
+    "load_failed": "无法加载扩展",
+    "action_failed": "扩展操作被拒绝",
+    "scope_label": "启用 / 停用范围",
+    "scope_all": "全部项目",
+    "on": "开",
+    "off": "关",
+    "location_user": "用户",
+    "location_repo": "仓库 {repo}",
+    "code_changed": "信任后代码已变更",
+    "trust": "信任",
+    "untrust": "取消信任",
+    "enable": "启用",
+    "disable": "停用",
+    "trust_title": "信任扩展 {id}？",
+    "trust_message": "来自仓库 {repo} 的 {id}（代码 {fingerprint}）将以你的权限在此页面中运行，也会以每位打开启用它的项目的用户的权限运行。没有沙箱。信任在其代码变更前一直有效。",
+    "state": {
+      "trusted": "已信任",
+      "discovered": "已发现",
+      "invalid": "无效"
+    },
+    "col": {
+      "extension": "扩展",
+      "location": "位置",
+      "trust": "信任",
+      "fingerprint": "指纹",
+      "enabled": "启用",
+      "actions": "操作"
+    }
   },
   "settings_hook_installers": {
     "title": "Hook 安装器",
@@ -913,5 +949,14 @@
     "gate": "拦截",
     "notify": "通知",
     "trace": "追踪"
+  },
+  "extension_runtime": {
+    "failed": "扩展 {id} 加载失败：{message}",
+    "loading": "正在加载 {title}…",
+    "safe_mode": "安全模式：本页不加载任何扩展代码。",
+    "safe_mode_exit": "退出安全模式并重新加载",
+    "page_missing": "没有扩展页面 {id}/{key}。",
+    "page_safe": "此页面属于扩展 {id}，安全模式下不会加载。",
+    "nav_group": "扩展"
   }
 }

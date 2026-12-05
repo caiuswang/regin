@@ -107,11 +107,11 @@ test('test_task_row_menu_follow_state', async ({ page }) => {
   await page.goto(workbenchPath(242))
   await expect(page.getByTestId('feature-task-row-84')).toBeVisible()
 
-  const always = ['ft-verb-open', 'ft-verb-deps', 'ft-verb-move', 'ft-verb-detach']
+  const always = ['ft-verb-open', 'ft-verb-move', 'ft-verb-detach']
   expect((await menuOf(page, 81)).sort()).toEqual([...always, 'ft-verb-live'].sort())
-  expect((await menuOf(page, 82)).sort()).toEqual([...always, 'ft-verb-arm'].sort())
+  expect((await menuOf(page, 82)).sort()).toEqual([...always].sort())
   expect((await menuOf(page, 83)).sort()).toEqual([...always].sort())
-  expect((await menuOf(page, 84)).sort()).toEqual([...always, 'ft-verb-arm'].sort())
+  expect((await menuOf(page, 84)).sort()).toEqual([...always].sort())
 
   // A running row whose session has not announced itself has nothing to open.
   await page.unroute('**/api/tasks?**')
@@ -150,6 +150,7 @@ test('test_bulk_task_actions', async ({ page }) => {
   await page.route(/\/api\/tasks\/\d+\/arm$/, (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/')[3])
     arms.push(id)
+    if (id === 84) return route.fulfill({ json: { ok: false, msg: 'Task changed state' } })
     const row = rows.find(t => t.id === id)
     return route.fulfill({ json: { task: { ...row, status: 'armed' }, armed: null, feature: null } })
   })
@@ -164,26 +165,22 @@ test('test_bulk_task_actions', async ({ page }) => {
   await expect(page.getByTestId('feature-task-bulk-arm')).toContainText('2')
   await page.getByTestId('feature-task-pick-83').click()
 
-  // Cancelling the launch's confirm opens nothing.
   await page.getByTestId('feature-task-bulk-arm').click()
-  await cancelConfirm(page)
-  await expect(page.getByTestId('task-arm')).toHaveCount(0)
-
-  // Bulk launch confirms, then opens the task page's own arm sheet for each
-  // in turn — a fresh sheet per task, which reads that task's own history.
-  await page.getByTestId('feature-task-bulk-arm').click()
-  await acceptConfirm(page)
-  await expect(page.getByTestId('task-arm')).toContainText('task 82 (armed)')
-  await expect(page.getByTestId('task-arm-form')).toBeVisible()
-  await page.getByTestId('task-arm-submit').click()
-  await expect(page.getByTestId('task-arm')).toContainText('task 84 (idea)')
-  await expect(page.getByTestId('task-arm-form')).toBeVisible()
-  expect(arms).toEqual([82])
-  expect(historyReads).toEqual(expect.arrayContaining([82, 84]))
-  // Closing a sheet ends the queue; the armed row left the selection, the
-  // skipped one is still in it.
+  await expect(page.getByTestId('batch-arm')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('task-arm')).toHaveCount(0)
+  await expect(page.getByTestId('batch-arm')).toHaveCount(0)
+  expect(arms).toEqual([])
+
+  await page.getByTestId('feature-task-bulk-arm').click()
+  await expect(page.getByTestId('batch-arm-row-82')).toContainText('task 82 (armed)')
+  await expect(page.getByTestId('batch-arm-row-84')).toContainText('task 84 (idea)')
+  await page.getByTestId('batch-arm-submit').click()
+  await expect(page.getByTestId('batch-arm-row-82')).toHaveCount(0)
+  await expect(page.getByTestId('batch-arm-row-84')).toContainText('Task changed state')
+  expect(arms).toEqual([82, 84])
+  expect(historyReads).toEqual(expect.arrayContaining([82, 84]))
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('batch-arm')).toHaveCount(0)
   await expect(page.getByTestId('feature-task-bulk')).toContainText('1 selected')
   expect(writes).toEqual([])
 

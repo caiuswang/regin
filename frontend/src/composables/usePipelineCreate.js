@@ -8,6 +8,7 @@ const creating = ref(null)
 // What the page that asked already knows about the row to create — a defect
 // page names its feature. Cleared by every ask that states none.
 const prefill = ref(null)
+const opening = ref(0)
 // The shell's answer: `{ kind, id }` of the row its dialog just wrote. A fresh
 // object per write, so a dedup that returns an id seen before still lands.
 // The page that asked re-reads on this rather than on the push frame alone,
@@ -25,11 +26,12 @@ export const CREATE_KINDS = [
 
 export function usePipelineCreate() {
   function openCreate(kind, given = null) {
+    opening.value += 1
     prefill.value = given
     creating.value = kind
   }
   function announceCreated(kind, id) {
     created.value = { kind, id }
   }
-  return { creating, prefill, openCreate, created, announceCreated }
+  return { creating, opening, prefill, openCreate, created, announceCreated }
 }

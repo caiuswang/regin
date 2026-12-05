@@ -1,4 +1,5 @@
 import { CUSTOM_MODEL, DEFAULT_PROVIDER, armDraft } from './useTaskArm.js'
+import api from '../api'
 
 // Arming is a privileged write, so the remembered draft is deliberately narrow:
 // only the fields that describe HOW an operator runs things, never which branch
@@ -10,7 +11,7 @@ const KEY = 'regin.tasks.arm.last'
 // was picked for.
 const REMEMBERED = [
   'provider', 'cwd', 'model', 'permission_mode', 'effort',
-  'skills', 'skillArgs',
+  'skills', 'skillArgs', 'launch',
 ]
 // Stored under its own key, not `one_shot`: older stores wrote `one_shot:
 // false` for every arm because that was the unticked default, and reading it
@@ -39,24 +40,43 @@ function read() {
  * the custom input, and arm a task with `model: "__custom__"` (which
  * `lib/tasks/arm.py` accepts as a free string and only the launch would reject).
  */
-export function rememberArm(draft) {
-  const kept = {}
-  for (const field of REMEMBERED) kept[field] = draft[field]
+function reusableChoices(draft) {
+  const kept = Object.fromEntries(REMEMBERED.map(field => [field, draft[field]]))
   kept.model = draft.model === CUSTOM_MODEL ? draft.modelCustom.trim() : draft.model
-  // The default is no carry-over: every draft settles to it, so storing it
-  // would make the banner claim a recall on every sheet.
-  kept.provider = draft.provider === DEFAULT_PROVIDER ? '' : draft.provider || ''
+  kept.provider = draft.provider || DEFAULT_PROVIDER
   kept.skills = [...draft.skills]
-  // Args with no skill are not a selection: the sheet hides the input the
-  // moment no skill is ticked, so storing them would let an invisible field
-  // be the sole reason the next sheet claims a carry-over.
   if (!kept.skills.length) kept.skillArgs = ''
   kept[AUTO_CLOSE] = draft.one_shot !== false
+  return kept
+}
+
+function store(kept) {
   try {
     localStorage.setItem(KEY, JSON.stringify(kept))
   } catch {
-    // Quota exceeded / private browsing — the arm itself already succeeded.
+    // Storage failure must not turn an accepted arm into a refusal.
   }
+}
+
+export function rememberArm(draft) {
+  store(reusableChoices(draft))
+}
+
+export function rememberBatchArm(drafts, allDrafts = drafts) {
+  if (!drafts.length) return
+  const choices = allDrafts.map(reusableChoices)
+  const kept = Object.fromEntries(Object.entries(choices[0]).filter(([key, value]) =>
+    choices.every(choice => JSON.stringify(choice[key]) === JSON.stringify(value))))
+  // A model, effort or permission cannot be recalled without its provider axis.
+  if (!Object.hasOwn(kept, 'provider')) {
+    for (const field of ['model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs']) delete kept[field]
+  }
+  delete kept.cwd
+  const previous = read() || {}
+  if (Object.hasOwn(kept, 'provider') && (previous.provider || DEFAULT_PROVIDER) !== kept.provider) {
+    for (const field of ['model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs']) delete previous[field]
+  }
+  store({ ...previous, ...kept })
 }
 
 export function forgetArm() {
@@ -86,22 +106,20 @@ export function rememberedAutoClose() {
   return read()?.[AUTO_CLOSE] !== false
 }
 
-// R4b: once the plan (a slice's arm-proposal) or history (the last attempt)
-// has spoken, the remembered prefs may only say HOW to run — provider, skill
-// and model.
-// Everything else they carry was another task's, and a cwd borrowed from it
-// would silently outrank nothing and aim this one elsewhere.
-const HOW_ONLY = ['provider', 'model', 'skills', 'skillArgs']
-
-/** A slice row's proposal (`GET /tasks/<id>/arm-proposal`) as an attempt. */
+/** A slice row's proposal as an attempt; omitted fields stay absent. */
 export function proposalAttempt(proposal) {
   if (!proposal) return null
-  return {
-    params: {
-      worktree: proposal.branch ? { branch: proposal.branch, base: proposal.base || '' } : null,
-      skill: proposal.skill ? { name: proposal.skill } : null,
-    },
+  const params = { ...(proposal.params || {}) }
+  for (const field of ['provider', 'cwd', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
+    if (Object.hasOwn(proposal, field)) params[field] = proposal[field]
   }
+  if (Object.hasOwn(proposal, 'branch')) {
+    params.worktree = proposal.branch ? { branch: proposal.branch, base: proposal.base || '' } : null
+  }
+  if (Object.hasOwn(proposal, 'skill')) {
+    params.skill = typeof proposal.skill === 'string' ? { name: proposal.skill } : proposal.skill
+  }
+  return { params }
 }
 
 function isEmpty(value) {
@@ -109,87 +127,74 @@ function isEmpty(value) {
     || (Array.isArray(value) && !value.length)
 }
 
-// A stored list is usable only as names: anything else is a store some other
-// sheet wrote, and arming it would send the server a shape it refuses.
-function usableStored(field, value, stored) {
-  if (field === 'skills') {
-    return Array.isArray(value) && value.length > 0
-      && value.every(name => typeof name === 'string' && !!name)
-  }
-  // The sentinel names a slot in the form, not a model — refuse it on the way
-  // in as well as on the way out, so a store written before `rememberArm`
-  // resolved it cannot put the literal `__custom__` into the custom input.
-  if (value === CUSTOM_MODEL) return false
-  // Args are meaningful only under a skill — the sheet hides the input when
-  // none is ticked, and an invisible field must never be the sole reason the
-  // banner claims a carry-over.
-  if (field === 'skillArgs' && !usableStored('skills', stored.skills, stored)) return false
-  return typeof value === 'string' ? !!value : value === true
+function usableStored(field, value) {
+  if (field === 'skills') return Array.isArray(value) && value.every(name => typeof name === 'string' && !!name)
+  return typeof value === 'string' && value !== CUSTOM_MODEL
 }
 
-// A model id means something only to the CLI it was picked for: `opus` sent
-// to kimi is a model it refuses at session/set_model.
-function modelFits(draft, stored) {
-  return (stored.provider || DEFAULT_PROVIDER) === (draft.provider || DEFAULT_PROVIDER)
-}
-
-// First non-empty source wins, per field. `useWorktree` follows the branch
-// it gates, so a proposal's branch switches the worktree on with it.
-function fillEmpty(draft, attempt) {
+function sourceFields(attempt) {
+  const params = attempt.params || {}
   const from = armDraft({ armed: attempt })
-  for (const [field, value] of Object.entries(from)) {
-    if (isEmpty(draft[field]) && !isEmpty(value)) draft[field] = value
+  const values = {}
+  for (const field of ['provider', 'cwd', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
+    if (Object.hasOwn(params, field)) values[field] = from[field]
   }
+  if (Object.hasOwn(params, 'worktree')) {
+    for (const field of ['useWorktree', 'worktreeBranch', 'worktreeBase']) values[field] = from[field]
+  }
+  if (Object.hasOwn(params, 'skill')) {
+    values.skills = from.skills
+    values.skillArgs = from.skillArgs
+  }
+  if (Object.hasOwn(attempt, 'autorun')) values.autorun = from.autorun
+  return values
 }
 
-function fillFromStored(draft, task, fields) {
-  const stored = read()
-  if (!stored) return []
-  const filled = []
-  for (const field of fields) {
-    // A filed task's directory is its project's repo (`projectCwd`), never the
-    // last task's: that is how a task filed under repo B came to run in A.
-    if (field === 'cwd' && task?.project_id != null) continue
-    if (!isEmpty(draft[field])) continue
-    if (field === 'model' && !modelFits(draft, stored)) continue
-    const value = stored[field]
-    if (usableStored(field, value, stored)) {
-      draft[field] = Array.isArray(value) ? [...value] : value
-      filled.push(field)
-    }
-  }
-  return filled
-}
-
-/** The draft the sheet opens with, plus which of its fields came from the last arm.
- *
- * R4b, per field, first non-empty source wins:
- *   1. the task's pending attempt — the parameters its next run will actually
- *      spend; when present it wins outright, since re-seeding it from anything
- *      else would silently re-aim an attempt the operator only reopened to read;
- *   2. the slice row's arm-proposal;
- *   3. the last attempt's parameters;
- *   4. the remembered prefs — only skill/model once 2 or 3 spoke, and never
- *      branch/base (they are not remembered at all).
- *
- * A base none of these named is the feature's integration branch — but never
- * on a slice, whose base belongs to its row of the slice table alone.
- */
 export function prefilledArmDraft(task, { proposal = null, lastRun = null, integration = '' } = {}) {
   const draft = armDraft(task)
   if (task?.armed?.params) return { draft: withProvider(draft), recalled: false, recalledFields: [] }
-  const higher = [proposalAttempt(proposal), lastRun].filter(Boolean)
-  for (const attempt of higher) fillEmpty(draft, attempt)
-  if (!proposal && !draft.worktreeBase) draft.worktreeBase = integration
-  // A run that names no provider ran on claude (D1 of #140); its model is a
-  // claude id, so the remembered provider must not re-aim it.
-  if (lastRun && !draft.provider) draft.provider = DEFAULT_PROVIDER
-  const recalledFields = fillFromStored(draft, task, higher.length ? HOW_ONLY : REMEMBERED)
-  // A preference about how this operator runs things, like the model — so it
-  // outlives a plan or a history speaking, and only an opt-out is a carry-over.
-  draft.one_shot = rememberedAutoClose()
-  if (!draft.one_shot) recalledFields.push('one_shot')
+  const supplied = new Set()
+  for (const attempt of [proposalAttempt(proposal), lastRun].filter(Boolean)) {
+    const values = sourceFields(attempt)
+    if (attempt === lastRun && !Object.hasOwn(values, 'provider')) values.provider = DEFAULT_PROVIDER
+    for (const [field, value] of Object.entries(values)) {
+      if (supplied.has(field)) continue
+      if (attempt === lastRun && supplied.has('provider')
+        && values.provider !== draft.provider && !['cwd', 'useWorktree', 'worktreeBranch', 'worktreeBase', 'autorun', 'one_shot'].includes(field)) continue
+      draft[field] = value
+      supplied.add(field)
+    }
+  }
+  if (!proposal && !supplied.has('worktreeBase')) draft.worktreeBase = integration
+  const stored = read() || {}
+  const recalledFields = []
+  for (const field of REMEMBERED) {
+    if (supplied.has(field)) continue
+    if (field === 'cwd' && task?.project_id != null) continue
+    if (field !== 'provider' && field !== 'cwd'
+      && (stored.provider || DEFAULT_PROVIDER) !== (draft.provider || DEFAULT_PROVIDER)) continue
+    if (!usableStored(field, stored[field])) continue
+    if (field === 'skillArgs' && (!draft.skills.length || supplied.has('skills'))) continue
+    draft[field] = Array.isArray(stored[field]) ? [...stored[field]] : stored[field]
+    recalledFields.push(field)
+  }
+  if (!supplied.has('one_shot')) {
+    draft.one_shot = rememberedAutoClose()
+    if (!draft.one_shot) recalledFields.push('one_shot')
+  }
   return { draft: withProvider(draft), recalled: recalledFields.length > 0, recalledFields }
+}
+
+export async function readArmSources(task) {
+  const [proposal, history, branches] = await Promise.all([
+    api.get(`/tasks/${task.id}/arm-proposal`).catch(error => {
+      if (error.status === 404) return null
+      throw error
+    }),
+    api.get(`/tasks/${task.id}/runs`),
+    task.feature_id == null ? null : api.get(`/features/${task.feature_id}/branches`),
+  ])
+  return { proposal, lastRun: history?.runs?.[0] || null, integration: branches?.integration?.name || '' }
 }
 
 function withProvider(draft) {

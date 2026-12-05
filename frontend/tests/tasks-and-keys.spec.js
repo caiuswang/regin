@@ -448,7 +448,7 @@ test.describe('/tasks — arming', () => {
     await expect(page.getByTestId('task-arm-skill-picked-feature-pipeline')).toContainText('opens')
   })
 
-  test('a skill the directory does not list is armable by name, and flagged', async ({ page }) => {
+  test('missing skills block arming until removed', async ({ page }) => {
     await serveSkills(page)
     await gotoTasks(page)
     await capture(page, 'run a local skill')
@@ -471,20 +471,16 @@ test.describe('/tasks — arming', () => {
     await expect(page.getByTestId('task-arm-skill-picked-other-local')).toContainText('+1')
     await page.getByTestId('task-arm-skill-remove-other-local').click()
 
+    await expect(page.getByTestId('task-arm-submit')).toBeDisabled()
+    await page.getByTestId('task-arm-skill-remove-my-local-skill').click()
+    await expect(page.getByTestId('task-arm-skill-missing')).toHaveCount(0)
+    await expect(page.getByTestId('task-arm-submit')).toBeEnabled()
     const [armRequest] = await Promise.all([
       page.waitForRequest(r => /\/api\/tasks\/\d+\/arm$/.test(r.url())),
       page.getByTestId('task-arm-submit').click(),
     ])
-    expect(armRequest.postDataJSON().skill).toEqual({ name: 'my-local-skill', args: '' })
+    expect(armRequest.postDataJSON()).not.toHaveProperty('skill')
     await expect(row).toHaveAttribute('data-status', 'armed')
-
-    // The task's OWN pick is kept on re-open, still flagged — never dropped.
-    await gotoTasks(page)
-    await selectStatus(page, 'Armed')
-    const armed = page.locator('.task-row', { hasText: 'run a local skill' }).first()
-    await rowAction(armed, 'arm')
-    await expect(page.getByTestId('task-arm-skill-picked-my-local-skill')).toBeVisible()
-    await expect(page.getByTestId('task-arm-skill-missing')).toContainText('my-local-skill')
   })
 
   // Arming many tasks the same way is the common case: the sheet remembers the
@@ -520,7 +516,7 @@ test.describe('/tasks — arming', () => {
     const stored = await page.evaluate(
       () => JSON.parse(localStorage.getItem('regin.tasks.arm.last')))
     expect(Object.keys(stored).sort()).toEqual([
-      'auto_close', 'cwd', 'effort', 'model', 'permission_mode',
+      'auto_close', 'cwd', 'effort', 'launch', 'model', 'permission_mode',
       'provider', 'skillArgs', 'skills',
     ])
     expect(stored.skills).toEqual(['goal-verified', 'feature-pipeline'])

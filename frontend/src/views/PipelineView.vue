@@ -25,6 +25,8 @@ import { useFlash } from '../composables/useFlash'
 import { usePipelineTheme, useShellTheme } from '../composables/usePipelineTheme'
 import PipelineThemeSwitch from '../components/pipeline/PipelineThemeSwitch.vue'
 import api from '../api'
+import { useWorkbenchSlot } from '../composables/useWorkbenchLayout.js'
+import { extensionTitle, isCoreId, splitId } from '../workbench/runtime.js'
 import TaskComposerDialog from '../components/tasks/TaskComposerDialog.vue'
 import NewFeatureDialog from '../components/features/NewFeatureDialog.vue'
 import NewDefectDialog from '../components/defects/NewDefectDialog.vue'
@@ -34,10 +36,10 @@ const router = useRouter()
 const { t } = useI18n()
 
 const TABS = [
-  { path: '/overview', key: 'overview', labelKey: 'pipeline.pipeline_view.tab.overview', counted: false },
+  { id: 'core.overview', path: '/overview', key: 'overview', labelKey: 'pipeline.pipeline_view.tab.overview', counted: false },
   // Defects are reached from the triage rail, so their pages light Features.
-  { path: '/features', key: 'features', labelKey: 'pipeline.pipeline_view.tab.features', counted: true, also: ['/defects'] },
-  { path: '/tasks', key: 'tasks', labelKey: 'pipeline.pipeline_view.tab.tasks', counted: true },
+  { id: 'core.features', path: '/features', key: 'features', labelKey: 'pipeline.pipeline_view.tab.features', counted: true, also: ['/defects'] },
+  { id: 'core.tasks', path: '/tasks', key: 'tasks', labelKey: 'pipeline.pipeline_view.tab.tasks', counted: true },
 ]
 
 function isActive(tab) {
@@ -53,7 +55,6 @@ const onList = computed(() => onTab.value || route.path === '/defects')
 // defect's page.
 const THEMED_PAGES = ['project-manage', 'feature-ledger', 'feature-workbench', 'task-detail', 'defect-detail']
 const themed = computed(() => onList.value || THEMED_PAGES.includes(route.name))
-useShellTheme(() => themed.value)
 const { ready: themeReady } = usePipelineTheme()
 // A detail route is a page of its own, not a tab: it keeps the strip above it
 // but must never be cached, or two ids would share one mount.
@@ -84,6 +85,12 @@ const carried = computed(() => {
   const candidate = lastScoped.value || storedScope()
   return isLegalScope(candidate) ? candidate : SCOPE_ALL
 })
+
+// The project whose layout may name the shell's default theme: a project's own
+// settings page names it, everywhere else the scope the strip carries.
+const themeProject = computed(() => (route.name === 'project-manage'
+  ? route.params.id : carried.value))
+useShellTheme(() => themed.value, () => themeProject.value)
 
 const scopeLabel = computed(() => {
   const s = carried.value
@@ -121,6 +128,18 @@ function tabCount(tab) {
   return tab.counted && Number.isFinite(n) ? n : null
 }
 
+// The strip is the `pipeline.tab` slot. Hiding a tab drops only its link:
+// every TABS route still resolves, lights and counts as a tab — hiding is
+// presentation, not authorization (I7).
+const tabSlot = useWorkbenchSlot('pipeline.tab', carried)
+// An extension's tab links to its page at `/x/<ext>/<key>`, outside this shell.
+function extensionTab(id) {
+  const [ext, key] = splitId(id)
+  return { id, path: `/x/${ext}/${key}`, key: id, label: extensionTitle(id), counted: false }
+}
+const shownTabs = computed(() => tabSlot.order.value
+  .map(id => (isCoreId(id) ? TABS.find(tab => tab.id === id) : extensionTab(id))).filter(Boolean))
+
 const subline = computed(() => header.value?.subline || '')
 
 const now = ref(Date.now())
@@ -139,15 +158,26 @@ useTaskShortcuts({ p: () => picker.value?.open() })
 
 // The three create dialogs live here, not in the tabs, so every tab's "New ▾"
 // reaches every kind. Each prefills from the scope the strip names.
-const { creating, prefill, openCreate, announceCreated } = usePipelineCreate()
+const { creating, opening, prefill, openCreate, announceCreated } = usePipelineCreate()
 const { flash } = useFlash()
 const canWrite = computed(() => api.getStoredUser()?.role !== 'viewer')
-const createProject = computed(() => (/^\d+$/.test(carried.value) ? carried.value : ''))
+const createProject = computed(() => {
+  const feature = prefill.value?.feature
+  const project = feature && 'project_id' in feature ? feature.project_id : carried.value
+  return /^\d+$/.test(String(project)) ? String(project) : ''
+})
 function dialog(kind) {
   return computed({
     get: () => creating.value === kind,
     set: (v) => { if (v) openCreate(kind); else if (creating.value === kind) creating.value = null },
   })
+}
+const seeds = ref({})
+watch(opening, () => { seeds.value = {} })
+function switchCreate({ kind, title, body }) {
+  if (kind === creating.value) return
+  if (!seeds.value[kind]) seeds.value[kind] = { title, body }
+  creating.value = kind
 }
 const taskOpen = dialog('task')
 const featureOpen = dialog('feature')
@@ -222,7 +252,7 @@ usePipelineLive(() => loadCounts(carried.value))
       <div class="pl-tabs-row">
       <nav class="pl-tabs" :aria-label="t('pipeline.pipeline_view.tabs_aria')" data-testid="pipeline-tabs" data-pl-part="tabs">
         <router-link
-          v-for="tab in TABS"
+          v-for="tab in shownTabs"
           :key="tab.path"
           :to="tabTo(tab)"
           class="pl-tab focus-visible:outline-2 focus-visible:outline-blue-500"
@@ -231,7 +261,7 @@ usePipelineLive(() => loadCounts(carried.value))
           :data-testid="`pipeline-tab-${tab.key}`"
           data-pl-part="tab"
         >
-          {{ t(tab.labelKey) }}
+          {{ tab.labelKey ? t(tab.labelKey) : tab.label }}
           <span
             v-if="tabCount(tab) != null"
             class="pl-tab__count"
@@ -264,16 +294,17 @@ usePipelineLive(() => loadCounts(carried.value))
       </router-view>
     </div>
 
-    <template v-if="canWrite">
+    <template v-if="canWrite && creating">
       <TaskComposerDialog
+        :key="'task-' + opening" composer :seed="seeds.task" @switch-kind="switchCreate"
         v-model:open="taskOpen"
         :projects="projects"
         :project="createProject"
-        :feature="prefill?.feature"
+        :feature="prefill?.feature || prefill?.follows"
         @created="taskCreated"
       />
-      <NewFeatureDialog v-model:open="featureOpen" :scope="createProject" :follows="prefill?.follows" @declared="featureDeclared" />
-      <NewDefectDialog v-model:open="defectOpen" :feature="prefill?.feature" @created="defectCreated" />
+      <NewFeatureDialog :key="'feature-' + opening" composer :seed="seeds.feature" @switch-kind="switchCreate" v-model:open="featureOpen" :scope="createProject" :follows="prefill?.follows" @declared="featureDeclared" />
+      <NewDefectDialog :key="'defect-' + opening" composer :seed="seeds.defect" @switch-kind="switchCreate" v-model:open="defectOpen" :feature="prefill?.feature || prefill?.follows" @created="defectCreated" />
     </template>
   </div>
 </template>

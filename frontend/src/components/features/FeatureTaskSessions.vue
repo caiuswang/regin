@@ -10,6 +10,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
+import SessionAgentIcon from '../sessions/SessionAgentIcon.vue'
 import { costSum, money } from '../../utils/ledgerFormat'
 
 const props = defineProps({
@@ -51,6 +52,7 @@ function cost(r) {
     :data-testid="`feature-task-sessions-list-${taskId}`"
   >
     <li v-for="r in rows" :key="r.trace_id" class="fts-row">
+      <SessionAgentIcon :s="r" size="sm" />
       <span class="fts-date">{{ r.date }}</span>
       <component
         :is="canOpenTrace ? 'router-link' : 'span'"

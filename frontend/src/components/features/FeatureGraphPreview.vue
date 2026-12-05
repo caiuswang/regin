@@ -1,10 +1,4 @@
 <script setup>
-// The feature's task graph above its spec: the same component and the same
-// endpoint as the Tasks tab's Graph view, drawn read-only. Running and editing
-// edges stay on the full graph — this card only shows the shape and links out.
-//
-// Until the graph answers it draws nothing, and a feature with no tasks never
-// gets the anchor, so the section index has nothing to point at.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TaskLaneGraph from '../tasks/TaskLaneGraph.vue'
@@ -12,8 +6,9 @@ import { GRAPH_ANCHOR, tasksGraphLink } from '../../utils/featureLinks'
 
 const props = defineProps({
   featureId: { type: Number, required: true },
+  canWrite: { type: Boolean, default: false },
 })
-const emit = defineEmits(['counted'])
+const emit = defineEmits(['counted', 'changed'])
 const { t } = useI18n()
 
 const body = ref(null)
@@ -55,9 +50,10 @@ defineExpose({ reload: () => graph.value?.reload() })
       ref="graph"
       :params="params"
       :open="false"
-      readonly
+      :readonly="!canWrite"
       compact
       @loaded="onLoaded"
+      @changed="emit('changed')"
     />
   </section>
 </template>

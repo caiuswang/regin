@@ -62,12 +62,12 @@ test('test_arm_sheet_launch_defaults_to_sdk', async ({ page }) => {
   expect(posted[0].launch).toBe('tmux')
 })
 
-test('test_arm_sheet_launch_never_comes_from_prefs', async ({ page }) => {
-  // A remembered pref naming tmux must never choose the launch mode (D1).
+test('test_arm_sheet_launch_recalls_compatible_prefs', async ({ page }) => {
+  // A reusable launch choice fills a draft with no pending or history value.
   await page.addInitScript(() => localStorage.setItem(
     'regin.tasks.arm.last', JSON.stringify({ model: 'opus', launch: 'tmux' })))
   await openArmSheet(page, { armed: null })
-  await expect(page.getByTestId('task-arm-launch')).toContainText('SDK')
+  await expect(page.getByTestId('task-arm-launch')).toContainText('tmux')
 })
 
 test('test_arm_sheet_launch_prefills_from_last_attempt', async ({ page }) => {

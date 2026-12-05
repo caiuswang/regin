@@ -68,7 +68,7 @@ function chosenModel(draft) {
 // Invariant 4: a field the provider does not declare for the chosen launch
 // mode is not sent at all — an absent key is the only honest way to say "this
 // provider has no such setting".
-function armBody(draft, row) {
+export function armBody(draft, row) {
   const body = {
     provider: draft.provider || DEFAULT_PROVIDER,
     cwd: draft.cwd,
@@ -112,9 +112,13 @@ export function useTaskArm() {
   // a skill only some other repo carries is a slash command nobody answers.
   const skillCatalog = ref([])
   const skillsLoaded = ref(false)
+  const skillsLoading = ref(false)
+  const skillsError = ref('')
   let skillsAsked = 0
 
   async function loadOptions() {
+    loading.value = true
+    error.value = ''
     try {
       options.value = await api.get('/agent-runs/launch-options')
     } catch (e) {
@@ -132,13 +136,14 @@ export function useTaskArm() {
   // would aim the run at a directory nobody chose. Applied only to a recalled
   // draft — a value the TASK itself carries is a deliberate pick that must keep
   // showing, stale or not.
-  function pruneUnlisted(draft) {
-    if (providers.value.length && !providerRow(draft.provider)) {
+  function pruneUnlisted(draft, recalledFields = null) {
+    const recalled = field => !recalledFields || recalledFields.includes(field)
+    if (recalled('provider') && providers.value.length && !providerRow(draft.provider)) {
       draft.provider = DEFAULT_PROVIDER
       draft.model = ''
     }
     const cwds = [...workspaceRoots.value, ...(options.value?.cwds || [])]
-    if (draft.cwd && !cwds.includes(draft.cwd)) draft.cwd = ''
+    if (recalled('cwd') && draft.cwd && !cwds.includes(draft.cwd)) draft.cwd = ''
     settleDraftVocabulary(draft)
   }
 
@@ -170,14 +175,23 @@ export function useTaskArm() {
   // claude resolves can be a dead slash command under kimi.
   async function loadSkills(cwd, provider = '') {
     const asked = ++skillsAsked
+    skillsLoaded.value = false
+    skillsLoading.value = true
+    skillsError.value = ''
     const params = new URLSearchParams()
     if (cwd) params.set('cwd', cwd)
     if (provider) params.set('provider', provider)
     const query = params.toString() ? `?${params}` : ''
-    const res = await api.get(`/agent-runs/skill-options${query}`).catch(() => null)
-    if (asked !== skillsAsked) return
-    skillCatalog.value = res?.skills || []
-    skillsLoaded.value = !!res
+    try {
+      const res = await api.get(`/agent-runs/skill-options${query}`)
+      if (asked !== skillsAsked) return
+      skillCatalog.value = res?.skills || []
+      skillsLoaded.value = true
+    } catch (error) {
+      if (asked === skillsAsked) skillsError.value = error.message
+    } finally {
+      if (asked === skillsAsked) skillsLoading.value = false
+    }
   }
 
   const skillNames = computed(() => new Set(skillCatalog.value.map(s => s.name)))
@@ -254,24 +268,27 @@ export function useTaskArm() {
   }
 
   async function arm(task, draft) {
+    if (saving.value) return false
     saving.value = true
-    const result = await api.post(`/tasks/${task.id}/arm`,
-                                  armBody(draft, providerRow(draft.provider)))
-    saving.value = false
-    if (result.ok === false) {
-      armError.value = {
-        message: result.msg || formatter().t('pipeline.use_task_arm.refused'),
-        field: result.body?.field || '',
+    try {
+      const result = await api.post(`/tasks/${task.id}/arm`, armBody(draft, providerRow(draft.provider)))
+      if (result.ok === false) {
+        armError.value = { message: result.msg || formatter().t('pipeline.use_task_arm.refused'), field: result.body?.field || '' }
+        return false
       }
+      armError.value = null
+      return true
+    } catch (error) {
+      armError.value = { message: error.message, field: '' }
       return false
+    } finally {
+      saving.value = false
     }
-    armError.value = null
-    return true
   }
 
   return {
     options, loading, error, saving, armError,
-    skillCatalog, skillsLoaded, loadSkills, pruneUnavailableSkills, skillMissing,
+    skillCatalog, skillsLoaded, skillsLoading, skillsError, loadSkills, pruneUnavailableSkills, skillMissing,
     cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
     providers, providerRow, providerOptions, launchOptions,
     effortShown, settleDraftVocabulary,

@@ -1183,7 +1183,8 @@
       "span": "本会话 · 跨度",
       "pattern": "模式与 Wiki",
       "session": "会话",
-      "file": "文件与差异"
+      "file": "文件与差异",
+      "command": "扩展命令"
     },
     "scope": {
       "session": "本会话",
@@ -1532,7 +1533,7 @@
     "menu": {
       "open": "打开任务",
       "live": "打开实时会话",
-      "arm": "启动…",
+      "arm": "配置…",
       "deps": "编辑依赖…",
       "move": "移到别的功能…",
       "detach": "移出本功能"
@@ -1549,11 +1550,9 @@
     "move_dialog_sub": "选择这些步骤所属的功能。移动前会再确认一次。",
     "move_label": "功能",
     "move_same": "这就是当前功能，请选另一个。",
-    "arm_many_title": "启动 {n} 个任务？",
-    "arm_many_body": "将依次为这 {n} 个任务打开启动面板。关掉其中一个就停在那里，其余保持原样。",
     "bulk_aria": "已选任务",
     "selected": "已选 {n} 个",
-    "bulk_arm": "启动 {n} 个…",
+    "bulk_arm": "配置 {n}…",
     "bulk_move": "移到别的功能…",
     "clear_aria": "清除选择"
   },

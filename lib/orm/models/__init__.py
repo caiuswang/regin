@@ -74,3 +74,6 @@ __all__ = [
 ]
 
 from lib.orm.models.session_quota import SessionQuota, SessionRetry
+
+from lib.orm.models.workbench import (
+    ExtensionData, WorkbenchExtension, WorkbenchLayout)

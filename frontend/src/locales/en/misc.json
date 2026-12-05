@@ -1183,7 +1183,8 @@
       "span": "This session · spans",
       "pattern": "Patterns & wiki",
       "session": "Sessions",
-      "file": "Files & diffs"
+      "file": "Files & diffs",
+      "command": "Extension commands"
     },
     "scope": {
       "session": "This session",
@@ -1532,7 +1533,7 @@
     "menu": {
       "open": "Open task",
       "live": "Open live session",
-      "arm": "Launch…",
+      "arm": "Arm…",
       "deps": "Edit dependencies…",
       "move": "Move to another feature…",
       "detach": "Remove from this feature"
@@ -1549,11 +1550,9 @@
     "move_dialog_sub": "Pick the feature these steps belong to. You confirm before anything moves.",
     "move_label": "Feature",
     "move_same": "That is this feature — pick another one.",
-    "arm_many_title": "Launch {n} tasks?",
-    "arm_many_body": "The launch sheet opens for each of the {n} tasks in turn. Closing one stops there; the rest stay as they are.",
     "bulk_aria": "Selected tasks",
     "selected": "{n} selected",
-    "bulk_arm": "Launch {n}…",
+    "bulk_arm": "Arm {n}…",
     "bulk_move": "Move to another feature…",
     "clear_aria": "Clear the selection"
   },

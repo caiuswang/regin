@@ -311,3 +311,188 @@ test('test_viewer_sees_no_create_controls', async ({ page, request }) => {
   await expect(page.getByTestId('task-detail-actions')).toBeVisible()
   await expect(page.getByTestId('task-detail-report-defect')).toHaveCount(0)
 })
+
+for (const initial of ['feature', 'defect', 'task']) {
+  test(`test_pipeline_create_switches_entity_kind_in_dialog_${initial}`, async ({ page }) => {
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto('/tasks')
+    await page.getByTestId('pipeline-new').click()
+    await page.getByTestId(`pipeline-new-${initial}`).click()
+    const title = kind => page.getByTestId({ task: 'task-title', feature: 'declare-title', defect: 'new-defect-symptom' }[kind])
+    await title(initial).fill(`initial ${initial}`)
+    const writes = []
+    page.on('request', r => {
+      if (r.method() === 'POST' && /\/api\/(tasks|features|defects)$/.test(r.url())) writes.push(r)
+    })
+    for (const kind of ['task', 'feature', 'defect']) {
+      await page.getByTestId(`creation-kind-${kind}`).click()
+      await expect(title(kind)).toHaveValue(`initial ${initial}`)
+    }
+    await page.getByTestId('creation-kind-task').click()
+    await title('task').fill('task draft')
+    await page.locator('#task-body').fill('task body')
+    await page.getByTestId('creation-kind-feature').click()
+    await title('feature').fill('feature draft')
+    await page.getByTestId('creation-kind-defect').click()
+    await title('defect').fill('defect draft')
+    await page.getByTestId('new-defect-paths').fill('own/path')
+    for (const kind of ['task', 'feature', 'defect']) {
+      await page.getByTestId(`creation-kind-${kind}`).click()
+      await expect(title(kind)).toHaveValue(`${kind} draft`)
+    }
+    await expect(page.getByTestId('new-defect-paths')).toHaveValue('own/path')
+    expect(writes).toHaveLength(0)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('pipeline-new').click()
+    await page.getByTestId(`pipeline-new-${initial}`).click()
+    await expect(title(initial)).toHaveValue('')
+    expect(writes).toHaveLength(0)
+    const selected = { feature: 'task', task: 'defect', defect: 'feature' }[initial]
+    await title(initial).fill(unique('switched submit'))
+    await page.getByTestId(`creation-kind-${selected}`).click()
+    const endpoint = { task: 'tasks', feature: 'features', defect: 'defects' }[selected]
+    const accepted = page.waitForResponse(r => r.url().endsWith(`/api/${endpoint}`) && r.request().method() === 'POST')
+    await page.getByTestId({ task: 'task-submit', feature: 'declare-submit', defect: 'new-defect-submit' }[selected]).click()
+    const result = await (await accepted).json()
+    const id = selected === 'feature' ? result.id : result[selected].id
+    await expect(page.getByTestId('creation-kind-selector')).toHaveCount(0)
+    expect(writes).toHaveLength(1)
+    expect(new URL(writes[0].url()).pathname).toBe(`/api/${endpoint}`)
+    if (selected === 'feature') await expect(page).toHaveURL(new RegExp(`/features/${id}`))
+    else await expect(page.getByTestId('flash').filter({ hasText: `#${id}` })).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
+test('test_pipeline_create_switches_entity_kind_in_dialog', async ({ page, request }) => {
+  const feature = await newFeature(request)
+  await openLedger(page, feature)
+  await page.getByTestId('feature-new-task').click()
+  await page.getByTestId('task-title').fill('seeded title')
+  await page.locator('#task-body').fill('seeded body')
+  await page.getByTestId('creation-kind-feature').click()
+  await expect(page.getByTestId('declare-title')).toHaveValue('seeded title')
+  await expect(page.locator('#nf-body')).toHaveValue('seeded body')
+  await expect(page.getByTestId('declare-follows-picker-chosen')).toHaveCount(0)
+  await page.getByTestId('creation-kind-defect').click()
+  await expect(page.getByTestId('new-defect-feature-chosen')).toContainText(`#${feature.id}`)
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/api/defects', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await held
+    await route.fulfill({ json: { ok: false, msg: 'Creation refused' } })
+  })
+  await page.getByTestId('new-defect-submit').click()
+  await expect(page.getByTestId('creation-kind-task')).toBeDisabled()
+  await expect(page.getByTestId('new-defect-submit')).toBeDisabled()
+  release()
+  await expect(page.getByTestId('new-defect-error')).toContainText('Creation refused')
+  await expect(page.getByTestId('new-defect-symptom')).toHaveValue('seeded title')
+  await page.unroute('**/api/defects')
+  const created = page.waitForResponse(r => r.url().endsWith('/api/defects') && r.request().method() === 'POST')
+  await page.getByTestId('new-defect-submit').click()
+  const response = await created
+  expect(response.request().postDataJSON()).toMatchObject({ symptom: 'seeded title', feature_id: feature.id })
+  expect(response.request().postDataJSON()).not.toHaveProperty('body')
+  await expect(page.getByTestId('feature-defects-list')).toContainText('seeded title')
+})
+
+for (const kind of ['feature', 'task']) {
+  test(`test_pipeline_create_network_refusal_releases_${kind}`, async ({ page }) => {
+    await page.goto('/tasks')
+    await page.getByTestId('pipeline-new').click()
+    await page.getByTestId(`pipeline-new-${kind}`).click()
+    const field = page.getByTestId(kind === 'task' ? 'task-title' : 'declare-title')
+    await field.fill('Keep after network failure')
+    await page.route(`**/api/${kind}s`, route => route.request().method() === 'POST' ? route.abort('failed') : route.continue())
+    await page.getByTestId(kind === 'task' ? 'task-submit' : 'declare-submit').click()
+    await expect(page.getByRole('alert').filter({ hasText: /fetch|network/i })).toBeVisible()
+    await expect(page.getByTestId('creation-kind-defect')).toBeEnabled()
+    await expect(field).toHaveValue('Keep after network failure')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('creation-kind-selector')).toHaveCount(0)
+  })
+}
+
+test('test_pipeline_create_draft_attachments_and_upload_lock', async ({ page }) => {
+  await page.goto('/tasks')
+  await page.getByTestId('pipeline-new').click()
+  await page.getByTestId('pipeline-new-task').click()
+  await page.getByTestId('task-title').fill(unique('Attached capture'))
+  await page.locator('#task-tags').fill('own-tag')
+  await page.getByTestId('task-image-file').setInputFiles({
+    name: 'pixel.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
+  })
+  await expect(page.getByTestId('task-image-thumb')).toHaveCount(1)
+  await page.getByTestId('creation-kind-feature').click()
+  await expect(page.getByTestId('task-image-thumb')).toHaveCount(0)
+  await page.getByTestId('creation-kind-task').click()
+  await expect(page.getByTestId('task-image-thumb')).toHaveCount(1)
+  await expect(page.locator('#task-tags')).toHaveValue('own-tag')
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/api/tasks/*/attachments', async route => { await held; await route.continue() })
+  const uploading = page.waitForRequest(r => /\/api\/tasks\/\d+\/attachments$/.test(r.url()) && r.method() === 'POST')
+  await page.getByTestId('task-submit').click()
+  await uploading
+  await expect(page.getByTestId('creation-kind-feature')).toBeDisabled()
+  await expect(page.getByTestId('task-submit')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('task-composer')).toBeVisible()
+  release()
+  await expect(page.getByTestId('task-composer')).toHaveCount(0)
+})
+
+test('test_pipeline_create_chinese_keyboard_narrow', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('regin_locale', 'zh-CN'))
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/tasks')
+  await page.getByTestId('pipeline-new').click()
+  await page.getByTestId('pipeline-new-feature').click()
+  for (const kind of ['task', 'defect', 'feature']) {
+    const button = page.getByTestId(`creation-kind-${kind}`)
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId(`creation-kind-${kind}`)).toHaveAttribute('aria-pressed', 'true')
+    const geometry = await page.getByRole('dialog').evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }))
+    expect(geometry.scroll).toBeLessThanOrEqual(geometry.width + 1)
+  }
+})
+
+test('test_pipeline_create_project_and_followup_context', async ({ page, request }) => {
+  const { repos } = await api(request, 'get', '/api/repos')
+  const project = repos[0]
+  expect(project).toBeTruthy()
+  await page.goto(`/tasks?project=${project.id}`)
+  await page.getByTestId('pipeline-new').click()
+  await page.getByTestId('pipeline-new-task').click()
+  await expect(page.getByTestId('task-composer-project')).toContainText(project.name)
+  await expect(page.getByTestId('task-composer-feature-chosen')).toHaveCount(0)
+  await page.getByTestId('creation-kind-feature').click()
+  await expect(page.getByTestId('declare-project')).toContainText(project.name)
+  await page.getByTestId('creation-kind-defect').click()
+  await expect(page.getByTestId('new-defect-feature-chosen')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  const feature = await api(request, 'post', '/api/features', { title: unique('Followup context'), project_id: project.id })
+  await openLedger(page, feature)
+  await page.getByTestId('feature-new-task').click()
+  await page.getByTestId('creation-kind-feature').click()
+  await expect(page.getByTestId('declare-project')).toContainText(project.name)
+  await expect(page.getByTestId('declare-follows-picker-chosen')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  const ledger = await api(request, 'get', `/api/features/${feature.id}`)
+  await page.route(`**/api/features/${feature.id}`, route => route.fulfill({ json: { ...ledger, stage_live: true } }))
+  await page.goto(`/features/${feature.id}`)
+  await page.getByTestId('overview-new-follow-up').click()
+  await expect(page.getByTestId('declare-follows-picker-chosen')).toContainText(`#${feature.id}`)
+  await page.getByTestId('creation-kind-task').click()
+  await expect(page.getByTestId('task-composer-feature-chosen')).toContainText(`#${feature.id}`)
+  await expect(page.getByTestId('task-composer-project')).toContainText(project.name)
+  await page.getByTestId('creation-kind-defect').click()
+  await expect(page.getByTestId('new-defect-feature-chosen')).toContainText(`#${feature.id}`)
+  await page.getByTestId('creation-kind-feature').click()
+  await expect(page.getByTestId('declare-follows-picker-chosen')).toContainText(`#${feature.id}`)
+})

@@ -28,6 +28,7 @@ from lib.defects import store
 from lib.features import attribution, cost as cost_module
 from lib.features import events as events_module
 from lib.features import store as feature_store
+from lib.providers import canonical_agent_kind
 
 TRACE_PREFIX = 8
 
@@ -60,6 +61,8 @@ class SessionRow:
     #: run also produced it.
     task_id: Optional[int] = None
     task_title: Optional[str] = None
+    agent_type: Optional[str] = None
+    origin: Optional[str] = None
 
     @property
     def short_trace(self) -> str:
@@ -83,7 +86,9 @@ class SessionRow:
                 "display_title": self.display_title, "command": self.command,
                 "cost_usd": self.cost_usd, "provenance": self.provenance,
                 "round": self.round, "is_primary": bool(self.is_primary),
-                "task_id": self.task_id, "task_title": self.task_title}
+                "task_id": self.task_id, "task_title": self.task_title,
+                "agent_type": self.agent_type, "origin": self.origin,
+                "agent_kind": canonical_agent_kind(self.agent_type)}
 
 
 @dataclass(frozen=True)
@@ -180,7 +185,9 @@ def build(feature_id: int) -> Ledger:
                               if row.is_primary else 0.0),
                     provenance=row.provenance, round=row.round,
                     is_primary=row.is_primary, task_id=row.task_id,
-                    task_title=titles.get(row.task_id))
+                    task_title=titles.get(row.task_id),
+                    agent_type=facts[row.trace_id].agent_type,
+                    origin=facts[row.trace_id].origin)
          for row in attributed),
         key=lambda r: (r.date, r.trace_id))
 

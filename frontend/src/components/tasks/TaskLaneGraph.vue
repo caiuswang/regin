@@ -34,7 +34,7 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(['loaded'])
+const emit = defineEmits(['loaded', 'changed'])
 const { t } = useI18n()
 
 const ZOOM_STEP = 0.2
@@ -127,7 +127,7 @@ const footer = computed(() => {
   return t('pipeline.task_lane_graph.lanes_hidden', { chains, n }, n)
 })
 
-const canWrite = !props.readonly && api.getStoredUser()?.role !== 'viewer'
+const canWrite = computed(() => !props.readonly && api.getStoredUser()?.role !== 'viewer')
 
 // Fit once per scope, on its first drawing: a later reload must not undo a
 // zoom the reader chose.
@@ -146,6 +146,7 @@ const sheet = ref(null)
 async function afterWrite() {
   invalidatePipelineCounts()
   await graph.load()
+  emit('changed')
 }
 
 const picker = ref(null)
@@ -232,6 +233,12 @@ const { refusals, busyId, act } = useTaskVerbs(afterWrite, {
 })
 const refused = computed(() => Object.entries(refusals.value)
   .map(([id, refusal]) => ({ id: Number(id), refusal })))
+
+async function taskAction(verb, task) {
+  if (!canWrite.value || busyId.value != null) return
+  const accepted = await act(verb, task)
+  if (accepted === false) await afterWrite()
+}
 
 async function sheetDone() {
   sheet.value = null
@@ -374,7 +381,7 @@ defineExpose({ reload: graph.load })
               @handle-down="edgeDrag.start"
               @handle-click="edgeDrag.click"
               @hover="id => (hovered = id)"
-              @verb="act"
+              @verb="taskAction"
             />
           </div>
         </div>

@@ -24,6 +24,10 @@ import { useTheme } from '../composables/useTheme'
 import Button from './ui/Button.vue'
 import LocaleSwitcher from './LocaleSwitcher.vue'
 import { useFilePreview } from '../composables/useFilePreview'
+import { useWorkbenchSlot } from '../composables/useWorkbenchLayout.js'
+import { useShellScope } from '../composables/usePipelineScope'
+import { arrangeGroups } from '../workbench/core.js'
+import { SAFE_MODE, extensionTitle, isCoreId, splitId, useExtensionLoader } from '../workbench/runtime.js'
 
 // Lazy and gated on `open`: the viewer (and, through it, Monaco) must not ride
 // in the entry bundle (I4).
@@ -119,16 +123,16 @@ function goTo(link) {
 // Group and within-group order follows assumed usage frequency: the daily
 // workbench (Pipeline + Inbox) sits on top, observability comes next, and
 // configuration/reference groups sink toward the bottom.
-const navGroups = computed(() => [
+const coreNavGroups = computed(() => [
   {
     label: t('shell.nav.groups.workbench'),
     links: [
       // Tasks, features and defects are one workbench behind one entry — the
       // switcher is the tab strip in PipelineView. No role conditional: the
       // ledger reads are authenticated-any-role.
-      { to: '/overview', label: t('shell.nav.links.pipeline'), icon: 'pipeline',
+      { id: 'core.pipeline', to: '/overview', label: t('shell.nav.links.pipeline'), icon: 'pipeline',
         match: ['/overview', '/tasks', '/features', '/defects'] },
-      { to: '/inbox', label: t('shell.nav.links.inbox'), exact: true, icon: 'inbox',
+      { id: 'core.inbox', to: '/inbox', label: t('shell.nav.links.inbox'), exact: true, icon: 'inbox',
         badge: () => inboxUnread.value, tone: () => inboxTone.value },
     ],
   },
@@ -137,10 +141,10 @@ const navGroups = computed(() => [
     links: [
       // Sessions carry no per-user owner, so Trace is admin-only (matches
       // the ADMIN_API_ENDPOINTS gate on /api/sessions*).
-      ...(isAdmin.value ? [{ to: '/trace', label: t('shell.nav.links.trace'), icon: 'trace' }] : []),
-      { to: '/memory', label: t('shell.nav.links.memory'), exact: true, icon: 'memory' },
-      { to: '/audit', label: t('shell.nav.links.audit'), icon: 'audit' },
-      { to: '/live', label: t('shell.nav.links.live'), icon: 'live' },
+      ...(isAdmin.value ? [{ id: 'core.trace', to: '/trace', label: t('shell.nav.links.trace'), icon: 'trace' }] : []),
+      { id: 'core.memory', to: '/memory', label: t('shell.nav.links.memory'), exact: true, icon: 'memory' },
+      { id: 'core.audit', to: '/audit', label: t('shell.nav.links.audit'), icon: 'audit' },
+      { id: 'core.live', to: '/live', label: t('shell.nav.links.live'), icon: 'live' },
     ],
   },
   {
@@ -149,24 +153,24 @@ const navGroups = computed(() => [
       // Patterns and skills are one library behind one entry — a skill is
       // deployed FROM a pattern, so two rail items described one thing twice.
       // The switcher is the tab strip in LibraryView, not the rail.
-      { to: '/patterns', label: t('shell.nav.links.patterns_skills'), icon: 'patterns',
+      { id: 'core.patterns', to: '/patterns', label: t('shell.nav.links.patterns_skills'), icon: 'patterns',
         match: ['/patterns', '/skills'] },
-      { to: '/repos', label: t('shell.nav.links.repos'), icon: 'repos' },
-      { to: '/prompt-templates', label: t('shell.nav.links.prompts'), icon: 'prompts' },
+      { id: 'core.repos', to: '/repos', label: t('shell.nav.links.repos'), icon: 'repos' },
+      { id: 'core.prompts', to: '/prompt-templates', label: t('shell.nav.links.prompts'), icon: 'prompts' },
     ],
   },
   {
     label: t('shell.nav.groups.engineering'),
     links: [
-      { to: '/rules', label: t('shell.nav.links.rules'), exact: true, icon: 'rules' },
-      { to: '/plans', label: t('shell.nav.links.plans'), icon: 'plans' },
+      { id: 'core.rules', to: '/rules', label: t('shell.nav.links.rules'), exact: true, icon: 'rules' },
+      { id: 'core.plans', to: '/plans', label: t('shell.nav.links.plans'), icon: 'plans' },
     ],
   },
   ...(diagEnabled.value ? [{
     label: t('shell.nav.groups.diagnostics'),
     links: [
-      { to: '/schema-drift', label: t('shell.nav.links.schema_drift'), icon: 'agents', badge: () => driftPending.value },
-      { to: '/payload-log', label: t('shell.nav.links.payload_log'), icon: 'audit' },
+      { id: 'core.schema-drift', to: '/schema-drift', label: t('shell.nav.links.schema_drift'), icon: 'agents', badge: () => driftPending.value },
+      { id: 'core.payload-log', to: '/payload-log', label: t('shell.nav.links.payload_log'), icon: 'audit' },
     ],
   }] : []),
   {
@@ -175,11 +179,28 @@ const navGroups = computed(() => [
       // API keys are a section of Settings, not a rail entry: minting a
       // machine credential is configuration. `match` keeps the entry lit on
       // the legacy /api-keys URL while its redirect resolves.
-      { to: '/settings', label: t('shell.nav.links.settings'), icon: 'settings',
+      { id: 'core.settings', to: '/settings', label: t('shell.nav.links.settings'), icon: 'settings',
         match: ['/settings', '/api-keys'] },
     ],
   },
 ])
+
+// The rail is the `nav` slot: the project's layout orders and hides its links;
+// the groups stay as headings over whichever links remain.
+// An extension's `nav` contribution is a link to its page at `/x/<ext>/<key>`;
+// its group sits wherever its first link lands in the slot.
+const shellScope = useShellScope()
+const navSlot = useWorkbenchSlot('nav', shellScope, { admin: isAdmin })
+useExtensionLoader(shellScope)
+const extensionNavGroup = computed(() => ({
+  label: t('shell.extension_runtime.nav_group'),
+  links: navSlot.order.value.filter(id => !isCoreId(id)).map((id) => {
+    const [ext, key] = splitId(id)
+    return { id, to: `/x/${ext}/${key}`, label: extensionTitle(id), icon: 'extension' }
+  }),
+}))
+const navGroups = computed(() => arrangeGroups(
+  [...coreNavGroups.value, extensionNavGroup.value], navSlot.order.value))
 </script>
 
 <template>
@@ -224,6 +245,10 @@ const navGroups = computed(() => [
           <!-- Tier 1 sits above the page, inside the scroller, so it scrolls
                with the content rather than covering it. -->
           <BlockerBanner />
+          <p v-if="SAFE_MODE" class="safe-mode-bar" role="status" data-testid="safe-mode-bar">
+            {{ t('shell.extension_runtime.safe_mode') }}
+            <a :href="route.path" class="focus-visible:outline-2 focus-visible:outline-blue-500">{{ t('shell.extension_runtime.safe_mode_exit') }}</a>
+          </p>
           <router-view />
         </div>
 
@@ -480,6 +505,12 @@ const navGroups = computed(() => [
   outline-offset: 2px;
 }
 
+.safe-mode-bar {
+  margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; font-size: 12.5px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  color: var(--color-fg-muted);
+}
+.safe-mode-bar a { margin-left: 0.5rem; text-decoration: underline; }
 .content-scroll {
   flex: 1;
   overflow-y: auto;

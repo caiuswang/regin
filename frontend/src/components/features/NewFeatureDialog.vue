@@ -19,6 +19,7 @@ import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
+import CreationKindSelector from '../pipeline/CreationKindSelector.vue'
 import Input from '../ui/Input.vue'
 import MarkdownEditor from '../editor/MarkdownEditor.vue'
 import Select from '../ui/Select.vue'
@@ -35,12 +36,14 @@ const open = defineModel('open', { type: Boolean, default: false })
 // The Pipeline shell's `?project=` — a repo id, `none` or `all`. Only a repo
 // id pre-selects; the other two mean nothing is known, so nothing is guessed.
 const props = defineProps({
+  composer: { type: Boolean, default: false },
+  seed: { type: Object, default: null },
   scope: { type: String, default: '' },
   // `{ id, title }` of the feature this one is the next phase of, when the
   // dialog was opened as a follow-up. Linked in the create's own transaction.
   follows: { type: Object, default: null },
 })
-const emit = defineEmits(['declared'])
+const emit = defineEmits(['declared', 'switch-kind'])
 const { t } = useI18n()
 const { items: projects, ensure: ensureProjects } = useProjects()
 
@@ -97,11 +100,14 @@ function discard() {
   resetImages()
 }
 
+let visited = false
 watch(open, async (isOpen) => {
   if (!isOpen) {
-    resetImages()
+    if (!props.composer) resetImages()
     return
   }
+  if (props.composer && visited) return
+  visited = true
   failed.value = ''
   if (props.follows) {
     follows.value = props.follows
@@ -112,10 +118,14 @@ watch(open, async (isOpen) => {
     followsId.value = ''
   }
   if (!pristine.value) return
+  if (props.seed) {
+    title.value = props.seed.title || ''
+    body.value = props.seed.body || ''
+  }
   await ensureProjects()
   projectId.value = carriedProject(follows.value?.project_id, projects.value)
     || carriedProject(props.scope, projects.value)
-})
+}, { immediate: true })
 
 const bodyArea = ref(null)
 
@@ -150,31 +160,37 @@ async function declare() {
   if (saving.value) return
   saving.value = true
   failed.value = ''
-  const payload = adopting.value
-    ? { ref: reference.value.trim(), provider: provider.value.trim() }
-    : { title: title.value, body: body.value,
-        ...(followsId.value ? { follows: Number(followsId.value) } : {}) }
-  payload.project_id = projectId.value ? Number(projectId.value) : null
-  const ledger = await api.post('/features', payload)
-  saving.value = false
-  if (ledger?.ok === false) {
-    failed.value = ledger.msg || t('misc.new_feature_dialog.refused')
-    return
+  try {
+    const payload = adopting.value
+      ? { ref: reference.value.trim(), provider: provider.value.trim() }
+      : { title: title.value, body: body.value,
+          ...(followsId.value ? { follows: Number(followsId.value) } : {}) }
+    payload.project_id = projectId.value ? Number(projectId.value) : null
+    const ledger = await api.post('/features', payload)
+    if (ledger?.ok === false) {
+      failed.value = ledger.msg || t('misc.new_feature_dialog.refused')
+      return
+    }
+    // Uploaded before the caller reloads, so the new row renders already
+    // carrying them. A declare that saved but could not take an image still
+    // closes — the feature exists, and the strip's own error says which half
+    // failed.
+    await flushImages(ledger.id)
+    discard()
+    open.value = false
+    emit('declared', ledger)
+  } catch (e) {
+    failed.value = e?.message || String(e)
+  } finally {
+    saving.value = false
   }
-  // Uploaded before the caller reloads, so the new row renders already
-  // carrying them. A declare that saved but could not take an image still
-  // closes — the feature exists, and the strip's own error says which half
-  // failed.
-  await flushImages(ledger.id)
-  discard()
-  open.value = false
-  emit('declared', ledger)
 }
 </script>
 
 <template>
   <Dialog
-    v-model:open="open"
+    :open="open"
+    @update:open="value => { if (!saving) open = value }"
     :title="adopting ? t('misc.new_feature_dialog.adopt_issue') : t('misc.new_feature_dialog.title_declare')"
     :description="description"
     :kicker="t('misc.new_feature_dialog.kicker')"
@@ -182,6 +198,8 @@ async function declare() {
     data-testid="new-feature"
   >
     <template #mark><PlGlyph kind="dialog.feature" :scale="2" /></template>
+    <CreationKindSelector v-if="composer" kind="feature" :disabled="saving"
+      @select="kind => $emit('switch-kind', { kind, title: title, body: body })" />
     <div class="nf-modes" role="group" :aria-label="t('misc.new_feature_dialog.modes_aria')">
       <Button
         :variant="adopting ? 'ghost' : 'secondary'"
@@ -295,9 +313,9 @@ async function declare() {
         variant="ghost"
         data-pl-part="key"
         data-testid="declare-discard"
-        @click="discard(); open = false"
+        :disabled="saving" @click="discard(); open = false"
       >{{ t('misc.new_feature_dialog.discard') }}</Button>
-      <Button variant="ghost" data-pl-part="key" @click="open = false">{{ t('common.actions.cancel') }}</Button>
+      <Button variant="ghost" data-pl-part="key" :disabled="saving" @click="open = false">{{ t('common.actions.cancel') }}</Button>
       <Button
         variant="primary"
         data-pl-part="key--primary"

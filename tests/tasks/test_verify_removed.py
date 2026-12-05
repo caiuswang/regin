@@ -104,6 +104,9 @@ def db_at_0039(tmp_db):
     attempt in it."""
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE extension_data")
+        conn.execute("DROP TABLE workbench_extensions")
+        conn.execute("DROP TABLE workbench_layouts")
         conn.execute("DROP TABLE session_retries")
         conn.execute("DROP TABLE session_quotas")
         conn.execute("DROP INDEX IF EXISTS idx_feature_links_other")

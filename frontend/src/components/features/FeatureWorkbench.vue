@@ -10,7 +10,7 @@
 // A hash lands on its section: the section unfolds first, then scrolls to
 // the top under the sticky strip. That is how every `#feature-…` link — the
 // index, a `next_step`, the overview's facts — reaches its rows.
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Button from '../ui/Button.vue'
@@ -34,6 +34,10 @@ import {
 import { asOf } from '../../utils/ledgerFormat'
 import { wordCount } from './specParts.js'
 import { useArrivalHash, useLedger } from './ledgerContext.js'
+import { useWorkbenchSlot } from '../../composables/useWorkbenchLayout.js'
+import { arrangeGroups, coreKey } from '../../workbench/core.js'
+import { extensionTitle, isCoreId } from '../../workbench/runtime.js'
+import ExtensionSurface from '../workbench/ExtensionSurface.vue'
 
 const {
   ledger, canWrite, canOpenTrace, editorFocus, images, attachToSpec, detachFromSpec,
@@ -55,10 +59,28 @@ const ANCHOR_OF = {
   branch: BRANCH_ANCHOR, defects: DEFECTS_ANCHOR, sessions: SESSIONS_ANCHOR, related: RELATED_ANCHOR,
 }
 
-const open = reactive({
-  spec: false, slices: false, images: false, tasks: true, branch: false,
-  defects: true, sessions: false, related: false,
+// The sections are the `feature.section` slot: the project's layout orders,
+// hides and pre-opens them. A section the reader (or a landing) already
+// toggled keeps its state when the layout arrives.
+const slot = useWorkbenchSlot('feature.section', () => l.value.project_id)
+// A core section is keyed by its core key, an extension's by its full id.
+const sectionKeys = computed(() => slot.order.value
+  .filter(id => !isCoreId(id) || coreKey(id) in ANCHOR_OF)
+  .map(id => (isCoreId(id) ? coreKey(id) : id)))
+const isExtension = key => !(key in ANCHOR_OF)
+const isOpen = key => (key in open ? open[key] : slot.open.value.has(key))
+const titleOf = key => (isExtension(key) ? extensionTitle(key) : sectionTitle(key))
+const open = reactive(Object.fromEntries(Object.keys(ANCHOR_OF)
+  .map(key => [key, slot.open.value.has(`core.${key}`)])))
+const toggled = new Set()
+watch(slot.open, (ids) => {
+  for (const key of Object.keys(open)) if (!toggled.has(key)) open[key] = ids.has(`core.${key}`)
 })
+function setOpen(key, value) {
+  open[key] = value
+  toggled.add(key)
+}
+
 const showGraph = ref(false)
 
 const tasksCard = ref(null)
@@ -84,7 +106,7 @@ const align = () => document.getElementById(`wb-section-${holding}`)
 function land(anchor) {
   const key = SECTION_OF[anchor]
   if (!key) return
-  open[key] = true
+  setOpen(key, true)
   if (anchor === GRAPH_ANCHOR) showGraph.value = true
   holding = key
   nextTick(align)
@@ -182,30 +204,39 @@ const imageSummary = computed(() => {
 })
 
 // Every count is the one its section draws, off the list that section reads.
-const groups = computed(() => {
+const coreGroups = computed(() => {
   const x = l.value
   const tc = taskCount.value
   const sc = sliceCount.value
   const bc = branchCount.value
   return [
-    { key: 'plan', items: [
+    { key: 'plan', links: [
       { key: 'spec' },
       { key: 'slices', count: sc && sc.total ? `${sc.transcribed}/${sc.total}` : null },
       { key: 'images', count: String(images.items.value.length) },
     ] },
-    { key: 'build', items: [
+    { key: 'build', links: [
       { key: 'tasks', count: tc ? `${tc.done}/${tc.total}` : null },
       { key: 'branch', count: bc && bc.runs ? `${bc.unmerged}/${bc.runs}` : null },
     ] },
-    { key: 'check', items: [
+    { key: 'check', links: [
       { key: 'defects', count: `${x.defects.open}/${x.defects.total}`, alarm: x.defects.open > 0 },
       { key: 'sessions', count: String(x.sessions.rows.length) },
     ] },
-    { key: 'context', items: [
+    { key: 'context', links: [
       { key: 'related', count: relatedCount.value ? String(relatedCount.value) : null },
     ] },
   ]
 })
+const summaries = computed(() => ({
+  spec: specSummary.value, slices: sliceSummary.value, images: imageSummary.value,
+  tasks: taskSummary.value, branch: branchSummary.value, defects: defectSummary.value,
+  sessions: sessionSummary.value, related: relatedSummary.value,
+}))
+// The index lists the sections the slot renders, in its order.
+const groups = computed(() => arrangeGroups(
+  coreGroups.value.map(g => ({ ...g, links: g.links.map(item => ({ ...item, id: `core.${item.key}` })) })),
+  slot.order.value))
 </script>
 
 <template>
@@ -219,7 +250,7 @@ const groups = computed(() => {
             <PlGlyph :kind="`wb.${g.key}`" />{{ tr(`group.${g.key}`) }}
           </span>
           <a
-            v-for="item in g.items" :key="item.key"
+            v-for="item in g.links" :key="item.key"
             :href="`#${ANCHOR_OF[item.key]}`"
             class="wb-link focus-visible:outline-2 focus-visible:outline-blue-500"
             :data-testid="`wb-nav-${item.key}`"
@@ -236,9 +267,28 @@ const groups = computed(() => {
       </nav>
 
       <div ref="sectionsEl" class="wb-sections" data-pl-part="wb-sections">
-        <WorkbenchSection v-model:open="open.spec" section-key="spec" :title="sectionTitle('spec')" :summary="specSummary">
-          <template #aside><div id="wb-spec-actions" /></template>
+        <WorkbenchSection
+          v-for="key in sectionKeys" :key="key"
+          :open="isOpen(key)" :section-key="key" :title="titleOf(key)" :summary="summaries[key]"
+          @update:open="setOpen(key, $event)"
+        >
+          <template v-if="key === 'spec'" #aside><div id="wb-spec-actions" /></template>
+          <template v-else-if="key === 'tasks'" #aside>
+            <div id="wb-tasks-actions" class="wb-aside-slot" />
+            <Button
+              v-if="taskCount?.total"
+              variant="ghost" size="sm" data-testid="tasks-show-graph"
+              :aria-pressed="showGraph" :aria-label="showGraph ? tr('hide_graph') : tr('show_graph')"
+              @click="showGraph = !showGraph"
+            >
+              <Icon name="dependency-tree" :size="12" />
+              {{ showGraph ? tr('hide_graph') : tr('show_graph') }}
+            </Button>
+          </template>
+          <template v-else-if="key === 'defects'" #aside><div id="wb-defects-actions" class="wb-aside-slot" /></template>
+
           <FeatureSpec
+            v-if="key === 'spec'"
             actions-target="#wb-spec-actions"
             :feature-id="l.id"
             :body="l.body"
@@ -253,10 +303,8 @@ const groups = computed(() => {
             :title="l.title"
             @saved="setLedger"
           />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.slices" section-key="slices" :title="sectionTitle('slices')" :summary="sliceSummary">
           <FeatureSlices
+            v-else-if="key === 'slices'"
             :feature-id="l.id"
             :body="l.body || ''"
             :can-write="canWrite"
@@ -264,10 +312,8 @@ const groups = computed(() => {
             @changed="onSlicesChanged"
             @counted="sliceCount = $event"
           />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.images" section-key="images" :title="sectionTitle('images')" :summary="imageSummary">
           <FeatureImages
+            v-else-if="key === 'images'"
             :items="images.items.value"
             :busy="images.busy.value"
             :error="images.error.value"
@@ -275,65 +321,44 @@ const groups = computed(() => {
             @pick="images.add"
             @remove="images.remove"
           />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.tasks" section-key="tasks" :title="sectionTitle('tasks')" :summary="taskSummary">
-          <template #aside>
-            <div id="wb-tasks-actions" class="wb-aside-slot" />
-            <Button
-              v-if="taskCount?.total"
-              variant="ghost" size="sm" data-testid="tasks-show-graph"
-              :aria-pressed="showGraph" :aria-label="showGraph ? tr('hide_graph') : tr('show_graph')"
-              @click="showGraph = !showGraph"
-            >
-              <Icon name="dependency-tree" :size="12" />
-              {{ showGraph ? tr('hide_graph') : tr('show_graph') }}
-            </Button>
+          <template v-else-if="key === 'tasks'">
+            <FeatureGraphPreview
+              v-if="showGraph && taskCount?.total" :ref="el => { graphPreview = el }" class="wb-graph" :feature-id="l.id"
+              :can-write="canWrite" @changed="reread"
+            />
+            <FeatureTasks
+              :ref="el => { tasksCard = el }" actions-target="#wb-tasks-actions"
+              :feature-id="l.id" :can-write="canWrite"
+              :has-slices="l.slice_tasks > 0"
+              :project-id="l.project_id"
+              :sessions="l.sessions.rows"
+              :can-open-trace="canOpenTrace"
+              @counted="taskCount = $event"
+              @new-task="create('task')"
+              @changed="reread"
+            />
           </template>
-          <FeatureGraphPreview
-            v-if="showGraph && taskCount?.total" ref="graphPreview" class="wb-graph" :feature-id="l.id"
-          />
-          <FeatureTasks
-            ref="tasksCard" actions-target="#wb-tasks-actions"
-            :feature-id="l.id" :can-write="canWrite"
-            :has-slices="l.slice_tasks > 0"
-            :project-id="l.project_id"
-            :sessions="l.sessions.rows"
-            :can-open-trace="canOpenTrace"
-            @counted="taskCount = $event"
-            @new-task="create('task')"
-            @changed="reread"
-          />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.branch" section-key="branch" :title="sectionTitle('branch')" :summary="branchSummary">
           <FeatureBranch
+            v-else-if="key === 'branch'"
             :feature-id="l.id" :branch="l.branch || null" :can-write="canWrite"
             @saved="setLedger"
             @counted="branchCount = $event"
           />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.defects" section-key="defects" :title="sectionTitle('defects')" :summary="defectSummary">
-          <template #aside><div id="wb-defects-actions" class="wb-aside-slot" /></template>
           <FeatureDefects
-            ref="defectsCard" actions-target="#wb-defects-actions" :feature="l" :can-write="canWrite"
+            v-else-if="key === 'defects'"
+            :ref="el => { defectsCard = el }" actions-target="#wb-defects-actions" :feature="l" :can-write="canWrite"
             @changed="reread" @report="create('defect')"
           />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.sessions" section-key="sessions" :title="sectionTitle('sessions')" :summary="sessionSummary">
-          <FeatureSessions />
-        </WorkbenchSection>
-
-        <WorkbenchSection v-model:open="open.related" section-key="related" :title="sectionTitle('related')" :summary="relatedSummary">
+          <FeatureSessions v-else-if="key === 'sessions'" />
           <FeatureRelated
+            v-else-if="key === 'related'"
             :feature-id="l.id"
             :links="l.links || {}"
             :referenced-by="l.referenced_by || []"
             :can-write="canWrite"
             @changed="reread"
           />
+          <ExtensionSurface v-else-if="isExtension(key)" :id="key" :project="l.project_id" />
         </WorkbenchSection>
       </div>
     </div>
