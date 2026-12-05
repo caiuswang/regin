@@ -50,6 +50,11 @@ class Fake:
             return self.on_response(msg)
         if "id" not in msg:
             return None
+        if method == "test/emit":
+            for event in params["messages"]:
+                send(event)
+        if method == "test/exit":
+            raise SystemExit
         result = self.answer(method, params)
         if isinstance(result, str):
             send({"jsonrpc": "2.0", "id": msg["id"],
@@ -61,6 +66,8 @@ class Fake:
         return None
 
     def answer(self, method, params):
+        if method == "test/emit":
+            return {}
         if method == "initialize":
             return {"userAgent": "fake-codex"}
         if method in ("thread/start", "thread/resume"):
@@ -104,7 +111,7 @@ class Fake:
         complete(turn, status)
 
     def on_response(self, msg):
-        if self.active is not None:
+        if self.active is not None and msg.get("id") == "approval-1":
             self.finish()
 
     def after(self, msg):

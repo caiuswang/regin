@@ -53,6 +53,7 @@ class AppServer:
         self._listening = False
         self._exited = False
         self._handlers: dict = {}
+        self._inline_handlers: dict = {}
         self._on_notification = None
         self._on_exit = None
 
@@ -68,7 +69,7 @@ class AppServer:
         proc = self._proc
         return proc.pid if proc is not None else None
 
-    def start(self) -> dict:
+    def start(self, *, experimental_api: bool = False) -> dict:
         if not self._binary:
             raise AppServerError("codex is not on PATH")
         try:
@@ -79,18 +80,21 @@ class AppServer:
             )
         except OSError as exc:
             raise AppServerError(f"could not start codex app-server: {exc}") from exc
-        result = self.request("initialize", {
-            "clientInfo": {"name": CLIENT_NAME, "version": CLIENT_VERSION},
-        })
+        params = {"clientInfo": {"name": CLIENT_NAME, "version": CLIENT_VERSION}}
+        if experimental_api:
+            params["capabilities"] = {"experimentalApi": True}
+        result = self.request("initialize", params)
         self._send({"jsonrpc": "2.0", "method": "initialized"})
         return result
 
     def listen(self, on_notification=None, handlers: dict | None = None,
-               on_exit=None) -> None:
+               on_exit=None, *, inline_handlers: dict | None = None) -> None:
         """Start the reader thread. `handlers` maps a server-request method
-        to `fn(params) -> result`; `on_exit()` runs once the pipe closes."""
+        to `fn(params) -> result`. Non-waiting `inline_handlers` receive
+        `fn(request_id, params)` in wire order and send their own replies."""
         self._on_notification = on_notification
         self._handlers = dict(handlers or {})
+        self._inline_handlers = dict(inline_handlers or {})
         self._on_exit = on_exit
         self._listening = True
         threading.Thread(target=self._read_loop, daemon=True,
@@ -149,6 +153,11 @@ class AppServer:
                     "error": {"code": _METHOD_NOT_FOUND,
                               "message": f"unsupported: {msg.get('method')}"}})
 
+    def respond(self, request_id: int | str, result: dict) -> None:
+        if self._exited:
+            raise AppServerError("app-server has exited")
+        self._send({"jsonrpc": "2.0", "id": request_id, "result": result})
+
     def _send(self, msg: dict) -> None:
         proc = self._proc
         if proc is None:
@@ -199,6 +208,10 @@ class AppServer:
             return
         if "id" not in msg:
             self._notify(method, msg.get("params") or {})
+            return
+        inline = self._inline_handlers.get(method)
+        if inline is not None:
+            inline(msg["id"], msg.get("params") or {})
             return
         handler = self._handlers.get(method)
         if handler is None:

@@ -38,6 +38,8 @@ from functools import wraps
 from flask import Blueprint, Response, request, jsonify
 
 from lib.auth import get_current_user, require_editor
+from lib.agent_acp import registry as acp_registry
+from lib.agent_codex.approvals import CodexPermissions, TARGET_PREFIX
 from lib.settings import settings
 from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
                               attachments, attach, mod_channel,
@@ -652,6 +654,24 @@ def _held_decide(trace_id: str, payload: dict, sender: str | None):
                     "channel": "mod"})
 
 
+def _codex_decide(trace_id: str, target: str, payload: dict, sender: str | None):
+    parsed = _parse_decision(payload)
+    if parsed is None:
+        return jsonify({"error": "behavior must be allow or deny"}), 400
+    behavior, reason = parsed
+    verb = "批准" if behavior == "allow" else "拒绝"
+    body = f"{verb} Codex 审批请求 {target}" + (f"（{reason}）" if reason else "")
+    row_id = store.record_bridge_message(trace_id, body, sender, kind="decision")
+    handle = acp_registry.get(trace_id)
+    permissions = getattr(handle, "permissions", None)
+    if isinstance(permissions, CodexPermissions):
+        delivered, detail = permissions.resolve({"behavior": behavior, "reason": reason}, target)
+    else:
+        delivered, detail = False, "该审批请求已失效或不属于此会话。"
+    store.mark_delivered(row_id, delivered, detail, path="codex")
+    return jsonify({"delivered": delivered, "detail": detail, "id": row_id})
+
+
 @bridge_bp.route('/api/sessions/<trace_id>/bridge-decide', methods=['POST'])
 @require_editor
 def api_session_bridge_decide(trace_id):
@@ -681,6 +701,9 @@ def api_session_bridge_decide(trace_id):
     payload = request.get_json(silent=True) or {}
     user = get_current_user()
     sender = _clip_sender(f"web:{user['username']}" if user else "web")
+    target = _target(payload).get("tool_use_id", "")
+    if target.startswith(TARGET_PREFIX):
+        return _codex_decide(trace_id, target, payload, sender)
     if not agent_sdk.is_sdk_owned(trace_id):
         held = _held_decide(trace_id, payload, sender)
         if held is not None:

@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import json
+import threading
+from base64 import urlsafe_b64encode
+from dataclasses import dataclass
+from datetime import datetime
+from queue import SimpleQueue
+from uuid import uuid4
+
+from lib.activity_log import get_activity_logger
+from lib.agent_acp.permissions import AcpPark, PermissionParks, _post
+from lib.agent_events import PermissionRequested, PermissionResolved
+from lib.providers.codex.app_server import AppServerError
+
+from .approval_scope import APPROVAL_TOOLS, DECISIONS, ITEM_TYPES, approval_view, item_details, reply
+
+log = get_activity_logger("agent_codex")
+TARGET_PREFIX = "codex-approval:"
+CARD_KIND = "codexApproval"
+RpcId = str | int
+
+
+@dataclass(frozen=True)
+class Approval:
+    request_id: RpcId
+    target: str
+    method: str
+    params: dict
+    parked_at: str
+
+    @property
+    def turn_id(self) -> str:
+        return self.params["turnId"]
+
+    @property
+    def item_key(self) -> tuple:
+        return self.turn_id, self.params["itemId"], ITEM_TYPES.get(self.method)
+
+
+class CodexPermissions(PermissionParks):
+    def __init__(self, thread_id: str, server) -> None:
+        super().__init__(thread_id)
+        self._server = server
+        self._connection = uuid4().hex
+        self._approval_lock = threading.Lock()
+        self._approvals: dict[str, Approval] = {}
+        self._seen_requests: set[str] = set()
+        self._turns_ended: set[str] = set()
+        self._items: dict[tuple, dict] = {}
+        self._stopped = False
+        self._trace_events: SimpleQueue = SimpleQueue()
+        self._trace_worker: threading.Thread | None = None
+
+    def _target(self, request_id: RpcId) -> str:
+        typed_id = urlsafe_b64encode(json.dumps(request_id).encode()).decode().rstrip("=")
+        return f"{TARGET_PREFIX}{self._connection}:{typed_id}"
+
+    def request(self, method: str, request_id: RpcId, params: dict) -> None:
+        if type(request_id) not in (str, int):
+            return
+        target = self._target(request_id)
+        with self._approval_lock:
+            if target in self._seen_requests:
+                return
+            self._seen_requests.add(target)
+            if not self._owns_request(params) or self._stopped or params["turnId"] in self._turns_ended:
+                self._send(request_id, reply(method, "cancel", {}))
+                return
+            approval = Approval(request_id, target, method, params, datetime.now().isoformat())
+            self._approvals[target] = approval
+            card = self._card(approval)
+            self._trace(PermissionRequested(trace_id=card.trace_id, tool_name=card.tool_name,
+                                            tool_use_id=target, tool_input=card.tool_input,
+                                            kind=card.kind))
+
+    def _owns_request(self, params: dict) -> bool:
+        return (isinstance(params, dict) and params.get("threadId") == self._trace_id
+                and all(isinstance(params.get(key), str) and params[key]
+                        for key in ("turnId", "itemId")))
+
+    def update_item(self, turn_id: str, item: dict) -> None:
+        details = item_details(item)
+        if not details:
+            return
+        with self._approval_lock:
+            if turn_id not in self._turns_ended and not self._stopped:
+                key = turn_id, item.get("id"), item.get("type")
+                self._items[key] = {**details, **self._items.get(key, {})}
+
+    def _card(self, approval: Approval) -> AcpPark:
+        scope, options, blocked = self._view(approval)
+        data = {"target": approval.target, "requestId": approval.request_id,
+                "item": {"threadId": self._trace_id, "turnId": approval.turn_id,
+                         "itemId": approval.params["itemId"]},
+                "scope": scope, "approval_disabled_reason": blocked}
+        if approval.params.get("approvalId") is not None:
+            data["approvalId"] = approval.params["approvalId"]
+        return AcpPark(self._trace_id, approval.target, APPROVAL_TOOLS[approval.method],
+                       data, options, approval.parked_at, kind=CARD_KIND)
+
+    def _view(self, approval: Approval) -> tuple[dict, list[str], str]:
+        return approval_view(approval.method, approval.params, self._items.get(approval.item_key, {}))
+
+    def pending(self) -> list[AcpPark]:
+        with self._approval_lock:
+            cards = [self._card(approval) for approval in self._approvals.values()]
+        return cards + super().pending()
+
+    def resolve(self, decision: dict, tool_use_id: str = "") -> tuple[bool, str]:
+        with self._approval_lock:
+            approval = self._approvals.get(tool_use_id)
+            if approval is None:
+                return False, "该审批请求已失效或不属于此会话。"
+            scope, options, blocked = self._view(approval)
+            behavior = decision.get("behavior")
+            if behavior not in options:
+                return False, (blocked if behavior == "allow" else "") or "该请求不支持此决定。"
+            del self._approvals[tool_use_id]
+            result = reply(approval.method, DECISIONS[behavior], scope)
+            delivered = self._send(approval.request_id, result)
+            detail = "决定已发往 Codex。" if delivered else "决定未交付，Codex 连接写入失败。"
+            self._record_resolution(approval, behavior if delivered else "cancelled", detail)
+        return delivered, detail
+
+    def withdraw(self, request_id: RpcId) -> None:
+        if type(request_id) not in (str, int):
+            return
+        with self._approval_lock:
+            approval = self._approvals.pop(self._target(request_id), None)
+            if approval is not None:
+                self._record_resolution(approval, "cancelled", "Codex 已撤回请求。")
+
+    def end_turn(self, turn_id: str) -> None:
+        self._close_approvals(turn_id=turn_id, send=True)
+
+    def disconnect(self) -> None:
+        self._close_approvals(send=False)
+
+    def stop_approvals(self) -> None:
+        self._close_approvals(send=True)
+
+    def cancel_all(self, *, close: bool = False) -> None:
+        if close:
+            self.stop_approvals()
+        super().cancel_all(close=close)
+
+    def _close_approvals(self, *, send: bool, turn_id: str | None = None) -> None:
+        with self._approval_lock:
+            if self._stopped:
+                return
+            if turn_id is None:
+                self._stopped = True
+            else:
+                self._turns_ended.add(turn_id)
+            closed = self._take_approvals(turn_id)
+            for approval in closed:
+                if send:
+                    self._send(approval.request_id, reply(approval.method, "cancel", {}))
+                self._record_resolution(approval, "cancelled", "所属回合或连接已结束。")
+            if self._stopped and self._trace_worker is not None:
+                self._trace_events.put(None)
+
+    def _take_approvals(self, turn_id: str | None) -> list[Approval]:
+        def matches(candidate: str) -> bool:
+            return turn_id is None or candidate == turn_id
+
+        closed = [a for a in self._approvals.values() if matches(a.turn_id)]
+        for approval in closed:
+            del self._approvals[approval.target]
+        self._items = {key: item for key, item in self._items.items() if not matches(key[0])}
+        return closed
+
+    def _send(self, request_id: RpcId, result: dict) -> bool:
+        try:
+            self._server.respond(request_id, result)
+        except AppServerError:
+            log.error("codex_approval_reply_unsent", trace_id=self._trace_id, exc_info=True)
+            return False
+        return True
+
+    def _record_resolution(self, approval: Approval, behavior: str, detail: str) -> None:
+        self._trace(PermissionResolved(
+            trace_id=self._trace_id, tool_use_id=approval.target,
+            tool_name=APPROVAL_TOOLS[approval.method], behavior=behavior, detail=detail))
+
+    def _trace(self, event: PermissionRequested | PermissionResolved) -> None:
+        # Ingest retries cannot hold up the next app-server message.
+        self._trace_events.put(event)
+        if self._trace_worker is None:
+            self._trace_worker = threading.Thread(target=self._post_trace, daemon=True,
+                                                  name="codex-approval-trace")
+            self._trace_worker.start()
+
+    def _post_trace(self) -> None:
+        while (event := self._trace_events.get()) is not None:
+            _post(event)

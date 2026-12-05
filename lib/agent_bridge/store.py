@@ -181,7 +181,7 @@ _DROPPED_PREFIX = 'dropped: '
 # prompt that will never run, whichever write lands second.
 _MARK_DELIVERED_SQL = f"""
 UPDATE bridge_messages
-SET delivered = ?, delivery_detail = ?, delivery_path = 'tmux',
+SET delivered = ?, delivery_detail = ?, delivery_path = ?,
     delivered_at = datetime('now')
 WHERE id = ? AND COALESCE(delivery_detail, '') NOT LIKE '{_DROPPED_PREFIX}%'
 """
@@ -482,12 +482,13 @@ def refuse_bridge_message(conn, row_id: int, detail: str) -> None:
     conn.execute(_REFUSE_MESSAGE_SQL, (detail, row_id))
 
 
-def mark_delivered(row_id: int, delivered: bool, detail: str) -> None:
-    """Persist the delivery outcome onto an inbox row (path='tmux')."""
+def mark_delivered(row_id: int, delivered: bool, detail: str, *,
+                   path: str = "tmux") -> None:
+    """Persist the delivery outcome onto an inbox row."""
     conn = get_connection()
     try:
         conn.execute(_MARK_DELIVERED_SQL,
-                     (1 if delivered else 0, detail, row_id))
+                     (1 if delivered else 0, detail, path, row_id))
         conn.commit()
     finally:
         conn.close()

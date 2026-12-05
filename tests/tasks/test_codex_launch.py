@@ -182,12 +182,14 @@ def test_approval_request_parks_for_the_operator(tmp_db, fake_codex, tmp_path,
         "on-request", "workspace-write")
 
     park = _until(handle.permissions.pending)[0]
-    assert (park.tool_name, park.tool_use_id) == ("Bash", "exec-approve-1")
-    assert park.tool_input["command"] == "rm -rf build"
-    assert [s["attributes"].get("tool_use_id") for s in spans] == ["exec-approve-1"]
+    assert park.tool_name == "Bash"
+    assert park.tool_input["item"]["itemId"] == "exec-approve-1"
+    assert park.tool_input["scope"]["command"] == "rm -rf build"
+    assert _until(lambda: [s["attributes"].get("tool_use_id") for s in spans]) == [
+        park.tool_use_id]
 
     ok, _ = sdk_registry.resolve_permission("thread-fake-1", {"behavior": "deny"},
-                                            "exec-approve-1")
+                                            park.tool_use_id)
     assert ok
     answer = _until(lambda: [m for m in _wire(fake_codex)
                              if m.get("id") == "approval-1"])[0]
@@ -201,8 +203,8 @@ def test_allow_answers_accept(tmp_db, fake_codex, tmp_path, handles, spans,
                               monkeypatch):
     monkeypatch.setenv("FAKE_CODEX_APPROVAL", "1")
     handle = _launch(handles, tmp_path, permission_mode="default")
-    _until(handle.permissions.pending)
-    assert handle.permissions.resolve({"behavior": "allow"})[0]
+    park = _until(handle.permissions.pending)[0]
+    assert handle.permissions.resolve({"behavior": "allow"}, park.tool_use_id)[0]
     answer = _until(lambda: [m for m in _wire(fake_codex)
                              if m.get("id") == "approval-1"])[0]
     assert answer["result"] == {"decision": "accept"}
@@ -283,3 +285,268 @@ def test_codex_start_assigns_primary_repo(tmp_path):
             SessionRepo.trace_id == 'codex-repo-session')).one()
         assert row.repo_id == repo_id
         assert row.is_primary == 1
+
+
+def _approval(method, request_id, *, thread_id="thread-fake-1", turn_id="turn-1",
+              item_id="item-1", **details):
+    return {"jsonrpc": "2.0", "id": request_id,
+            "method": f"item/{method}/requestApproval",
+            "params": {"threadId": thread_id, "turnId": turn_id,
+                       "itemId": item_id, **details}}
+
+
+def _notification(method, **params):
+    return {"jsonrpc": "2.0", "method": method,
+            "params": {"threadId": "thread-fake-1", **params}}
+
+
+def _emit(handle, *messages):
+    handle._client.request("test/emit", {"messages": messages})
+
+
+def _replies(handle, wire):
+    _emit(handle)
+    return [(msg["id"], msg["result"]) for msg in _wire(wire) if "result" in msg]
+
+
+def _approval_cards(client, handle):
+    response = client.get("/api/agent-messages/blockers")
+    assert response.status_code == 200
+    return {card["approval"]["requestId"]: card for card in response.get_json()["blockers"]
+            if card["trace_id"] == handle.trace_id}
+
+
+def _decide(client, handle, behavior, target=None, **kwargs):
+    payload = {"behavior": behavior}
+    if target is not None:
+        payload["tool_use_id"] = target
+    return client.post(f"/api/sessions/{handle.trace_id}/bridge-decide", json=payload, **kwargs)
+
+
+@pytest.fixture
+def approval_handle(tmp_path, handles, fake_codex, spans, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_HOLD_TURN", "1")
+    handle = _launch(handles, tmp_path, permission_mode="default")
+    _until(lambda: handle._active_turn == "turn-1")
+    return handle
+
+
+def test_f218_approval_roundtrip(flask_client, approval_handle, fake_codex):
+    from lib.agent_bridge.store import list_bridge_messages
+    from lib.auth import create_token
+
+    handle = approval_handle
+    initialize = _calls(fake_codex, "initialize")[0]
+    assert initialize["capabilities"] == {"experimentalApi": True}
+    command = "printf '%s' 'a b' | wc -c"
+    _emit(handle, _approval("commandExecution", "rpc-1", reason="sandbox"),
+          _approval("fileChange", 2, item_id="edit", reason="edit files"))
+    initial = _approval_cards(flask_client, handle)
+    assert initial[2]["decision_options"] == ["deny"]
+    _emit(handle, _notification("item/started", turnId="turn-other",
+                                item={"id": "item-1", "type": "commandExecution",
+                                      "command": "wrong turn", "cwd": "/other"}))
+    assert _approval_cards(flask_client, handle)["rpc-1"]["decision_options"] == ["deny"]
+    _emit(handle, _notification("item/started", turnId="turn-1",
+                                item={"id": "item-1", "type": "commandExecution",
+                                      "command": command, "cwd": "/work"}),
+          _notification("item/started", turnId="turn-1",
+                        item={"id": "edit", "type": "fileChange",
+                              "changes": [{"path": "/work/a"}, {"path": "/work/b",
+                                          "kind": {"type": "update",
+                                                   "move_path": "/elsewhere/b"}}]}))
+    cards = _approval_cards(flask_client, handle)
+    cmd, edit = cards["rpc-1"], cards[2]
+    assert (cmd["span_id"], edit["span_id"]) == (initial["rpc-1"]["span_id"],
+                                                initial[2]["span_id"])
+    assert cmd["approval"]["scope"] == {
+        "kind": "command", "command": command, "cwd": "/work", "reason": "sandbox"}
+    assert edit["approval"]["scope"] == {
+        "kind": "fileChange", "paths": ["/work/a", "/work/b", "/elsewhere/b"],
+        "reason": "edit files"}
+    viewer = {"Authorization": f"Bearer {create_token(2, 'reader', 'viewer')}"}
+    editor = {"Authorization": f"Bearer {create_token(3, 'operator', 'editor')}"}
+    denied = _decide(flask_client, handle, "allow", cmd["span_id"], headers=viewer)
+    assert denied.status_code == 403
+    assert _replies(handle, fake_codex) == []
+    for behavior, card in [("allow", cmd), ("deny", edit)]:
+        assert _decide(flask_client, handle, behavior, card["span_id"],
+                       headers=editor).get_json()["delivered"]
+    assert _replies(handle, fake_codex) == [
+        ("rpc-1", {"decision": "accept"}), (2, {"decision": "decline"})]
+    rows = list_bridge_messages(handle.trace_id)
+    assert [(row["delivered"], row["delivery_path"], card["span_id"] in row["body"])
+            for row, card in zip(rows, (edit, cmd), strict=True)] == [
+        (1, "codex", True), (1, "codex", True)]
+    assert _approval_cards(flask_client, handle) == {}
+
+
+def test_f218_permission_grant_scope(flask_client, approval_handle, fake_codex):
+    handle = approval_handle
+    profile = {"network": {"enabled": True}, "fileSystem": {
+        "entries": [{"access": "read", "path": {"type": "path", "path": "/work/in"}},
+                    {"access": "write", "path": {"type": "path", "path": "/work/out"}}]}}
+    _emit(handle, *(_approval("permissions", rid, permissions=profile, cwd="/work",
+                             reason="read input and write output") for rid in (1, 2)))
+    cards = _approval_cards(flask_client, handle)
+    assert cards[1]["approval"]["scope"] == {
+        "kind": "permissions", "requested": profile, "cwd": "/work",
+        "reason": "read input and write output"}
+    assert _decide(flask_client, handle, "allow", cards[1]["span_id"]).get_json()["delivered"]
+    assert set(_approval_cards(flask_client, handle)) == {2}
+    assert _decide(flask_client, handle, "deny", cards[2]["span_id"]).get_json()["delivered"]
+    assert _replies(handle, fake_codex) == [
+        (1, {"permissions": profile, "scope": "turn"}),
+        (2, {"permissions": {}, "scope": "turn"})]
+
+
+def test_f218_approval_options(flask_client, approval_handle, fake_codex):
+    handle = approval_handle
+    _emit(handle,
+          _approval("commandExecution", 1, command="pwd",
+                    availableDecisions=["acceptForSession", "decline"]),
+          _approval("commandExecution", 2),
+          _approval("fileChange", 3, grantRoot="/scope"),
+          _approval("commandExecution", 4, kind="writeStdin", command="input"),
+          _approval("permissions", 5, permissions={"unknown": True}),
+          _approval("commandExecution", 6, command="curl https://example.test",
+                    networkApprovalContext={"host": "example.test", "protocol": "https"},
+                    availableDecisions=["accept", "acceptForSession"]),
+          _approval("commandExecution", 7, command="pwd", availableDecisions=[]),
+          _approval("commandExecution", 8, command="pwd",
+                    additionalPermissions={"network": {"enabled": True}}))
+    cards = _approval_cards(flask_client, handle)
+    assert cards[3]["approval"]["scope"]["grantRoot"] == "/scope"
+    assert cards[6]["approval"]["scope"] == {
+        "kind": "network", "host": "example.test", "protocol": "https"}
+    for rid in (1, 2, 3, 4, 5, 7, 8):
+        assert "allow" not in cards[rid]["decision_options"]
+        assert cards[rid]["approval"]["approval_disabled_reason"]
+        assert not _decide(flask_client, handle, "allow", cards[rid]["span_id"]).get_json()["delivered"]
+    assert cards[7]["decision_options"] == []
+    assert cards[6]["decision_options"] == ["allow"]
+    assert not _decide(flask_client, handle, "deny", cards[6]["span_id"]).get_json()["delivered"]
+    assert _replies(handle, fake_codex) == []
+    for rid in (1, 2, 3, 4, 5, 8):
+        assert cards[rid]["decision_options"] == ["deny"]
+        assert _decide(flask_client, handle, "deny", cards[rid]["span_id"]).get_json()["delivered"]
+    assert _replies(handle, fake_codex) == [
+        (rid, {"permissions": {}, "scope": "turn"} if rid == 5 else {"decision": "decline"})
+        for rid in (1, 2, 3, 4, 5, 8)]
+
+
+def test_f218_approval_exact_target(flask_client, approval_handle, fake_codex, tmp_path,
+                                   handles, monkeypatch):
+    handle = approval_handle
+    second_wire = tmp_path / "second-wire.jsonl"
+    monkeypatch.setenv("FAKE_CODEX_THREAD", "another-thread")
+    monkeypatch.setenv("FAKE_CODEX_LOG", str(second_wire))
+    other = _launch(handles, tmp_path, permission_mode="default")
+    _emit(handle, _approval("commandExecution", 7, command="pwd", approvalId="callback-a"),
+          _approval("commandExecution", "7", command="pwd", approvalId="callback-b"))
+    _emit(other, _approval("commandExecution", 7, command="pwd", thread_id=other.trace_id))
+    cards = _approval_cards(flask_client, handle)
+    second = _approval_cards(flask_client, other)
+    target = cards["7"]["span_id"]
+    assert len({target, cards[7]["span_id"], second[7]["span_id"]}) == 3
+    assert cards["7"]["approval"]["approvalId"] == "callback-b"
+    assert _decide(flask_client, handle, "allow", target).get_json()["delivered"]
+    for owner, wrong_target in ((handle, target), (handle, None), (other, target),
+                                (handle, second[7]["span_id"]), (handle, "item-1")):
+        assert not _decide(flask_client, owner, "deny", wrong_target).get_json()["delivered"]
+    assert _replies(handle, fake_codex) == [("7", {"decision": "accept"})]
+    assert _replies(other, second_wire) == []
+    assert set(_approval_cards(flask_client, handle)) == {7}
+    assert set(_approval_cards(flask_client, other)) == {7}
+
+
+@pytest.mark.parametrize("end", ["stop", "exit"])
+def test_f218_approval_ends_by_event(flask_client, approval_handle, fake_codex,
+                                     end, monkeypatch):
+    from threading import Event
+
+    from lib.agent_codex import approvals
+    from lib.agent_events import PermissionRequested
+    from lib.providers.codex.app_server import AppServerError
+
+    trace_started, release_trace, trace_finished = Event(), Event(), Event()
+    post = approvals._post
+
+    def hold_trace(event):
+        if isinstance(event, PermissionRequested) and event.tool_input["requestId"] == "withdrawn":
+            trace_started.set()
+            release_trace.wait(5)
+            trace_finished.set()
+        post(event)
+
+    monkeypatch.setattr(approvals, "_post", hold_trace)
+    handle = approval_handle
+    try:
+        _emit(handle, _approval("commandExecution", 7, command="pwd"),
+              _approval("commandExecution", "7", command="pwd"),
+              _approval("permissions", 8, permissions={"network": {"enabled": True}}),
+              _approval("commandExecution", 9, command="pwd", turn_id="turn-2"),
+              _approval("commandExecution", "withdrawn", command="pwd"),
+              _notification("serverRequest/resolved", requestId="withdrawn"))
+        assert trace_started.wait(5)
+        assert not trace_finished.is_set()
+    finally:
+        release_trace.set()
+    cards = _approval_cards(flask_client, handle)
+    assert set(cards) == {7, "7", 8, 9}
+    assert _replies(handle, fake_codex) == []
+    assert _approval_cards(flask_client, handle) == cards
+
+    _emit(handle, _notification("serverRequest/resolved", requestId=7))
+    assert set(_approval_cards(flask_client, handle)) == {"7", 8, 9}
+    assert _replies(handle, fake_codex) == []
+    _emit(handle, _notification("turn/completed", turn={"id": "turn-1", "status": "interrupted"}))
+    assert set(_approval_cards(flask_client, handle)) == {9}
+    assert _replies(handle, fake_codex) == [
+        ("7", {"decision": "cancel"}), (8, {"permissions": {}, "scope": "turn"})]
+
+    if end == "stop":
+        handle.stop()
+    else:
+        with pytest.raises(AppServerError, match="app-server exited"):
+            handle._client.request("test/exit")
+    _until(lambda: not acp_registry.is_owned(handle.trace_id))
+    assert _approval_cards(flask_client, handle) == {}
+    final_replies = [(msg["id"], msg["result"]) for msg in _wire(fake_codex)
+                     if "result" in msg][2:]
+    assert final_replies == ([(9, {"decision": "cancel"})] if end == "stop" else [])
+    for card in cards.values():
+        assert not _decide(flask_client, handle, "allow", card["span_id"]).get_json()["delivered"]
+
+
+def test_f218_approval_delivery_failure(flask_client, approval_handle, fake_codex,
+                                         monkeypatch, spans):
+    from lib.agent_bridge.store import list_bridge_messages
+    from lib.providers.codex.app_server import AppServerError
+
+    handle = approval_handle
+    _emit(handle, _approval("commandExecution", "unsent", command="pwd"),
+          _approval("commandExecution", "unrelated", command="pwd"))
+    cards = _approval_cards(flask_client, handle)
+    target = cards["unsent"]["span_id"]
+    send = handle._client._send
+    attempted = []
+
+    def fail_reply(message):
+        if message.get("id") == "unsent" and "result" in message:
+            attempted.append(message["result"])
+            raise AppServerError("broken pipe")
+        return send(message)
+
+    monkeypatch.setattr(handle._client, "_send", fail_reply)
+    decision = _decide(flask_client, handle, "allow", target).get_json()
+    assert decision["delivered"] is False
+    row = list_bridge_messages(handle.trace_id)[0]
+    assert (row["id"], row["delivered"], row["delivery_detail"]) == (
+        decision["id"], 0, decision["detail"])
+    assert set(_approval_cards(flask_client, handle)) == {"unrelated"}
+    assert not _decide(flask_client, handle, "allow", target).get_json()["delivered"]
+    assert attempted == [{"decision": "accept"}]
+    assert _replies(handle, fake_codex) == []
+    assert _until(lambda: [span["attributes"]["behavior"] for span in spans
+                           if "behavior" in span["attributes"]]) == ["cancelled"]

@@ -735,6 +735,7 @@ def _sdk_parked() -> list[dict]:
 def _acp_parked() -> list[dict]:
     """One entry per permission request a live ACP run is holding open."""
     from lib.agent_acp import registry as acp_registry
+    from lib.agent_codex.approvals import CARD_KIND
     from lib.agent_sdk import policy
     out = []
     for handle in acp_registry.handles():
@@ -742,11 +743,15 @@ def _acp_parked() -> list[dict]:
             attrs = policy.notify_attrs(park.kind, park.tool_name,
                                         park.tool_input, park.tool_use_id)
             attrs.setdefault('kind', park.kind)
-            out.append({'trace_id': park.trace_id, 'attrs': attrs,
+            entry = {'trace_id': park.trace_id, 'attrs': attrs,
                         'span_id': park.tool_use_id or None,
                         'parked_since': park.parked_at,
                         'alias_trace_ids': [], 'kind': park.kind,
-                        'sdk': True})
+                        'sdk': True}
+            if park.kind == CARD_KIND:
+                entry['approval'] = park.tool_input
+                entry['decision_options'] = park.options
+            out.append(entry)
     return out
 
 
@@ -814,8 +819,11 @@ def _prompted_after_raise(signals: "_RetireSignals", trace_id: str,
 
 
 def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
+    from lib.agent_codex.approvals import CARD_KIND
+
     pending = [s for s in spans.values()
                if s.get('status_code') == 'PENDING'
+               and _attributes(s).get('kind') != CARD_KIND
                and not signals.never_asked(trace_id, s)
                and not signals.retires(trace_id, s)]
     if not pending:
@@ -858,7 +866,7 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
                              span_id=park['span_id'])
     prompt = _prompt_fields(attrs, _question_of(attrs), base)
     declared = attrs.get('kind') or ''
-    return {
+    card = {
         **base, **prompt, **bridge,
         # The park's own call id, never a placeholder. `bridge-decide`
         # forwards this as `tool_use_id` and the runner exact-matches it, so
@@ -875,6 +883,9 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
             bridge_reachable=bridge['bridge_reachable'],
             sdk_owned=bridge['sdk_owned']),
     }
+    if 'approval' in park:
+        card.update(approval=park['approval'], decision_options=park['decision_options'])
+    return card
 
 
 def _test_cards(rows: dict) -> list[dict]:
@@ -983,7 +994,8 @@ def _card_for(park: dict, rows: dict, titles: dict, claimed: set,
     """One park → its card, stamped with whether the user dismissed this very
     ask; None when they did and the caller did not ask for those."""
     from web.blueprints.trace.sessions import _bridge_reachability
-    row = park.get('row') or rows.get((park['trace_id'], _key_for(park)))
+    row = None if 'approval' in park else (
+        park.get('row') or rows.get((park['trace_id'], _key_for(park))))
     dismissed = False
     if row is not None and row.get('dismissed_at') and 'row' not in park:
         dismissed = _dismissed_for(row, span_id=park['span_id'],

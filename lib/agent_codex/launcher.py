@@ -14,8 +14,8 @@ wire:
 - a steer arriving while a turn is active goes out as `turn/steer` into that
   turn instead of waiting behind it; one that finds no active turn (or loses
   the race with its end) queues for the next `turn/start`;
-- approvals are server requests, parked for the operator through
-  `PermissionParks.ask_park` and answered `accept|decline|cancel`.
+- approvals use the connection's JSON-RPC request IDs and are settled on
+  the wire or by a server lifecycle event.
 
 The child inherits regin's whole environment: codex reads its proxy only
 from `HTTP(S)_PROXY`/`ALL_PROXY`, never from config.
@@ -36,6 +36,8 @@ from lib.agent_acp.permissions import AcpPark
 from lib.agent_bridge import child_env
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
+from .approval_scope import APPROVAL_TOOLS
+from .approvals import CodexPermissions
 
 log = get_activity_logger("agent_codex")
 
@@ -52,16 +54,6 @@ _PRESETS = {
     "dontAsk": {"approvalPolicy": "never", "sandbox": "workspace-write"},
     "bypassPermissions": {"approvalPolicy": "never",
                           "sandbox": "danger-full-access"},
-}
-
-_APPROVAL_OPTIONS = [
-    {"optionId": "accept", "kind": "allow_once", "name": "Allow"},
-    {"optionId": "decline", "kind": "reject_once", "name": "Deny"},
-]
-
-_APPROVAL_TOOLS = {
-    "item/commandExecution/requestApproval": "Bash",
-    "item/fileChange/requestApproval": "Edit",
 }
 
 # Item types that are the conversation, not a call: everything else an
@@ -95,6 +87,7 @@ class CodexRunHandle(AcpRunHandle):
                  model: str, effort: str = "") -> None:
         super().__init__(thread_id, Future(), server, thread_id,
                          cwd=cwd, model=model)
+        self.permissions = CodexPermissions(thread_id, server)
         self._effort = effort
         self._active_turn: str | None = None
         self._finished_turns: dict[str, dict] = {}
@@ -174,7 +167,15 @@ class CodexRunHandle(AcpRunHandle):
         elif method == "turn/completed":
             self._turn_completed(params.get("turn") or {})
         elif method in ("item/started", "item/completed"):
-            self._apply_item(method, params.get("item") or {})
+            self._on_item(method, params)
+        elif method == "serverRequest/resolved":
+            self.permissions.withdraw(params.get("requestId"))
+
+    def _on_item(self, method: str, params: dict) -> None:
+        item = params.get("item") or {}
+        if params.get("turnId") and item.get("id"):
+            self.permissions.update_item(params["turnId"], item)
+        self._apply_item(method, item)
 
     def _turn_started(self, turn_id: str | None) -> None:
         with self._cond:
@@ -182,6 +183,8 @@ class CodexRunHandle(AcpRunHandle):
                 self._active_turn = turn_id
 
     def _turn_completed(self, turn: dict) -> None:
+        if turn.get("id"):
+            self.permissions.end_turn(turn["id"])
         with self._cond:
             if turn.get("id"):
                 self._finished_turns[turn["id"]] = turn
@@ -192,6 +195,7 @@ class CodexRunHandle(AcpRunHandle):
     def _on_server_exit(self) -> None:
         """The child is gone: wake a pump waiting on a turn, and close a run
         idling on its queue, which nothing else would."""
+        self.permissions.disconnect()
         with self._cond:
             self._server_gone = True
             self._active_turn = None
@@ -219,6 +223,7 @@ class CodexRunHandle(AcpRunHandle):
         self.permissions.cancel_all()
 
     def stop(self) -> tuple[bool, str]:
+        self.permissions.stop_approvals()
         try:
             self.interrupt()
         except Exception:  # noqa: BLE001 — stop is best-effort
@@ -228,21 +233,6 @@ class CodexRunHandle(AcpRunHandle):
         return True, "cancelled"
 
     # ── server requests ──────────────────────────────────────────
-
-    def on_approval(self, method: str, params: dict) -> dict:
-        """`item/commandExecution|fileChange/requestApproval`, parked for the
-        operator. Never times out (D310); a close answers `cancel`."""
-        tool_input = {k: params[k] for k in ("command", "cwd", "reason", "grantRoot")
-                      if params.get(k)}
-        park = AcpPark(trace_id=self.trace_id,
-                       tool_use_id=str(params.get("itemId") or ""),
-                       tool_name=_APPROVAL_TOOLS[method], tool_input=tool_input,
-                       options=list(_APPROVAL_OPTIONS),
-                       parked_at=datetime.now().isoformat())
-        outcome = self.permissions.ask_park(park).get("outcome") or {}
-        if outcome.get("outcome") == "selected":
-            return {"decision": outcome["optionId"]}
-        return {"decision": "cancel"}
 
     def on_user_input(self, params: dict) -> dict:
         """`item/tool/requestUserInput`: each question parks in turn as an
@@ -340,7 +330,8 @@ def _spawn(env: dict | None, cwd: str) -> AppServer:
     if server._binary is None:
         raise LaunchRefused("codex CLI not found on PATH")
     try:
-        server.start()
+        # Codex omits availableDecisions and additionalPermissions without this.
+        server.start(experimental_api=True)
     except AppServerError as exc:
         server.close()
         raise LaunchRefused(str(exc)) from exc
@@ -363,13 +354,15 @@ def launch_run(prompt: str, *, cwd: str | None = None,
         server.close()
         raise
     handle = CodexRunHandle(thread_id, server, cwd, model, effort)
-    server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
-                  handlers={
-                      **{m: (lambda p, m=m: handle.on_approval(m, p)) for m in _APPROVAL_TOOLS},
-                      "item/tool/requestUserInput": handle.on_user_input})
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
     _record_session_start(thread_id, cwd, model)
+    server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
+                  handlers={"item/tool/requestUserInput": handle.on_user_input},
+                  inline_handlers={
+                      method: (lambda rid, params, method=method:
+                               handle.permissions.request(method, rid, params))
+                      for method in APPROVAL_TOOLS})
     items = (_launch_items(server, cwd, prompt, images, skill)
              if prompt.strip() else None)
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
