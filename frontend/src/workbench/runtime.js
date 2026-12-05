@@ -7,6 +7,7 @@
 // `?safe=1` on the URL a page was opened with loads nothing for the life of
 // that page; reloading without it is the way back.
 import * as vue from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { computed, markRaw, reactive, readonly, toValue } from 'vue'
 import api from '../api'
 import Button from '../components/ui/Button.vue'
@@ -22,7 +23,10 @@ export const API_VERSION = 1
 export const SAFE_MODE = typeof window !== 'undefined'
   && new URLSearchParams(window.location.search).get('safe') === '1'
 
-const UI = Object.freeze({ Button, Card, Icon, Input, MarkdownContent, Textarea })
+const MarkdownEditor = vue.defineAsyncComponent(() => import('../components/editor/MarkdownEditor.vue'))
+const FeaturePicker = vue.defineAsyncComponent(() => import('../components/pipeline/FeaturePicker.vue'))
+const FeatureSpec = vue.defineAsyncComponent(() => import('../components/features/FeatureSpec.vue'))
+const UI = Object.freeze({ Button, Card, FeatureSpec, FeaturePicker, Icon, Input, MarkdownContent, MarkdownEditor, Textarea })
 
 // extension id → { status: 'loading'|'ready'|'failed', error, row, surfaces, commands }
 const loaded = reactive({})
@@ -112,6 +116,11 @@ function makeContext(row, entry) {
   })
   return Object.freeze({
     apiVersion: API_VERSION,
+    extensionId: row.id,
+    onBeforeNavigate(guard) {
+      onBeforeRouteLeave(guard)
+      onBeforeRouteUpdate(guard)
+    },
     vue,
     ui: UI,
     api: Object.freeze({

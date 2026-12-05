@@ -229,7 +229,7 @@ def drop_armed(task_id: int) -> Optional[int]:
 
 
 def open_attempt(task_id: int, *, params: Optional[dict] = None,
-                 autorun: int = 0) -> dict:
+                 autorun: int = 0, guard=None) -> dict:
     """An attempt row, written *before* the launch: a crash between the two
     leaves this visible `starting` row rather than an untracked child.
 
@@ -240,6 +240,8 @@ def open_attempt(task_id: int, *, params: Optional[dict] = None,
     resolves a redelivered capture, and never a lock or a retry.
     """
     with SessionLocal() as session:
+        if guard is not None:
+            guard(session)
         archive.require_live_task(session, task_id)
         row = session.exec(
             select(AgentTaskRun)
@@ -464,7 +466,7 @@ def _resolve_stuck(task_id: int) -> None:
     events.resolve(TASK_READY_TRACE, f"schedule-refused:{task_id}")
 
 
-def start_run(task_id: int) -> Optional[dict]:
+def start_run(task_id: int, *, guard=None) -> Optional[dict]:
     """Launch one attempt at a task. None when the task is unknown.
 
     Raises `RunRefused` for a task that is blocked, unarmed or already running,
@@ -474,7 +476,7 @@ def start_run(task_id: int) -> Optional[dict]:
     if task is None:
         return None
     _refuse_unrunnable(task)
-    row = open_attempt(task_id)
+    row = open_attempt(task_id, guard=guard)
     try:
         kwargs = _launch_kwargs(row["params"])
     except (worktree.WorktreeRefused, OSError,

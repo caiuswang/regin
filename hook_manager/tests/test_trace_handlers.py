@@ -82,6 +82,16 @@ def test_prompt_trace_emits_no_placeholder_for_peer_message(captured_spans, tmp_
     assert captured_spans == []
 
 
+def test_prompt_trace_emits_no_placeholder_for_subagent_prompt(captured_spans):
+    """Codex fires a subagent's UserPromptSubmit under the parent's session_id
+    tagged `agent_id`; that prompt is not a turn of the main conversation."""
+    r = prompt_trace.handle(_p('UserPromptSubmit', prompt='review this diff',
+                               session_id='parent', agent_id='child-thread'))
+    assert r is not None and r.suppress_output is True
+    assert r.additional_context is None
+    assert captured_spans == []
+
+
 def test_prompt_trace_keeps_placeholder_when_user_quotes_the_frame(captured_spans):
     text = 'why did I get this?\n' + _HANDBACK
     prompt_trace.handle(_p('UserPromptSubmit', prompt=text, session_id='s1'))

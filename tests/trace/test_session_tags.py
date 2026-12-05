@@ -116,7 +116,7 @@ def test_tag_counts_match_group_by(client):
     j = client.get('/api/sessions?workflow=show').get_json()
     assert j['tag_counts'] == {'user': 2, 'topic-proposal': 1, 'system': 1}
     assert {t['slug'] for t in j['builtin_tags']} == {
-        'user', 'topic-proposal', 'system'}
+        'user', 'topic-proposal', 'system', 'discussion'}
 
 
 def test_system_facet_count_survives_hiding_the_rows_it_counts(client):

@@ -87,6 +87,9 @@ def _resume_target(resume: str) -> tuple[str | None, str | None]:
     """
     if not resume:
         return None, None
+    from lib.agent_sdk.session_restrictions import is_restricted
+    if is_restricted(resume):
+        raise _BadRequest("历史讨论会话不可恢复")
     from lib import agent_sdk
     from lib.features import archive
 
@@ -169,6 +172,9 @@ def _channel_resume_target(resume: str) -> tuple[str | None, None]:
     to continue through — so the refusals are only the live ones."""
     if not resume:
         return None, None
+    from lib.agent_sdk.session_restrictions import is_restricted
+    if is_restricted(resume):
+        raise _BadRequest("历史讨论会话不可恢复")
     from lib import agent_sdk
     from lib.features import archive
 

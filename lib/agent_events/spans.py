@@ -74,6 +74,8 @@ def _tool_call_span(event: ToolCall) -> dict:
 
 def _tool_result_span(event: ToolResult) -> dict:
     attrs = {'tool_name': event.tool_name, 'tool_use_id': event.tool_use_id}
+    if event.output is not None:
+        attrs['tool_output'] = event.output
     if event.error:
         attrs['error'] = event.error
     _agent_attrs(attrs, event)

@@ -31,6 +31,8 @@ const MD_A = `# Doc A
 
 ![pic](img/b.png)
 
+![external](https://images.example/pic.png)
+
 ![escape](../../out.png)
 
 [next](b.md)
@@ -202,6 +204,22 @@ test('test_relative_image_in_markdown_loads_from_the_same_source', async ({ page
   await expect(page).toHaveURL(/path=docs(%2F|\/)b\.md/)
   await expect(page.getByTestId('file-viewer-name')).toHaveText('b.md')
   await expect(page.getByTestId('file-markdown-view').locator('h1')).toHaveText('Doc B')
+})
+
+test('test_external_image_in_markdown_loads_through_the_image_proxy', async ({ page }) => {
+  const proxied = []
+  await page.route('**/api/files/external-image**', async (route) => {
+    proxied.push(new URL(route.request().url()).searchParams.get('url'))
+    await route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(PNG_B64, 'base64'),
+    })
+  })
+  await page.goto(fileUrl('docs/a.md'))
+  const img = page.getByTestId('file-markdown-view').locator('img[alt="external"]')
+  await expect(img).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
+  expect(proxied).toEqual(['https://images.example/pic.png'])
 })
 
 test('test_markdown_frontmatter_renders_as_a_block_not_a_heading', async ({ page }) => {

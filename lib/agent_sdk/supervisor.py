@@ -42,6 +42,15 @@ class AtCapacity(LaunchRefused):
     """Every `max_concurrent_runs` slot is held."""
 
 
+def refuse_restricted_resume(resume, trace_id=None):
+    if not (resume or trace_id):
+        return
+    from lib.agent_sdk.session_restrictions import is_restricted
+
+    if any(is_restricted(identity) for identity in (resume, trace_id) if identity):
+        raise LaunchRefused("历史讨论会话不可恢复")
+
+
 def _serve(loop: asyncio.AbstractEventLoop) -> None:
     asyncio.set_event_loop(loop)
     loop.run_forever()
@@ -218,8 +227,7 @@ def _announce_prompt(trace_id: str, prompt: str,
     if not span:
         return False
     if images:
-        span['attributes'] = {**span['attributes'],
-                              'image_indices': list(range(1, len(images) + 1))}
+        span['attributes']['image_indices'] = list(range(1, len(images) + 1))
     try:
         post_span(**span)
     except Exception as exc:  # noqa: BLE001 — the run must launch regardless
@@ -276,6 +284,7 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     already running — or already starting — under is refused rather than fused
     into the run holding it.
     """
+    refuse_restricted_resume(resume, trace_id)
     _refuse_unless_launchable(prompt, one_shot)
     reused = bool(trace_id)
     trace_id = trace_id or f"sdk-{uuid.uuid4().hex[:12]}"
@@ -372,6 +381,7 @@ def launch_channel(runner, prompt: str, *, cwd: str | None = None,
     and its trace row is revived up front for the same reason `launch_run`
     revives one.
     """
+    refuse_restricted_resume(resume)
     _refuse_unless_launchable(prompt, one_shot)
     token = object()
     if resume and not registry.reserve_run(resume, token):

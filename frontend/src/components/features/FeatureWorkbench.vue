@@ -358,7 +358,7 @@ const groups = computed(() => arrangeGroups(
             :can-write="canWrite"
             @changed="reread"
           />
-          <ExtensionSurface v-else-if="isExtension(key)" :id="key" :project="l.project_id" />
+          <ExtensionSurface v-else-if="isExtension(key)" :id="key" :project="l.project_id" :feature="l" />
         </WorkbenchSection>
       </div>
     </div>

@@ -9,6 +9,7 @@ const purifier = DOMPurify(window)
 // A scheme (`https:`, `data:`, `mailto:`), a protocol-relative `//host`, or a
 // bare fragment is not a path inside the file's root.
 const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i
+const ATTACHMENT_IMAGE = /(!\[[^\]]*\]\()attachment:(\d+)(\))/g
 
 export function isRelativeRef(ref) {
   return !!ref && !NOT_RELATIVE.test(ref)
@@ -20,10 +21,19 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
   node.removeAttribute('poster')
   if (node.tagName === 'IMG') {
     const src = node.getAttribute('src')
+    const attachment = /^https:\/\/regin\.invalid\/attachment\/(\d+)$/.exec(src || '')
+    if (attachment) {
+      node.setAttribute('data-fv-attachment', attachment[1])
+      node.removeAttribute('src')
+      return
+    }
     // Left in place, a relative src would be requested against regin's own
     // origin before the view could resolve it through the file's source.
     if (isRelativeRef(src)) {
       node.setAttribute('data-fv-src', src)
+      node.removeAttribute('src')
+    } else if (/^https?:/i.test(src || '')) {
+      node.setAttribute('data-fv-external-src', src)
       node.removeAttribute('src')
     }
   } else if (node.tagName === 'A') {
@@ -43,7 +53,8 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
 export function sanitizeMarkdown(text) {
   // The output lands in regin's own page, not a frame: no forms (a fake
   // re-login posting off-site) and no inline style (a full-screen overlay).
-  return purifier.sanitize(marked.parse(text || '', { breaks: false }), {
+  const source = String(text || '').replace(ATTACHMENT_IMAGE, '$1https://regin.invalid/attachment/$2$3')
+  return purifier.sanitize(marked.parse(source, { breaks: false }), {
     ADD_ATTR: ['target'],
     FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'style'],
     FORBID_ATTR: ['style'],

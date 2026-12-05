@@ -3,6 +3,20 @@ import { contentOverflow, settle, squishedColumns } from './helpers/overflow.js'
 import { BASELINE_TRACE } from './helpers/fixtures.js'
 import { selectViewMode } from './helpers/viewMode.js'
 import { TEST_USER } from '../e2e-env.js'
+import { registerFixtureRepo } from './helpers/fixtureRepo.js'
+
+test('D397 workbench draft and real preview fit the content pane', async ({ page, playwright }) => {
+  const project = await registerFixtureRepo(playwright, 'd397-responsive-', () => {})
+  await page.goto(`/projects/${project}?tab=workbench`)
+  const preview = page.frameLocator('[data-testid="wb-preview-frame"]')
+  await expect(preview.locator('[data-preview-id="core.loop"]')).toBeVisible()
+  await page.getByTestId('wb-shown-overview-panel-core.loop').locator('input').uncheck()
+  await expect(preview.locator('[data-preview-id="core.loop"]')).toHaveCount(0)
+  const overflow = await contentOverflow(page)
+  expect(overflow.scrollWidth, JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.clientWidth + 1)
+  const geometry = await preview.locator('html').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+  expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1)
+})
 
 test.describe('Responsive layout', () => {
   test('mobile shows hamburger button and hides inline nav links', async ({ page, viewport }) => {

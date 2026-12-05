@@ -16,6 +16,7 @@ defineProps({
   // Only the reader knows which session it is reading; the view model is pure
   // over the span, and the image-bytes endpoint is keyed on both.
   traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   // Whether the "content only" walk filter is on, so a bodyless span can say
   // what ↑↓ will do with spans like it rather than leaving the reader to guess
   // why the walk never stops here.
@@ -55,6 +56,7 @@ const { t } = useI18n()
         :markdown="vm.prose"
         :verbatim="vm.proseVerbatim"
         :trace-id="traceId"
+        :session-cwd="sessionCwd"
         :span-id="vm.spanId"
         :image-indices="vm.imageIndices"
       />

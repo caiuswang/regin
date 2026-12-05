@@ -15,6 +15,8 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
     """A terminal span is cached as seen once it lands; a PENDING one is
     re-posted every scan (a duplicate id is a no-op) until its result shows
     up and the terminal span supersedes it."""
+    from lib.trace.codex_artifacts import post_artifacts
+    post_artifacts(usage, agent_id=agent_id)
     if not usage.tool_spans:
         return
     from lib.hook_plugin import post_span  # type: ignore

@@ -56,6 +56,20 @@ def api_list_extensions():
                                    for e in ext.discover()]})
 
 
+@extensions_bp.route("/api/extensions/install", methods=["POST"])
+@require_role("admin")
+def api_install_extension():
+    try:
+        source = _body().get("source")
+        if not isinstance(source, str) or not source.strip():
+            raise ext.ExtensionError("source must be a local extension folder or Git URL")
+        return jsonify(ext.describe(ext.install(source.strip())))
+    except ext.ExtensionError as exc:
+        return _refused(exc)
+    except OSError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
 @extensions_bp.route("/api/extensions/<ext_id>/trust", methods=["POST"])
 @require_role("admin")
 def api_trust_extension(ext_id):

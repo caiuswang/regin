@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from sqlmodel import select
@@ -16,10 +16,13 @@ from lib.files.classify import TEXT_KINDS, Classification, classify
 from lib.files.confine import Confined, confine
 from lib.files.errors import FileAccessError
 from lib.files.sources import (
-    WORKTREE, FileSource, PathSource, SpanSource, source_to_dict,
+    WORKTREE, FileSource, PathSource, SessionRoot, SpanSource, source_to_dict,
 )
+from lib.files.span_image import SpanImage, decode_image, twin_image
 from lib.orm import SessionLocal
+from lib.orm.engine import get_connection
 from lib.orm.models import SessionSpan
+from lib.trace.alias import trace_group
 
 log = get_activity_logger("files")
 
@@ -35,6 +38,8 @@ class Loaded:
     data: bytes | None = None
     first_line: int = 1
     confined: Confined | None = None
+    # Set when the bytes, not the name, say what this is.
+    image_mime: str | None = None
 
     def read(self, n: int | None) -> bytes:
         if self.data is not None:
@@ -108,11 +113,19 @@ def _load_path(source: PathSource) -> Loaded:
                   confined=confined)
 
 
-def _read_span_attrs(source: SpanSource) -> dict:
+def _group_ids(trace_id: str) -> list[str]:
+    conn = get_connection()
+    try:
+        return trace_group(conn, trace_id)
+    finally:
+        conn.close()
+
+
+def _read_span_attrs(source: SpanSource, group: list[str]) -> dict:
     with SessionLocal() as session:
         row = session.exec(
             select(SessionSpan.name, SessionSpan.attributes)
-            .where(SessionSpan.trace_id == source.trace_id)
+            .where(SessionSpan.trace_id.in_(group))
             .where(SessionSpan.span_id == source.span_id)
         ).first()
     if row is None or row[0] != "tool.Read":
@@ -123,12 +136,27 @@ def _read_span_attrs(source: SpanSource) -> dict:
         raise FileAccessError("unreadable") from None
 
 
+def _loaded_image(source: SpanSource, image: SpanImage,
+                  file_path: str | None) -> Loaded:
+    name = os.path.basename(file_path) if file_path else source.span_id
+    return Loaded(name, len(image.data), Path(file_path) if file_path else None,
+                  data=image.data, image_mime=image.mime)
+
+
 def _load_span(source: SpanSource) -> Loaded:
-    attrs = _read_span_attrs(source)
+    group = _group_ids(source.trace_id)
+    attrs = _read_span_attrs(source, group)
     content = attrs.get("content")
-    if not isinstance(content, str):
-        raise FileAccessError("missing")
     file_path = attrs.get("file_path") if isinstance(attrs.get("file_path"), str) else None
+    if not isinstance(content, str):
+        image = (decode_image(attrs.get("tool_output"))
+                 or twin_image(group, attrs.get("tool_use_id")))
+        if image is not None:
+            return _loaded_image(source, image, file_path)
+        # An image Read in a hook-only session kept no bytes, only its path.
+        if file_path and "image_dimensions" in attrs:
+            return _load_path(PathSource(SessionRoot(source.trace_id), file_path))
+        raise FileAccessError("missing")
     data = content.encode("utf-8")
     try:
         first_line = max(1, int(attrs.get("start_line") or 1))
@@ -145,9 +173,16 @@ def load(source: FileSource) -> Loaded:
     return _load_path(source)
 
 
+def _classify(loaded: Loaded) -> Classification:
+    kind = classify(loaded.name, loaded.size, loaded.read)
+    if loaded.image_mime:
+        return replace(kind, preview="image", mime=loaded.image_mime, language=None)
+    return kind
+
+
 def read_meta(source: FileSource) -> dict:
     loaded = load(source)
-    kind: Classification = classify(loaded.name, loaded.size, loaded.read)
+    kind = _classify(loaded)
     in_head, diffable = git_state(loaded.confined)
     diffable = diffable and kind.preview in TEXT_KINDS
     log.read("file_meta", preview=kind.preview, size=loaded.size)
@@ -168,6 +203,6 @@ def read_meta(source: FileSource) -> dict:
 def read_raw(source: FileSource) -> tuple[Loaded, str]:
     """The loaded file and the mime it is served as."""
     loaded = load(source)
-    mime = classify(loaded.name, loaded.size, loaded.read).mime
+    mime = _classify(loaded).mime
     log.read("file_raw", size=loaded.size)
     return loaded, mime

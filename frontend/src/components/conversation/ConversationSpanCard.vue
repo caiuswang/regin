@@ -32,6 +32,8 @@ import { rendersAsBashCard } from '../../utils/traceFormatters.js'
 defineProps({
   span: { type: Object, required: true },
   selectedSpan: { type: Object, default: null },
+  traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   // useConversationFolding return
   folding: { type: Object, required: true },
   // useAgentLaunchMerge return
@@ -65,6 +67,8 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
   <AssistantResponseCard
     v-else-if="span.name === 'assistant_response'"
     :span="span" :selected-span="selectedSpan"
+    :trace-id="traceId"
+    :session-cwd="sessionCwd"
     @activate="$emit('activate', $event)"
     @present="$emit('present', $event)"
   />

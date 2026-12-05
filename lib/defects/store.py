@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Iterable, Optional
@@ -195,7 +196,7 @@ class Recorded:
 
 def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
                      session_id: Optional[str] = None,
-                     suspect_paths: Iterable[str] = ()) -> Recorded:
+                     suspect_paths: Iterable[str] = (), session=None) -> Recorded:
     """Open a defect, or report the one already tracking this symptom.
 
     Dedup runs on whichever axis the row has: `(feature_id, symptom_key)` when
@@ -213,7 +214,8 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
     _require_feature(feature_id)
     key = symptom_key(symptom)
     paths = list(suspect_paths)
-    with SessionLocal() as session:
+    own_session = session is None
+    with SessionLocal() if own_session else nullcontext(session) as session:
         _archive().require_live(session, feature_id, "its defects")
         found = None
         if feature_id is not None:
@@ -221,21 +223,24 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
         elif session_id:
             found = _existing_in_session(session, session_id, key)
         if found is not None:
-            return Recorded(_dedup_hit(session, found, paths), DEDUPED)
+            return Recorded(_dedup_hit(session, found, paths, commit=own_session), DEDUPED)
         row = Defect(
             feature_id=feature_id, symptom=symptom.strip(), symptom_key=key,
             reported_by_trace=session_id, opened_at=_now(), updated_at=_now(),
             suspect_paths_json=json.dumps(paths) if paths else None)
         _bind_blame(row)
         session.add(row)
-        session.commit()
+        if own_session:
+            session.commit()
+        else:
+            session.flush()
         session.refresh(row)
         log.write("defect_opened", defect_id=row.id, feature_id=feature_id,
                   blamed_event_id=row.blamed_event_id)
         return Recorded(row, OPENED)
 
 
-def _dedup_hit(session, found: Defect, paths: list[str]) -> Defect:
+def _dedup_hit(session, found: Defect, paths: list[str], *, commit=True) -> Defect:
     if found.status == STATUS_CLOSED:
         raise DefectError(
             f"#{found.id} reports this symptom and was closed — "
@@ -245,7 +250,10 @@ def _dedup_hit(session, found: Defect, paths: list[str]) -> Defect:
     found.suspect_paths_json = _union_paths(found, paths)
     _touch(found)
     session.add(found)
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     session.refresh(found)
     log.read("defect_deduped", defect_id=found.id,
              feature_id=found.feature_id)

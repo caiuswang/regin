@@ -70,6 +70,7 @@ const props = defineProps({
   outline: { type: Boolean, default: false },
   // A dialog's choice of face is remembered apart from the page editors': one
   // Source click while drafting must not reopen every spec in source.
+  rememberMode: { type: Boolean, default: true },
   modeScope: { type: String, default: 'document', validator: (v) => ['document', 'compose'].includes(v) },
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'attach-error'])
@@ -94,11 +95,12 @@ function readStored() {
   }
 }
 
-const remembered = ref(readStored())
+const remembered = ref(props.rememberMode ? readStored() : null)
 const mode = computed(() => (props.verbatim ? 'source' : remembered.value ?? 'rich'))
 
 function choose(id) {
   remembered.value = id
+  if (!props.rememberMode) return
   try {
     window.localStorage.setItem(STORAGE_KEYS[props.modeScope], id)
   } catch {

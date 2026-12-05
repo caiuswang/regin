@@ -341,6 +341,9 @@ def trigger_rescan(trace_id: str) -> None:
     roster/gate queries, on every poll."""
     if not trace_id:
         return
+    from lib.agent_sdk.session_restrictions import is_restricted
+    if is_restricted(trace_id):
+        return
     # A regin-launched run is viewable under its own `sdk-…` id, but its
     # transcript is named for the CHILD session — so the lookup, the gate and
     # the spans the rescan posts all have to be keyed on the canonical id.

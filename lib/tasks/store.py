@@ -389,7 +389,7 @@ def _archive():
     return archive
 
 
-def update_task(task_id: int, fields: dict) -> Optional[dict]:
+def update_task(task_id: int, fields: dict, *, guard=None) -> Optional[dict]:
     """Edit an existing task. Returns the updated view, or None if unknown.
 
     Only the keys present in `fields` are touched, so a caller can archive
@@ -397,6 +397,8 @@ def update_task(task_id: int, fields: dict) -> Optional[dict]:
     `TransitionRejected`; nothing else about the row changes.
     """
     with SessionLocal() as session:
+        if guard is not None:
+            guard(session)
         _archive().require_live_task(session, task_id)
         row = session.get(AgentTask, task_id)
         if row is None:

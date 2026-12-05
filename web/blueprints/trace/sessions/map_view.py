@@ -79,6 +79,9 @@ _MAP_KEEP_ATTR_KEYS = (
     # `prompt`: the /live scope must tell it from a captured prompt, or an
     # agent that captured nothing reads as a turn with no text.
     'agent_root',
+    # What marks a Read as an image. The feed tiers and paints that row from
+    # the map, before anything has asked for its content.
+    'image_dimensions',
 )
 
 

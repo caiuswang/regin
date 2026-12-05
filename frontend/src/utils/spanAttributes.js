@@ -7,6 +7,7 @@
 // disagree about what a span carries.
 import { mcpParts } from './traceFormatters.js'
 import { isAskSpan } from './liveRows.js'
+import { hasImageOutput } from '../components/files/source.js'
 
 // A send_to_user MCP call: its `user_message` is full markdown prose that gets
 // a rendered surface of its own, so it never belongs in the opaque table.
@@ -52,6 +53,7 @@ function hiddenKeysFor(span) {
   if (isAskSpan(span)) return ASK_HIDDEN_KEYS
   if (attrs.denied) return DENY_HIDDEN_KEYS
   if (span.name === 'rule.check') return RULE_HIDDEN_KEYS
+  if (hasImageOutput(attrs.tool_output)) return ['tool_output']
   return []
 }
 

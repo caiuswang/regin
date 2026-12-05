@@ -267,6 +267,8 @@ def test_migration_provider_to_target_codex_agents(tmp_db, tmp_path):
     conn.executescript(engine.load_schema_sql())
     conn.close()
     conn = sqlite3.connect(engine.DB_PATH)
+    conn.execute("DROP TABLE discussion_traces")
+    conn.execute("DROP TABLE discussion_results")
     conn.execute("DROP TABLE extension_data")
     conn.execute("DROP TABLE workbench_extensions")
     conn.execute("DROP TABLE workbench_layouts")

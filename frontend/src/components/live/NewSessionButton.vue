@@ -18,9 +18,11 @@ import Button from '../ui/Button.vue'
 import Dialog from '../ui/Dialog.vue'
 import LiveLaunchSheet from './LiveLaunchSheet.vue'
 
-defineProps({
+const props = defineProps({
   // The session the page is open on, offered as the continuation target. '' on
   // the list, where there is no such context.
+  initialOpen: { type: Boolean, default: false },
+  label: { type: String, default: '' },
   resumeFrom: { type: String, default: '' },
   // The working directory the page is about, offered as the starting pick.
   initialCwd: { type: String, default: '' },
@@ -31,7 +33,7 @@ defineProps({
 const emit = defineEmits(['launched'])
 
 const { t } = useI18n()
-const open = ref(false)
+const open = ref(props.initialOpen)
 
 function onLaunched(payload) {
   open.value = false
@@ -47,7 +49,7 @@ function onLaunched(payload) {
   >
     <template #trigger>
       <Button size="sm" :variant="variant" data-testid="new-session-open">
-        {{ t('sessions.new_session_button.open') }}
+        {{ label || t('sessions.new_session_button.open') }}
       </Button>
     </template>
     <LiveLaunchSheet

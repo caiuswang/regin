@@ -247,6 +247,14 @@ def test_kept_map_attrs_preserves_skill_experience_labels():
     assert "block" not in kept and "hits" not in kept and "unrelated" not in kept
 
 
+def test_kept_map_attrs_keeps_what_marks_an_image_read():
+    from web.blueprints.trace.sessions import _kept_map_attrs
+    size = {"originalWidth": 1636, "originalHeight": 160}
+    kept = _kept_map_attrs({"image_dimensions": size, "file_path": "/tmp/a.png",
+                            "tool_output": [{"type": "image"}]})
+    assert kept == {"image_dimensions": size}
+
+
 def test_kept_map_attrs_preserves_agent_root_marker():
     from web.blueprints.trace.sessions import _kept_map_attrs
     from lib.trace.projection import AGENT_ROOT_KEY

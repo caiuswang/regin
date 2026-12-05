@@ -13,6 +13,8 @@ import { fmtTokens, denyBadgeLabel, askModeLabel, askModeMark, askOptMark } from
 import { plainText } from '../utils/plainText.js'
 import { visibleAttributeKeys as resolveAttributeKeys, isSendToUserSpan, mcpCallFor } from '../utils/spanAttributes.js'
 import { isAskSpan } from '../utils/liveRows.js'
+import ReadImagePreview from './files/ReadImagePreview.vue'
+import { isImageRead } from './files/source.js'
 import Card from './Card.vue'
 import McpCallDetail from './McpCallDetail.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -39,6 +41,7 @@ const promptExpanded = ref(false)
 const isSendToUser = computed(() => isSendToUserSpan(props.selectedSpan))
 const mcpCall = computed(() => mcpCallFor(props.selectedSpan))
 const visibleAttributeKeys = computed(() => resolveAttributeKeys(props.selectedSpan))
+const imageRead = computed(() => isImageRead(props.selectedSpan))
 
 const selectedPromptText = computed(() => {
   if (props.selectedSpan?.name !== 'prompt') return ''
@@ -406,6 +409,7 @@ function annotationNote(q) {
         {{ t('misc.span_detail_panel.view_in_messages') }}
       </Button>
     </div>
+    <ReadImagePreview v-if="imageRead" :span="selectedSpan" class="mb-4" />
     <div v-if="visibleAttributeKeys.length">
       <div class="text-xs text-gray-400 mb-1">{{ t('misc.span_detail_panel.attributes') }}</div>
       <table class="w-full text-sm border-collapse table-fixed">

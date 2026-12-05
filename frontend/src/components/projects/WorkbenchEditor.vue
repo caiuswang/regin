@@ -10,11 +10,13 @@ import Button from '../ui/Button.vue'
 import Select from '../ui/Select.vue'
 import ExtensionTemplatePicker from './ExtensionTemplatePicker.vue'
 import WorkbenchSlotList from './WorkbenchSlotList.vue'
+import WorkbenchPreview from './WorkbenchPreview.vue'
+import WorkbenchComponentLibrary from './WorkbenchComponentLibrary.vue'
 import { useConfirm } from '../../composables/useConfirm'
 import { useFlash } from '../../composables/useFlash'
 import { reloadWorkbenchLayout } from '../../composables/useWorkbenchLayout.js'
 import { choiceLabel, themeChoices } from '../../composables/usePipelineTheme'
-import { useExtensionLoader } from '../../workbench/runtime.js'
+import { loadExtensions, useExtensionLoader } from '../../workbench/runtime.js'
 import { EDITABLE_SLOTS, buildLayout, slotRows } from '../../workbench/editor.js'
 
 const props = defineProps({
@@ -35,10 +37,14 @@ const error = ref('')
 const busy = ref(false)
 const edits = ref({})
 const theme = ref('')
+const extensions = ref([])
+const inheritedTheme = ref('pixel')
 
 const savedRows = slot => slotRows(slot, doc.value?.layout?.slots?.[slot],
-  doc.value?.effective?.slots?.[slot], { admin: isAdmin.value })
+  doc.value?.effective?.slots?.[slot], { admin: isAdmin.value, extensions: extensions.value })
 const rowsOf = slot => edits.value[slot] || savedRows(slot)
+const previewRows = computed(() => Object.fromEntries(EDITABLE_SLOTS.map(slot => [slot, rowsOf(slot)])))
+const previewTheme = computed(() => theme.value || inheritedTheme.value)
 
 // An edit undone by hand is no edit: saving it would pin an inheriting slot.
 function edit(slot, rows) {
@@ -66,15 +72,32 @@ function adopt(body) {
   theme.value = body?.layout?.theme || ''
 }
 
+let loadIssued = 0
 async function load() {
+  const mine = ++loadIssued
   error.value = ''
+  const requestedPath = path()
+  const suffix = isGlobal.value ? '' : `?project=${encodeURIComponent(props.projectId)}`
   try {
-    adopt(await api.get(path()))
+    const [body, listing, global] = await Promise.all([
+      api.get(requestedPath), api.get(`/extensions${suffix}`),
+      isGlobal.value ? Promise.resolve(null) : api.get('/workbench/layout'),
+    ])
+    if (mine !== loadIssued) return
+    extensions.value = listing.extensions || []
+    inheritedTheme.value = global?.effective?.theme || 'pixel'
+    adopt(body)
   } catch (e) {
-    error.value = e?.message || String(e)
+    if (mine === loadIssued) error.value = e?.message || String(e)
   }
 }
 watch(() => props.projectId, load, { immediate: true })
+
+async function componentsChanged() {
+  await loadExtensions(scopeId.value)
+  await load()
+  reloadWorkbenchLayout(scopeId.value)
+}
 
 async function run(request, doneKey) {
   busy.value = true
@@ -152,17 +175,25 @@ async function reset() {
       </footer>
     </section>
     <template v-if="doc">
-      <WorkbenchSlotList
-        v-for="slot in EDITABLE_SLOTS" :key="slot" :slot-id="slot" :rows="rowsOf(slot)"
-        :customized="customized(slot)" :can-write="isAdmin" :busy="busy"
-        @update="edit(slot, $event)"
-      />
+      <WorkbenchComponentLibrary v-if="isAdmin" :project-id="scopeId" :busy="busy || dirty" :refresh="componentsChanged" @working="busy = $event" />
+      <div class="wb-studio">
+        <div class="wb-controls">
+          <WorkbenchSlotList
+            v-for="slot in EDITABLE_SLOTS" :key="slot" :slot-id="slot" :rows="rowsOf(slot)"
+            :customized="customized(slot)" :can-write="isAdmin" :busy="busy"
+            @update="edit(slot, $event)"
+          />
+        </div>
+        <WorkbenchPreview :rows="previewRows" :project-id="scopeId" :theme="previewTheme" :dirty="dirty" />
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
 .wb { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.wb-studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.wb-controls { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .wb-line { padding: 0.65rem 1.1rem 0.8rem; border-top: 1px solid var(--color-border-subtle); font-size: 12.5px; }
 .wb-note { color: var(--color-fg-muted); }
 .wb-fail { color: var(--color-danger); }
@@ -170,4 +201,8 @@ async function reset() {
 .wb-theme-label { font-size: 11px; font-weight: 600; color: var(--color-fg-subtle); }
 .wb-hint { font-size: 12px; color: var(--color-fg-muted); }
 .wb-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1.1rem; }
+@media (max-width: 1200px) {
+  .wb-studio { grid-template-columns: minmax(0, 1fr); }
+  .wb-controls { order: 1; }
+}
 </style>

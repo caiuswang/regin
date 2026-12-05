@@ -74,10 +74,14 @@ export function createSequencer() {
 // `receive` takes the badge counts; `onEvent(name, payload)` takes the named
 // frames (`notification`, `resolved`) and is optional — a subscriber that only
 // wants the badge stays unchanged.
-export function useRealtime(key, { receive, refresh, onEvent }) {
-  subscribers.set(key, { receive, refresh, onEvent })
+export function useRealtime(key, { receive, refresh, onEvent, pollFallback = true, onSubscribed }) {
+  subscribers.set(key, { receive, refresh, onEvent, pollFallback, onSubscribed })
   bindListeners()
   leadOrFollow()
+  return () => {
+    subscribers.delete(key)
+    setInterests(key, [])
+  }
 }
 
 // Name the addressed frames this subscriber wants. Unaddressed frames arrive
@@ -139,7 +143,7 @@ async function pushTopics() {
   if (sendingTopics) { topicsDirty = true; return }
   const topics = unionAll()
   const wire = topics.join('\u0000')
-  if (wire === sentTopics) return
+  if (wire === sentTopics) { acknowledgeTopics(topics); return }
   // Nothing declared and nothing to declare: a stream starts interested in
   // nothing, so saying so is a round-trip that changes no state. A RETRACTION
   // is not that case even though it is also empty — the server is still waking
@@ -147,11 +151,14 @@ async function pushTopics() {
   // is checked separately rather than inferred from an empty union.
   if (!topics.length && sentTopics === null && !topicsUnsent) return
   sendingTopics = true
+  const subscribedSource = source
   try {
     await api.post('/notifications/stream/topics',
       { stream: STREAM_ID, topics })
+    if (source !== subscribedSource) { topicsDirty = true; return }
     sentTopics = wire
     topicsUnsent = false
+    acknowledgeTopics(topics)
   } catch {
     // A 404 means the stream this id named is gone, and the next `onopen`
     // re-posts against the new subscription. A transient failure brings no
@@ -163,6 +170,15 @@ async function pushTopics() {
     sendingTopics = false
     if (topicsDirty) { topicsDirty = false; pushTopics() }
   }
+}
+
+function acknowledgeTopics(topics, broadcast = true) {
+  const accepted = new Set(topics)
+  for (const [key, subscriber] of subscribers) {
+    const requested = localInterests.get(key)
+    if (requested?.length && requested.every(topic => accepted.has(topic))) subscriber.onSubscribed?.()
+  }
+  if (broadcast && leading && channel) channel.postMessage({ ctl: 'topics-ready', topics })
 }
 
 // Browsers cap an origin at ~6 HTTP/1.1 connections and a stream holds one
@@ -304,6 +320,10 @@ function scheduleReconnect() {
 }
 
 function control({ ctl, tab, topics }) {
+  if (ctl === 'topics-ready') {
+    if (!leading) acknowledgeTopics(topics || [], false)
+    return
+  }
   if (ctl === 'need-interests') {
     if (!leading) {
       channel.postMessage({ ctl: 'interests', tab: TAB_ID, topics: unionLocal() })
@@ -342,14 +362,16 @@ function relay(name, payload) {
   if (leading && channel) channel.postMessage({ name, payload })
 }
 
-function refreshAll() {
+function refreshAll(pollOnly = false) {
   if (!api.getToken()) return
-  for (const subscriber of subscribers.values()) subscriber.refresh()
+  for (const subscriber of subscribers.values()) {
+    if (!pollOnly || subscriber.pollFallback) subscriber.refresh()
+  }
 }
 
 function startFallback() {
   if (fallbackTimer) return
-  fallbackTimer = setInterval(refreshAll, FALLBACK_POLL_MS)
+  fallbackTimer = setInterval(() => refreshAll(true), FALLBACK_POLL_MS)
 }
 
 function stopFallback() {

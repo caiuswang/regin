@@ -1,18 +1,9 @@
-import { computed, ref } from 'vue'
+import { computed, ref, inject, provide, hasInjectionContext } from 'vue'
 
-// Detail mode: the conversation feed's reading-density control, one enum with
-// three exclusive values. Module-level state (same shape as
-// useConversationRail) because the control lives in the trace header and the
-// rows it governs live three components down — threading a prop through
-// SessionTraceView → TraceConversationRegion → SessionConversationView would
-// put the mode in four places that can disagree.
-//
-// The user-facing labels and the stored ids deliberately disagree: what reads
-// as "Condensed" persists as 'focus' and what reads as "Focus" persists as
-// 'latest'. Renaming one half would strand every already-saved preference.
 const DETAIL_KEY = 'regin.detail'
 const LEGACY_FOCUS_KEY = 'regin.focus'
 
+// Stored ids preserve existing trace preferences: Focus is 'latest', Condensed is 'focus'.
 export const DETAIL_FULL = 'full'
 export const DETAIL_CONDENSED = 'focus'
 export const DETAIL_LATEST = 'latest'
@@ -30,24 +21,26 @@ function readStored() {
   } catch (e) { return DETAIL_FULL }
 }
 
-const detail = ref(readStored())
+export const FOCUS_MODE_KEY = Symbol('conversation-focus')
 
-// Tier 2 rows the reader opened by hand. Applied AFTER the tier, so flipping
-// the mode never closes a body someone opened. Deliberately does not apply to
-// Tier 3: promoting a folded span to a card would let one click quietly undo
-// the mode.
-const manuallyOpen = ref(new Set())
-// `${turnId}:fold` (Condensed strip) / `${turnId}:latest` (Focus strip). The
-// two kinds are keyed apart so switching mode leaves the other's opened strips
-// exactly as they were — Focus → Full → Focus returns to the same page.
-const openFolds = ref(new Set())
+export function createFocusMode({ defaultDetail = DETAIL_FULL, persist = false } = {}) {
+  const detail = ref(persist ? readStored() : defaultDetail)
 
-function setDetail(mode) {
-  detail.value = VALID.has(mode) ? mode : DETAIL_FULL
-  try { window.localStorage.setItem(DETAIL_KEY, detail.value) } catch (e) { /* private mode */ }
-}
+  // Tier 2 rows the reader opened by hand. Applied AFTER the tier, so flipping
+  // the mode never closes a body someone opened. Deliberately does not apply to
+  // Tier 3: promoting a folded span to a card would let one click quietly undo
+  // the mode.
+  const manuallyOpen = ref(new Set())
+  // `${turnId}:fold` (Condensed strip) / `${turnId}:latest` (Focus strip). The
+  // two kinds are keyed apart so switching mode leaves the other's opened strips
+  // exactly as they were — Focus → Full → Focus returns to the same page.
+  const openFolds = ref(new Set())
 
-export function useFocusMode() {
+  function setDetail(mode) {
+    detail.value = VALID.has(mode) ? mode : DETAIL_FULL
+    try { if (persist) window.localStorage.setItem(DETAIL_KEY, detail.value) } catch (e) { /* private mode */ }
+  }
+
   // Pressing a mode's own key while it is active returns to Full: the shortcut
   // is a toggle, so the reader never has to remember a third keystroke to get
   // the whole transcript back.
@@ -83,10 +76,6 @@ export function useFocusMode() {
     if (!openFolds.value.has(key)) openFolds.value = new Set(openFolds.value).add(key)
   }
 
-  // Per-session state living in module scope has to be retired explicitly, or
-  // it follows the reader to the next trace: `manuallyOpen` and `openFolds`
-  // hold span/turn ids that mean nothing there. Nothing else clears them — the
-  // sets are unbounded for the tab's lifetime otherwise.
   function resetForTrace() {
     manuallyOpen.value = new Set()
     openFolds.value = new Set()
@@ -103,4 +92,15 @@ export function useFocusMode() {
     isFoldOpen, toggleFold, openFold,
     resetForTrace,
   }
+}
+
+const traceFocus = createFocusMode({ persist: true })
+
+export function provideFocusMode(state) {
+  provide(FOCUS_MODE_KEY, state)
+  return state
+}
+
+export function useFocusMode() {
+  return hasInjectionContext() ? inject(FOCUS_MODE_KEY, traceFocus) : traceFocus
 }

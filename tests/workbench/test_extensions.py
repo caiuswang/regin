@@ -251,3 +251,37 @@ def test_cli_install_trust_enable(repo, data_dir, tmp_path):
     listing = runner.invoke(extension_app, ["list"]).output
     assert "notes" in listing and "board" in listing
     assert runner.invoke(extension_app, ["install", str(src)]).exit_code == 1
+
+
+def test_source_install_available_in_editor(flask_client, repo, data_dir, tmp_path):
+    source = _write_ext(tmp_path / "sources", "custom-board")
+    (source / "node_modules").mkdir()
+    (source / "node_modules" / "build-only.js").write_text("build dependency")
+    response = flask_client.post("/api/extensions/install", json={"source": str(source)})
+    assert response.status_code == 200
+    assert response.get_json()["id"] == "custom-board"
+    assert response.get_json()["state"] == "trusted"
+    assert response.get_json()["renders"] is False
+    assert not (data_dir / "extensions" / "custom-board" / "node_modules").exists()
+    assert flask_client.post("/api/extensions/custom-board/enable",
+                             json={"project": repo.id}).status_code == 200
+    listing = flask_client.get(f"/api/extensions?project={repo.id}").get_json()
+    installed = next(e for e in listing["extensions"] if e["id"] == "custom-board")
+    assert installed["renders"] is True
+    assert installed["contributes"]["surfaces"][0]["slot"] == "overview.panel"
+    assert flask_client.post("/api/extensions/install",
+                             json={"source": str(source)}).status_code == 400
+
+
+@pytest.mark.parametrize("source", [None, "", 17, "  "])
+def test_source_install_validates_input(flask_client, tmp_db, data_dir, source):
+    assert flask_client.post("/api/extensions/install",
+                             json={"source": source}).status_code == 400
+
+
+def test_source_install_is_admin_only(flask_client, repo, data_dir, tmp_path):
+    source = _write_ext(tmp_path / "sources", "custom-board")
+    for headers in (EDITOR, VIEWER):
+        assert flask_client.post("/api/extensions/install", headers=headers,
+                                 json={"source": str(source)}).status_code == 403
+    assert not (data_dir / "extensions" / "custom-board").exists()

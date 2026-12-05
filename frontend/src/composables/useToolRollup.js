@@ -9,6 +9,7 @@ export function useToolRollup(route) {
   const toolRollupData = ref(null)
 
   async function fetchToolRollup() {
+    if (api.getStoredUser()?.role !== 'admin') return
     try {
       toolRollupData.value = await api.get(
         `/sessions/${route.params.id}/tool-rollup`

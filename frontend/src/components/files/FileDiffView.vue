@@ -9,6 +9,8 @@ import { useTheme } from '../../composables/useTheme'
 import { rawUrl } from './source'
 import { monacoTheme } from './render'
 import { lineHighlighter, onUserSelection } from './editorLines'
+import { EditorLoadError, loadMonaco } from './loadMonaco'
+import EditorLoadNotice from './EditorLoadNotice.vue'
 
 const props = defineProps({
   meta: { type: Object, required: true },
@@ -22,6 +24,7 @@ const { t } = useI18n()
 const host = ref(null)
 const ready = ref(false)
 const error = ref('')
+const editorFailed = ref(false)
 const diff = shallowRef(null)
 let highlight = null
 let monacoApi = null
@@ -37,15 +40,19 @@ onMounted(async () => {
   let head
   let work
   try {
-    const [mod, a, b] = await Promise.all([
-      import('./monaco.js'),
+    const [loaded, a, b] = await Promise.all([
+      loadMonaco(),
       api.getText(at('HEAD')),
       api.getText(at('')),
     ])
-    monacoApi = mod.default
+    monacoApi = loaded
     head = a
     work = b
   } catch (err) {
+    if (err instanceof EditorLoadError) {
+      editorFailed.value = true
+      return
+    }
     error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
     return
@@ -92,7 +99,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="fdv" data-testid="file-diff-view" :data-ready="ready ? 'true' : 'false'"
        :data-layout="layout === 'inline' ? 'inline' : 'side'">
-    <p v-if="error" class="fdv-note fdv-error" role="alert">{{ error }}</p>
+    <EditorLoadNotice v-if="editorFailed" />
+    <p v-else-if="error" class="fdv-note fdv-error" role="alert">{{ error }}</p>
     <p v-else-if="!ready" class="fdv-note" role="status">{{ t('misc.file_diff_view.loading') }}</p>
     <div ref="host" class="fdv-host" />
   </div>

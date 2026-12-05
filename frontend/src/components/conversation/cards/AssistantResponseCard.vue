@@ -10,6 +10,8 @@ import ProseClamp from '../../present/ProseClamp.vue'
 defineProps({
   span: { type: Object, required: true },
   selectedSpan: { type: Object, default: null },
+  traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
 })
 defineEmits(['activate', 'present'])
 const { t } = useI18n()
@@ -43,7 +45,11 @@ const { t } = useI18n()
         :text="span.attributes.text"
         @present="$emit('present', span)"
       >
-        <MarkdownContent :markdown="span.attributes.text" />
+        <MarkdownContent
+          :markdown="span.attributes.text"
+          :session-id="span.trace_id || traceId"
+          :session-cwd="sessionCwd"
+        />
       </ProseClamp>
       <span v-else class="text-slate-500">{{ plainText(fullLabel(span)) }}</span>
     </div>

@@ -61,3 +61,41 @@ test('buildLayout rewrites only edited slots and drops an inherited theme', () =
   assert.equal('theme' in doc, false)
   assert.equal(buildLayout(null, {}, 'classic').theme, 'classic')
 })
+
+test('enabled extension surfaces can be reordered and hidden without duplicate ids', () => {
+  const extensions = [{ id: 'calendar', state: 'trusted', renders: true, contributes: {
+    surfaces: [{ key: 'month', slot: 'overview.panel', default_order: 5 }],
+  } }]
+  const stored = { order: ['calendar.month', 'core.loop', 'retired.panel'], hidden: [] }
+  const effective = { order: ['calendar.month', ...defaultSlot('overview.panel').order] }
+  const rows = slotRows('overview.panel', stored, effective, { extensions })
+  assert.equal(rows[0].id, 'calendar.month')
+  const moved = moveRow(rows, 0, 2).map(row => ({ ...row, hidden: row.id === 'calendar.month' }))
+  const out = toSlotLayout('overview.panel', moved, stored)
+  assert.equal(out.order.filter(id => id === 'calendar.month').length, 1)
+  assert.equal(out.order.filter(id => id === 'retired.panel').length, 1)
+  assert.equal(out.order.indexOf('calendar.month'), 3)
+  assert.deepEqual(out.hidden, ['calendar.month'])
+})
+
+test('disabled or untrusted extension surfaces stay retained but are not editable', () => {
+  const extensions = [
+    { id: 'off', state: 'trusted', renders: false, contributes: { surfaces: [{ key: 'panel', slot: 'overview.panel' }] } },
+    { id: 'untrusted', state: 'discovered', renders: false, contributes: { surfaces: [{ key: 'panel', slot: 'overview.panel' }] } },
+  ]
+  const stored = { order: ['off.panel', 'untrusted.panel', 'core.loop'], hidden: ['off.panel'] }
+  const rows = slotRows('overview.panel', stored, defaultSlot('overview.panel'), { extensions })
+  assert.ok(ids(rows).every(id => id.startsWith('core.')))
+  const out = toSlotLayout('overview.panel', rows, stored)
+  assert.deepEqual(out.order.slice(0, 2), ['off.panel', 'untrusted.panel'])
+  assert.deepEqual(out.hidden, ['off.panel'])
+})
+
+test('extension page surfaces are editable with their declared ids', () => {
+  const extensions = [{ id: 'custom', state: 'trusted', renders: true, contributes: {
+    surfaces: [{ key: 'dashboard', slot: 'page' }],
+  } }]
+  const rows = slotRows('page', undefined, { order: ['custom.dashboard'] }, { extensions })
+  assert.deepEqual(ids(rows), ['custom.dashboard'])
+  assert.equal(rows[0].hidden, false)
+})

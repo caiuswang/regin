@@ -605,6 +605,13 @@ Cost is the sum of attributed sessions' `cost_usd`. It is permanently an **upper
 | run | arm (a human act) → `runs.py` | a dependency firing is event-driven: the completion that could unblock a task recomputes its dependents. `requires` waits for success, `after` for any settle. Cycles are refused on insert |
 | settle | `runs.finish_run` | the agent's own `task finish` report decides. A session that ends without one settles `failed`. Feature-level correctness is the done-claim → defects chain's job |
 
+## 历史讨论记录
+
+项目讨论的实现和验收材料位于 `feature/discussion`。主体保留历史存储及
+[Alembic 修订](alembic/versions/0065_retire_discussion_legacy.py)，历史 trace
+沿用普通 trace 读取权限。`lib/agent_sdk/session_restrictions.py` 使用原有
+trace 关联阻止历史讨论会话进入普通运行通道。
+
 ## Agent Memory (cross-session experience)
 
 `lib/memory/` learns from past sessions and surfaces that experience into future ones — lifecycle **capture → consolidate (`reflect`) → recall → reinforce**; `send_to_user(type=lesson)` is one capture endpoint (see *Agent Messages* above), not the system itself. It lives in its **own self-initializing SQLite DB** (`db/regin_memory.db`, see *Agent memory database* above): `lib/memory/models.py` declares its **own** `MetaData` — load-bearing, so `create_all` / `regin init` / Alembic never build regin's schema into the memory file and accumulated experience survives `rebuild`. The engine depends on four Protocols in `lib/memory/ports.py` (`EmbeddingProvider`, `LLMProvider`, `MemoryStore`, `MemorySink`), each **degrading gracefully** (no embedder → FTS-only recall; no LLM → no contradiction judging / synthesis / distill — the LLM *is* the abstraction step; no sink → no export); concrete adapters live in `lib/memory/adapters.py` and are injected at the edge, so swapping one is a zero-diff change to the engine.

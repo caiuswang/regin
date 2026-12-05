@@ -41,6 +41,7 @@ import re
 from datetime import datetime, timezone
 
 from lib.trace.codex_collaboration import collaboration_attrs
+from lib.trace.codex_artifacts import extract_artifacts, sanitized_item, sanitized_output
 from lib.trace.tool_input_summary import summarize_tool_input
 from lib.trace.transcript_models import TranscriptUsage, TurnUsage
 from lib.trace.transcript_parsers import _truncate_utf8
@@ -235,6 +236,8 @@ class _Scan:
         self.calls: dict[str, _Call] = {}
         self.call_order: list[str] = []
         self.turn_open: bool | None = None
+        self.artifacts: tuple[dict, ...] = ()
+        self.artifact_image_parts: dict[str, dict] = {}
 
     def _identity(self, *ids: object) -> str:
         for value in ids:
@@ -525,6 +528,7 @@ def _item_tool_input(item: dict) -> dict | None:
 
 
 def _item_output(item: dict) -> str | None:
+    item = sanitized_item(item)
     kind = item.get('type')
     if kind == 'SubAgentActivity':
         return json.dumps({'agent_id': item.get('agent_thread_id'),
@@ -571,6 +575,7 @@ def _legacy_args(raw: object) -> dict | None:
 def _legacy_output_text(output: object) -> tuple[str | None, int | None]:
     """A function_call_output is plain text ("…Process exited with code N…")
     or, for custom tools, a JSON ``{output, metadata: {exit_code}}``."""
+    output = sanitized_output(output)
     parsed = _parse_json(output)
     if isinstance(parsed, dict) and 'output' in parsed:
         code = _dict(parsed.get('metadata')).get('exit_code')
@@ -690,6 +695,7 @@ def _scan(path: str) -> _Scan | None:
     if parent_thread_id(meta) and isinstance(boundary, int):
         records = [r for r in records if r.get('ordinal', -1) >= boundary]
     scan = _Scan(tid, _is_item_model(records))
+    scan.artifacts, scan.artifact_image_parts = extract_artifacts(records, tid)
     for rec in records:
         scan.feed(rec)
     return scan
@@ -703,7 +709,7 @@ def read_usage_codex(path: str, *, max_text_bytes: int | None = None) -> Transcr
         scan = _scan(path)
     except OSError:
         return None
-    if scan is None or (not scan.steps and not scan.prompts):
+    if scan is None or (not scan.steps and not scan.prompts and not scan.artifacts):
         return None
     return _build_usage(scan, [_turn(s, cap) for s in scan.steps])
 
@@ -743,6 +749,8 @@ def _build_usage(scan: _Scan, turns: list[TurnUsage]) -> TranscriptUsage:
         prompt_ids=ids,
         tool_use_to_turn_uuid={c.call['id']: c.turn_uuid for c in calls if c.turn_uuid},
         tool_spans=tuple(_tool_span(c) for c in calls),
+        artifacts=scan.artifacts,
+        artifact_image_parts=scan.artifact_image_parts,
         main_turn_open=scan.turn_open,
     )
 

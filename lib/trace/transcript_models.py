@@ -315,6 +315,9 @@ class TranscriptUsage:
     # duration_ms, turn_uuid, attributes}. Empty for Claude and Kimi, whose
     # tool spans come from the live hooks.
     tool_spans: tuple[dict, ...] = ()
+    artifacts: tuple[dict, ...] = ()
+    # Parser-only payloads; never serialize these into span attributes.
+    artifact_image_parts: dict[str, dict] = field(default_factory=dict)
     # The session title the transcript itself records, for formats whose
     # title has no Claude-style tail read.
     title: str | None = None

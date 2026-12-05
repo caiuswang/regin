@@ -37,6 +37,9 @@ def at_0036(tmp_db):
     defect-sourced task, one hand-captured task and one feature."""
     conn = sqlite3.connect(str(tmp_db))
     try:
+        conn.execute("DROP TABLE discussion_traces")
+        conn.execute("DROP TABLE discussion_results")
+        conn.execute("DROP TABLE discussions")
         conn.execute("DROP TABLE extension_data")
         conn.execute("DROP TABLE workbench_extensions")
         conn.execute("DROP TABLE workbench_layouts")
@@ -95,7 +98,7 @@ def test_agent_tasks_auto_title_backfilled_for_defect_tasks(at_0036):
 
 def test_schema_sql_matches_alembic_head(tmp_path, at_0036):
     head = ScriptDirectory.from_config(db_migrate._config()).get_current_head()
-    assert head == "0058"
+    assert head == "0065"
 
     command.upgrade(db_migrate._config(), "head")
     fresh = tmp_path / "fresh.db"
@@ -105,5 +108,5 @@ def test_schema_sql_matches_alembic_head(tmp_path, at_0036):
     finally:
         conn.close()
 
-    for table in _NEW:
+    for table in (*_NEW, "discussions", "discussion_results", "discussion_traces"):
         assert _columns(at_0036, table) == _columns(fresh, table), table

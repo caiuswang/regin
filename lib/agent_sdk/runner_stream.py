@@ -44,8 +44,9 @@ class _StreamMixin:
         if isinstance(event, TurnCompleted):
             await self._ingest_usage(event, turn)
             return
-        if isinstance(event, PromptDelivered) and not self._prompt_expected(event):
-            return
+        if isinstance(event, PromptDelivered):
+            if not self._prompt_expected(event):
+                return
         self._track_model(event)
         await self._emit(self._stamp_turn(event, turn), turn)
         if isinstance(event, TurnFailed):

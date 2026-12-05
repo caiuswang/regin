@@ -55,6 +55,7 @@ import { wordCount } from './specParts.js'
 const props = defineProps({
   featureId: { type: Number, required: true },
   body: { type: String, default: null },
+  appendText: { type: String, default: '' },
   // The ledger view's list, shared with the Images card — never a second one.
   images: { type: Array, default: () => [] },
   canWrite: { type: Boolean, default: false },
@@ -78,7 +79,7 @@ const props = defineProps({
   // page with a heading row of its own draws no second row above the text.
   actionsTarget: { type: String, default: null },
 })
-const emit = defineEmits(['saved'])
+const emit = defineEmits(['saved', 'editing'])
 const { t } = useI18n()
 
 const trackerLabel = computed(() => {
@@ -88,6 +89,7 @@ const trackerLabel = computed(() => {
 
 const editing = ref(false)
 const draft = ref('')
+watch(editing, value => emit('editing', value))
 const saving = ref(false)
 const error = ref('')
 const area = ref(null)
@@ -143,7 +145,8 @@ onUnmounted(() => abandon(props.featureId))
 watch(() => props.featureId, (_, before) => abandon(before))
 
 function start() {
-  draft.value = props.body || ''
+  if (!props.canWrite || props.tracked) return
+  draft.value = [props.body || '', props.appendText].filter(Boolean).join('\n\n')
   pasted = new Set()
   cited = attachmentRefsIn(draft.value)
   error.value = ''
@@ -162,6 +165,7 @@ async function cancel() {
 }
 
 async function save() {
+  if (!props.canWrite || props.tracked || saving.value) return
   saving.value = true
   // The server's own sentence, not a reworded one: `set_body` names the limit
   // it refused on, and the spec is the only field in flight here.
@@ -240,7 +244,7 @@ async function onDrop(e) {
             variant="ghost" size="sm" data-testid="feature-spec-edit" @click="start"
           >
             <Icon name="pencil" :size="13" />
-            <span>{{ t('common.actions.edit') }}</span>
+            <span>{{ appendText ? 'Review selected requirements' : t('common.actions.edit') }}</span>
           </Button>
         </div>
       </Teleport>
@@ -262,7 +266,7 @@ async function onDrop(e) {
       >
         <template #actions>
           <Button
-            variant="primary" size="sm" :disabled="saving"
+            variant="primary" size="sm" :disabled="saving || !canWrite || tracked"
             data-testid="feature-spec-save" @click="save"
           >{{ saving ? t('common.status.saving') : t('common.actions.save') }}</Button>
           <Button

@@ -4,7 +4,11 @@ and denied-call duplicates."""
 from __future__ import annotations
 
 from lib.trace.peer_message import is_peer_message
-from lib.trace.pending_spans import is_pending_span_id, pending_id_for_resolved
+from lib.trace.pending_spans import (
+    is_pending_span_id,
+    pending_id_for_resolved,
+    prompt_placeholder_id,
+)
 from lib.trace.alias import ORIGIN_KEY as _ORIGIN_KEY
 from lib.trace.merge_anchors import _attrs, _is_expansion_anchor
 
@@ -127,6 +131,7 @@ def _drop_superseded_placeholders(spans: list[dict]) -> list[dict]:
     }
     drop, inherit = _classify_supersessions(spans, placeholders)
     drop |= _peer_message_placeholders(placeholders)
+    drop |= _subagent_prompt_placeholders(spans, placeholders)
     if not drop:
         return spans
     out: list[dict] = []
@@ -146,6 +151,38 @@ def _peer_message_placeholders(placeholders: dict) -> set[tuple]:
         key for key, s in placeholders.items()
         if s.get('name') == 'prompt' and is_peer_message(_attrs(s).get('text'))
     }
+
+
+def _subagent_prompt_placeholders(spans: list[dict], placeholders: dict) -> set[tuple]:
+    """Unscoped prompt placeholders a hook stored for a subagent's own prompt.
+
+    Scoped prompts stay out of `pending_id_for_resolved` so a subagent relaying
+    the user's prompt verbatim can't retire the user's live placeholder, which
+    leaves this row with no retirer. Write order tells the two apart: the
+    user's placeholder predates the launch, the subagent's own follows its
+    `subagent.start`."""
+    launches = {
+        (s.get('trace_id'), _attrs(s).get('agent_id')): s.get('id')
+        for s in spans if s.get('name') == 'subagent.start'
+    }
+    found: set[tuple] = set()
+    for s in spans:
+        attrs = _attrs(s)
+        text = attrs.get('text')
+        if s.get('name') != 'prompt' or not attrs.get('agent_id') \
+                or not isinstance(text, str) or not text:
+            continue
+        tid = s.get('trace_id')
+        key = (tid, prompt_placeholder_id(tid, text))
+        if _written_after(placeholders.get(key), launches.get((tid, attrs['agent_id']))):
+            found.add(key)
+    return found
+
+
+def _written_after(placeholder: dict | None, launch_id: int | None) -> bool:
+    if placeholder is None or launch_id is None or placeholder.get('id') is None:
+        return False
+    return placeholder['id'] > launch_id
 
 
 def _gate_resolved_tool_name(span: dict) -> str | None:

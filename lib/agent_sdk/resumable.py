@@ -117,6 +117,10 @@ def _refusal(session_id: str, run_trace: str | None, provider,
     """Why this candidate cannot be offered, or '' when it can."""
     from lib import agent_sdk
     from lib.agent_bridge import delivery
+    from lib.agent_sdk.session_restrictions import is_restricted
+
+    if is_restricted(session_id) or (run_trace and is_restricted(run_trace)):
+        return REFUSED_NOT_LAUNCHABLE
 
     if not provider.launch_capabilities().get('launch_modes'):
         return REFUSED_NOT_LAUNCHABLE

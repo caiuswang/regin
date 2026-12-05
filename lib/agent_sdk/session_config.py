@@ -131,6 +131,10 @@ class ApplyResult(TypedDict, total=False):
 def apply(trace_id: str, key: str, value: str) -> ApplyResult:
     """Change one setting on THIS session's live run. Refused unless the
     setting is live-editable here and `value` is one the channel offers."""
+    from lib.agent_sdk.session_restrictions import is_restricted
+
+    if is_restricted(trace_id):
+        return {"applied": False, "detail": "历史讨论会话设置不可修改"}
     current = session_config(trace_id)
     setting = next((s for s in current["settings"] if s["key"] == key), None)
     if setting is None:

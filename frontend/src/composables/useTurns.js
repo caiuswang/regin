@@ -47,6 +47,7 @@ export function useTurns(route, {
   const turnsDetailLoaded = ref(false)
 
   async function fetchTurns() {
+    if (api.getStoredUser()?.role !== 'admin') return
     const detail = !!wantsDetail?.()
     const res = await api.get(
       `/sessions/${route.params.id}/turn-usage${detail ? '?detail=1' : ''}`)

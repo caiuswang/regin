@@ -607,6 +607,7 @@ const feedProps = computed(() => ({
   selectedSpan: selectedSpan.value,
   traceId: session.value?.trace_id,
   contextWindowTokens: session.value?.context_window_tokens,
+  sessionCwd: session.value?.cwd || '',
   workflowRunsById: workflowRunsById.value,
   loadedSubtrees: subtreeLoaded.value,
   taskEvents: session.value?.task_list?.events || [],
@@ -704,6 +705,7 @@ const presentProps = computed(() => (!present.isOpen.value ? { span: null } : {
   highlight: searchHighlight.value,
   followUp: followUpMeta.value,
   sessionId: session.value?.trace_id || '',
+  sessionCwd: session.value?.cwd || '',
   // The turn the reply would BECOME — prompt groups, the same count the feed's
   // own composer shows; `turns` here is per-API-response billing, not turns.
   replyTurn: readerTree.promptGroups.value.length + 1,
@@ -1567,6 +1569,7 @@ watch(turnsSidebarShown, (shown) => {
       :workflow-runs="workflowRuns"
       :view-mode="viewMode"
       :mode-counts="modeCounts"
+      :modes="MODE_OPTIONS"
       :reloading="reloading"
       :loading="loading"
       :last-reloaded-at="lastReloadedAt"

@@ -44,6 +44,7 @@ import { isSendToUserSpan } from './spanAttributes.js'
 import { collaborationMessage, readableCodexText } from './collaborationMessage.js'
 import { prettyJson } from './jsonBody.js'
 import { formatter } from '../i18n/active.js'
+import { hasImageOutput } from '../components/files/source.js'
 
 // name → { labelKey, labelKeys?, keys: [preferred, …fallbacks], verbatim?, verbatimKeys? }
 export const SPAN_BODY_SPEC = {
@@ -119,6 +120,14 @@ function asJsonBody(body) {
   return pretty ? { ...body, text: pretty, verbatim: true } : body
 }
 
+// An image block is base64 no reader can read, and it runs to hundreds of KB; the
+// surfaces paint the image itself, so the body is only the text beside it.
+function toolOutputText(output) {
+  if (typeof output === 'string') return output
+  if (!hasImageOutput(output)) return JSON.stringify(output, null, 2)
+  return output.filter(block => block?.type === 'text').map(block => block.text).join('\n')
+}
+
 // A key whose value is not a non-empty STRING is not a body: several kinds
 // carry a list or an object under a name this table also uses for prose
 // (`harness.task_reminder.content` is a 769-element array), and rendering one
@@ -131,6 +140,10 @@ export function spanBody(span) {
   if (a.collaboration_operation && typeof a.collaboration_message === 'string' && a.collaboration_message) {
     const route = [a.collaboration_sender, (a.collaboration_recipients || []).join(', ')].filter(Boolean).join(' → ')
     return { label: formatter().t('sessions.span_body.message_body'), key: 'collaboration_message', text: [route, collaborationMessage(a)].filter(Boolean).join('\n\n'), verbatim: true }
+  }
+  if (span?.name?.startsWith('tool.') && a.tool_output != null) {
+    const text = toolOutputText(a.tool_output)
+    return { label: formatter().t('sessions.span_body.result'), key: 'tool_output', text, verbatim: true }
   }
   const spec = SPAN_BODY_SPEC[span?.name]
   if (spec) {

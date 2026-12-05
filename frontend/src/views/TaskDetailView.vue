@@ -68,7 +68,7 @@ const loading = ref(true)
 const editorFocus = ref(false)
 provide('editorFocus', editorFocus)
 const error = ref('')
-const sheet = ref('')
+const sheet = ref(route.hash.startsWith('#run-') ? 'runs' : '')
 
 const id = computed(() => Number(route.params.id))
 
@@ -236,6 +236,7 @@ async function deleteTask() {
   if (await remove(task.value)) back.leave()
 }
 
+watch(() => route.hash, hash => { if (hash.startsWith('#run-')) sheet.value = 'runs' })
 watch(id, () => load())
 usePipelineLive(() => load({ quiet: true }))
 onMounted(() => { ensureProjects(); load() })

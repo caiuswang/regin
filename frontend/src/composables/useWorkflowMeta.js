@@ -56,6 +56,7 @@ export function useWorkflowMeta(route, allSpans) {
   })
 
   async function fetchPlans() {
+    if (api.getStoredUser()?.role !== 'admin') return
     try {
       const data = await api.get(
         `/plan-sessions?session=${encodeURIComponent(route.params.id)}&size=20`
@@ -67,6 +68,7 @@ export function useWorkflowMeta(route, allSpans) {
   }
 
   async function fetchWorkflowRuns() {
+    if (api.getStoredUser()?.role !== 'admin') return
     try {
       const data = await api.get(
         `/sessions/${encodeURIComponent(route.params.id)}/workflow-runs`

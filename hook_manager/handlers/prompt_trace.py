@@ -94,6 +94,12 @@ def handle(payload: HookPayload) -> HookResponse | None:
     if is_peer_message(text):
         return HookResponse(suppress_output=True)
 
+    # A Codex subagent's prompt fires under the parent's session_id. Its anchor
+    # is the agent-scoped `prompt-sa-` row, which never retires a main
+    # placeholder, so one written here would stay a user turn of the parent.
+    if (payload.raw or {}).get('agent_id'):
+        return HookResponse(suppress_output=True)
+
     # Real prompt: emit a live PENDING placeholder so the trace shows the
     # prompt instantly. It's keyed off a content hash (`promptlive-…`), never
     # a real `prompt-<uuid>` anchor id, so it can't clobber turn_trace's

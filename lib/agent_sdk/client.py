@@ -46,7 +46,6 @@ EFFORT_LEVELS = ('low', 'medium', 'high', 'xhigh', 'max')
 # away.
 MODEL_CHOICES = ('opus', 'sonnet', 'haiku', 'fable')
 
-
 @dataclass(frozen=True)
 class RunOptions:
     """Per-run overrides for a session regin launches on its own behalf.

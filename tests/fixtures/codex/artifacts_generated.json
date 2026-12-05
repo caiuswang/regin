@@ -1,0 +1,115 @@
+[
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "saved-path",
+    "savedPath": "/tmp/generated.png",
+    "result": {
+      "url": "https://example.test/fallback.png"
+    }
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "saved-snake",
+    "saved_path": "/tmp/snake.png"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "result-path",
+    "result": {
+      "path": "file:///tmp/result.png"
+    }
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "result-url",
+    "result": {
+      "url": "https://example.test/image.png"
+    }
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "url-string",
+    "result": "https://example.test/string.png"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "data-url",
+    "result": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "base64",
+    "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "data-object",
+    "result": {
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC",
+      "mimeType": "image/png"
+    }
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "failed",
+    "id": "failed",
+    "failure": {
+      "message": "生成失败"
+    },
+    "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "missing"
+  },
+  {
+    "type": "ImageGeneration",
+    "status": "completed",
+    "id": "invalid",
+    "result": "invalid base64"
+  },
+  {
+    "type": "ImageGeneration",
+    "id": "malformed-url",
+    "status": "completed",
+    "result": "https://[broken/image.png"
+  },
+  {
+    "type": "ImageGeneration",
+    "id": "malformed-local",
+    "status": "completed",
+    "savedPath": "file://[broken/image.png"
+  },
+  {
+    "type": "ImageGeneration",
+    "id": "failed-nested",
+    "status": "failed",
+    "failure": {
+      "message": "generation failed",
+      "result": {
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC",
+        "mimeType": "image/png"
+      }
+    }
+  },
+  {
+    "type": "ImageGeneration",
+    "id": "failed-no-message",
+    "status": "failed",
+    "failure": {
+      "result": {
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC",
+        "mimeType": "image/png"
+      }
+    }
+  }
+]

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 import os
 
 import pytest
+from sqlmodel import text
 
+from lib.orm import SessionLocal
 from tests.files.conftest import ADMIN, EDITOR, VIEWER, git
 
 
@@ -212,6 +215,115 @@ def test_span_source_serves_captured_read_content_at_its_offset(
         resp = _meta(flask_client, headers=ADMIN, session="S", span=span)
         assert resp.status_code == 404
     assert _meta(flask_client, headers=ADMIN, session="other", span="r1").status_code == 404
+
+
+_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
+
+
+def _image_output(raw: bytes, media_type: str = "image/png") -> list:
+    return [{"type": "image", "source": {
+        "type": "base64", "media_type": media_type,
+        "data": base64.b64encode(raw).decode()}}]
+
+
+def test_span_source_serves_the_image_a_read_returned(
+        flask_client, traced_session, tmp_path):
+    traced_session("S", tmp_path, [
+        ("r1", "tool.Read", {"file_path": "/gone/shot.png",
+                             "tool_output": _image_output(_PNG)}),
+    ])
+    meta = _meta(flask_client, headers=ADMIN, session="S", span="r1").get_json()
+    assert (meta["preview"], meta["mime"]) == ("image", "image/png")
+    assert meta["name"] == "shot.png"
+    assert meta["size"] == len(_PNG)
+    raw = _raw(flask_client, headers=ADMIN, session="S", span="r1")
+    assert raw.data == _PNG
+    assert raw.headers["Content-Type"].startswith("image/png")
+
+
+def test_span_image_is_typed_by_its_bytes_not_its_name(
+        flask_client, traced_session, tmp_path):
+    traced_session("S", tmp_path, [
+        ("r1", "tool.Read", {"file_path": "/gone/shot.png",
+                             "tool_output": _image_output(_JPEG, "image/jpeg")}),
+        ("r2", "tool.Read", {"tool_output": _image_output(_PNG)}),
+    ])
+    named = _meta(flask_client, headers=ADMIN, session="S", span="r1").get_json()
+    assert (named["preview"], named["mime"]) == ("image", "image/jpeg")
+    bare = _meta(flask_client, headers=ADMIN, session="S", span="r2").get_json()
+    assert (bare["preview"], bare["name"]) == ("image", "r2")
+
+
+def test_span_image_refuses_what_is_not_a_known_image(
+        flask_client, traced_session, tmp_path):
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>"
+    bad = _image_output(_PNG)
+    bad[0]["source"]["data"] = "not base64!"
+    traced_session("S", tmp_path, [
+        ("r1", "tool.Read", {"tool_output": _image_output(svg, "image/svg+xml")}),
+        ("r2", "tool.Read", {"tool_output": bad}),
+    ])
+    for span in ("r1", "r2"):
+        assert _meta(flask_client, headers=ADMIN, session="S",
+                     span=span).status_code == 404
+
+
+def test_hook_row_serves_the_image_its_sdk_twin_recorded(
+        flask_client, traced_session, tmp_path):
+    """The row a run's session serves is the hook's, which holds no bytes."""
+    traced_session("sdk-run", tmp_path, [
+        ("twin", "tool.Read", {"tool_use_id": "toolu_1",
+                               "tool_output": _image_output(_PNG)}),
+        ("stray", "tool.Read", {"tool_use_id": "toolu_2",
+                                "tool_output": _image_output(_JPEG)}),
+    ])
+    traced_session("child", tmp_path, [
+        ("hook", "tool.Read", {"tool_use_id": "toolu_1",
+                               "file_path": "/gone/shot.png",
+                               "image_dimensions": {"originalWidth": 1}}),
+    ])
+    with SessionLocal() as session:
+        session.execute(text(
+            "INSERT INTO agent_runs (trace_id, status, cli_session_id)"
+            " VALUES ('sdk-run', 'done', 'child')"))
+        session.commit()
+    meta = _meta(flask_client, headers=ADMIN, session="child", span="hook").get_json()
+    assert (meta["name"], meta["preview"]) == ("shot.png", "image")
+    assert _raw(flask_client, headers=ADMIN, session="child", span="hook").data == _PNG
+
+
+def test_image_read_without_bytes_serves_the_file_it_named(
+        flask_client, traced_session, tmp_path):
+    shot = tmp_path / "outside" / "shot.png"
+    shot.parent.mkdir()
+    shot.write_bytes(_PNG)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    traced_session("S", cwd, [
+        ("r1", "tool.Read", {"file_path": str(shot),
+                             "image_dimensions": {"originalWidth": 1}}),
+        ("r2", "tool.Read", {"file_path": str(shot.with_name("gone.png")),
+                             "image_dimensions": {"originalWidth": 1}}),
+    ])
+    assert _raw(flask_client, headers=ADMIN, session="S", span="r1").data == _PNG
+    assert _meta(flask_client, headers=ADMIN, session="S",
+                 span="r2").status_code == 404
+
+
+def test_image_twin_outside_the_session_is_not_reachable(
+        flask_client, traced_session, tmp_path):
+    traced_session("other", tmp_path, [
+        ("twin", "tool.Read", {"tool_use_id": "toolu_1",
+                               "tool_output": _image_output(_PNG)}),
+    ])
+    traced_session("S", tmp_path, [
+        ("hook", "tool.Read", {"tool_use_id": "toolu_1",
+                               "file_path": "/gone/shot.png"}),
+    ])
+    assert _meta(flask_client, headers=ADMIN, session="S",
+                 span="hook").status_code == 404
 
 
 # ── raw headers ──────────────────────────────────────────────────

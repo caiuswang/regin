@@ -1,0 +1,17 @@
+{
+  "real": {
+    "source": "rollout-2026-11-05T12-54-54-01a1aaeb-112a-77b3-8912-1a777286e8bc.jsonl",
+    "ordinals": [
+      0,
+      12,
+      18,
+      161,
+      163
+    ],
+    "redactions": "保留原字段、时间及 ID 关联；删除账号、指令和环境信息，替换路径与无关正文，图片替换为微型合法 PNG。"
+  },
+  "synthetic": {
+    "source": "Paseo 835bc49487f8638ccbc21022d0717295dc3668a5 packages/server/src/server/agent/providers/codex-app-server-agent.ts:codexImageOutputFromResult/mapCodexThreadImageItem",
+    "note": "生成结果及混合 MCP 样本为契约合成，不代表原生 ImageGeneration 实测。"
+  }
+}

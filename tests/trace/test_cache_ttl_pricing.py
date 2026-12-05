@@ -159,6 +159,8 @@ def test_session_rollup_carries_1h_cache_tokens(tmp_path):
 
 def _stamp_at_previous_head_with(sql: list[str]) -> None:
     conn = sqlite3.connect(engine.DB_PATH)
+    conn.execute("DROP TABLE discussion_traces")
+    conn.execute("DROP TABLE discussion_results")
     conn.execute("DROP TABLE extension_data")
     conn.execute("DROP TABLE workbench_extensions")
     conn.execute("DROP TABLE workbench_layouts")

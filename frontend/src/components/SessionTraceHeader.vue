@@ -52,6 +52,7 @@ function fmtLocalClock(iso) {
   return `${hh}:${mm}:${ss}`
 }
 const props = defineProps({
+  modes: { type: Array, default: () => MODE_OPTIONS },
   session: { type: Object, required: true },
   plans: { type: Array, default: () => [] },
   workflowRuns: { type: Array, default: () => [] },
@@ -335,7 +336,7 @@ function titleSourceTooltip(src) {
         @jump-to-task="$emit('jump-to-task', $event)"
       />
       <SessionAttribution
-        v-if="session.trace_id"
+        v-if="modes.length > 1 && session.trace_id"
         class="mt-1.5"
         :trace-id="session.trace_id"
       />
@@ -370,7 +371,7 @@ function titleSourceTooltip(src) {
              visible copy here would double every control. -->
         <TraceViewModeMenu
           class="hidden lg:inline-flex"
-          :modes="MODE_OPTIONS"
+          :modes="modes"
           :view-mode="viewMode"
           :counts="modeCounts"
           @update:view-mode="$emit('update:viewMode', $event)"

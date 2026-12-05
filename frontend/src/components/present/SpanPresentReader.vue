@@ -12,6 +12,7 @@ import { computed, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
 import PresentContent from './PresentContent.vue'
+import ReadImagePreview from '../files/ReadImagePreview.vue'
 import { presentFor } from '../../utils/presentModel.js'
 import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
@@ -22,6 +23,7 @@ import { readSpanSource } from '../files/source.js'
 
 const props = defineProps({
   span: { type: Object, default: null },
+  persistPreferences: { type: Boolean, default: true },
   // { id, label } of the neighbours in spanSeq order, or null at the ends.
   prev: { type: Object, default: null },
   next: { type: Object, default: null },
@@ -47,6 +49,7 @@ const props = defineProps({
   // be handed a narrower context than the feed's copy of itself.
   followUp: { type: Object, default: () => ({}) },
   sessionId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   replyTurn: { type: Number, default: 0 },
 })
 const emit = defineEmits(['close', 'move', 'open-child', 'toggle-only-body', 'sent'])
@@ -70,13 +73,13 @@ const readSource = computed(() => readSpanSource(props.span))
 // (1320px panel) while the prose measure stays capped independently, so lines
 // never grow past a readable length.
 const WIDE_KEY = 'regin.present.wide'
-const wide = ref(readWide())
+const wide = ref(props.persistPreferences ? readWide() : false)
 function readWide() {
   try { return localStorage.getItem(WIDE_KEY) === '1' } catch { return false }
 }
 function toggleWide() {
   wide.value = !wide.value
-  try { localStorage.setItem(WIDE_KEY, wide.value ? '1' : '0') } catch { /* private mode */ }
+  try { if (props.persistPreferences) localStorage.setItem(WIDE_KEY, wide.value ? '1' : '0') } catch { /* private mode */ }
 }
 
 const bodyEl = ref(null)
@@ -285,9 +288,13 @@ function onKeydown(e) {
           :aria-label="vm.title"
         >
           <div class="present-col">
+            <!-- Outside PresentContent: its highlight directive requires every
+                 re-render to flow through it, and this one loads on its own. -->
+            <ReadImagePreview v-if="vm.isImageRead" :span="span" :max-height="640" />
             <PresentContent
               :vm="vm"
               :trace-id="sessionId"
+              :session-cwd="sessionCwd"
               :only-body="onlyBody"
               :highlight="highlight"
               @open-child="emit('open-child', $event)"

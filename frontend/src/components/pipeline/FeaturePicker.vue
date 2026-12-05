@@ -23,6 +23,7 @@ const props = defineProps({
   label: { type: String, default: undefined },
   testid: { type: String, default: 'feature-picker' },
   size: { type: Number, default: 20 },
+  project: { type: Number, default: null },
   // The feature the model already names, so an edit form opens on its chip
   // rather than on an empty search that reads as "no feature".
   current: { type: Object, default: null },
@@ -52,6 +53,7 @@ async function search() {
   loading.value = true
   error.value = ''
   const params = new URLSearchParams({ size: String(props.size), sort: 'activity:desc' })
+  if (props.project != null) params.set('project', String(props.project))
   const q = query.value.trim()
   if (q) params.set('q', q)
   try {

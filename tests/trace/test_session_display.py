@@ -174,6 +174,8 @@ def test_header_serves_the_same_display_title(client, db):
 
 
 def test_migration_removes_auto_feature_tags(tmp_db, db):
+    db.execute("DROP TABLE discussion_traces")
+    db.execute("DROP TABLE discussion_results")
     db.execute("DROP TABLE extension_data")
     db.execute("DROP TABLE workbench_extensions")
     db.execute("DROP TABLE workbench_layouts")

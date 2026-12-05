@@ -17,6 +17,7 @@ const props = defineProps({
   // attached image lands where its `[Image #N]` marker sits either way.
   verbatim: { type: Boolean, default: false },
   traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   spanId: { type: String, default: '' },
   imageIndices: { type: Array, default: () => [] },
 })
@@ -61,7 +62,12 @@ const { blobUrls } = useSpanImages(() => ({
 <template>
   <template v-for="(block, i) in blocks" :key="i">
     <pre v-if="block.type === 'text' && verbatim" class="present-verbatim">{{ block.value }}</pre>
-    <MarkdownContent v-else-if="block.type === 'text'" :markdown="block.value" />
+    <MarkdownContent
+      v-else-if="block.type === 'text'"
+      :markdown="block.value"
+      :session-id="traceId"
+      :session-cwd="sessionCwd"
+    />
     <figure v-else class="present-figure">
       <!-- Until the authenticated fetch lands — and for good if it fails — the
            marker stands in for the image, which is what the feed falls back to

@@ -39,6 +39,41 @@ function revokeAll() {
 }
 
 async function loadImage(img, id) {
+  const attachment = img.getAttribute('data-fv-attachment')
+  if (attachment) {
+    if (!props.source.session) {
+      img.setAttribute('data-fv-refused', 'true')
+      return
+    }
+    try {
+      const query = new URLSearchParams({ session: props.source.session, idx: attachment })
+      const url = await api.getBlobUrl(`/files/session-attachment?${query}`)
+      if (disposed || id !== paint) {
+        URL.revokeObjectURL(url)
+        return
+      }
+      blobUrls.push(url)
+      img.src = url
+    } catch {
+      img.setAttribute('data-fv-refused', 'true')
+    }
+    return
+  }
+  const external = img.getAttribute('data-fv-external-src')
+  if (external) {
+    try {
+      const url = await api.getBlobUrl(`/files/external-image?url=${encodeURIComponent(external)}`)
+      if (disposed || id !== paint) {
+        URL.revokeObjectURL(url)
+        return
+      }
+      blobUrls.push(url)
+      img.src = url
+    } catch {
+      img.setAttribute('data-fv-refused', 'true')
+    }
+    return
+  }
   const target = resolveRelative(props.source, img.getAttribute('data-fv-src'))
   if (!target) {
     img.setAttribute('data-fv-refused', 'true')
@@ -62,7 +97,7 @@ async function paintImages() {
   revokeAll()
   await nextTick()
   if (!container.value) return
-  for (const img of container.value.querySelectorAll('img[data-fv-src]')) loadImage(img, id)
+  for (const img of container.value.querySelectorAll('img[data-fv-src], img[data-fv-external-src], img[data-fv-attachment]')) loadImage(img, id)
 }
 
 function openImage(img) {
@@ -70,8 +105,8 @@ function openImage(img) {
   if (ref) {
     const target = resolveRelative(props.source, ref)
     if (target) emit('navigate', target.source, '')
-  } else if (/^https?:/i.test(img.getAttribute('src') || '')) {
-    window.open(img.getAttribute('src'), '_blank', 'noopener,noreferrer')
+  } else if (img.getAttribute('data-fv-external-src')) {
+    window.open(img.getAttribute('data-fv-external-src'), '_blank', 'noopener,noreferrer')
   }
 }
 

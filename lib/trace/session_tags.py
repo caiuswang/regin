@@ -24,6 +24,11 @@ import re
 # one entry with the origin values it owns.
 BUILTIN_TAGS: tuple[dict, ...] = (
     {
+        "slug": "discussion",
+        "label": "讨论",
+        "origins": ("discussion",),
+    },
+    {
         "slug": "topic-proposal",
         "label": "Topic proposal",
         "origins": ("topic-proposal",),

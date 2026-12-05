@@ -10,6 +10,9 @@ import { parseRefs } from '../utils/refs.js'
 import { headingId, outlineFromDom } from '../editor/outline.js'
 import { followChip, mountPoints, slotted } from '../utils/refRender.js'
 import { downloadAttachment } from '../utils/attachmentDownload.js'
+import api from '../api.js'
+import { openFilePreview } from '../composables/useFilePreview.js'
+import { rawUrl, resolveSessionReference } from './files/source.js'
 
 const props = defineProps({
   markdown: { type: String, default: '' },
@@ -20,6 +23,10 @@ const props = defineProps({
   refs: { type: Boolean, default: false },
   // The project whose repo a `file:` reference is looked up in.
   project: { type: Number, default: null },
+  // A trace source lets assistant prose open local file links through the
+  // authenticated viewer instead of handing them to the browser as URLs.
+  sessionId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
 })
 // The rendered headings (`OutlineEntry[]`), after every render: what an
 // outline lists.
@@ -40,6 +47,9 @@ const { items } = useRefResolve(
   () => (found.value.some((r) => r.kind === 'file') ? props.project : null))
 let chips = []
 let blocks = []
+let sessionBlobUrls = []
+let sessionPaint = 0
+let disposed = false
 
 function paintChips() {
   for (const { host, at } of chips) {
@@ -85,6 +95,71 @@ function dropBlocks() {
   blocks = []
 }
 
+function releaseSessionImages() {
+  for (const url of sessionBlobUrls) URL.revokeObjectURL(url)
+  sessionBlobUrls = []
+}
+
+function prepareSessionReferences() {
+  if (!container.value || !props.sessionId) return
+  for (const link of container.value.querySelectorAll('a[href]')) {
+    const resolved = resolveSessionReference(link.getAttribute('href'), props.sessionId, props.sessionCwd)
+    if (!resolved) continue
+    if (resolved.kind === 'local') {
+      link.dataset.sessionPath = resolved.source.path
+      link.dataset.sessionAnchor = resolved.anchor
+      link.setAttribute('href', '#')
+    } else if (resolved.kind === 'external') {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    } else {
+      link.removeAttribute('href')
+      link.dataset.sessionRefused = 'true'
+    }
+  }
+  for (const image of container.value.querySelectorAll('img[src]')) {
+    const resolved = resolveSessionReference(image.getAttribute('src'), props.sessionId, props.sessionCwd)
+    if (!resolved) continue
+    if (resolved.kind === 'local') {
+      image.dataset.sessionPath = resolved.source.path
+      image.dataset.sessionAnchor = resolved.anchor
+      image.removeAttribute('src')
+    } else if (resolved.kind === 'external') {
+      image.dataset.sessionExternalSrc = resolved.href
+      image.removeAttribute('src')
+    } else if (resolved.kind === 'refused' || resolved.kind === 'unavailable') {
+      image.removeAttribute('src')
+      image.dataset.sessionRefused = 'true'
+    }
+  }
+}
+
+async function loadSessionImage(image, source, id) {
+  try {
+    const external = image.dataset.sessionExternalSrc
+    const url = await api.getBlobUrl(external
+      ? `/files/external-image?url=${encodeURIComponent(external)}`
+      : rawUrl(source))
+    if (disposed || id !== sessionPaint) {
+      URL.revokeObjectURL(url)
+      return
+    }
+    sessionBlobUrls.push(url)
+    image.src = url
+  } catch {
+    image.dataset.sessionRefused = 'true'
+  }
+}
+
+function paintSessionImages() {
+  const id = ++sessionPaint
+  releaseSessionImages()
+  if (!container.value || !props.sessionId) return
+  for (const image of container.value.querySelectorAll('img[data-session-path], img[data-session-external-src]')) {
+    loadSessionImage(image, { session: props.sessionId, path: image.dataset.sessionPath }, id)
+  }
+}
+
 // In document order, for the outline to jump to; numbered rather than
 // slugged because a spec repeats its headings ("Rules" under every section).
 function numberHeadings() {
@@ -103,6 +178,16 @@ function followAttachment(event) {
 
 function onClick(event) {
   followAttachment(event)
+  const target = event.target?.closest?.('[data-session-path]')
+  if (target && event.button === 0) {
+    event.preventDefault()
+    event.stopPropagation()
+    openFilePreview(
+      { session: props.sessionId, path: target.dataset.sessionPath },
+      target.dataset.sessionAnchor || '',
+    )
+    return
+  }
   if (props.refs) followChip(event, (to) => router.push(to))
 }
 
@@ -157,9 +242,11 @@ function settle() {
   if (!container.value) return
   container.value.innerHTML = html.value
   applyConceal()
+  prepareSessionReferences()
   numberHeadings()
   drawChips()
   mountBlocks()
+  paintSessionImages()
   emit('outline', outlineFromDom(container.value))
 }
 
@@ -173,8 +260,11 @@ onMounted(() => {
 // the placeholders, and so `html`, exactly as they were.
 watch(() => (props.refs ? source.value : html.value), () => nextTick(settle))
 watch(() => props.concealedTexts, () => nextTick(settle))
+watch(() => [props.sessionId, props.sessionCwd], () => nextTick(settle))
 watch(items, paintChips)
 onBeforeUnmount(() => {
+  disposed = true
+  releaseSessionImages()
   dropChips()
   dropBlocks()
 })
@@ -185,6 +275,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+:deep(img) { max-width: 100%; height: auto; }
+:deep(img[data-session-path]) { cursor: zoom-in; }
 .conceal-arrow { display:inline-block; width:1em; font-size:0.6em; color:var(--color-gray-400); vertical-align:middle; transition:transform 0.15s; margin-right:4px; }
 :deep(details.concealed-section > summary) { list-style:none; }
 :deep(details.concealed-section > summary::-webkit-details-marker) { display:none; }

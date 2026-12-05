@@ -89,6 +89,7 @@ frontend/src/__e2e_trigger_probe__.vue
 # Machine-local, not for VCS.
 frontend/screenshots/
 frontend/test-results/
+frontend/walkthrough-results/
 
 # pattern promote bundle artifact, written at repo root.
 /regin.zip

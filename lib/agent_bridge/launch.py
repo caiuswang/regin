@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from lib.activity_log import get_activity_logger
 from lib.agent_bridge import attach
 from lib.agent_bridge.pane_io import allowed_pane_commands
+from lib.agent_sdk.session_restrictions import is_restricted
 from lib.providers.registry import build_provider
 from lib.settings import settings
 
@@ -113,6 +114,8 @@ def launch_terminal(*, role: str | None, cwd: str | None, model: str = "",
     if reason:
         raise TerminalLaunchRefused(reason)
     trace_id = _resumed_id(resume) if resume else str(uuid.uuid4())
+    if resume and is_restricted(trace_id):
+        raise TerminalLaunchRefused("历史讨论会话不可恢复")
     launched = spawn_detached(
         _session_name(trace_id), trace_id, cwd=cwd,
         argv=build_provider("claude").pane_argv(

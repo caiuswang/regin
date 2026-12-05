@@ -19,6 +19,7 @@ import { isSendToUserSpan } from '../../utils/spanAttributes.js'
 import { hasBashEdits, rendersAsBashCard } from '../../utils/traceFormatters.js'
 import { spanBody } from '../../utils/spanBody.js'
 import { formatter } from '../../i18n/active.js'
+import { isImageRead } from '../files/source.js'
 
 const EXACT_NAMES = new Set([
   'task.notification',
@@ -178,6 +179,9 @@ export function tierOf(span) {
   // sprang an unrelated turn's fold open for a span that renders nothing.
   if (!rendersInConversation(span)) return TIER_CHROME
   if (TIER_FULL_NAMES.has(name)) return TIER_FULL
+  // An image is only worth anything seen, and a condensed row has nowhere to
+  // paint one.
+  if (isImageRead(span)) return TIER_FULL
   // A shell call that rewrote a file changed the world as surely as an Edit
   // did, which is this tier's whole charter — so it belongs on the spine even
   // though `tool.Bash` as a family does not.

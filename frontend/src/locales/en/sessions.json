@@ -736,6 +736,13 @@
     "view_read_aria": "View the content this Read captured",
     "view": "View"
   },
+  "read_image": {
+    "open_aria": "Open image {name}",
+    "missing": "This file no longer exists",
+    "forbidden": "Not allowed to read this file",
+    "failed": "Could not load the image",
+    "undecodable": "This image could not be decoded"
+  },
   "local_command_card": {
     "command": "Command",
     "stdout": "stdout",

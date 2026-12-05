@@ -613,6 +613,10 @@
     "aria": "File preview",
     "open_page": "Open page"
   },
+  "editor_load_notice": {
+    "message": "The editor failed to load; the file itself is fine. Reloading the page fixes this.",
+    "reload": "Reload page"
+  },
   "file_viewer": {
     "denied": "You do not have access to this file, or it lies outside its root.",
     "missing": "This file does not exist.",

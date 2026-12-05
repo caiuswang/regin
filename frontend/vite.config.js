@@ -6,7 +6,11 @@ import tailwindcss from '@tailwindcss/postcss'
 import autoprefixer from 'autoprefixer'
 
 export default defineConfig({
-  cacheDir: process.env.REGIN_VITE_CACHE_DIR || 'node_modules/.vite',
+  // Outside node_modules: worktrees symlink that directory to the main checkout's,
+  // so a cache under it is shared by every vite on the machine. One server
+  // re-optimizing there deletes the pre-bundle another is still serving, and each
+  // lazy import of those deps answers 504 "Outdated Optimize Dep" until a restart.
+  cacheDir: process.env.REGIN_VITE_CACHE_DIR || '.vite',
   plugins: [
     vue(),
     // Precompiles the locale JSON to message functions, so the bundle ships the

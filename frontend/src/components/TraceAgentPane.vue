@@ -34,6 +34,7 @@ const props = defineProps({
   turns: { type: Array, default: null },
   selectedSpan: { type: Object, default: null },
   traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   contextWindowTokens: { type: Number, default: null },
   workflowRunsById: { type: Object, default: () => ({}) },
   loadedSubtrees: { default: () => new Set() },
@@ -174,6 +175,7 @@ const paneStyle = computed(() => ({
         :turns="turns"
         :selected-span="selectedSpan"
         :trace-id="traceId"
+        :session-cwd="sessionCwd"
         :context-window-tokens="contextWindowTokens"
         :workflow-runs-by-id="workflowRunsById"
         :loaded-subtrees="loadedSubtrees"

@@ -36,6 +36,7 @@ const props = defineProps({
   turns: { type: Array, default: null },
   selectedSpan: { type: Object, default: null },
   traceId: { type: String, default: '' },
+  sessionCwd: { type: String, default: '' },
   contextWindowTokens: { type: Number, default: null },
   // run_id → enriched run summary (agent_count, phase_count, status, tokens)
   // from /workflow-runs, so an inline `tool.Workflow` row can render a rich
@@ -313,6 +314,8 @@ const {
 // row would let this feed and its rows disagree about any of them.
 const spineCtx = computed(() => ({
   selectedSpan: props.selectedSpan,
+  traceId: props.traceId,
+  sessionCwd: props.sessionCwd,
   folding,
   agentMerge,
   workflowRunsById: props.workflowRunsById,

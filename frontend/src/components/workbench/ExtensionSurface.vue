@@ -9,6 +9,7 @@ import { useExtensionSurface } from '../../workbench/runtime.js'
 
 const props = defineProps({
   id: { type: String, required: true },
+  feature: { type: Object, default: null },
   project: { type: [Number, String], default: null },
 })
 defineOptions({ inheritAttrs: false })
@@ -33,7 +34,7 @@ const failure = computed(() => crashed.value
     <div v-if="failure" class="ext-failed" role="alert" data-testid="extension-failed">
       {{ t('shell.extension_runtime.failed', { id: surface.extId, message: failure }) }}
     </div>
-    <component :is="surface.component" v-else-if="surface.status === 'ready'" :project="project" />
+    <component :is="surface.component" v-else-if="surface.status === 'ready'" :project="project" :feature="feature" />
     <p v-else-if="surface.status === 'loading'" class="ext-loading">{{ t('shell.extension_runtime.loading', { title: surface.title }) }}</p>
   </div>
 </template>

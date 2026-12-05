@@ -10,6 +10,8 @@ import { useTheme } from '../../composables/useTheme'
 import { rawUrl } from './source'
 import { monacoTheme } from './render'
 import { lineHighlighter, onUserSelection } from './editorLines'
+import { loadMonaco } from './loadMonaco'
+import EditorLoadNotice from './EditorLoadNotice.vue'
 
 const props = defineProps({
   meta: { type: Object, required: true },
@@ -22,6 +24,9 @@ const { t } = useI18n()
 const host = ref(null)
 const ready = ref(false)
 const error = ref('')
+// Set when the file was read but the editor was not: the bytes are still worth
+// showing, and "could not read this file" would be untrue.
+const plainText = ref(null)
 const editor = shallowRef(null)
 let highlight = null
 let monacoApi = null
@@ -32,15 +37,19 @@ const { theme } = useTheme()
 onMounted(async () => {
   let text
   try {
-    const [mod, body] = await Promise.all([
-      import('./monaco.js'),
+    const [loaded, body] = await Promise.all([
+      loadMonaco().catch(() => null),
       api.getText(rawUrl(props.source)),
     ])
-    monacoApi = mod.default
+    monacoApi = loaded
     text = body
   } catch (err) {
     error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)
+    return
+  }
+  if (!monacoApi) {
+    plainText.value = text
     return
   }
   if (disposed || !host.value) return
@@ -78,9 +87,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="fcv" data-testid="file-code-view" :data-ready="ready ? 'true' : 'false'"
        :data-language="meta.language || 'plaintext'">
-    <p v-if="error" class="fcv-error" role="alert">{{ error }}</p>
-    <p v-else-if="!ready" class="fcv-note" role="status">{{ t('misc.file_code_view.loading') }}</p>
-    <div ref="host" class="fcv-host" />
+    <template v-if="plainText !== null">
+      <EditorLoadNotice />
+      <pre class="fcv-plain" data-testid="file-code-plain">{{ plainText }}</pre>
+    </template>
+    <template v-else>
+      <p v-if="error" class="fcv-error" role="alert">{{ error }}</p>
+      <p v-else-if="!ready" class="fcv-note" role="status">{{ t('misc.file_code_view.loading') }}</p>
+      <div ref="host" class="fcv-host" />
+    </template>
   </div>
 </template>
 
@@ -93,6 +108,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 .fcv-host { flex: 1; min-height: 0; }
+.fcv-plain {
+  flex: 1; min-height: 0; margin: 0; padding: 0.75rem 1.25rem; overflow: auto;
+  font-family: var(--font-mono); font-size: 13px; color: var(--color-fg);
+}
 .fcv-note, .fcv-error {
   position: absolute;
   inset: 0 auto auto 0;

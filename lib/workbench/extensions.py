@@ -307,7 +307,7 @@ def _copy_in(src: Path) -> Extension:
     dest = user_dir() / manifest.id
     if dest.exists():
         raise ExtensionError(f"{dest} already exists; remove it first")
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git"))
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git", "node_modules"))
     log.write("extension_installed", extension_id=manifest.id, source=str(src))
     return next(e for e in discover() if e.root == dest)
 

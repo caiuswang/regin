@@ -39,6 +39,7 @@ export const API_BASE = `http://localhost:${API_PORT}`
 export const scratchEnv = {
   REGIN_TRACE_DB_PATH: join(SCRATCH_DIR, 'db', 'regin.db'),
   REGIN_AGENT_MEMORY__DB_PATH: join(SCRATCH_DIR, 'db', 'regin_memory.db'),
+  REGIN_AGENT_MEMORY__INJECT_SERVER_URL: API_BASE,
   REGIN_DATA_DIR: join(SCRATCH_DIR, 'data'),
   // The settings API writes settings.json; unredirected it edits the committed
   // config of this checkout.

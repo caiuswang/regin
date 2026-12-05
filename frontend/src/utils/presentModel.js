@@ -14,6 +14,7 @@ import { fmtDuration } from './time.js'
 import { barColor } from './spanColors.js'
 import { visibleAttributeKeys, isSendToUserSpan, mcpCallFor } from './spanAttributes.js'
 import { spanBody } from './spanBody.js'
+import { isImageRead } from '../components/files/source.js'
 import { isAskSpan } from './liveRows.js'
 import { plainText, readingMeta } from './plainText.js'
 import { formatter } from '../i18n/active.js'
@@ -243,6 +244,7 @@ export function spanHasBody(span, hasChildren = false) {
   if (!span) return false
   const a = span.attributes || {}
   if (proseFor(span).text) return true
+  if (isImageRead(span)) return true
   if (isAskSpan(span) && (a.questions || []).length) return true
   if (a.diff) return true
   if (bashEditsFor(span)) return true
@@ -424,7 +426,8 @@ export function presentFor(span, ctx = {}) {
     hasAttrs: attrKeys.length > 0,
     attrs: attrKeys.map(k => ({ k, v: a[k] })),
 
-    empty: !hasProse && !ask && !deny && !mcp && !hasDiff && !term.has
+    isImageRead: isImageRead(span),
+    empty: !isImageRead(span) && !hasProse && !ask && !deny && !mcp && !hasDiff && !term.has
       && !bashEdits && !rules && !children.length,
     // An empty body is not always an empty span. When the attributes
     // themselves account for content that exists but was not captured, saying

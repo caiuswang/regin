@@ -736,6 +736,13 @@
     "view_read_aria": "查看此次 Read 捕获的内容",
     "view": "查看"
   },
+  "read_image": {
+    "open_aria": "打开图片 {name}",
+    "missing": "文件已不存在",
+    "forbidden": "无权读取该文件",
+    "failed": "图片加载失败",
+    "undecodable": "无法解码该图片"
+  },
   "local_command_card": {
     "command": "命令",
     "stdout": "stdout",

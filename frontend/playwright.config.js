@@ -52,7 +52,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 30000,
       // The dep pre-bundle cache is per-vite-process state: sharing the dev
-      // server's node_modules/.vite lets this server re-optimize under it, and
+      // server's frontend/.vite lets this server re-optimize under it, and
       // the dev page then loads @tiptap/vue-3 against a second copy of Vue.
       env: { REGIN_API_TARGET: API_BASE, REGIN_VITE_CACHE_DIR: join(SCRATCH_DIR, 'vite') },
     },

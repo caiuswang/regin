@@ -62,6 +62,73 @@ export function parseLineAnchor(hash) {
   return { start: Math.min(a, b), end: Math.max(a, b) }
 }
 
+const LOCAL_SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i
+const LINE_SUFFIX = /:(\d+)(?:-(\d+))?$/
+
+function decodeOnce(value) {
+  try { return decodeURIComponent(value) } catch { return value }
+}
+
+function normalizeAbsolutePath(path) {
+  const parts = []
+  for (const part of path.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return null
+      parts.pop()
+    } else parts.push(part)
+  }
+  return `/${parts.join('/')}`
+}
+
+function fileUriPath(ref) {
+  const match = /^file:\/\/([^/]*)(\/.*)?$/i.exec(ref)
+  if (!match || (match[1] && match[1].toLowerCase() !== 'localhost')) return null
+  return decodeOnce(match[2] || '/')
+}
+
+function lineReference(path, anchor) {
+  const line = LINE_SUFFIX.exec(path)
+  if (!line) return { path, anchor }
+  return {
+    path: path.slice(0, line.index),
+    anchor: anchor || `#L${line[1]}${line[2] ? `-L${line[2]}` : ''}`,
+  }
+}
+
+function splitLocalReference(ref) {
+  const hashAt = ref.indexOf('#')
+  const fragment = hashAt >= 0 ? ref.slice(hashAt) : ''
+  let path = hashAt >= 0 ? ref.slice(0, hashAt) : ref
+  path = path.split('?')[0]
+  const line = LINE_SUFFIX.exec(path)
+  const suffix = line ? `#L${line[1]}${line[2] ? `-L${line[2]}` : ''}` : ''
+  if (line) path = path.slice(0, line.index)
+  return { path: decodeOnce(path), anchor: parseLineAnchor(fragment) ? fragment : suffix }
+}
+
+/** Resolve a local Markdown file/image reference against one trace's cwd. */
+export function resolveSessionReference(ref, traceId, cwd) {
+  const raw = String(ref || '')
+  if (!raw || !traceId) return null
+  if (raw.startsWith('#')) return null
+  if (/^https?:/i.test(raw)) return { kind: 'external', href: raw }
+  if (LOCAL_SCHEME.test(raw)) {
+    if (!/^file:/i.test(raw)) return { kind: 'refused' }
+    const uriPath = fileUriPath(raw.split('#')[0].split('?')[0])
+    if (!uriPath) return { kind: 'refused' }
+    const { anchor } = splitLocalReference(raw)
+    const target = lineReference(uriPath, anchor)
+    const path = normalizeAbsolutePath(target.path)
+    return path ? { kind: 'local', source: { session: traceId, path }, anchor: target.anchor } : { kind: 'refused' }
+  }
+  const { path: target, anchor } = splitLocalReference(raw)
+  const base = String(cwd || '')
+  if (!target || !base.startsWith('/')) return { kind: 'unavailable', anchor }
+  const path = normalizeAbsolutePath(target.startsWith('/') ? target : `${base}/${target}`)
+  return path ? { kind: 'local', source: { session: traceId, path }, anchor } : { kind: 'refused' }
+}
+
 export function formatBytes(n) {
   if (!Number.isFinite(n)) return ''
   if (n < 1024) return `${n} B`
@@ -85,13 +152,32 @@ export function sessionPathSource(traceId, path) {
     : null
 }
 
-// Only a Read whose content was captured: most Reads record none, and the
-// span source then has nothing to serve but a 404 the viewer reads as "this
-// file does not exist". The structural map strips `content` too, so a row
-// whose body has not loaded yet offers nothing rather than a wrong answer.
-export function readSpanSource(span) {
-  return span?.name === 'tool.Read' && span.trace_id && span.span_id
-    && typeof span.attributes?.content === 'string'
+export function hasImageOutput(toolOutput) {
+  return Array.isArray(toolOutput) && toolOutput.some(block => block?.type === 'image')
+}
+
+// A hook row marks an image Read with `image_dimensions` alone, the one attribute
+// of these the structural map keeps; the server finds the bytes.
+export function isImageRead(span) {
+  const a = span?.attributes
+  return span?.name === 'tool.Read' && (hasImageOutput(a?.tool_output) || !!a?.image_dimensions)
+}
+
+function spanSource(span) {
+  return span?.trace_id && span.span_id
     ? { session: span.trace_id, span: span.span_id }
     : null
+}
+
+export function readImageSource(span) {
+  return isImageRead(span) ? spanSource(span) : null
+}
+
+// Only a Read that captured what it returned: most record nothing, and the span
+// source then has nothing to serve but a 404 the viewer reads as "this file does
+// not exist". The structural map strips `content` too, so a text Read whose body
+// has not loaded yet offers nothing rather than a wrong answer.
+export function readSpanSource(span) {
+  const captured = span?.name === 'tool.Read' && typeof span.attributes?.content === 'string'
+  return captured || isImageRead(span) ? spanSource(span) : null
 }

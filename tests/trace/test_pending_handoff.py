@@ -74,6 +74,47 @@ def test_merge_drops_peer_message_placeholder_that_no_anchor_retires():
     assert _survivors(rows) == {'prompt-abcdef0123456'}
 
 
+def test_merge_drops_main_placeholder_of_a_subagent_prompt():
+    """Codex fires a subagent's UserPromptSubmit under the parent session, so
+    a stored placeholder for it sits unscoped on the parent while its anchor
+    is the agent-scoped `prompt-sa-` row. It must not survive as a user turn."""
+    text = '请对当前工作区做只读独立审查'
+    agent = '01a1b006-7261-7a73-8a43-e921571a8495'
+    placeholder = prompt_placeholder_id('t1', text)
+    rows = [
+        _row('prompt-abcdef0123456', 'prompt', {'text': 'fix it'}, id=1),
+        _row('sa-start', 'subagent.start', {'agent_id': agent}, id=2),
+        _row(placeholder, 'prompt', {'text': text, 'live_placeholder': True},
+             status='PENDING', id=3),
+        _row(f'prompt-sa-{agent}', 'prompt', {'text': text, 'agent_id': agent}, id=4),
+    ]
+    assert _survivors(rows) == {'prompt-abcdef0123456', 'sa-start', f'prompt-sa-{agent}'}
+
+
+def test_merge_keeps_user_placeholder_a_subagent_relays_verbatim():
+    """The user's placeholder predates the launch, so the relayed prompt's
+    scoped anchor must not retire it mid-turn."""
+    text = 'relay this exact request'
+    placeholder = prompt_placeholder_id('t1', text)
+    rows = [
+        _row(placeholder, 'prompt', {'text': text}, status='PENDING', id=1),
+        _row('sa-start', 'subagent.start', {'agent_id': 'child'}, id=2),
+        _row('prompt-sa-child', 'prompt', {'text': text, 'agent_id': 'child'}, id=3),
+    ]
+    assert placeholder in _survivors(rows)
+
+
+def test_merge_keeps_user_placeholder_beside_a_different_subagent_prompt():
+    placeholder = prompt_placeholder_id('t1', 'next user turn')
+    rows = [
+        _row('sa-start', 'subagent.start', {'agent_id': 'child'}, id=1),
+        _row('prompt-sa-child', 'prompt',
+             {'text': 'review this', 'agent_id': 'child'}, id=2),
+        _row(placeholder, 'prompt', {'text': 'next user turn'}, status='PENDING', id=3),
+    ]
+    assert placeholder in _survivors(rows)
+
+
 def test_merge_pending_tool_superseded_by_resolved_tool():
     tu = 'toolu_abc123456789'
     rows = [

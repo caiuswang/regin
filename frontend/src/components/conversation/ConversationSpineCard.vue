@@ -96,6 +96,8 @@ const pinned = () => props.ctx.pinnedSpanId === props.row.span.span_id
     v-else
     :span="row.span"
     :selected-span="ctx.selectedSpan"
+    :trace-id="ctx.traceId"
+    :session-cwd="ctx.sessionCwd"
     :folding="ctx.folding"
     :agent-merge="ctx.agentMerge"
     :workflow-runs-by-id="ctx.workflowRunsById"

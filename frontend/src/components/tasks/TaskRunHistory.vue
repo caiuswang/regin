@@ -5,7 +5,8 @@
 // still behind it.
 //
 // Each attempt links to /trace/sessions/<trace_id> — the mounted trace route.
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { enumLabel } from '../../utils/enumLabel.js'
 import Badge from '../Badge.vue'
@@ -23,6 +24,14 @@ const i18n = useI18n()
 const { t } = i18n
 
 const { runs, fires, loading, error, load } = useTaskRuns()
+const route = useRoute()
+watch([loading, () => route.hash], async () => {
+  if (loading.value || !route.hash.startsWith('#run-')) return
+  await nextTick()
+  const target = document.getElementById(route.hash.slice(1))
+  target?.scrollIntoView({ block: 'center' })
+  target?.focus()
+})
 
 const VIA = {
   schedule: 'pipeline.task_run_history.via.schedule',
@@ -79,7 +88,7 @@ onMounted(() => load(props.task.id))
       {{ t('pipeline.task_run_history.empty') }}
     </div>
     <ul v-else class="task-runs" data-testid="task-runs">
-      <li v-for="run in runs" :key="run.id" class="task-run">
+      <li v-for="run in runs" :id="`run-${run.id}`" tabindex="-1" :key="run.id" class="task-run">
         <div class="task-run-head">
           <span class="task-run-attempt">{{ t('pipeline.task_run_history.attempt', { n: run.attempt }) }}</span>
           <Badge :color="runColor(run.status)" :label="enumLabel(i18n, 'run_status', run.status)" />

@@ -559,6 +559,9 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     `skill` is accepted and unused: an armed skill already rides the prompt
     as `skill_invocation` text.
     """
+    from lib.agent_sdk.supervisor import refuse_restricted_resume
+
+    refuse_restricted_resume(resume)
     cwd = os.path.abspath(cwd or settings.project_root)
     own = client is None
     if client is None:
@@ -576,8 +579,7 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     handle = AcpRunHandle(session_id, future, client, session_id,
                           cwd=cwd, model=model, effort=effort)
     client.on_update(handle._on_update)
-    client.on_request("session/request_permission", handle.permissions.ask,
-                      blocking=True)
+    client.on_request("session/request_permission", handle.permissions.ask, blocking=True)
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model,
                         getattr(provider, "provider_id", None) or "kimi")

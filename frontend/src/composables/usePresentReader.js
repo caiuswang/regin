@@ -79,7 +79,7 @@ function readOnlyBody() {
 // flattened descendants with subagent children already inline after their
 // parent. Walking it — rather than the feed's rendered rows — means the reader
 // steps through folded agents and Focus-hidden spans too, which is the point.
-export function usePresentReader(entries, { onSelect } = {}) {
+export function usePresentReader(entries, { onSelect, persist = true } = {}) {
   const presentId = ref(null)
   // The open span, held independently of the walk — the reader's own copy, not
   // a lookup. Two things put a span out of the walk's reach and neither may
@@ -107,7 +107,7 @@ export function usePresentReader(entries, { onSelect } = {}) {
   // and resetting there threw away the position the whole held/anchor
   // machinery exists to preserve.
   const navSeq = ref(0)
-  const onlyBody = ref(readOnlyBody())
+  const onlyBody = ref(persist ? readOnlyBody() : true)
 
   const spanSeq = computed(() => {
     const out = []
@@ -246,7 +246,7 @@ export function usePresentReader(entries, { onSelect } = {}) {
 
   function toggleOnlyBody() {
     onlyBody.value = !onlyBody.value
-    try { localStorage.setItem(ONLY_BODY_KEY, onlyBody.value ? '1' : '0') } catch { /* private mode */ }
+    try { if (persist) localStorage.setItem(ONLY_BODY_KEY, onlyBody.value ? '1' : '0') } catch { /* private mode */ }
   }
 
   return {

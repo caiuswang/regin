@@ -7,6 +7,7 @@ import Checkbox from '../ui/Checkbox.vue'
 import Icon from '../ui/Icon.vue'
 import { moveRow } from '../../workbench/editor.js'
 import { coreKey } from '../../workbench/core.js'
+import { extensionTitle } from '../../workbench/runtime.js'
 
 const props = defineProps({
   slotId: { type: String, required: true },
@@ -23,7 +24,7 @@ const slug = props.slotId.replace('.', '-')
 
 function label(id) {
   const key = coreKey(id)
-  return key ? t(`pipeline.workbench_editor.contrib.${key.replace(/-/g, '_')}`) : id
+  return key ? t(`pipeline.workbench_editor.contrib.${key.replace(/-/g, '_')}`) : extensionTitle(id)
 }
 
 function move(index, delta) {
@@ -39,7 +40,7 @@ function toggle(index, field) {
   <section class="pl-panel wb-slot" data-pl-part="panel" :data-testid="`wb-slot-${slug}`" :aria-labelledby="`wb-slot-${slug}-title`">
     <header class="pl-panel__head" data-pl-part="panel-head">
       <h3 :id="`wb-slot-${slug}-title`" class="pl-panel__title" data-pl-part="panel-title">
-        {{ t(`pipeline.workbench_editor.slot.${slug.replace('-', '_')}`) }}
+        {{ slotId === 'page' ? 'Extension pages' : t(`pipeline.workbench_editor.slot.${slug.replace('-', '_')}`) }}
       </h3>
       <code class="pl-panel__sub wb-slot-id" data-pl-part="panel-meta">{{ slotId }}</code>
       <span
@@ -102,6 +103,10 @@ function toggle(index, field) {
 .wb-check { font-size: 12px; color: var(--color-fg-muted); white-space: nowrap; }
 .wb-actions { display: inline-flex; gap: 0.15rem; }
 @media (max-width: 640px) {
+    .wb-row { grid-template-columns: 1.4rem minmax(0, 1fr) auto; row-gap: 0.15rem; }
+    .wb-id { display: none; }
+}
+@media (min-width: 1201px) and (max-width: 1600px) {
     .wb-row { grid-template-columns: 1.4rem minmax(0, 1fr) auto; row-gap: 0.15rem; }
     .wb-id { display: none; }
 }

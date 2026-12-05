@@ -419,7 +419,6 @@ ADMIN_API_ENDPOINTS = frozenset({
 
 _LOOPBACK_ADDRS = frozenset({"127.0.0.1", "::1"})
 
-
 def _inject_recall_loopback_ok() -> bool:
     """The agent-memory auto-inject hook borrows this process's warm dense
     models via `POST /api/memory/recall`. A fresh hook process per prompt

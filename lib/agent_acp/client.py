@@ -73,11 +73,13 @@ class AcpClient:
 
     def __init__(self, cmd: list[str] | None = None,
                  env: dict[str, str] | None = None,
-                 cwd: str | None = None, provider=None) -> None:
+                 cwd: str | None = None, provider=None,
+                 mcp_servers: list | None = None) -> None:
         self._cmd = cmd
         self._provider = provider
         self._env = env
         self._cwd = cwd
+        self._mcp_servers = mcp_servers or []
         self._proc: subprocess.Popen | None = None
         self._ids = itertools.count(1)
         self._pending: dict[int, queue.Queue] = {}
@@ -147,7 +149,7 @@ class AcpClient:
 
     def session_new(self, cwd: str,
                     timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> str:
-        result = self._request("session/new", {"cwd": cwd, "mcpServers": []},
+        result = self._request("session/new", {"cwd": cwd, "mcpServers": self._mcp_servers},
                                timeout=timeout)
         self._cache_options(result)
         self._remember_options(result)
@@ -159,7 +161,7 @@ class AcpClient:
         the conversation as `session/update` notifications before answering;
         only an agent declaring `loadSession` serves this."""
         result = self._request("session/load", {"sessionId": session_id,
-                                                "cwd": cwd, "mcpServers": []},
+                                                "cwd": cwd, "mcpServers": self._mcp_servers},
                                timeout=timeout)
         self._cache_options(result)
         self._remember_options(result)

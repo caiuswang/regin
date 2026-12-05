@@ -11,6 +11,8 @@ import { useTheme } from '../../composables/useTheme'
 import FileMarkdownView from './FileMarkdownView.vue'
 import { rawUrl } from './source'
 import { monacoTheme } from './render'
+import { loadMonaco } from './loadMonaco'
+import EditorLoadNotice from './EditorLoadNotice.vue'
 
 const props = defineProps({
   meta: { type: Object, required: true },
@@ -22,6 +24,7 @@ const emit = defineEmits(['failed', 'navigate'])
 const { t } = useI18n()
 const cells = shallowRef(null)
 const error = ref('')
+const editorFailed = ref(false)
 const { theme } = useTheme()
 let monacoApi = null
 
@@ -61,7 +64,11 @@ function cellView(cell, lang) {
 async function colorize(list) {
   const code = list.filter((c) => c.kind === 'code')
   if (!code.length) return
-  monacoApi = (await import('./monaco.js')).default
+  monacoApi = await loadMonaco().catch(() => null)
+  if (!monacoApi) {
+    editorFailed.value = true
+    return
+  }
   monacoApi.editor.setTheme(monacoTheme(theme.value))
   await Promise.all(code.map(async (c) => {
     try {
@@ -92,6 +99,7 @@ watch(theme, (t) => monacoApi?.editor.setTheme(monacoTheme(t)))
 
 <template>
   <div class="fnb" data-testid="file-notebook-view">
+    <EditorLoadNotice v-if="editorFailed" />
     <p v-if="error" class="fnb-note fnb-error" role="alert">{{ error }}</p>
     <p v-else-if="!cells" class="fnb-note" role="status">{{ t('common.status.loading') }}</p>
     <ol v-else class="fnb-cells">

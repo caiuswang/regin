@@ -151,7 +151,7 @@ def reserve_run(trace_id: str, token: object = None) -> bool:
     late cannot drop a reservation a *later* launch of the same id now holds.
     """
     with _lock:
-        if trace_id in _runs or trace_id in _reserved:
+        if trace_id in _runs or trace_id in _reserved or _acp_handle(trace_id) is not None:
             return False
         _reserved[trace_id] = token
     log.write("sdk_run_reserved", trace_id=trace_id)
@@ -691,6 +691,10 @@ def submit_prompt(trace_id: str, text: str, images: list | None = None,
     A channel-launched (ACP) run answers through its handle's queue instead;
     a steer that reaches it after close is refused, not misrouted.
     """
+    from lib.agent_sdk.session_restrictions import is_restricted
+
+    if is_restricted(trace_id):
+        return False, "历史讨论会话不可续聊"
     handle = _acp_handle(trace_id)
     if handle is not None:
         if handle.enqueue(text, row_id=row_id):

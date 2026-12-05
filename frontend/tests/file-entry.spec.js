@@ -25,6 +25,9 @@ EDITED[29] = 'zqxjEntryNeedle = 30'
 // file on disk, so the drawer can only be showing the capture.
 const CAPTURED = ['captured_120 = 120', 'captured_121 = 121', 'captured_122 = 122']
 
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const IMAGE_SIZE = { originalWidth: 200, originalHeight: 100, displayWidth: 200, displayHeight: 100 }
+
 test.describe.configure({ mode: 'serial' })
 
 let projectId
@@ -96,6 +99,16 @@ async function seedSession(page) {
     { trace_id: traceId, span_id: `n-${p8}`, parent_id: prompt, name: 'tool.Read',
       start_time: at(3), duration_ms: 20,
       attributes: { tool_name: 'Read', file_path: join(root, 'uncaptured.py'), is_test: true } },
+    { trace_id: traceId, span_id: `i-${p8}`, parent_id: prompt, name: 'tool.Read',
+      start_time: at(4), duration_ms: 20,
+      attributes: { tool_name: 'Read', file_path: join(root, 'shot.png'), tool_use_id: `tu-${p8}`,
+        image_dimensions: IMAGE_SIZE,
+        tool_output: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG_B64 } }],
+        is_test: true } },
+    { trace_id: traceId, span_id: `g-${p8}`, parent_id: prompt, name: 'tool.Read',
+      start_time: at(5), duration_ms: 20,
+      attributes: { tool_name: 'Read', file_path: join(root, 'gone.png'), image_dimensions: IMAGE_SIZE,
+        is_test: true } },
   ]
   await page.goto('/trace/sessions')
   const token = await page.evaluate(() => localStorage.getItem('regin_auth_token'))
@@ -170,6 +183,70 @@ test('test_read_span_opens_captured_content_at_its_offset', async ({ page }) => 
   expect(numbers.map((n) => n.trim()).filter(Boolean).slice(0, 3)).toEqual(['120', '121', '122'])
   // View is its own control: the row behind it was not selected.
   await expect(row.locator('.event-selected')).toHaveCount(0)
+})
+
+test('test_image_read_renders_inline_without_a_click', async ({ page }) => {
+  await seedSession(page)
+  const row = rowFor(page, 'shot.png')
+  await row.scrollIntoViewIfNeeded()
+  const img = row.getByTestId('read-image-img')
+  await expect(img).toBeVisible()
+  await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0)
+  await expect(row.getByTestId('read-row-view')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(PNG_B64.slice(0, 24))
+  // The box comes from the recorded size, so the 1px bytes still fill 200x100.
+  const box = await img.boundingBox()
+  expect(Math.round(box.width)).toBeGreaterThanOrEqual(196)
+  expect(Math.round(box.height)).toBeGreaterThanOrEqual(96)
+
+  await row.getByTestId('read-image-open').click()
+  await expect(drawer(page).getByTestId('file-media-img')).toBeVisible()
+  await expect(row.locator('.event-selected')).toHaveCount(0)
+})
+
+test('test_image_read_shows_the_image_not_json_in_rail_and_reader', async ({ page }) => {
+  await seedSession(page)
+  const row = rowFor(page, 'shot.png')
+  await row.locator('.present-open').click()
+  const reader = page.getByTestId('span-present-reader')
+  await expect(reader.getByTestId('read-image-img')).toBeVisible()
+  await expect(reader).not.toContainText(PNG_B64.slice(0, 24))
+  await expect(reader).not.toContainText('tool_output')
+  await page.keyboard.press('Escape')
+
+  await row.locator('[tabindex="0"]').first().click()
+  await page.getByRole('button', { name: 'Show span details' }).click()
+  // Both seeded image rows in the feed, plus the rail's own.
+  await expect(page.getByTestId('read-image')).toHaveCount(3)
+  await expect(page.locator('body')).not.toContainText('tool_output')
+  await expect(page.locator('body')).not.toContainText(PNG_B64.slice(0, 24))
+})
+
+test('test_image_read_with_no_bytes_left_says_the_file_is_gone', async ({ page }) => {
+  await seedSession(page)
+  const row = rowFor(page, 'gone.png')
+  await row.scrollIntoViewIfNeeded()
+  const failure = row.getByTestId('read-image-error')
+  await expect(failure).toBeVisible()
+  await expect(failure).toContainText('gone.png')
+  await expect(failure.getByRole('button')).toBeVisible()
+})
+
+test('test_editor_load_failure_keeps_the_file_readable_and_reload_recovers', async ({ page }) => {
+  await seedSession(page)
+  const monaco = /\/files\/monaco\.js/
+  await page.route(monaco, (route) => route.abort('connectionreset'))
+  await rowFor(page, 'read.py').getByTestId('read-row-view').click()
+  const view = drawer(page).getByTestId('file-code-view')
+  await expect(view.getByTestId('file-code-plain')).toContainText(CAPTURED[0])
+  await expect(page.getByTestId('file-viewer-failed')).toHaveCount(0)
+
+  // The tab stays broken with a healthy server until the reload.
+  await page.unroute(monaco)
+  await view.getByTestId('editor-load-reload').click()
+  await expect(page.locator('.event-spine')).toBeVisible({ timeout: 20_000 })
+  await rowFor(page, 'read.py').getByTestId('read-row-view').click()
+  await drawerCode(page)
 })
 
 test('View in the presentation reader stacks the drawer over it', async ({ page }) => {

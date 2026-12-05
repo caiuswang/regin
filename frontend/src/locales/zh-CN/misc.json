@@ -613,6 +613,10 @@
     "aria": "文件预览",
     "open_page": "打开页面"
   },
+  "editor_load_notice": {
+    "message": "编辑器组件加载失败，文件本身没有问题。刷新页面即可恢复。",
+    "reload": "刷新页面"
+  },
   "file_viewer": {
     "denied": "你无权访问该文件，或该文件位于其根目录之外。",
     "missing": "该文件不存在。",
