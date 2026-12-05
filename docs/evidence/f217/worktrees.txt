@@ -1,0 +1,1103 @@
+worktree /Users/taowang/regin
+HEAD 4165b187a643bb4c6affdb5cf727cbd78c1cb50a
+branch refs/heads/master
+
+worktree /private/tmp/f200-base
+HEAD e7f3e17ffd06fba7f34dc3b00ab904ceb986ef73
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/f214-s8-baseline
+HEAD 89952ee4ba3451f9d80330ca25bf11eb0b22cc4f
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/f215-s2-baseline
+HEAD 28ee3ba1743e6291b39d14ec96fc92859d6ec8be
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-841-baseline
+HEAD 9d9345cd46c34313fba96c13260eb867cd8753f0
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-f208-baseline
+HEAD b40097bf3a4c5f1aa3b15b8196eaf75a80ec00d8
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-f212-flow
+HEAD bca485f2c73a33693b25075089522c2c80e9373e
+branch refs/heads/prototype/f212-flow
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-f213-s2-baseline
+HEAD bb9e5b75dd59af99edae5f07c3c3a33d140bacc2
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-f215-panel
+HEAD 9d9345cd46c34313fba96c13260eb867cd8753f0
+branch refs/heads/task-840/panel
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-s7-baseline
+HEAD 60bbd402dc78f209a9560ead8b136230bdbafdfa
+detached
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-task841
+HEAD 8ffaf4c8bcf86f3a29a671e2bb0e37634eb76882
+branch refs/heads/task-841/capabilities
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin-task842
+HEAD 4165b187a643bb4c6affdb5cf727cbd78c1cb50a
+branch refs/heads/task-842/threads
+prunable gitdir file points to non-existent location
+
+worktree /private/tmp/regin842-baseline
+HEAD 8ffaf4c8bcf86f3a29a671e2bb0e37634eb76882
+detached
+prunable gitdir file points to non-existent location
+
+worktree /Users/taowang/regin-f215-prototype
+HEAD e764d450abb1602703cd10cfa4db3c2f0b07af4d
+branch refs/heads/f215/prototype
+
+worktree /Users/taowang/regin/.claude/worktrees/f110-s1
+HEAD 5bd0a7cbaf9843dfcf5dda34dc4396827a60215b
+branch refs/heads/f110/s1-pipeline-api
+
+worktree /Users/taowang/regin/.claude/worktrees/f110-s2
+HEAD 64b50407aabe47d070d5b4d163a4daa3fee9b040
+branch refs/heads/f110/s2-shell-overview-features
+
+worktree /Users/taowang/regin/.claude/worktrees/f110-s3
+HEAD bcef5c4532d41245e6b08a74cc47893fdf5f93ad
+branch refs/heads/f110/s3-tasks-views
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-fix-196
+HEAD 98e974c17e309e396bd6607d64b3693b3d865407
+branch refs/heads/f119/fix-196
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s3
+HEAD 0f2035d1553c61f814f82d5aa2fdfba9e86c0a10
+branch refs/heads/f119/s3-slicing
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s4
+HEAD 290648af77778886db288d49a55248be9f0e30cb
+branch refs/heads/f119/s4-task-verbs
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s5
+HEAD 0dcc20ea921840c9f9cba057d0fe801b8ef76174
+branch refs/heads/f119/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s6
+HEAD 551fa547aa57f569d1d18e10a8680975ac1f9cd9
+branch refs/heads/f119/s6-defect-verbs
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s7
+HEAD 8f5cfca6a7f34d4eb97f5ec31111bac162e09ecb
+branch refs/heads/f119/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s8
+HEAD ac8f36a7bc53c4ad55a5f7a7f91dc98622ec52a0
+branch refs/heads/f119/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f119-s9
+HEAD 128ff12dad0874bcab1f071c3c6971dd0d5fe094
+branch refs/heads/f119/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s1
+HEAD 83d8161ac266aa55051b923954cdf0a4b990a89b
+branch refs/heads/f125/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s2
+HEAD f98e858e7614e983d1cf755161ab1852db02c023
+branch refs/heads/f125/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s3
+HEAD 92aabac32e5e61ff1ce736cb92ec9e500919f33f
+branch refs/heads/f125/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s4
+HEAD f462dae758a5d9bc5c988c0a3ebff5c20ecce741
+branch refs/heads/f125/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s5
+HEAD e10351752399390503ab293e23869540c821afa1
+branch refs/heads/f125/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s6
+HEAD 43c9fade16ab81622ba25c194b011ce231bf46c2
+branch refs/heads/f125/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s7
+HEAD 4fb47bee3c9898214d96ff997f0c8bf5b3ac32be
+branch refs/heads/f125/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f125-s8
+HEAD c0352c386b4711446571d6a152d8171ca1ca3061
+branch refs/heads/f125/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f127-s1
+HEAD 859269bf81c8e47801edf53a07f06b6326651c7b
+branch refs/heads/f127/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f127-s2
+HEAD 91b6bb571e60a0da452fb6d81cd31fc098d5ac57
+branch refs/heads/f127/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f127-s3
+HEAD 7c6002dd892d30de47e2f79fd35f8ec0f6546331
+branch refs/heads/f127/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f127-s4
+HEAD 7c6002dd892d30de47e2f79fd35f8ec0f6546331
+branch refs/heads/f127/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f128-film
+HEAD d2db2758499528e2ff150fc4040a4bd44b0b76f9
+branch refs/heads/f128/film
+
+worktree /Users/taowang/regin/.claude/worktrees/f131-s1
+HEAD 3ed9ccb44f1c7d21de12fe0ba704a18b3d6c2e9a
+branch refs/heads/f131/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f131-s2
+HEAD c1287acce966e1bcd3402eb83dfebc1660ef969a
+branch refs/heads/f131/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f131-s3
+HEAD 7840b4f61776b4a15a0be9c32f66cb02fca6700c
+branch refs/heads/f131/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f131-s4
+HEAD e866b2d5139bb6b7b11aefd94e1c0a755933f116
+branch refs/heads/f131/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f131-s5
+HEAD 58d35ad02d2f6429145f62469be23bff9a476b9d
+branch refs/heads/f131/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s1
+HEAD 39ec1738f3de51c9744991126708b92ae6616664
+branch refs/heads/f133/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s2
+HEAD 1f3a93e35a879f2fa1c3cb07ac4d4df17d06e064
+branch refs/heads/f133/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s3
+HEAD 00ac1f585d701d0f548472f9af6b97e578f0723f
+branch refs/heads/f133/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s4
+HEAD 37065db380ebd9915de368bf0bf32892034666dc
+branch refs/heads/f133/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s5
+HEAD f40bd3a5e1d90307cceaadc2303370da88188a02
+branch refs/heads/f133/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s6
+HEAD 76b321b832cff232ffd9d09151c1590db64c64eb
+branch refs/heads/f133/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s7
+HEAD 6c9c396ee23e7dcc5bddfa3a5a84d12505e6da34
+branch refs/heads/f133/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f133-s8
+HEAD e37419d5e5eb33660345ce858fc17316edd7a93c
+branch refs/heads/f133/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s1
+HEAD 5c57b885748dc760df1240a9a809c9a20fbba891
+branch refs/heads/f134/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s10
+HEAD fe00d95093d556100b1ceacac219250046146fe1
+branch refs/heads/f134/s10
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s11
+HEAD db015bf57c06d858407b4928baa87ac1dd7ae939
+branch refs/heads/f134/s11
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s12
+HEAD db015bf57c06d858407b4928baa87ac1dd7ae939
+branch refs/heads/f134/s12
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s2
+HEAD f2e7cf69f327b45fa6d2cba557f52c54f37b3f6c
+branch refs/heads/f134/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s3
+HEAD dc76f25d86267d2507796006939f5757fb15524e
+branch refs/heads/f134/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s8
+HEAD 60aed411594f0240c0399f60059ecd13eda74811
+branch refs/heads/f134/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f134-s9
+HEAD e12f4a11527a5d2683616ca9b88e1725e5066be1
+branch refs/heads/f134/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f137-end-after-report
+HEAD 81d325f805d927cdbe0d10bd43c07775d6b9bad0
+branch refs/heads/f137/end-after-report
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-clean-number
+HEAD 66bc59cc0e93277253a1b5ef7d0f6f0891470e94
+branch refs/heads/f139/clean-number
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defect-fix-1
+HEAD 322b956da44ce7b8e61f8201781fb1ac5279e7e7
+branch refs/heads/f139/defect-fix-1
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defect-fix-2
+HEAD 7ee5017101e41a598467fec02e3d0d1a30f592d5
+branch refs/heads/f139/defect-fix-2
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defect-fix-260
+HEAD d1f5b60bbd1f2eb26686a0920722c5cca505d9a0
+branch refs/heads/f139/defect-fix-260
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defect-fix-261
+HEAD af5e557c6460f3ca7a8b86945f06499f463d0176
+branch refs/heads/f139/defect-fix-261
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defect-fix-3
+HEAD 92a5daa99b1bd3dba3b71283842e26c2677fee31
+branch refs/heads/f139/defect-fix-3
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-defects-fix-3
+HEAD f34b4977ee98e4b410a99716533dadbbc74fd6ab
+branch refs/heads/f139/defects-fix-3
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-integration
+HEAD 9c689c6d8f0c3e94f11f65563e84baa4335a4f8a
+branch refs/heads/f139/integration
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s1
+HEAD 8822979608e9f3aba4ffc3cd923fab0de9de6ac1
+branch refs/heads/f139/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s10
+HEAD 9318090ac818fd2d5fc6065a68d02bba87fdc350
+branch refs/heads/f139/s10
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s11
+HEAD d7126507bc01d76fd137c39bd2793058c8d52273
+branch refs/heads/f139/s11
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s12
+HEAD dc45fe73246370505f41bf74086e9b338ae98983
+branch refs/heads/f139/s12
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s13
+HEAD 4924f7425f7017a8e53028ce50c91031008e3dd8
+branch refs/heads/f139/s13
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s14
+HEAD 66cc3ed9595b06034ba845ec49bb818699dd3793
+branch refs/heads/f139/s14
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s15
+HEAD ed121abb533e18b653542721adaa44d07daa2c95
+branch refs/heads/f139/s15
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s2
+HEAD 0bb214ba256decf10e0f6f3f5a66ba6b14fca565
+branch refs/heads/f139/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s3
+HEAD 407a7d6d62791b0a05b485fb1c9037a90815ef94
+branch refs/heads/f139/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s4
+HEAD acb7b044a56811de0b8fb664539d5fd32b1b0235
+branch refs/heads/f139/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s5
+HEAD 19a554f6507c5f07b20702efdf33bb74c4d11290
+branch refs/heads/f139/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s6
+HEAD 01a7a0a4ad240256e11f220678529ac6b9c13e62
+branch refs/heads/f139/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s7
+HEAD 6dd70d342fc6d583caaa43fc55d078b34cfeb230
+branch refs/heads/f139/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s8
+HEAD 6dd70d342fc6d583caaa43fc55d078b34cfeb230
+branch refs/heads/f139/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f139-s9
+HEAD b45b4a4f341b4c16fe781be07f31f0d50c700806
+branch refs/heads/f139/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s1
+HEAD cdc2a8404f155f08bb1f20cb11149b032405522b
+branch refs/heads/f140/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s2
+HEAD f005f24be7415dd7ac4d11aa295c6c67e0f34083
+branch refs/heads/f140/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s3
+HEAD 33a65d92510e8f4bc1fd9a798f4633a24ee1d739
+branch refs/heads/f140/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s4
+HEAD d086f86c5635e173bd7cffab0e0d7cc870635f5d
+branch refs/heads/f140/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s5
+HEAD 6f31090f7510cd16d3b8c583720a047af2460458
+branch refs/heads/f140/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s6
+HEAD 6c9ce030e33c3f71c1724f31253e795b5f80800a
+branch refs/heads/f140/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s7
+HEAD f8d0808260c6910d33f5a36d3532342c7dc7cba2
+branch refs/heads/f140/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s8
+HEAD 2057cfea5bbfe51945d7aca6d17f27088456fbbb
+branch refs/heads/f140/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f140-s9
+HEAD 349947fc4680f8587bfa5d973364df9e5e47521a
+branch refs/heads/f140/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s1
+HEAD 3a83e6dd3f5960fc1efe8f5c190726575c3389df
+branch refs/heads/f144/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s2
+HEAD c9f31e111297260d2ce09e5d6a3e4ba74f85a9a3
+branch refs/heads/f144/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s3
+HEAD e60bcc17b68138ae9a0af430842c627935cd8eb5
+branch refs/heads/f144/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s4
+HEAD f1f8a5137bfae42e159a3f680f00a2057b42ba28
+branch refs/heads/f144/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s5
+HEAD 26c32ceba7e64fac84ef80f23802591b4982f029
+branch refs/heads/f144/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f144-s6
+HEAD 86f7e5367cd6514054bee3da3fe3f566061cce75
+branch refs/heads/f144/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s1
+HEAD 47c47c31f08258fd7d1a2a627a54a44a59bdc55c
+branch refs/heads/f146/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s10
+HEAD e6a181bc8ac32515c951d0f39abbf943fda80481
+branch refs/heads/f146/s10
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s11
+HEAD 1354984a270b631a9186d6099687385ede2b7375
+branch refs/heads/f146/s11
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s2
+HEAD 3efc04fe7488ec3f1eec7fdc65b64abef494cb0e
+branch refs/heads/f146/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s3
+HEAD ec48b33f28518eedece5266989ca3e7d8d59dbfc
+branch refs/heads/f146/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s4
+HEAD 81c526a6306976d1d094fc61850e5bad9b280c6e
+branch refs/heads/f146/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s5
+HEAD ae8f7a0ddd1dd6c30ae508c982d746fb9a6ec21f
+branch refs/heads/f146/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s6
+HEAD 873137898590a9aa66f0f8f1640240fabcfd8e4c
+branch refs/heads/f146/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s7
+HEAD ff0c16d603ab625bb966a08442ea6af443fea606
+branch refs/heads/f146/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s8
+HEAD 58cfb45c0e81da03f579e347e231563c20afd7d2
+branch refs/heads/f146/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f146-s9
+HEAD e6a181bc8ac32515c951d0f39abbf943fda80481
+branch refs/heads/f146/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f153-s1
+HEAD e3ee15d3d84080ebc4d206f11b71151487b160f1
+branch refs/heads/f153/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f153-s2
+HEAD a41f92b43218b7dac3f237cd6964681407de2d70
+branch refs/heads/f153/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f153-s3
+HEAD 9ea3bb6fa343e6d544d2d2871afc62dcedf3a01d
+branch refs/heads/f153/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f153-s4
+HEAD df78e5d3e83a712a58b7644ee4f7ec0b14a23665
+branch refs/heads/f153/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f153-s5
+HEAD a5a396148266f13f1754a55a6b53273f8fd6ca0e
+branch refs/heads/f153/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s1
+HEAD f5283e94844020228e1f68b3ae48902e975ec22f
+branch refs/heads/f155/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s2
+HEAD 3bfacc1f67ccdec4bb99e46bea21ec473fc6b04d
+branch refs/heads/f155/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s3
+HEAD bbcd0016de7402a359334b32eebd7d7a25cb3d93
+branch refs/heads/f155/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s4
+HEAD 28c464011f58380848ffe2150480837650eda390
+branch refs/heads/f155/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s5
+HEAD 2f49334465921d3a56b5e4cbb91c41b70e472526
+branch refs/heads/f155/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f155-s6
+HEAD e067f24f6ac35358fd71ddb6f78f250097118192
+branch refs/heads/f155/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s1
+HEAD 375c8d98a3a0c61b2cdec5f74f65e4e0055aa2af
+branch refs/heads/f156/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s2
+HEAD 67c2bda55a0a6b3ee34b2043f5a36d67d9944732
+branch refs/heads/f156/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s3
+HEAD fc713175ec261118015a5a967c342f405fac2817
+branch refs/heads/f156/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s4
+HEAD d124242deb70bb55a929917d67479708bb947adf
+branch refs/heads/f156/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s5
+HEAD acb4d511a1faa117584609b5964e2f8d65944b25
+branch refs/heads/f156/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s6
+HEAD d462e3bec594e1dc47d3419000e9d4049c988974
+branch refs/heads/f156/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s7
+HEAD edb7319d89addebdad8524bc4b3e246a3c8cfe71
+branch refs/heads/f156/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s8
+HEAD cb56116556087a368ada1f0a05769142e1f607e2
+branch refs/heads/f156/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f156-s9
+HEAD fb659c5762e854bd3dcb4b265f3b4d218754836f
+branch refs/heads/f156/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f158-s1
+HEAD 07465f9bbef56f0db1d938d7ec4cf6c7d2df9433
+branch refs/heads/f158/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f158-s2
+HEAD 593ac5c494291482f97448bbda38fef985532666
+branch refs/heads/f158/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f158-s3
+HEAD fe01f9dd2a3fe3a2598e546876b85d1926488a86
+branch refs/heads/f158/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f158-s4
+HEAD dcb5fcb229b4768bb3aaac4c2659c845148a88bd
+branch refs/heads/f158/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f158-s5
+HEAD 919a8fcf90a96c256f9f1cbe2ebc5603b5c757b7
+branch refs/heads/f158/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-english
+HEAD e0ea5335bf55750e36f89d937a95c4b983beb738
+branch refs/heads/f162/english
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-rework
+HEAD 670e359472511fe303c77da1596e96044e7d52e4
+branch refs/heads/f162/rework
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-s1
+HEAD 11bdfedea0c8933381858130a922b86d2dd14f06
+branch refs/heads/f162/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-s2
+HEAD e99992ab76bd6c51d9c3555592cb76f6cae27378
+branch refs/heads/f162/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-s3
+HEAD a59c59671ee6c26319c530dca705844522249649
+branch refs/heads/f162/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f162-s4
+HEAD a59c59671ee6c26319c530dca705844522249649
+branch refs/heads/f162/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s1
+HEAD 11c6d8f82e5b60606248e9e988a75501caa17441
+branch refs/heads/f168/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s2
+HEAD 754592674184d4f722aa19d338543cbeef70c403
+branch refs/heads/f168/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s3
+HEAD 66896fce909297a0bc3fa5cbd0ecf97af4ba81ae
+branch refs/heads/f168/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s4
+HEAD ce44812e8a40c4a1fd975004523c5a9ae8d3f3e6
+branch refs/heads/f168/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s5
+HEAD 1458683f236c8a62b1251d9dcf0c0032ee18a00c
+branch refs/heads/f168/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s6
+HEAD 52557e1e4a99f74702118e2e4d6e53a338433f52
+branch refs/heads/f168/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s7
+HEAD 98aad7aa325d23c3bcbe9499dec39da5e56cf319
+branch refs/heads/f168/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s8
+HEAD 5f26f04e104e5ac08a2cd9c69fec26d85965003f
+branch refs/heads/f168/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f168-s9
+HEAD fc81bdaf7ea384e35749bb37215e1a149fc0d236
+branch refs/heads/f168/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s1
+HEAD d37d6392263976f4ffd26a8eaa39a660016b2e8a
+branch refs/heads/f174/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s2
+HEAD 35a072d642dce02e56ca2775cdd15cc970c62810
+branch refs/heads/f174/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s3
+HEAD 7f09680066f3924d010c0f4f9dba42adba9867d2
+branch refs/heads/f174/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s4
+HEAD bcbca5cf733afafd394d4c157cfbff524ef5e18c
+branch refs/heads/f174/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s5
+HEAD 95c181dd92319f1fe3be49300bca11e9925941a9
+branch refs/heads/f174/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s6
+HEAD 7ccec44e2ac6214d49c25b2536c8a02f50877ea4
+branch refs/heads/f174/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f174-s7
+HEAD e793f47d1cde4f4d29e5f27a2b6d4b4a88007d9b
+branch refs/heads/f174/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f175-s0
+HEAD 01fbc018ad882b6b56b309851e7f811edcf6771d
+branch refs/heads/f175/s0
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s1
+HEAD 49e4f1812eacfb04d6ada6103da1f085106d8b65
+branch refs/heads/f176/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s2
+HEAD bae7cc2b902c449c90f385e3b3a4f53cce81308d
+branch refs/heads/f176/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s3
+HEAD 0c3a4dfe178dacc5beab783c6a808721a604c4f2
+branch refs/heads/f176/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s4
+HEAD f339d59527ba227f8bf48c109867dafb8f00cd3c
+branch refs/heads/f176/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s5
+HEAD f2c27b65c75e679da9eb4e5293110509162f79d0
+branch refs/heads/f176/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s6
+HEAD 7b3c2f992d3bd69ac4028e4c38eaab7d8ec83c69
+branch refs/heads/f176/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f176-s7
+HEAD 5b35122904bcde2d992618308880015a40776c81
+branch refs/heads/f176/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s1
+HEAD 4adbe8fa7d599fe014b2f03bf9b8d83daad74c71
+branch refs/heads/f178/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s2
+HEAD 89c37523e6df919fe3d288e5fa91712e3cb264f2
+branch refs/heads/f178/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s3
+HEAD ec46dcfc621cb66ce0260ed9cebdd2db2cf766a2
+branch refs/heads/f178/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s4
+HEAD f2a7af274bc20919fb642d2d91e5dcb4bf34e882
+branch refs/heads/f178/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s5
+HEAD c8baa9eaf293297c3339c14d8e05a67ff4f9e364
+branch refs/heads/f178/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s6
+HEAD d5a4a026383753d1fbd08cc1d2809d54e67a3cfc
+branch refs/heads/f178/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s7
+HEAD c5f15cb7bd28c7f6cb5adc09f5efbe8cf114bcda
+branch refs/heads/f178/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f178-s8
+HEAD d71da7dc4b80fccdd2ab21d83d8f2486d870f28b
+branch refs/heads/f178/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s1
+HEAD 2bed53158088868b4fe2a647e291c0e25d53f248
+branch refs/heads/f180/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s10
+HEAD e6ddd292cc415b8da13f21134b478ce70d09e55f
+branch refs/heads/f180/s10
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s11
+HEAD 3af64dc6ed01b278feae463be9934c49d2d47539
+branch refs/heads/f180/s11
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s2
+HEAD 5ea58977c2f25874747483b849063d8aa712a479
+branch refs/heads/f180/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s3
+HEAD dc484a30aa9c21d8f1f9425e3217d78a086d0b4c
+branch refs/heads/f180/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s4
+HEAD 7368110799972752c033df2e43bb1cc6ffc40d32
+branch refs/heads/f180/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s5
+HEAD 9385893623c19440b7e239b95a160b4ae24d2486
+branch refs/heads/f180/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s6
+HEAD 1ded576017613c68e70bc6143da6be807e223130
+branch refs/heads/f180/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s7
+HEAD f99d851bdc8364747527d5656c1414230a68e4ea
+branch refs/heads/f180/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s8
+HEAD 234bf89c1fcacc41a3098894f7e3dc6df6299375
+branch refs/heads/f180/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f180-s9
+HEAD 234bf89c1fcacc41a3098894f7e3dc6df6299375
+branch refs/heads/f180/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s1
+HEAD c001a81135b88c01b2ae7f47dbfb3b188a2171af
+branch refs/heads/f181/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s10
+HEAD 6a20c9052854132d8f00823c5c3739456a7aca57
+branch refs/heads/f181/s10
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s11
+HEAD 21a4c9c7d2d3b6368844e25fecce58c1ba528a00
+branch refs/heads/f181/s11
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s12
+HEAD 845c97a588dbe241cd44daf79711add864ecc2f6
+branch refs/heads/f181/s12
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s2
+HEAD 7ed177096de4c73aeaa59a8f67ea5f06388ad302
+branch refs/heads/f181/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s3
+HEAD ad370c4e76d01a1f646259bdf438d0ee815127d6
+branch refs/heads/f181/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s4
+HEAD 753b8c13722c8f248c7115e23339a2c2a8a882e9
+branch refs/heads/f181/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s5
+HEAD 29061e8eb446ea8b8deb7d259f4c5d67a4bc8074
+branch refs/heads/f181/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s6
+HEAD 94dcfbca87e32fdd50d448196c0312ce8c03cd8e
+branch refs/heads/f181/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s7
+HEAD 4b7219823027bce3658baf199735c9c48353c9ed
+branch refs/heads/f181/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s8
+HEAD 72e666c4043f9e44235f64da4bf3cf5ef3fcbfb9
+branch refs/heads/f181/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f181-s9
+HEAD 719261bc747dc8c4cc6ab59fef200f71bafd33e4
+branch refs/heads/f181/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f182-s0
+HEAD ace9b71bc7186038e6ab1aed9f25bb01de4c00be
+branch refs/heads/f182/s0
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s1
+HEAD 22c9db17cb35cb8bde3f3a42be00a5b05129616b
+branch refs/heads/f183/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s2
+HEAD 2d0690686c57093758287203cc5266ff0c8d52d5
+branch refs/heads/f183/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s3
+HEAD ce1ee448342b45dd51be2ce5d5ac1b4c73add779
+branch refs/heads/f183/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s4
+HEAD 2cda26a8b2bc132b67f6657b05f48bd89323a949
+branch refs/heads/f183/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s5
+HEAD 971b5781e9cd1422e9072096da552878359cf451
+branch refs/heads/f183/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f183-s6
+HEAD 8db64b14ef5559ee27888b6f67bda9969b90c294
+branch refs/heads/f183/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f184-s1
+HEAD b93c0227617ad5b366670d8495c66a32cd0fec35
+branch refs/heads/f184/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f184-s2
+HEAD d83019016cb5d9bcdc1502ddf272d15dd47ff02f
+branch refs/heads/f184/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f185-s1
+HEAD dbcc8006af039afe01a55f9ddf2793f1605af826
+branch refs/heads/f185/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f185-s2
+HEAD 4a77d7542e1e74451527b48529a7bacfcec71cf3
+branch refs/heads/f185/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f192-s1
+HEAD f031debcf09feea9ad0cf029375d56a0cc2397c4
+branch refs/heads/f192/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f192-s2
+HEAD e3c0ca2be5d38bb2683cc8ae3548a03d02b696dc
+branch refs/heads/f192/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f192-s3
+HEAD 5dc7ef4901295cb4724b3af95bf11a3930db0102
+branch refs/heads/f192/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f192-s4
+HEAD 08a49df5f379ffacc8a367a62508c1903e7f576b
+branch refs/heads/f192/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f192-s5
+HEAD 66041fdecf520d310be710e580ebde4959da72fd
+branch refs/heads/f192/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f193-s1
+HEAD 3b050235953c75f12bf16ab2bd4ac7dd72539b37
+branch refs/heads/f193/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f193-s2
+HEAD b3f352a1db763cc177bc7a3aff798c464dfa7924
+branch refs/heads/f193/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f193-s3
+HEAD f2a9ee77f59069d2d6e864d5335ab1477cc8f5b2
+branch refs/heads/f193/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f193-s4
+HEAD b15d58d67525f947a6ed208b1a5d09b913867e86
+branch refs/heads/f193/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f193-s5
+HEAD 15ff7b406ef7b128e8d9ad27144f41e0456c727b
+branch refs/heads/f193/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s1
+HEAD c7d8fee39961a24ad3c087606e29e251bdbae065
+branch refs/heads/f197/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s2
+HEAD 1928a15295035be5b21bb5716afa68186a4c2c49
+branch refs/heads/f197/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s3
+HEAD 4c5b9f0974f8511f172f19e1b2808610e412925a
+branch refs/heads/f197/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s4
+HEAD 35b7b5206e2cdd71f583971da7149f591ef7289c
+branch refs/heads/f197/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s5
+HEAD 6ffc0266cc8afe195a3fc7b8ed968f9158bc92dd
+branch refs/heads/f197/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s6
+HEAD 55030d680a2a76bde6d71015289663e26683bc27
+branch refs/heads/f197/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f197-s7
+HEAD cab352cc63f96607d27c7cd4b06d46cc97b7ccdd
+branch refs/heads/f197/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f198-s1
+HEAD ed81c802ab9731b493cc269246a9cf06e749bb9a
+branch refs/heads/f198/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f198-s2
+HEAD dea5fd619f7ff64d1166c858eed8d5756e8f5d8d
+branch refs/heads/f198/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f198-s3
+HEAD f7a2a722797701e4242737d562ecbd7e26607fdb
+branch refs/heads/f198/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f200-s1
+HEAD 8de78f66593b0020fc2753cc9fffae760357d73a
+branch refs/heads/f200/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f200-s2
+HEAD 9dc1e890009df9d49cbfc66fdd73f7630438f4f4
+branch refs/heads/f200/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f200-s3
+HEAD b2abebc3166c269525b42c0d6cced0016e1be07f
+branch refs/heads/f200/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f200-s4
+HEAD 76888f761de8dd9d27df7cba119e75703b742fe8
+branch refs/heads/f200/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f201-s1
+HEAD 0145793ed540f1df27ea17eea2af377603a860f8
+branch refs/heads/f201/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f201-s2
+HEAD 0df909ed74692f9f343a2d45e2ea14b43eda2c56
+branch refs/heads/f201/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f201-s3
+HEAD d3afbeb6ac32115c5fc080edb10bca76a5847f25
+branch refs/heads/f201/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f201-s4
+HEAD ada41b467516271adc1bea7dbe8b6de60f780dad
+branch refs/heads/f201/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f206-s1
+HEAD 7e789688aed6d8039dd7b68d03f03b834f95c2c7
+branch refs/heads/f206/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f206-s2
+HEAD 8d602226e70eaa889f1dc4caf2e09fc54411d1f3
+branch refs/heads/f206/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f206-s3
+HEAD 8e4355d2defcf6e9c4ab8e645c3adc79f8e22f51
+branch refs/heads/f206/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f206-s4
+HEAD c8b4e992e4290fb996d6236156d7cfd26aea7dc9
+branch refs/heads/f206/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f206-s5
+HEAD 9f73c6fed6da5ba43523d8f7c297fa3c3e707341
+branch refs/heads/f206/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f207-s1
+HEAD 61a0eb29f22355ec85232a4da1566e182559d097
+branch refs/heads/f207/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f207-s2
+HEAD 8f1ae76ed1396ee0fc51fcf28ca09089879d1c18
+branch refs/heads/f207/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f207-s3
+HEAD 71757824ff751c548cba8e2a0965a40fdbaea1d1
+branch refs/heads/f207/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f207-s4
+HEAD ef773280e5e609065a3145c9e4866d168bc72497
+branch refs/heads/f207/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f207-s5
+HEAD 9330ae1a20164031646e96bae4b5b5072b8241de
+branch refs/heads/f207/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f209-s1
+HEAD 07b78b32c939862d25697db414f9a217ca83369f
+branch refs/heads/f209/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f209-s2
+HEAD 9eb90cf688d00d303f57428ecb4f00acd3e2cfb5
+branch refs/heads/f209/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f209-s3
+HEAD ff0a377a8fc37e2afb9ce3fe5580673849a19ce5
+branch refs/heads/f209/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f209-s4
+HEAD 4b876ec1ac5691860786377b2fd8d1f0054264d7
+branch refs/heads/f209/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f212-s1
+HEAD 5fffaacdf60c1e00f75663fcbc3cfb4b4214ab55
+branch refs/heads/f212/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f212-s2
+HEAD fd9fc3615d4cd051e98496cbce52faaf66cb5d4b
+branch refs/heads/f212/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f212-s3
+HEAD 7867a251600cfd569fd0f765a201539c292f9b5c
+branch refs/heads/f212/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f213-s1
+HEAD bb9e5b75dd59af99edae5f07c3c3a33d140bacc2
+branch refs/heads/f213/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f213-s2
+HEAD bb9e5b75dd59af99edae5f07c3c3a33d140bacc2
+branch refs/heads/f213/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-d406-d407
+HEAD 7c0dc0c46cbec59b6752335f5ba5699c71897265
+branch refs/heads/f214/fix-406-407
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-integration
+HEAD f11c5337dc63d80bfb9fc4262d4b33296e0c18eb
+branch refs/heads/f214/integration
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s1
+HEAD 5ecccd164f72c271f4fc32186b83caa45e8a877f
+branch refs/heads/f214/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s2
+HEAD 00826b376a96831e4be50659be9cb808fe782ee0
+branch refs/heads/f214/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s3
+HEAD e4eea06dcca71d9ecc8f92c7d8eec64f1e09ef29
+branch refs/heads/f214/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s4
+HEAD fca93716e1da3e2d72759100747eae7d688bfe08
+branch refs/heads/f214/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s5
+HEAD 72becee6c501f777788866f9a213ace19611f620
+branch refs/heads/f214/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s6
+HEAD 081a89937243067722102aadb7a52c45292eb2f1
+branch refs/heads/f214/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s7
+HEAD 778da9030d11caab9f9bb61eb30429859ae4246f
+branch refs/heads/f214/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s8
+HEAD 7a2900264c26eb36a20871a58315ac2de72f4c9a
+branch refs/heads/f214/s8
+
+worktree /Users/taowang/regin/.claude/worktrees/f214-s9
+HEAD 9b7a2711ff8651d8fe55a6170ec713e6c925bc11
+branch refs/heads/f214/s9
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s1
+HEAD 28ee3ba1743e6291b39d14ec96fc92859d6ec8be
+branch refs/heads/f215/s1
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s2
+HEAD d4696ff75b0c95a1ae709bc4c438eda9b9cf1caf
+branch refs/heads/f215/s2
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s3
+HEAD db0c5f49a70f575c2bf7848fa1b5b44d180e7a36
+branch refs/heads/f215/s3
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s4
+HEAD 41c01a9803930f1ed3ef761bcc0d29277f45aaf6
+branch refs/heads/f215/s4
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s5
+HEAD f69420ac72fabe37879e12787768ed47f9924493
+branch refs/heads/f215/s5
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s6
+HEAD aa01709ee119b8b3ae75190833918d731151dec3
+branch refs/heads/f215/s6
+
+worktree /Users/taowang/regin/.claude/worktrees/f215-s7
+HEAD 41221029512c481228cb7239f047abf7c415bba4
+branch refs/heads/f215/s7
+
+worktree /Users/taowang/regin/.claude/worktrees/fix-pattern-and-skill-showing
+HEAD 837efc474d88f0db0804d406935c0f32512994bf
+branch refs/heads/worktree-fix-pattern-and-skill-showing
+
+worktree /Users/taowang/regin/.claude/worktrees/live-page-terminal-support-full-operation-key
+HEAD 55dfba972a30f77f3e5c687a23cf56d76ba19bd4
+branch refs/heads/worktree-live-page-terminal-support-full-operation-key

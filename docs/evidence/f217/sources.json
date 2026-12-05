@@ -1,0 +1,42 @@
+{
+  "baseOid": "4165b187a643bb4c6affdb5cf727cbd78c1cb50a",
+  "preservedRef": "refs/heads/archive/f217-before-split",
+  "discussionRef": "refs/heads/feature/discussion",
+  "remotes": [
+    {
+      "name": "origin",
+      "url": "git@github.com:caiuswang/regin.git",
+      "error": null,
+      "refs": [
+        {
+          "ref": "origin:refs/heads/copilot/cai-5-fix-duplicate-topic-pattern-row",
+          "oid": "a7e32d39493349992dcb37d491942aac9dc03786",
+          "kind": "remote",
+          "trackingRef": "refs/remotes/origin/copilot/cai-5-fix-duplicate-topic-pattern-row",
+          "worktree": null
+        },
+        {
+          "ref": "origin:refs/heads/copilot/fix-deploy-job-failure",
+          "oid": "ddf9793458baccc36b60b6e5c37712fd13622db3",
+          "kind": "remote",
+          "trackingRef": "refs/remotes/origin/copilot/fix-deploy-job-failure",
+          "worktree": null
+        },
+        {
+          "ref": "origin:refs/heads/feat/official-website",
+          "oid": "37d9aaaa03508b4c244cf0354c59c1641c586fb3",
+          "kind": "remote",
+          "trackingRef": "refs/remotes/origin/feat/official-website",
+          "worktree": null
+        },
+        {
+          "ref": "origin:refs/heads/master",
+          "oid": "6c2afcabf4fb3d3b4aee5f2936b528570c436f46",
+          "kind": "remote",
+          "trackingRef": "refs/remotes/origin/master",
+          "worktree": null
+        }
+      ]
+    }
+  ]
+}

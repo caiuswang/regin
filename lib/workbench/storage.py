@@ -43,6 +43,8 @@ def _scope(ext_id: str, project_id: Optional[int]):
 def get(ext_id: str, project_id: Optional[int], key: str) -> Any:
     """The stored value, or None when the key was never set."""
     _check(ext_id, project_id, key)
+    if key.startswith("notebook-discussion."):
+        raise ext.ExtensionForbidden("历史讨论存储不可读取")
     with SessionLocal() as session:
         row = session.exec(select(ExtensionData).where(
             _scope(ext_id, project_id), ExtensionData.key == key)).first()
@@ -59,6 +61,8 @@ def keys(ext_id: str, project_id: Optional[int]) -> list[str]:
 
 def put(ext_id: str, project_id: Optional[int], key: str, value: Any) -> None:
     _check(ext_id, project_id, key)
+    if key.startswith("notebook-discussion."):
+        raise ext.ExtensionForbidden("历史讨论存储不可修改")
     doc = json.dumps(value)
     if len(doc.encode()) > MAX_VALUE_BYTES:
         raise ext.ExtensionError(

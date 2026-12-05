@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import Index, func
+from sqlalchemy import Index, func, text
 from sqlmodel import Boolean, Column, Field, Integer, String
 
 from lib.orm.base import Base
@@ -75,4 +75,46 @@ Index("uq_extension_data_scope",
       ExtensionData.__table__.c.key, unique=True)
 
 
-__all__ = ["ExtensionData", "WorkbenchExtension", "WorkbenchLayout"]
+class Discussion(Base, table=True):
+    __tablename__ = "discussions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(sa_column=Column(Integer, nullable=False))
+    identity: str = Field(sa_column=Column(String, nullable=False))
+    origin: str = Field(sa_column=Column(String, nullable=False))
+    value: str = Field(sa_column=Column(String, nullable=False))
+    updated_at: str = Field(sa_column=Column(String, nullable=False))
+
+
+Index("uq_discussions_scope", Discussion.__table__.c.project_id,
+      Discussion.__table__.c.identity, unique=True)
+
+
+class DiscussionResult(Base, table=True):
+    __tablename__ = "discussion_results"
+
+    run_id: int = Field(primary_key=True)
+    discussion_id: int = Field(index=True)
+    source_event_id: str
+    value: str
+    review: str = Field(default="pending")
+    feedback: str = Field(default="{}")
+
+
+__all__ = ["DiscussionTrace", "DiscussionResult", "Discussion", "ExtensionData", "WorkbenchExtension", "WorkbenchLayout"]
+
+
+class DiscussionTrace(Base, table=True):
+    __tablename__ = "discussion_traces"
+
+    trace_id: str = Field(primary_key=True)
+    discussion_id: int = Field(foreign_key="discussions.id", index=True)
+    ordinal: int
+    sealed: bool = Field(default=False, sa_column=Column(
+        Boolean, nullable=False, server_default=text("0")))
+    context: str = Field(default="[]", sa_column=Column(
+        String, nullable=False, server_default=text("'[]'")))
+
+
+Index("uq_discussion_trace_ordinal", DiscussionTrace.discussion_id,
+      DiscussionTrace.ordinal, unique=True)

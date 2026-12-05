@@ -1,0 +1,102 @@
+{
+  "baseOid": "4165b187a643bb4c6affdb5cf727cbd78c1cb50a",
+  "baseCoverage": "拆分前 master 是 Discussion 活动实现、共享接入和测试的完整来源。主体的文件级移除范围由保全引用与拆除提交间的差异给出。",
+  "sourceMappings": [
+    {
+      "sourceOid": "43f51eecedb9f770add0dae9549c9a1d6f0de1b1",
+      "targetOid": "504fe863439be650d815f04f678f752a4113b00f",
+      "method": "选择性纳入",
+      "subject": "Prototype feature 212 decision review and explicit replacement"
+    },
+    {
+      "sourceOid": "f10050210b4a48205807ce83821c33ed38c19dac",
+      "targetOid": "507e5ce37da368a109647e5a5b973c55c2259856",
+      "method": "选择性纳入",
+      "subject": "为 F215 添加独立讨论原型与三轮评审证据"
+    },
+    {
+      "sourceOid": "20db6339c2b4fcb60850b0224d38c16bc16f8d18",
+      "targetOid": "ce68bad538c469b4390f4c276eac273464a65ffc",
+      "method": "选择性纳入",
+      "subject": "将 F215 原型收敛为聊天和 @ 工具，待 HY4 复核"
+    },
+    {
+      "sourceOid": "e764d450abb1602703cd10cfa4db3c2f0b07af4d",
+      "targetOid": "21f4179efcaa358c1a5b59f94e94c797344756ec",
+      "method": "选择性纳入",
+      "subject": "收敛 F215 聊天工具原型并关闭三轮独立评审问题"
+    },
+    {
+      "sourceOid": "081a89937243067722102aadb7a52c45292eb2f1",
+      "targetOid": "60bbd402dc78f209a9560ead8b136230bdbafdfa",
+      "method": "基线已有等价补丁",
+      "subject": "test: 留存团队邀请真实运行与修复证据并加入人工复审验收门"
+    },
+    {
+      "sourceOid": "41221029512c481228cb7239f047abf7c415bba4",
+      "targetOid": "9f940a21c00621a1560757014babb4069fbe3762",
+      "method": "基线已有等价补丁",
+      "subject": "保存 F215 S7 双 provider 真实走查及失败验收证据"
+    },
+    {
+      "sourceOid": "aa01709ee119b8b3ae75190833918d731151dec3",
+      "targetOid": "5406bc8f0bbaff6f4eb4426576ac242ef0aadee1",
+      "method": "基线已有等价补丁",
+      "subject": "退役旧讨论会话存储并复用 session 运行与来源"
+    },
+    {
+      "sourceOid": "f69420ac72fabe37879e12787768ed47f9924493",
+      "targetOid": "2a10a4cb818e6317fec612fe5571ab456305d303",
+      "method": "基线已有等价补丁",
+      "subject": "feat: 统一讨论启动入口与非管理员读取权限"
+    },
+    {
+      "sourceOid": "41c01a9803930f1ed3ef761bcc0d29277f45aaf6",
+      "targetOid": "8f37f886a6b3e31e8c8bb92e8712fa789a8b4763",
+      "method": "基线已有等价补丁",
+      "subject": "实现 #215 S4：session 页讨论面板与共享候选状态"
+    },
+    {
+      "sourceOid": "db0c5f49a70f575c2bf7848fa1b5b44d180e7a36",
+      "targetOid": "1dd16ca692de8b3e66eb5553905b383b3e212b92",
+      "method": "基线已有等价补丁",
+      "subject": "迁移 #215 旧讨论来源并封存逐轮 trace"
+    },
+    {
+      "sourceOid": "d4696ff75b0c95a1ae709bc4c438eda9b9cf1caf",
+      "targetOid": "2311e41e72404860561ef85c48f8656080108d8f",
+      "method": "基线已有等价补丁",
+      "subject": "让讨论 session 在受限逐轮运行中复用同一 trace"
+    },
+    {
+      "sourceOid": "72becee6c501f777788866f9a213ace19611f620",
+      "targetOid": "6372f74ce7cb752b0bcfa5473ed5cb36e3cf3bd0",
+      "method": "基线已有等价补丁",
+      "subject": "feat: 闭合讨论结果的缺陷修复与人工验收流程"
+    },
+    {
+      "sourceOid": "fca93716e1da3e2d72759100747eae7d688bfe08",
+      "targetOid": "070f89a9b1769110d3f428d5d343c7f66a6e7793",
+      "method": "基线已有等价补丁",
+      "subject": "feat: 持久回传讨论执行结果并如实呈现证据"
+    },
+    {
+      "sourceOid": "e4eea06dcca71d9ecc8f92c7d8eec64f1e09ef29",
+      "targetOid": "6809ff4847d8af7d5d52bd3ecddef671a79700f5",
+      "method": "基线已有等价补丁",
+      "subject": "feat: 审核讨论需求变更并显式关联 Pipeline 执行"
+    },
+    {
+      "sourceOid": "00826b376a96831e4be50659be9cb808fe782ee0",
+      "targetOid": "d6850b4482d302ef929f0c8dab776e12ead26e71",
+      "method": "基线已有等价补丁",
+      "subject": "feat(discussions): 支持真实上下文与会话候选审阅替换"
+    },
+    {
+      "sourceOid": "5ecccd164f72c271f4fc32186b83caa45e8a877f",
+      "targetOid": "7509c9ce3e7c60dbb724ed70c5385f285e429b1a",
+      "method": "基线已有等价补丁",
+      "subject": "将项目讨论归属核心并迁移现有 Notebook 数据"
+    }
+  ]
+}

@@ -1550,3 +1550,34 @@ CREATE TABLE extension_data (
 	PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX uq_extension_data_scope ON extension_data (extension_id, coalesce(project_id, 0), "key");
+
+CREATE TABLE discussions (
+    id INTEGER NOT NULL PRIMARY KEY,
+    project_id INTEGER NOT NULL,
+    identity VARCHAR NOT NULL,
+    origin VARCHAR NOT NULL,
+    value VARCHAR NOT NULL,
+    updated_at VARCHAR NOT NULL
+);
+CREATE UNIQUE INDEX uq_discussions_scope ON discussions (project_id, identity);
+
+CREATE TABLE IF NOT EXISTS discussion_results (
+    run_id INTEGER NOT NULL PRIMARY KEY,
+    discussion_id INTEGER NOT NULL,
+    source_event_id VARCHAR NOT NULL,
+    value VARCHAR NOT NULL,
+    review VARCHAR NOT NULL DEFAULT 'pending',
+    feedback VARCHAR NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS ix_discussion_results_discussion_id ON discussion_results (discussion_id);
+
+
+CREATE TABLE discussion_traces (
+    trace_id VARCHAR NOT NULL PRIMARY KEY,
+    discussion_id INTEGER NOT NULL REFERENCES discussions(id),
+    ordinal INTEGER NOT NULL,
+    sealed BOOLEAN NOT NULL DEFAULT 0,
+    context VARCHAR NOT NULL DEFAULT '[]'
+);
+CREATE INDEX ix_discussion_traces_discussion_id ON discussion_traces (discussion_id);
+CREATE UNIQUE INDEX uq_discussion_trace_ordinal ON discussion_traces (discussion_id, ordinal);

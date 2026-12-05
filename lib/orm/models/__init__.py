@@ -71,9 +71,12 @@ __all__ = [
     "RuleTrigger", "RuleTriggerSuppression", "Experiment",
     "SessionSpan", "Session", "SkillRead", "PlanSession", "TurnUsage",
     "SessionRepo", "SessionTag", "PromptImage", "BridgeAttachment",
+    "DiscussionTrace",
 ]
 
 from lib.orm.models.session_quota import SessionQuota, SessionRetry
 
 from lib.orm.models.workbench import (
-    ExtensionData, WorkbenchExtension, WorkbenchLayout)
+    Discussion, DiscussionResult, ExtensionData, WorkbenchExtension, WorkbenchLayout)
+
+from lib.orm.models.workbench import DiscussionTrace
