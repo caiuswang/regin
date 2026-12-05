@@ -14,6 +14,7 @@ import RewindCard from './conversation/RewindCard.vue'
 import ConversationFooter from './conversation/ConversationFooter.vue'
 import SessionQuotaStatus from './trace/SessionQuotaStatus.vue'
 import FoldStrip from './conversation/cards/FoldStrip.vue'
+import CodexCommandCard from './conversation/cards/CodexCommandCard.vue'
 import CarriedSpan from './conversation/CarriedSpan.vue'
 import SpineFoldToggle from './conversation/SpineFoldToggle.vue'
 import { rendersInConversation, foreignAgentIds, tierOf, keepsOwnCard, chipSpans, TIER_CONDENSED, TIER_FOLDED } from './conversation/dispatch.js'
@@ -963,6 +964,13 @@ function revealFolds(entry) {
                 @select="onSelectSpan(entry.span)"
               />
             </div>
+
+            <CodexCommandCard
+              v-else-if="entry.span.attributes?.codex_command"
+              :key="entry.span.span_id"
+              :span="entry.span"
+              @activate="onSelectSpan"
+            />
 
             <!-- Standalone root (non-prompt) -->
             <div

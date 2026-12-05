@@ -9,6 +9,7 @@
 // it is card dispatch, and dispatch is what this file is.
 import CondensedRow from './cards/CondensedRow.vue'
 import RunningSpanCard from './cards/RunningSpanCard.vue'
+import CodexCommandCard from './cards/CodexCommandCard.vue'
 import ConversationSpanCard from './ConversationSpanCard.vue'
 import SpineDot from './SpineDot.vue'
 import SpanRunningTag from '../SpanRunningTag.vue'
@@ -65,8 +66,13 @@ const pinned = () => props.ctx.pinnedSpanId === props.row.span.span_id
   />
   <!-- A span still in flight has no result for the kind switch to render, and
        an empty output panel reads as "finished with no output". -->
+  <CodexCommandCard
+    v-if="row.span.attributes?.codex_command"
+    :span="row.span"
+    @activate="$emit('activate', $event)"
+  />
   <RunningSpanCard
-    v-if="running()"
+    v-else-if="running()"
     :span="row.span"
     :selected-span="ctx.selectedSpan"
     @activate="$emit('activate', $event)"

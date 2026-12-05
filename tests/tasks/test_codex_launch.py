@@ -551,3 +551,70 @@ def test_f218_approval_delivery_failure(flask_client, approval_handle, fake_code
     assert _replies(handle, fake_codex) == []
     assert _until(lambda: [span["attributes"]["behavior"] for span in spans
                            if "behavior" in span["attributes"]]) == ["cancelled"]
+
+
+def _command_item(event, item_id, *, turn_id="turn-1", **fields):
+    return _notification(f"item/{event}", turnId=turn_id, item={
+        "type": "commandExecution", "id": item_id, **fields,
+    })
+
+
+def _command_delta(item_id, text, *, turn_id="turn-1"):
+    return _notification("item/commandExecution/outputDelta", turnId=turn_id,
+                         itemId=item_id, delta=text)
+
+
+def _observed_commands(client, trace_id):
+    response = client.get(f"/api/sessions/{trace_id}/map?shallow=1")
+    assert response.status_code == 200
+    return {(attrs["codex_command_turn_id"], attrs["tool_use_id"]): attrs
+            for row in response.get_json()["spans"] if (attrs := row.get("attributes", {}))
+            and attrs.get("codex_command")}
+
+
+@pytest.mark.parametrize("turn_status, expected", [("interrupted", "interrupted"),
+                                                    ("failed", "unknown"),
+                                                    ("completed", "unknown")])
+def test_f218_command_status(flask_client, approval_handle, turn_status, expected):
+    handle = approval_handle
+    _emit(handle,
+          _command_item("started", "approved", command="printf abc"),
+          _command_item("started", "denied", command="printf def"),
+          _command_item("started", "unfinished", command="printf ghi"),
+          _approval("commandExecution", "allow", item_id="approved", command="printf abc"),
+          _approval("commandExecution", "deny", item_id="denied", command="printf def"),
+          _command_delta("approved", "will be replaced"),
+          _command_delta("unfinished", "partial"))
+    cards = _approval_cards(flask_client, handle)
+    assert _decide(flask_client, handle, "allow", cards["allow"]["approval"]["target"]).get_json()["delivered"]
+    active = _until(lambda: rows if len(rows := _observed_commands(flask_client, handle.trace_id)) == 3 else None)
+    assert active["turn-1", "approved"]["status"] == "inProgress"
+    assert active["turn-1", "denied"]["status"] == "inProgress"
+    _emit(handle,
+          _command_item("completed", "approved", status="failed", aggregatedOutput=""),
+          _command_item("completed", "denied", status="declined"),
+          _notification("turn/completed", turn={"id": "turn-1", "status": turn_status}),
+          _command_item("started", "approved", command="late"),
+          _command_item("started", "unfinished", command="late"),
+          _command_item("started", "new-late", command="late"),
+          _command_delta("approved", "late"),
+          _command_delta("unfinished", "late"))
+
+    def result():
+        rows = _observed_commands(flask_client, handle.trace_id)
+        return rows if rows.get(("turn-1", "unfinished"), {}).get("status") == expected else None
+
+    final = _until(result)
+    assert set(final) == {("turn-1", "approved"), ("turn-1", "denied"), ("turn-1", "unfinished")}
+    assert (final["turn-1", "approved"]["status"], final["turn-1", "approved"]["stdout"]) == ("failed", "")
+    assert final["turn-1", "denied"]["status"] == "declined"
+    assert final["turn-1", "unfinished"]["stdout"] == "partial"
+    assert all(row["exitCode"] is None for row in final.values())
+
+    _emit(handle, _command_item("completed", "unfinished", status="completed", exitCode=0),
+          _command_item("started", "unfinished", turn_id="other", command="printf ghi"))
+    corrected = _until(lambda: rows if ("other", "unfinished") in
+                       (rows := _observed_commands(flask_client, handle.trace_id)) else None)
+    assert corrected["turn-1", "unfinished"]["status"] == "completed"
+    assert corrected["turn-1", "unfinished"]["stdout"] == "partial"
+    assert corrected["other", "unfinished"]["status"] == "inProgress"

@@ -681,6 +681,20 @@
     "inference": "inference {duration}",
     "inference_turn": "inference {duration}, whole turn {turn}"
   },
+  "codex_command": {
+    "command_unknown": "Command unknown",
+    "waiting": "Waiting for approval",
+    "inProgress": "Running",
+    "completed": "Completed",
+    "failed": "Failed",
+    "declined": "Declined",
+    "interrupted": "Interrupted",
+    "unknown": "Result unknown",
+    "cwd": "Working directory",
+    "output": "Output",
+    "exit_code": "Exit code {code}",
+    "exit_unknown": "Exit code unknown"
+  },
   "bash_card": {
     "shell": "Shell",
     "interrupted": "interrupted",

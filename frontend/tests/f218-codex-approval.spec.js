@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { SCRATCH_DIR } from '../e2e-env.js'
 import { test, expect } from './auth-fixture.js'
@@ -76,6 +77,122 @@ test('test_f218_codex_approval_in_session [direct]', async ({ page, context }) =
 
 test('test_f218_codex_approval_in_session [task]', async ({ page, context }) => {
   await verifyApprovals(page, context, 'task')
+})
+
+const shellCommand = "printf '%s' 'a b' | wc -c"
+const commandCards = page => page.getByTestId('codex-command-card')
+const commandStatus = card => card.getByTestId('codex-command-status')
+
+async function commandSession(page, verify) {
+  await page.goto('/trace/sessions')
+  const token = await page.evaluate(() => localStorage.getItem('regin_auth_token'))
+  const headers = { Authorization: `Bearer ${token}` }
+  const cwd = join(SCRATCH_DIR, `f218-command-${randomUUID()}`)
+  mkdirSync(cwd)
+  writeFileSync(join(cwd, '.f218-codex-fixture'), 'command')
+  const started = new Date().toISOString()
+  const traceId = await launch(page, headers, 'direct', cwd)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  try {
+    await page.goto(`/trace/sessions/${traceId}`)
+    await verify({ traceId, cwd, headers, started })
+    expect(errors).toEqual([])
+  } finally {
+    await post(page, headers, `agent-runs/${traceId}/stop`)
+  }
+}
+
+test('test_f218_command_execution_in_session', async ({ page }) => {
+  await commandSession(page, async ({ traceId, cwd, headers, started }) => {
+    const primary = commandCards(page).filter({ hasText: shellCommand })
+    const other = commandCards(page).filter({ hasText: 'Command unknown' })
+    await expect(commandStatus(primary)).toHaveText('Waiting for approval')
+    await expect(commandStatus(other)).toHaveText('Running')
+    await expect(page.locator('.spine-live-tool')).toHaveText(shellCommand)
+    importCommands(cwd, traceId, started)
+    await page.getByRole('button', { name: /Reload/ }).click()
+    await expect(page.locator('.conversation-feed').getByText('Track the commands', { exact: true })).toBeVisible()
+    await expect(page.locator('.event-spine').getByTestId('codex-command-card')).toHaveCount(2)
+    await expect(commandStatus(primary)).toHaveText('Waiting for approval')
+    await primary.locator('summary').click()
+    await other.locator('summary').click()
+    await expect(primary.getByText(shellCommand, { exact: true }).last()).toBeVisible()
+    await expect(primary.getByText('/workspace', { exact: true })).toBeVisible()
+    await expect(primary.getByText('interim-a-part-two', { exact: true })).toBeVisible()
+    await expect(other.getByText('first-b second-b', { exact: true })).toBeVisible()
+    await post(page, headers, `sessions/${traceId}/bridge-send`, { text: 'Stream another chunk' })
+    await expect(other.getByText('first-b second-b-live', { exact: true })).toBeVisible()
+
+    await answer(inline(page, 'command'), 'Allow')
+    await expect(commandStatus(primary)).toHaveText('Running')
+    await post(page, headers, `sessions/${traceId}/bridge-send`, { text: 'Complete the commands' })
+    await expect(commandStatus(primary)).toHaveText('Completed')
+    await expect(commandStatus(other)).toHaveText('Failed')
+    await expect(primary.getByText('Exit code 0', { exact: true })).toBeVisible()
+    await expect(primary.getByText('final-a', { exact: true })).toBeVisible()
+    await expect(primary).not.toContainText(/interim-a|late output/)
+    await expect(other.getByText('Exit code 9', { exact: true })).toBeVisible()
+    await expect(other.getByText('first-b second-b-live', { exact: true })).toBeVisible()
+  })
+})
+
+function importCommands(cwd, traceId, started, withResults = false) {
+  const path = join(cwd, 'rollout.jsonl')
+  const record = (type, payload) => ({ timestamp: new Date().toISOString(), type, payload })
+  const completed = (id, turn, output) => record('event_msg', {
+    type: 'item_completed', thread_id: traceId, turn_id: turn,
+    item: { type: 'CommandExecution', id, command: ['/bin/zsh', '-lc', shellCommand],
+      cwd: '/workspace', status: 'completed', exit_code: 0, aggregated_output: output },
+  })
+  const records = [
+    record('session_meta', { id: traceId, cwd }),
+    { timestamp: started, type: 'event_msg', payload: {
+      type: 'item_completed', thread_id: traceId, turn_id: 'turn-1',
+      item: { type: 'UserMessage', id: 'prompt-1', content: [{ type: 'text', text: 'Track the commands' }] },
+    } },
+    { timestamp: started, type: 'event_msg', payload: {
+      type: 'item_completed', thread_id: traceId, turn_id: 'turn-1',
+      item: { type: 'Reasoning', id: 'reasoning-1', summary_text: [] },
+    } },
+  ]
+  if (withResults) records.push(completed('job-a', 'turn-1', 'rollout-a'),
+    completed('job-c', 'turn-1', 'rollout-c'))
+  writeFileSync(path, records.map(entry => JSON.stringify(entry)).join('\n') + '\n')
+  const root = resolve(import.meta.dirname, '../..')
+  execFileSync(resolve(root, '.venv/bin/python'), ['-c', `
+import sys
+from lib.trace.transcript_import import import_session
+from lib.providers.codex import CodexProvider
+sid, errors = import_session(CodexProvider(), sys.argv[1])
+assert sid and not errors, (sid, errors)
+`, path], { cwd: root, env: { ...process.env, REGIN_TURN_TRACE_STATE_DIR: join(cwd, 'seen') } })
+}
+
+test('test_f218_command_transcript_handoff', async ({ page }) => {
+  await commandSession(page, async ({ traceId, cwd, started }) => {
+    const matches = commandCards(page).filter({ hasText: shellCommand })
+    await expect(matches).toHaveCount(1)
+    await expect(commandStatus(matches)).toHaveText('Waiting for approval')
+    importCommands(cwd, traceId, started, true)
+    const reload = page.getByRole('button', { name: /Reload/ })
+    await reload.click()
+    await expect(matches).toHaveCount(2)
+    await expect(commandStatus(matches)).toHaveText(['Completed', 'Completed'])
+    await expect(reload).toBeEnabled()
+    await page.reload()
+    await expect(matches).toHaveCount(2)
+    await expect(commandStatus(matches)).toHaveText(['Completed', 'Completed'])
+    for (const card of await matches.all()) {
+      await card.locator('summary').click()
+    }
+    await expect(matches.filter({ hasText: 'rollout-a' })).toHaveCount(1)
+    await expect(matches.filter({ hasText: 'rollout-c' })).toHaveCount(1)
+    await expect(matches.getByText('Exit code 0', { exact: true })).toHaveCount(2)
+  })
 })
 
 async function verifyApprovals(page, context, source) {

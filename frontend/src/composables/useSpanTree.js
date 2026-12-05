@@ -188,7 +188,7 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
 
   const rootSpans = computed(() => {
     const roots = spans().filter((s) => {
-      if (!CONVERSATIONAL_ROOT_NAMES.has(s.name)) return false
+      if (!CONVERSATIONAL_ROOT_NAMES.has(s.name) && !s.attributes?.codex_command) return false
       if (!s.parent_id) return true
       return !spanById.value.has(s.parent_id)
     })

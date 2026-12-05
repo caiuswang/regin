@@ -681,6 +681,20 @@
     "inference": "推理 {duration}",
     "inference_turn": "推理 {duration}，整轮 {turn}"
   },
+  "codex_command": {
+    "command_unknown": "命令未知",
+    "waiting": "等待审批",
+    "inProgress": "运行中",
+    "completed": "已完成",
+    "failed": "失败",
+    "declined": "已拒绝",
+    "interrupted": "已中断",
+    "unknown": "结果未知",
+    "cwd": "工作目录",
+    "output": "输出",
+    "exit_code": "退出码 {code}",
+    "exit_unknown": "退出码未知"
+  },
   "bash_card": {
     "shell": "Shell",
     "interrupted": "已中断",

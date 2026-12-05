@@ -65,6 +65,7 @@ def _hook_resolved_calls(trace_id: str) -> set[str]:
             "SELECT DISTINCT COALESCE(tool_use_id, json_extract(attributes, '$.tool_use_id')) "
             "FROM session_spans WHERE trace_id = ? AND name LIKE 'tool.%' "
             "AND status_code != 'PENDING' "
+            "AND json_extract(attributes, '$.codex_command_live') IS NULL "
             "AND json_extract(attributes, '$.transcript_source') IS NULL",
             (trace_id,)).fetchall()
     finally:

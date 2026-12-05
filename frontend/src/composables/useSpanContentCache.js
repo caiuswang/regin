@@ -37,7 +37,7 @@ export function useSpanContentCache(session, route) {
     if (!cache.size) return spans
     return spans.map(s => {
       const cached = cache.get(s.span_id)
-      if (!cached) return s
+      if (!cached || s.attributes?.codex_command) return s
       return { ...s, attributes: { ...(s.attributes || {}), ...cached } }
     })
   }

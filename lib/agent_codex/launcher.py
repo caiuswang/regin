@@ -38,6 +38,7 @@ from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
 from .approval_scope import APPROVAL_TOOLS
 from .approvals import CodexPermissions
+from .commands import OUTPUT_DELTA, CommandExecutions
 
 log = get_activity_logger("agent_codex")
 
@@ -88,6 +89,7 @@ class CodexRunHandle(AcpRunHandle):
         super().__init__(thread_id, Future(), server, thread_id,
                          cwd=cwd, model=model)
         self.permissions = CodexPermissions(thread_id, server)
+        self._commands = CommandExecutions(thread_id, self._activity)
         self._effort = effort
         self._active_turn: str | None = None
         self._finished_turns: dict[str, dict] = {}
@@ -168,6 +170,8 @@ class CodexRunHandle(AcpRunHandle):
             self._turn_completed(params.get("turn") or {})
         elif method in ("item/started", "item/completed"):
             self._on_item(method, params)
+        elif method == OUTPUT_DELTA:
+            self._commands.delta(params)
         elif method == "serverRequest/resolved":
             self.permissions.withdraw(params.get("requestId"))
 
@@ -175,7 +179,12 @@ class CodexRunHandle(AcpRunHandle):
         item = params.get("item") or {}
         if params.get("turnId") and item.get("id"):
             self.permissions.update_item(params["turnId"], item)
-        self._apply_item(method, item)
+        if item.get("type") == "commandExecution":
+            turn_id, item_id = params.get("turnId"), item.get("id")
+            if all(isinstance(value, str) and value for value in (turn_id, item_id)):
+                self._commands.item(turn_id, item, completed=method == "item/completed")
+        else:
+            self._apply_item(method, item)
 
     def _turn_started(self, turn_id: str | None) -> None:
         with self._cond:
@@ -185,6 +194,7 @@ class CodexRunHandle(AcpRunHandle):
     def _turn_completed(self, turn: dict) -> None:
         if turn.get("id"):
             self.permissions.end_turn(turn["id"])
+            self._commands.end_turn(turn["id"], turn.get("status"))
         with self._cond:
             if turn.get("id"):
                 self._finished_turns[turn["id"]] = turn
@@ -196,6 +206,7 @@ class CodexRunHandle(AcpRunHandle):
         """The child is gone: wake a pump waiting on a turn, and close a run
         idling on its queue, which nothing else would."""
         self.permissions.disconnect()
+        self._commands.disconnect()
         with self._cond:
             self._server_gone = True
             self._active_turn = None

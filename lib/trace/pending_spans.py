@@ -191,6 +191,8 @@ def pending_id_for_resolved(span: dict, attrs: dict) -> list[str]:
     explicit = (attrs or {}).get('pending_span_id')
     if isinstance(explicit, str) and explicit and explicit not in out:
         out.append(explicit)
+    if (attrs or {}).get('codex_command'):
+        return out
     tu_id = (attrs or {}).get('tool_use_id')
     if isinstance(tu_id, str) and tu_id:
         out.append(tool_pending_id(tu_id))

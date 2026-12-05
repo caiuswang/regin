@@ -185,7 +185,7 @@ export function tierOf(span) {
   // A shell call that rewrote a file changed the world as surely as an Edit
   // did, which is this tier's whole charter — so it belongs on the spine even
   // though `tool.Bash` as a family does not.
-  if (name === 'tool.Bash' && hasBashEdits(span.attributes)) return TIER_FULL
+  if (name === 'tool.Bash' && (span.attributes?.codex_command || hasBashEdits(span.attributes))) return TIER_FULL
   // The agent addressing the user is always the narrative spine, whichever
   // server id it came through: the literal `tool.mcp__send-to-user__…` this
   // list used to carry missed the plugin-namespaced and bare spellings, and

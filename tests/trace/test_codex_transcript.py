@@ -395,3 +395,51 @@ def test_codex_hook_pending_and_rollout_result_render_once(hook_finished):
     assert own[0]['status_code'] == 'OK'
     assert own[0]['span_id'] == ('hook-result' if hook_finished else 'trtool-result')
     assert other in merged
+
+
+def test_codex_handoff_preserves_fields_and_requires_the_full_item_identity(tmp_db, tmp_path):
+    from datetime import datetime
+
+    from lib.agent_codex.commands import Command
+    from lib.trace.codex_transcript import read_usage_codex
+    from lib.trace.merge import merge_spans
+    from lib.trace.trace_service import ingest_session_spans
+    from lib.trace.transcript_import import _without_hooked_calls
+
+    timestamp = datetime.now().isoformat()
+    path = tmp_path / "rollout.jsonl"
+
+    def item(event, turn_id, item_id, **fields):
+        return {"timestamp": timestamp, "type": "event_msg", "payload": {
+            "type": event, "thread_id": ITEM_SID, "turn_id": turn_id,
+            "item": {"type": "CommandExecution", "id": item_id, **fields},
+        }}
+
+    records = [
+        {"type": "session_meta", "payload": {"id": ITEM_SID}},
+        item("item_completed", "a", "same", command="printf ok", cwd="/work",
+             status="completed", exit_code=0, aggregated_output="rollout output"),
+        item("item_started", "b", "same", command="printf ok"),
+        item("item_completed", "b", "different", status="completed", aggregated_output=""),
+    ]
+    path.write_text("\n".join(map(json.dumps, records)) + "\n")
+    wire = Command("a", "same", datetime.now())
+    wire.complete({"status": "completed", "aggregatedOutput": ""})
+    fallback = Command("b", "different", datetime.now())
+    fallback.append("partial that must be replaced")
+    fallback.finish("unknown")
+    captures = [wire.span(ITEM_SID), fallback.span(ITEM_SID)]
+    ingest_session_spans(captures)
+    usage = _without_hooked_calls(read_usage_codex(str(path)), ITEM_SID)
+    history = [{**row, "trace_id": ITEM_SID} for row in usage.tool_spans]
+    rows = merge_spans([*(span for span, _ in captures), *history])
+    commands = {(attrs["codex_command_turn_id"], attrs["tool_use_id"]): (row["status_code"], attrs)
+                for row in rows if (attrs := row.get("attributes", {})).get("codex_command")}
+
+    assert set(commands) == {("a", "same"), ("b", "same"), ("b", "different")}
+    assert commands["b", "same"][0] == "PENDING"
+    result = commands["a", "same"][1]
+    assert (result["command"], result["cwd"], result["exitCode"], result["stdout"]) == (
+        "printf ok", "/work", 0, "")
+    status, result = commands["b", "different"]
+    assert (status, result["stdout"]) == ("OK", "")

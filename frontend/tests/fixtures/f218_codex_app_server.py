@@ -48,6 +48,44 @@ class ApprovalFixture(server.Fake):
             })
 
 
+class CommandFixture(ApprovalFixture):
+    command = "printf '%s' 'a b' | wc -c"
+
+    def after_turn_start(self):
+        self.item("job-b", "started", cwd="/other")
+        self.item("job-a", "started", command=self.command, cwd="/workspace")
+        self.request("commandExecution", "approve", "job-a", reason="Execute the pipeline")
+        self.delta("job-a", "interim-a")
+        self.delta("job-b", "first-b\n")
+        self.delta("job-a", "-part-two")
+        self.delta("job-b", "second-b")
+
+    def item(self, item_id, event, **fields):
+        server.notify(f"item/{event}", {
+            "threadId": server.THREAD, "turnId": self.active,
+            "item": {"type": "commandExecution", "id": item_id, **fields},
+        })
+
+    def delta(self, item_id, text):
+        server.notify("item/commandExecution/outputDelta", {
+            "threadId": server.THREAD, "turnId": self.active, "itemId": item_id, "delta": text,
+        })
+
+    def after(self, msg):
+        if msg.get("method") != "turn/steer":
+            return
+        if msg["params"]["input"][0]["text"] == "Stream another chunk":
+            self.delta("job-b", "-live")
+            return
+        self.item("job-a", "completed", status="completed", exitCode=0,
+                  aggregatedOutput="final-a\n")
+        self.item("job-b", "completed", status="failed", exitCode=9, aggregatedOutput=None)
+        self.delta("job-a", "late output")
+        self.item("job-b", "started", command="late start")
+        self.finish()
+
+
 if __name__ == "__main__":
-    server.Fake = ApprovalFixture
+    fixture = Path(".f218-codex-fixture").read_text()
+    server.Fake = CommandFixture if fixture == "command" else ApprovalFixture
     server.main()

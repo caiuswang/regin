@@ -42,6 +42,7 @@ from datetime import datetime, timezone
 
 from lib.trace.codex_collaboration import collaboration_attrs
 from lib.trace.codex_artifacts import extract_artifacts, sanitized_item, sanitized_output
+from lib.trace.codex_command import input_attrs, output_attrs, terminal_status
 from lib.trace.tool_input_summary import summarize_tool_input
 from lib.trace.transcript_models import TranscriptUsage, TurnUsage
 from lib.trace.transcript_parsers import _truncate_utf8
@@ -203,7 +204,7 @@ class _Step:
 
 class _Call:
     __slots__ = ('key', 'call', 'args', 'start', 'end', 'output', 'status',
-                 'exit_code', 'turn_uuid', 'turn_id', 'agent_ids')
+                 'exit_code', 'turn_uuid', 'turn_id', 'agent_ids', 'command_item')
 
     def __init__(self, key: str, call: dict, args: dict | None, start: str | None,
                  turn_uuid: str | None, turn_id: str | None):
@@ -218,6 +219,7 @@ class _Call:
         self.turn_uuid = turn_uuid
         self.turn_id = turn_id
         self.agent_ids: list[str] = []
+        self.command_item: dict | None = None
 
 
 class _Scan:
@@ -233,8 +235,9 @@ class _Scan:
         self.open_step: _Step | None = None
         self.seen_responses: set[str] = set()
         self.last_total: object = None
-        self.calls: dict[str, _Call] = {}
-        self.call_order: list[str] = []
+        self.calls: dict[str | tuple, _Call] = {}
+        self.call_order: list[str | tuple] = []
+        self.item_ids: set[str] = set()
         self.turn_open: bool | None = None
         self.artifacts: tuple[dict, ...] = ()
         self.artifact_image_parts: dict[str, dict] = {}
@@ -373,15 +376,31 @@ class _Scan:
     def _on_tool_item(self, item: dict, payload: dict, completed: bool, ts: str | None) -> None:
         start = _ms_iso(payload.get('started_at_ms')) or ts
         args = _item_tool_input(item)
-        call = self._call(item['id'], _item_tool_name(item), args, start)
+        command_item = item.get('type') == 'CommandExecution'
+        command_turn = self._command_turn(payload) if command_item else None
+        call = self._call(item['id'], _item_tool_name(item), args, start, command_turn)
+        if command_item and (completed or call.status is None):
+            call.command_item = self._command_identity(command_turn)
+            call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v}}
         if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity') and args:
             call.args = {**(call.args or {}), **args}
         if completed:
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
 
-    def _call(self, call_id: str, name: str, args: dict | None, start: str | None) -> _Call:
-        existing = self.calls.get(call_id)
+    def _command_turn(self, payload: dict) -> str | None:
+        if payload.get('thread_id') == self.thread_id:
+            return _str(payload.get('turn_id'))
+        return None
+
+    def _command_identity(self, turn_id: str | None) -> dict:
+        return {'codex_command_thread_id': self.thread_id,
+                'codex_command_turn_id': turn_id} if turn_id else {}
+
+    def _call(self, call_id: str, name: str, args: dict | None, start: str | None,
+              command_turn: str | None = None) -> _Call:
+        identity = (command_turn, call_id) if command_turn else call_id
+        existing = self.calls.get(identity)
         if existing is not None:
             return existing
         owner = self._owner_step()
@@ -398,22 +417,26 @@ class _Scan:
         }
         if owner is not None:
             owner.tool_calls.append(call)
-        c = _Call(entry_key(self.thread_id, call_id), call, args, start,
+        entry_id = call_id if call_id not in self.item_ids else f'{command_turn}\x00{call_id}'
+        self.item_ids.add(call_id)
+        c = _Call(entry_key(self.thread_id, entry_id), call, args, start,
                   owner.uuid if owner else None, self.turn_id)
-        self.calls[call_id] = c
-        self.call_order.append(call_id)
+        self.calls[identity] = c
+        self.call_order.append(identity)
         return c
 
     def _complete_item(self, c: _Call, item: dict, end: str | None) -> None:
         status = _str(item.get('status')) or 'completed'
+        if c.command_item is not None:
+            status = terminal_status(item.get('status'))
         exit_code = item.get('exit_code')
-        c.exit_code = exit_code if isinstance(exit_code, int) else None
+        c.exit_code = exit_code if type(exit_code) is int else None
         c.output = _item_output(item)
         c.agent_ids = _receiver_ids(item)
         self._finish(c, status, end)
 
     def _finish(self, c: _Call, status: str, end: str | None) -> None:
-        failed = status in ('failed', 'declined', 'interrupted') or bool(c.exit_code)
+        failed = status in ('failed', 'declined', 'interrupted', 'unknown') or bool(c.exit_code)
         c.status = 'failed' if failed and status == 'completed' else status
         c.end = end
         c.call['is_error'] = failed
@@ -534,7 +557,8 @@ def _item_output(item: dict) -> str | None:
         return json.dumps({'agent_id': item.get('agent_thread_id'),
                            'agent_path': item.get('agent_path')}, ensure_ascii=False)
     if kind == 'CommandExecution':
-        return _str(item.get('aggregated_output'))
+        output = item.get('aggregated_output')
+        return output if isinstance(output, str) else None
     if kind == 'FileChange':
         return '\n'.join(s for s in (_str(item.get('stdout')), _str(item.get('stderr'))) if s) or None
     for key in ('result', 'error', 'agents_states', 'output'):
@@ -626,6 +650,13 @@ def _tool_attrs(c: _Call) -> dict:
     }
     if c.call.get('source_prompt_id'):
         attrs['source_prompt_id'] = c.call['source_prompt_id']
+    if c.command_item is not None:
+        args = c.args or {}
+        attrs.update(input_attrs(args.get('command'), args.get('cwd')))
+        if 'command' in attrs:
+            attrs['tool_input'] = {'command': attrs['command']}
+        attrs.update(c.command_item)
+        return attrs
     summary = summarize_tool_input(c.args, command_cap=2000)
     if summary:
         attrs.update(summary)
@@ -647,7 +678,9 @@ def _terminal_attrs(c: _Call, attrs: dict) -> None:
     if c.status == 'interrupted':
         attrs['interrupted'] = True
         attrs['is_interrupt'] = True
-    if c.output:
+    if c.command_item is not None:
+        attrs.update(output_attrs(c.output))
+    elif c.output:
         out, truncated = _truncate_utf8(c.output, _TOOL_OUTPUT_CAP)
         attrs['stdout' if c.call['name'] == 'Bash' else 'output'] = out
         if truncated:

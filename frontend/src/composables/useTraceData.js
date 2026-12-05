@@ -47,7 +47,7 @@ const SUBTREE_IDS_PER_REQUEST = 50
 // reconcile fires — the deep-subtree refresh, the tool rollup, the turn usage
 // — could return anything new, and a quiet tick costs one /map instead of six.
 const TAIL_FINGERPRINT_KEYS = [
-  'newest_loaded_id', 'span_count_total',
+  'newest_loaded_id', 'span_count_total', 'span_epoch',
   'input_tokens', 'output_tokens',
   'cache_read_tokens', 'cache_creation_tokens',
   'active_work_ms',

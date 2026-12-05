@@ -82,7 +82,7 @@ def _cross_source_identity(span: dict, name: str, attrs: dict):
     by both writers on every row, so bucketing on it strands nothing.
     """
     call_id = _tool_use_id(span)
-    if call_id and name.startswith('tool.'):
+    if call_id and name.startswith('tool.') and not attrs.get('codex_command'):
         return ('id', _tool_span_class(name, attrs), call_id)
     return None
 
@@ -406,8 +406,55 @@ def _resolved_tool_use_ids(spans: list[dict]) -> set[tuple]:
         (s.get('trace_id'), tu) for s in spans
         if (s.get('name') or '').startswith('tool.')
         and s.get('status_code') != 'PENDING'
+        and not _attrs(s).get('codex_command')
         and (tu := _tool_use_id(s))
     }
+
+
+def _codex_command_identity(span: dict) -> tuple | None:
+    attrs = _attrs(span)
+    thread_id, turn_id = attrs.get('codex_command_thread_id'), attrs.get('codex_command_turn_id')
+    if attrs.get('codex_command') and all(isinstance(value, str) and value for value in (thread_id, turn_id)):
+        if item_id := _tool_use_id(span):
+            return thread_id, turn_id, item_id
+    return None
+
+
+def _combine_codex_command(wire: dict, rollout: dict) -> tuple[dict, dict]:
+    live_result = _attrs(wire).get('codex_command_result')
+    winner, other = (wire, rollout) if live_result or rollout['status_code'] == 'PENDING' \
+        else (rollout, wire)
+    attrs, fallback = dict(_attrs(winner)), _attrs(other)
+    for field in ('cwd', 'exitCode'):
+        if attrs.get(field) is None and fallback.get(field) is not None:
+            attrs[field] = fallback[field]
+    for field, related in (
+        ('command', ('command_preview', 'command_truncated_bytes')),
+        ('stdout', ('stdout_truncated_bytes',)),
+    ):
+        if field not in attrs and field in fallback:
+            attrs.update({key: fallback[key] for key in (field, *related) if key in fallback})
+    return ({**winner, 'attributes': attrs, 'turn_uuid': rollout.get('turn_uuid'),
+             'parent_id': rollout.get('parent_id')}, other)
+
+
+def _handoff_codex_commands(spans: list[dict]) -> list[dict]:
+    live, transcript = {}, {}
+    for span in spans:
+        key = _codex_command_identity(span)
+        if key is None:
+            continue
+        if _attrs(span).get('codex_command_live'):
+            live[key] = span
+        elif span.get('status_code') != 'PENDING' or key not in transcript:
+            transcript[key] = span
+
+    dropped, linked = set(), {}
+    for key in live.keys() & transcript.keys():
+        merged, retired = _combine_codex_command(live[key], transcript[key])
+        dropped.add(retired['span_id'])
+        linked[merged['span_id']] = merged
+    return [linked.get(span['span_id'], span) for span in spans if span['span_id'] not in dropped]
 
 
 def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:
@@ -421,6 +468,7 @@ def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:
         s for s in spans if not _attrs(s).get('transcript_source')])
     return [s for s in spans
             if not (_attrs(s).get('transcript_source')
+                    and not _attrs(s).get('codex_command')
                     and (s.get('name') or '').startswith('tool.')
                     and (s.get('trace_id'), _tool_use_id(s)) in
                     (resolved if s.get('status_code') == 'PENDING' else hooked))]
