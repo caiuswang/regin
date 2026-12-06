@@ -80,7 +80,7 @@ function dismissCurrent() {
     <span class="blocker-dot blocker-dot-blink" aria-hidden="true" />
     <span class="blocker-strip-label">{{ stripLabel }}</span>
     <span class="blocker-strip-meta">{{ t('misc.blocker_banner.strip_meta', { span: blockerWaitedFor }) }}</span>
-    <Button size="sm" variant="danger" class="ml-auto" @click="openDecision">{{ t('misc.blocker_banner.answer') }}</Button>
+    <Button size="sm" variant="danger" class="ml-auto" @click="openDecision">{{ t(blocker?.terminal_only ? 'misc.blocker_popout.view_request' : 'misc.blocker_banner.answer') }}</Button>
   </div>
 
   <!-- Full, mobile: a slim bar pinned to the bottom of the viewport. The
@@ -98,7 +98,7 @@ function dismissCurrent() {
       <span class="blocker-bar-meta">{{ mobileMeta }}</span>
     </span>
     <Button size="sm" variant="danger" class="blocker-bar-btn" @click="openDecision">
-      {{ t('misc.blocker_banner.answer') }}
+      {{ t(blocker.terminal_only ? 'misc.blocker_popout.view_request' : 'misc.blocker_banner.answer') }}
     </Button>
     <Button size="sm" variant="ghost" class="blocker-bar-btn blocker-later" @click="foldBlocker">
       {{ t('misc.blocker_banner.fold') }}
@@ -116,7 +116,7 @@ function dismissCurrent() {
     :inert="popoutVisible || undefined"
   >
     <BlockerHead>
-      <Button size="sm" variant="danger" @click="openDecision">{{ t('misc.blocker_banner.answer_expand') }}</Button>
+      <Button size="sm" variant="danger" @click="openDecision">{{ t(blocker.terminal_only ? 'misc.blocker_popout.view_request' : 'misc.blocker_banner.answer_expand') }}</Button>
       <Button size="sm" variant="ghost" class="blocker-later" @click="foldBlocker">
         {{ t('misc.blocker_banner.fold') }}
       </Button>

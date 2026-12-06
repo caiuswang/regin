@@ -172,9 +172,10 @@ onUnmounted(() => {
         </span>
         <div class="blocker-popout-headings">
           <div id="blocker-popout-heading" class="blocker-popout-title">
-            {{ t(blocker.approval ? 'misc.codex_approval.heading' : 'misc.blocker_popout.title') }}
+            {{ t(blocker.terminal_only ? 'misc.blocker_popout.message_request' : blocker.approval ? 'misc.codex_approval.heading' : 'misc.blocker_popout.title') }}
           </div>
-          <div class="blocker-popout-meta" :title="meta">{{ meta }}</div>
+          <div v-if="blocker.terminal_only" class="blocker-popout-meta" :title="blocker.session_title">{{ blocker.session_title }}</div>
+          <div v-else class="blocker-popout-meta" :title="meta">{{ meta }}</div>
         </div>
 
         <div v-if="paged" class="blocker-pager" role="group" :aria-label="t('misc.blocker_head.pager_aria')">
@@ -217,6 +218,11 @@ onUnmounted(() => {
           :disabled="sending"
         />
 
+        <template v-else-if="blocker.terminal_only">
+          <div class="blocker-popout-question">{{ question }}</div>
+          <p v-if="context" class="blocker-popout-context whitespace-pre-wrap wrap-anywhere">{{ context }}</p>
+          <p class="blocker-popout-context">{{ t('misc.blocker_popout.answer_in_terminal') }}</p>
+        </template>
         <template v-else-if="!blocker.approval">
           <div class="blocker-popout-question">{{ question }}</div>
           <p v-if="context" class="blocker-popout-context">{{ context }}</p>
@@ -231,14 +237,14 @@ onUnmounted(() => {
              queue — or a re-prompt superseding in place — under a live
              component would carry a half-staged allow/deny onto a different
              question. Same key as the selection map, version included. -->
-        <BlockerActions v-if="!canAnswer" :key="cardId" :row="blocker" :show-live="false" />
+        <BlockerActions v-if="!canAnswer && !blocker.terminal_only" :key="cardId" :row="blocker" :show-live="false" />
 
         <p v-if="phase === 'failed'" class="blocker-popout-failed" role="status">
           {{ t('misc.blocker_actions.not_delivered', { detail }) }}
         </p>
       </div>
 
-      <div class="blocker-popout-foot" :class="{ 'blocker-popout-foot-approval': blocker.approval }">
+      <div class="blocker-popout-foot" :class="{ 'blocker-popout-foot-approval': blocker.approval || blocker.terminal_only }">
         <Button
           v-if="canAnswer"
           size="sm"
@@ -260,12 +266,12 @@ onUnmounted(() => {
         >
           {{ t('misc.blocker_banner.dismiss') }}
         </Button>
-        <Button size="sm" variant="ghost" class="blocker-popout-live" @click="openLive">
+        <Button v-if="!blocker.terminal_only" size="sm" variant="ghost" class="blocker-popout-live" @click="openLive">
           {{ t('misc.blocker_actions.open_live') }}
         </Button>
       </div>
 
-      <p v-if="!blocker.approval" class="blocker-popout-rule">
+      <p v-if="!blocker.approval && !blocker.terminal_only" class="blocker-popout-rule">
         {{ t('misc.blocker_popout.rule') }}
       </p>
     </div>

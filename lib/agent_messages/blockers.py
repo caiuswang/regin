@@ -629,12 +629,17 @@ def _prompt_fields(attrs: dict, question: dict, message: dict) -> dict:
     # `kind` is stamped only by the SDK tier; an ask reaching us as a
     # `tool.AskUserQuestion` placeholder carries none, and its questions are
     # what identify it — same rule as `liveRows.isAskSpan`.
-    return {
+    prompt = {
         **_asked(question, message, _questions_of(attrs)),
         'kind': attrs.get('kind') or ('question' if question else 'tool'),
         'requested_permission': attrs.get('requested_permission') or '',
         'tool_name': attrs.get('tool_name') or '',
     }
+    if 'terminal_message' in attrs:
+        title, body = attrs['terminal_message']
+        prompt.update(terminal_only=True, title=title, question=title, header=body,
+                      options=[], requested_permission='')
+    return prompt
 
 
 def _card_stub(trace_id: str, attrs: dict, *, msg_key: str,
@@ -830,12 +835,44 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
         return None
     span = max(pending, key=lambda s: s.get('start_time') or '')
     attrs = _attributes(span)
+    call_id = attrs.get('tool_use_id') or signals.request_calls.get((trace_id, span['span_id']))
+    attrs = _with_codex_message(attrs, trace_id, call_id)
     return {'trace_id': trace_id, 'attrs': attrs,
             'span_id': attrs.get('tool_use_id') or None,
             'parked_since': span.get('start_time') or '',
             'kind': attrs.get('kind')
             or ('question' if _question_of(attrs) else 'tool'),
             'sdk': False}
+
+
+def _with_codex_message(attrs: dict, trace_id: str, call_id: str | None) -> dict:
+    tool = 'mcp__send_to_user__send_to_user'
+    if attrs.get('agent_type') != 'codex' or attrs.get('tool_name') != tool:
+        return attrs
+    data = _pending_message_input(trace_id, call_id, tool) if call_id else {}
+    title = data.get('title')
+    body = data.get('message')
+    return {**attrs, 'terminal_message': (
+        title if isinstance(title, str) and title.strip() else 'send_to_user',
+        body if isinstance(body, str) else '',
+    )}
+
+
+def _pending_message_input(trace_id: str, call_id: str, tool: str) -> dict:
+    from sqlmodel import select
+    from lib.orm import SessionLocal
+    from lib.orm.models.trace import SessionSpan
+    from lib.trace.pending_spans import tool_pending_id
+
+    with SessionLocal() as session:
+        raw = session.exec(select(SessionSpan.attributes).where(
+            SessionSpan.trace_id == trace_id,
+            SessionSpan.span_id == tool_pending_id(call_id),
+            SessionSpan.name == f'tool.{tool}',
+            SessionSpan.status_code == 'PENDING',
+        )).first()
+    data = _attributes({'attributes': raw}).get('tool_input')
+    return data if isinstance(data, dict) else {}
 
 
 # ── Assembly ─────────────────────────────────────────────────────────

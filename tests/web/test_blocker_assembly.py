@@ -196,6 +196,33 @@ def test_a_park_with_no_card_row_still_surfaces(tmp_db):
     assert rows[0]['msg_key'] == PERM_KEY
 
 
+def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db):
+    from lib.trace.pending_spans import tool_pending_id
+
+    _seed_session(tmp_db)
+    tool = 'mcp__send_to_user__send_to_user'
+    _seed_span(tmp_db, tool_pending_id('call-1'), name=f'tool.{tool}', attrs={
+        'tool_use_id': 'call-1', 'gate_key': 'call-gate',
+        'tool_input': {'title': '调研启动', 'message': '核对命令行与网页。'},
+    })
+    _seed_span(tmp_db, 'permission-1', attrs={
+        'agent_type': 'codex', 'tool_name': tool, 'gate_key': 'call-gate',
+        'requested_permission': f'Use tool: {tool}', 'option_count': 1,
+    })
+    _seed_span(tmp_db, tool_pending_id('call-2'), name=f'tool.{tool}', attrs={
+        'tool_use_id': 'call-2', 'gate_key': 'other-gate',
+        'tool_input': {'title': '其他消息', 'message': '这不是同一请求。'},
+    })
+
+    card, = blockers.live_blockers()
+    assert (card['title'], card['question'], card['header']) == (
+        '调研启动', '调研启动', '核对命令行与网页。',
+    )
+    assert card['terminal_only'] is True
+    assert card['options'] == []
+    assert card['answerable'] is None
+
+
 def test_a_card_without_a_park_is_not_a_blocker(tmp_db):
     """The inverse of the rule above — and the exact shape of the dual-writer
     bug: a stray or duplicated row must not raise a banner nobody is parked

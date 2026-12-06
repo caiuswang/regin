@@ -102,6 +102,12 @@ async function submit() {
 
     <BlockerActions v-else-if="row.approval" :row="row" :show-live="false" />
 
+    <template v-else-if="row.terminal_only">
+      <div class="inline-request-question">{{ row.question }}</div>
+      <p v-if="row.header" class="inline-request-context whitespace-pre-wrap wrap-anywhere">{{ row.header }}</p>
+      <p class="inline-request-reason">{{ t('misc.blocker_popout.answer_in_terminal') }}</p>
+    </template>
+
     <template v-else-if="canDecide">
       <div class="inline-request-question">{{ row.question || row.title }}</div>
       <p v-if="row.header" class="inline-request-context">{{ row.header }}</p>

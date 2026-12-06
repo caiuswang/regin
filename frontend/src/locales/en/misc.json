@@ -1459,6 +1459,9 @@
     "next": "Next →"
   },
   "blocker_popout": {
+    "message_request": "Send a message to regin",
+    "view_request": "View request",
+    "answer_in_terminal": "Open the original Codex terminal to allow or cancel sending this message.",
     "send_answers": "Send {n} answers → resume agent",
     "send_decision": "Send decision → resume agent",
     "grabber_aria": "Fold into the strip — the session stays paused",
