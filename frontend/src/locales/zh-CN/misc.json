@@ -1461,6 +1461,13 @@
   "blocker_popout": {
     "message_request": "发送消息到 regin",
     "view_request": "查看请求",
+    "message_tool": "MCP 工具",
+    "message_key": "消息键",
+    "message_links": "附带链接",
+    "message_scope": "决定仅适用于当前请求。",
+    "allow_once": "允许一次",
+    "awaiting_codex": "正在等待 Codex 确认…",
+    "editor_required": "此请求由编辑者处理。",
     "answer_in_terminal": "请回到原来的 Codex 终端，选择允许或取消发送这条消息。",
     "send_answers": "发送 {n} 个回答 → 恢复智能体",
     "send_decision": "发送决定 → 恢复智能体",

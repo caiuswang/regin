@@ -599,7 +599,7 @@ function answerBlockerStaged(row, staged) {
 }
 
 function decideBlocker(row, behavior, reason) {
-  if (row.approval) return decideApproval(row, behavior)
+  if (row.approval || row.message_approval) return decideApproval(row, behavior)
   return deliver(row, 'bridge-decide', {
     behavior, reason: reason || undefined,
     tool_use_id: row?.span_id || undefined,
@@ -611,17 +611,20 @@ function approvalSending(row) {
 }
 
 async function decideApproval(row, behavior) {
-  if (!row.decision_options.includes(behavior) || approvalSending(row)) {
+  const external = row.message_approval
+  const options = external?.decision_options || row.decision_options
+  if (!options.includes(behavior) || approvalSending(row)) {
     return { delivered: false }
   }
   const key = cardKey(row)
   sendingApprovals.value.add(key)
   let result
   try {
-    result = await api.post(`/sessions/${encodeURIComponent(row.trace_id)}/bridge-decide`, {
-      behavior,
-      tool_use_id: row.approval.target,
-    })
+    const session = `/sessions/${encodeURIComponent(row.trace_id)}`
+    const response = external
+      ? await api.post(`${session}/external-codex-approval`, { target: external.target, decision: behavior })
+      : await api.post(`${session}/bridge-decide`, { behavior, tool_use_id: row.approval.target })
+    result = response?.body || response
   } catch {
     result = { delivered: false }
   }
@@ -629,7 +632,7 @@ async function decideApproval(row, behavior) {
   if (!result?.delivered) {
     approvalDeliveryError.value = {
       session: row.session_title || row.trace_id,
-      requestId: JSON.stringify(row.approval.requestId),
+      requestId: JSON.stringify(external ? external.target.requestId : row.approval.requestId),
       detail: result?.detail || formatter().t('misc.blocker_actions.send_failed'),
     }
   }

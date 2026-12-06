@@ -44,6 +44,22 @@ def _external_codex_owns_request(payload: HookPayload) -> bool:
     return bool(thread_id) and payload.session_id == thread_id and payload.tool_name in OBSERVED_MESSAGE_TOOLS
 
 
+def handle_codex_stop(payload: HookPayload) -> HookResponse | None:
+    from lib.agent_codex.approval_scope import OBSERVED_TURN_CLOSED
+    from lib.hook_plugin import post_span
+
+    if payload.resolved_provider.provider_id != 'codex':
+        return None
+    turn_id = (payload.raw or {}).get('turn_id')
+    if isinstance(turn_id, str) and turn_id:
+        post_span(
+            trace_id=payload.session_id,
+            name=OBSERVED_TURN_CLOSED,
+            attributes={'agent_type': 'codex', 'approval_turn_id': turn_id},
+        )
+    return None
+
+
 def handle_denied(payload: HookPayload) -> HookResponse | None:
     try:
         _emit_span(payload, 'permission.denied', status='ERROR')

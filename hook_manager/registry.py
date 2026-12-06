@@ -382,6 +382,15 @@ REGISTRY: list[Handler] = [
         fn=session_lifecycle.handle_stop_fallback,
     ),
     Handler(
+        name='codex_message_approval_turn_closed',
+        label='Codex 消息审批回合关闭',
+        summary='记录 Codex 回合关闭，供原终端审批观察撤下。',
+        events=['Stop'],
+        kind='trace',
+        priority=56,
+        fn=permission_events.handle_codex_stop,
+    ),
+    Handler(
         name='wiki_read_sync',
         label='Wiki Read-Signal Sync',
         summary="Recomputes the trace-derived wiki 'read' recall signal.",

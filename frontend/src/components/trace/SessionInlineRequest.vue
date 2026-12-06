@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import BlockerActions from '../notifications/BlockerActions.vue'
 import BlockerAnswer from '../notifications/BlockerAnswer.vue'
+import CodexMessageRequest from '../notifications/CodexMessageRequest.vue'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { askQuestions, isAnswered } from '../../utils/blockerAsk'
 
@@ -40,6 +41,7 @@ const submitLabel = computed(() => (questions.value.length > 1
   : t('misc.inline_requests.submit')))
 
 const kindLabel = computed(() => {
+  if (props.row.terminal_only || props.row.message_approval) return t('misc.blocker_popout.message_request')
   if (props.row.approval) return t('misc.codex_approval.heading')
   if (props.row.kind === 'question') return t('misc.inline_requests.kind_question')
   if (props.row.kind === 'plan') return t('misc.inline_requests.kind_plan')
@@ -102,11 +104,7 @@ async function submit() {
 
     <BlockerActions v-else-if="row.approval" :row="row" :show-live="false" />
 
-    <template v-else-if="row.terminal_only">
-      <div class="inline-request-question">{{ row.question }}</div>
-      <p v-if="row.header" class="inline-request-context whitespace-pre-wrap wrap-anywhere">{{ row.header }}</p>
-      <p class="inline-request-reason">{{ t('misc.blocker_popout.answer_in_terminal') }}</p>
-    </template>
+    <CodexMessageRequest v-else-if="row.terminal_only || row.message_approval" :row="row" />
 
     <template v-else-if="canDecide">
       <div class="inline-request-question">{{ row.question || row.title }}</div>

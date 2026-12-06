@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
+from shlex import join as shell_join
 from subprocess import DEVNULL, PIPE, STDOUT, Popen, TimeoutExpired
 from threading import Thread
 from uuid import uuid4
@@ -47,7 +48,10 @@ class Responses(BaseHTTPRequestHandler):
                 turn.clear()
             turn.append(item)
         namespace = next((tool for tool in body["tools"] if tool.get("name") == "mcp__regin"), None)
-        if namespace is None or any(item["type"] == "function_call_output" for item in turn):
+        outcomes = [item["output"] for item in turn if item["type"] == "function_call_output"]
+        if namespace is None or outcomes:
+            if outcomes:
+                self.server.outcomes.put(outcomes)
             self.reply([("response.completed", {"response": {"id": "resp_done", "output": []}})])
             return
 
@@ -56,7 +60,7 @@ class Responses(BaseHTTPRequestHandler):
         call = {
             "id": f"fc_{call_id}", "type": "function_call", "call_id": f"call_{call_id}",
             "namespace": namespace["name"], "name": "send_to_user",
-            "arguments": json.dumps(ARGUMENTS, ensure_ascii=False),
+            "arguments": json.dumps(browser_arguments(turn), ensure_ascii=False),
         }
         self.reply([
             ("response.output_item.added", {"output_index": 0, "item": call}),
@@ -76,23 +80,41 @@ class Responses(BaseHTTPRequestHandler):
         return
 
 
+def browser_arguments(turn):
+    text = json.dumps(turn, ensure_ascii=False)
+    for marker in ("确认发送", "取消发送"):
+        if f"网页验收：{marker}" in text:
+            return {**ARGUMENTS, "title": marker, "message": f"{marker}的正文"}
+    return ARGUMENTS
+
+
 @pytest.fixture
-def codex(tmp_path, monkeypatch):
+def responses():
+    with ThreadingHTTPServer(("127.0.0.1", 0), Responses) as provider:
+        provider.outcomes = Queue()
+        thread = Thread(target=provider.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield provider
+        finally:
+            provider.shutdown()
+            thread.join()
+
+
+@pytest.fixture
+def codex(tmp_path, monkeypatch, responses):
     binary = shutil.which("codex")
     if binary is None:
         pytest.skip("此验收需要本机安装 Codex CLI")
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Responses) as provider:
-        thread = Thread(target=provider.serve_forever, daemon=True)
-        thread.start()
-        home = tmp_path / "codex"
-        home.mkdir()
-        monkeypatch.setenv("CODEX_HOME", str(home))
-        monkeypatch.setenv("TERM", "xterm-256color")
-        monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
-        monkeypatch.chdir(tmp_path)
-        port = provider.server_port
-        (home / "config.toml").write_text(f"""
+    home = tmp_path / "codex"
+    home.mkdir()
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.chdir(tmp_path)
+    port = responses.server_port
+    (home / "config.toml").write_text(f"""
 model = "gpt-5.4"
 model_provider = "probe"
 approval_policy = "on-request"
@@ -117,11 +139,7 @@ args = [{json.dumps(str(ROOT / "lib/regin_mcp/server.py"))}]
 enabled_tools = ["send_to_user"]
 default_tools_approval_mode = "prompt"
 """, encoding="utf-8")
-        try:
-            yield binary, home
-        finally:
-            provider.shutdown()
-            thread.join()
+    return binary, home
 
 
 @contextmanager
@@ -350,3 +368,137 @@ def test_external_codex_approval_transport(codex, transport):
         assert_shared_connection(binary)
     else:
         assert_native_and_resume(binary, home)
+
+
+@pytest.fixture
+def browser_server(codex, flask_client, tmp_db, tmp_path, monkeypatch):
+    from werkzeug.serving import make_server
+
+    from lib.settings import settings
+    from lib.providers.codex.trust import trust
+
+    frontend = ROOT / "frontend"
+    if not (frontend / "node_modules/@playwright/test").is_dir():
+        pytest.skip("此验收需要安装前端依赖和 Playwright Chromium")
+    if not (ROOT / "web/static/dist/index.html").is_file():
+        pytest.skip("此验收需要先运行 vite build")
+
+    with make_server("127.0.0.1", 0, flask_client.application, threaded=True) as web:
+        origin = f"http://127.0.0.1:{web.server_port}"
+        monkeypatch.setattr(settings, "web_port", web.server_port)
+        monkeypatch.setenv("REGIN_WEB_PORT", str(web.server_port))
+        monkeypatch.setenv("REGIN_INGEST_BASE_URL", origin)
+        monkeypatch.setenv("REGIN_TRACE_DB_PATH", str(tmp_db))
+        monkeypatch.setenv("REGIN_CONFIG_DIR", str(tmp_path / "config"))
+        monkeypatch.setenv("REGIN_DATA_DIR", str(tmp_path / "data"))
+        monkeypatch.setenv("REGIN_TRACE_TEST", "0")
+        monkeypatch.setenv("PYTHONPATH", str(ROOT))
+        events = ("SessionStart", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "SessionEnd")
+        hooks = {}
+        for event in events:
+            command = shell_join([sys.executable, "-m", "hook_manager", event, "--agent-type", "codex"])
+            hooks[event] = [{"hooks": [{"type": "command", "command": command}]}]
+        hooks_path = codex[1] / "hooks.json"
+        hooks_path.write_text(json.dumps({"hooks": hooks}), encoding="utf-8")
+        report = trust(str(hooks_path), lambda command: "-m hook_manager" in command, events)
+        assert report["status"] == "trusted", report
+
+        thread = Thread(target=web.serve_forever, daemon=True)
+        thread.start()
+        try:
+            token = flask_client.environ_base["HTTP_AUTHORIZATION"].removeprefix("Bearer ")
+            yield origin, token
+        finally:
+            web.shutdown()
+            thread.join()
+
+
+@contextmanager
+def native_pending(codex):
+    binary, home = codex
+    sessions = home / "sessions"
+    before = set(sessions.rglob("*.jsonl"))
+    with terminal([binary, "--no-daemon", "--no-alt-screen", PROMPT]) as (screen, tui):
+        read_until(screen, rb"enter(?:\x1b\[[0-9;]*m)* to submit")
+        rollout, = set(sessions.rglob("*.jsonl")) - before
+        with rollout.open(encoding="utf-8") as stream:
+            thread_id = json.loads(next(stream))["payload"]["id"]
+        yield thread_id, screen, tui
+
+
+def resumed_turn(owner, marker):
+    return owner.server.request("turn/start", {
+        "threadId": owner.thread_id,
+        "input": [{"type": "text", "text": f"网页验收：{marker}"}],
+    })
+
+
+@contextmanager
+def chromium_approval(browser_server, mode, thread_id, marker, other_id=""):
+    script = ROOT / "frontend/tests/fixtures/f220_chromium_approval.mjs"
+    argv = ["node", str(script), mode, thread_id, marker, other_id]
+    origin, token = browser_server
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
+           if key in os.environ}
+    env.update(REGIN_APPROVAL_TEST_ORIGIN=origin, REGIN_APPROVAL_TEST_JWT=token)
+    with process(argv, env=env, stdout=PIPE) as proc:
+        yield proc
+        assert proc.wait(timeout=TIMEOUT) == 0
+
+
+def assert_messages(thread_id, *, title):
+    from lib.agent_messages.store import list_session_messages
+
+    messages = [row for row in list_session_messages(thread_id) if row["msg_key"] == ARGUMENTS["key"]]
+    message, = messages
+    assert (message["title"], message["version"]) == (title, 1)
+
+
+def test_external_codex_approval_browser_roundtrip(codex, browser_server, responses):
+    from lib.agent_codex.external_approvals import resume
+
+    with native_pending(codex) as (thread_id, _, tui):
+        assert tui.poll() is None
+    assert tui.poll() is not None
+    owner = resume(thread_id)
+    try:
+        resumed_turn(owner, "确认发送")
+        with chromium_approval(browser_server, "allow_once", thread_id, "确认发送"):
+            assert "delivered" in str(responses.outcomes.get(timeout=TIMEOUT))
+        assert_messages(thread_id, title="确认发送")
+
+        resumed_turn(owner, "取消发送")
+        with chromium_approval(browser_server, "cancel", thread_id, "取消发送"):
+            outcomes = responses.outcomes.get(timeout=TIMEOUT)
+            assert "user cancelled MCP tool call" in str(outcomes)
+        assert_messages(thread_id, title="确认发送")
+    finally:
+        owner.close()
+
+
+@pytest.mark.parametrize("decision", ("allow", "cancel"))
+def test_external_codex_approval_read_only(codex, browser_server, responses, decision):
+    from lib.agent_codex.external_approvals import resume
+    from lib.agent_messages.store import list_session_messages
+
+    with native_pending(codex) as (thread_id, screen, tui):
+        with native_pending(codex) as (other_id, _, other_tui):
+            assert other_tui.poll() is None
+        assert other_tui.poll() is not None
+        owner = resume(other_id)
+        try:
+            resumed_turn(owner, "确认发送")
+            with chromium_approval(browser_server, "terminal", thread_id, ARGUMENTS["title"], other_id) as browser:
+                read_until(browser.stdout.fileno(), rb"CHROMIUM_READY")
+                assert tui.poll() is None
+                os.write(screen, b"1\r" if decision == "allow" else b"2\r")
+                expected = "delivered" if decision == "allow" else "user cancelled MCP tool call"
+                assert expected in str(responses.outcomes.get(timeout=TIMEOUT))
+                read_until(browser.stdout.fileno(), rb"CHROMIUM_OWNED_READY")
+                owner.close()
+            if decision == "allow":
+                assert_messages(thread_id, title=ARGUMENTS["title"])
+            else:
+                assert not list_session_messages(thread_id)
+        finally:
+            owner.close()

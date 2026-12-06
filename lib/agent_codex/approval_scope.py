@@ -6,6 +6,7 @@ COMMAND = "item/commandExecution/requestApproval"
 FILE_CHANGE = "item/fileChange/requestApproval"
 PERMISSIONS = "item/permissions/requestApproval"
 OBSERVED_MESSAGE_TOOLS = ("mcp__regin__send_to_user", "mcp__send_to_user__send_to_user")
+OBSERVED_TURN_CLOSED = "permission.turn_closed"
 
 APPROVAL_TOOLS = {COMMAND: "Bash", FILE_CHANGE: "Edit", PERMISSIONS: "Permissions"}
 ITEM_TYPES = {COMMAND: "commandExecution", FILE_CHANGE: "fileChange"}

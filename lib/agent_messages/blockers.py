@@ -198,7 +198,7 @@ def _decision_spans(trace_ids: list[str]) -> dict:
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT trace_id, span_id, name, status_code, start_time, attributes "
+            "SELECT id, trace_id, span_id, name, status_code, start_time, attributes "
             "  FROM session_spans "
             f" WHERE trace_id IN ({traces}) "
             f"   AND {_decision_predicate()} "
@@ -405,16 +405,36 @@ def _never_ran_agents(trace_ids: list[str]) -> set[tuple]:
         conn.close()
 
 
+def _codex_stop_ids(trace_ids: set[str]) -> dict[tuple[str, str], int]:
+    if not trace_ids:
+        return {}
+    from sqlalchemy import func
+    from sqlmodel import select
+
+    from lib.agent_codex.approval_scope import OBSERVED_TURN_CLOSED
+    from lib.orm import SessionLocal
+    from lib.orm.models import SessionSpan
+
+    turn = func.json_extract(SessionSpan.attributes, '$.approval_turn_id')
+    with SessionLocal() as session:
+        rows = session.exec(select(SessionSpan.trace_id, turn, func.max(SessionSpan.id)).where(
+            SessionSpan.trace_id.in_(trace_ids), SessionSpan.name == OBSERVED_TURN_CLOSED,
+            SessionSpan.status_code == 'OK', turn.is_not(None),
+        ).group_by(SessionSpan.trace_id, turn))
+        return {(trace_id, turn_id): stop_id for trace_id, turn_id, stop_id in rows}
+
+
 class _RetireSignals:
     """The read-time evidence that a pending span's question was decided."""
 
     def __init__(self, trace_ids: list[str], tool_use_ids: set[str],
-                 request_calls: dict | None = None):
+                 request_calls: dict, codex_stops: dict[tuple[str, str], int]):
         self.answered = _answered_tool_use_ids(trace_ids, tool_use_ids)
         self.prompted = _latest_prompt_times(trace_ids)
         self.completed = _latest_tool_completions(trace_ids)
         self.denied = _latest_denials(trace_ids)
-        self.request_calls = request_calls or {}
+        self.request_calls = request_calls
+        self.codex_stops = codex_stops
         self.never_ran = _never_ran_agents(trace_ids)
 
     def never_asked(self, trace_id: str, span: dict) -> bool:
@@ -425,12 +445,18 @@ class _RetireSignals:
     def retires(self, trace_id: str, span: dict) -> bool:
         attrs = _attributes(span)
         if _is_external_codex_message(attrs):
-            call_id = attrs.get('tool_use_id') or self.request_calls.get((trace_id, span.get('span_id')))
-            return (trace_id, call_id) in self.answered
+            return self._codex_request_closed(trace_id, span, attrs)
         started = span.get('start_time') or ''
         if self._call_answered(trace_id, span, attrs):
             return True
         return (self.prompted.get(trace_id) or '') > started
+
+    def _codex_request_closed(self, trace_id: str, span: dict, attrs: dict) -> bool:
+        call_id = attrs.get('tool_use_id') or self.request_calls.get((trace_id, span.get('span_id')))
+        turn_id = attrs.get('approval_turn_id')
+        # A Stop hook can continue the same turn, so later requests stay visible.
+        stopped_at = self.codex_stops.get((trace_id, turn_id), 0) if isinstance(turn_id, str) else 0
+        return (trace_id, call_id) in self.answered or stopped_at > span['id']
 
     def _call_answered(self, trace_id: str, span: dict, attrs: dict) -> bool:
         """Did the call this park gates already resolve?"""
@@ -637,8 +663,9 @@ def _prompt_fields(attrs: dict, question: dict, message: dict) -> dict:
         'tool_name': attrs.get('tool_name') or '',
     }
     if 'terminal_message' in attrs:
-        title, body = attrs['terminal_message']
-        prompt.update(terminal_only=True, title=title, question=title, header=body,
+        details = attrs['terminal_message']
+        prompt.update(terminal_only=True, title=details['title'], question=details['title'],
+                      header=details['body'], terminal_details=details['metadata'],
                       options=[], requested_permission='')
     return prompt
 
@@ -801,7 +828,11 @@ def _retire_signals(live_traces: list[str],
         _attributes(s).get('tool_use_id')
         for spans in spans_by_trace.values() for s in spans.values()
         if s.get('status_code') == 'PENDING' and _attributes(s).get('tool_use_id'))
-    return _RetireSignals(list(live_traces), tool_use_ids, request_calls)
+    codex_traces = {
+        trace_id for trace_id, spans in spans_by_trace.items()
+        if any(_is_external_codex_message(_attributes(span)) for span in spans.values())
+    }
+    return _RetireSignals(list(live_traces), tool_use_ids, request_calls, _codex_stop_ids(codex_traces))
 
 
 def _plan_row_parks(rows: dict, live_traces: list[str],
@@ -868,12 +899,19 @@ def _with_codex_message(attrs: dict, trace_id: str, call_id: str | None) -> dict
     if not _is_external_codex_message(attrs):
         return attrs
     data = _pending_message_input(trace_id, call_id, tool) if call_id else {}
-    title = data.get('title')
-    body = data.get('message')
-    return {**attrs, 'terminal_message': (
-        title if isinstance(title, str) and title.strip() else 'send_to_user',
-        body if isinstance(body, str) else '',
-    )}
+    return {**attrs, 'terminal_message': _terminal_message_fields(data)}
+
+
+def _terminal_message_fields(data: dict) -> dict:
+    title, body, key, links = (data.get(field) for field in ('title', 'message', 'key', 'links'))
+    return {
+        'title': title if isinstance(title, str) and title.strip() else 'send_to_user',
+        'body': body if isinstance(body, str) else '',
+        'metadata': {
+            'key': key if isinstance(key, str) else '',
+            'links': [link for link in links if isinstance(link, str)] if isinstance(links, list) else [],
+        },
+    }
 
 
 def _pending_message_input(trace_id: str, call_id: str, tool: str) -> dict:
@@ -947,7 +985,10 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
         card.update(approval=park['approval'], decision_options=options,
                     answerable='decision' if options else None)
     if 'message_approval' in park:
-        card.update(message_approval=park['message_approval'], answerable=None)
+        approval = park['message_approval']
+        details = _terminal_message_fields(approval['details'])
+        card.update(message_approval=approval, title=details['title'],
+                    question=details['title'], answerable=None)
     return card
 
 

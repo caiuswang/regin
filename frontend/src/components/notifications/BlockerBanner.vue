@@ -124,7 +124,7 @@ function dismissCurrent() {
            dismiss against — the park itself is the fact, so there is no
            "don't show again" to promise. -->
       <Button
-        v-if="blocker.id"
+        v-if="blocker.id && !blocker.terminal_only"
         size="sm"
         variant="ghost"
         class="blocker-dismiss"

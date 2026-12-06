@@ -203,7 +203,8 @@ def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db):
     tool = 'mcp__send_to_user__send_to_user'
     _seed_span(tmp_db, tool_pending_id('call-1'), name=f'tool.{tool}', attrs={
         'tool_use_id': 'call-1', 'gate_key': 'call-gate',
-        'tool_input': {'title': '调研启动', 'message': '核对命令行与网页。'},
+        'tool_input': {'title': '调研启动', 'message': '核对命令行与网页。',
+                       'key': 'session-changes', 'links': ['lib/trace/payload.py']},
     })
     _seed_span(tmp_db, 'permission-1', attrs={
         'agent_type': 'codex', 'tool_name': tool, 'gate_key': 'call-gate',
@@ -219,8 +220,27 @@ def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db):
         '调研启动', '调研启动', '核对命令行与网页。',
     )
     assert card['terminal_only'] is True
+    assert card['terminal_details'] == {
+        'key': 'session-changes', 'links': ['lib/trace/payload.py'],
+    }
     assert card['options'] == []
     assert card['answerable'] is None
+
+
+def test_codex_stop_retires_only_earlier_observations_of_its_turn(tmp_db):
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS, OBSERVED_TURN_CLOSED
+
+    _seed_session(tmp_db)
+    attrs = {'agent_type': 'codex', 'tool_name': OBSERVED_MESSAGE_TOOLS[0], 'approval_turn_id': 'parked'}
+    stamp = _stamp(1)
+    _seed_span(tmp_db, 'first', attrs=attrs, start=stamp)
+    _seed_span(tmp_db, 'other-turn', name=OBSERVED_TURN_CLOSED, status='OK', start=stamp,
+               attrs={'agent_type': 'codex', 'approval_turn_id': 'other'})
+    assert len(blockers.live_blockers()) == 1
+    _seed_span(tmp_db, 'stop', name=OBSERVED_TURN_CLOSED, status='OK', start=stamp, attrs=attrs)
+    assert blockers.live_blockers() == []
+    _seed_span(tmp_db, 'next', attrs=attrs, start=stamp)
+    assert len(blockers.live_blockers()) == 1
 
 
 def test_a_card_without_a_park_is_not_a_blocker(tmp_db):
