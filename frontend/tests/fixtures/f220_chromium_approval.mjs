@@ -68,12 +68,18 @@ async function takeover(session, pending) {
   await expect(dialog.getByRole('button', { name: 'Verify original terminal' })).toBeEnabled()
 }
 
-async function decide(session, pending, decision, marker, body = `${marker}的正文`) {
+async function decide(session, pending, decision, marker, body = `${marker}的正文`, recall = false) {
   await pending.locator('.blocker-banner').getByRole('button', { name: /Answer/ }).click()
   const inline = request(session.getByTestId('inline-requests'), marker)
   const popout = request(pending.getByRole('dialog'), marker)
   for (const card of [inline, popout]) {
-    await assertMessage(card, body, 'send_to_user', marker)
+    if (recall) {
+      await expect(card).toContainText(marker)
+      await expect(card).toContainText('"query": "D438 审批回归"')
+      await expect(card).toContainText('"reinforce": false')
+    } else {
+      await assertMessage(card, body, 'send_to_user', marker)
+    }
     await assertDecisions(card)
   }
   const allow = decision === 'allow_once'
@@ -100,6 +106,8 @@ try {
     await takeover(session, pending)
   } else if (mode === 'daemon') {
     await decide(session, pending, otherId, title, '审批传输测试正文')
+  } else if (mode === 'daemon-recall') {
+    await decide(session, pending, otherId, title, undefined, true)
   } else if (mode === 'daemon-native') {
     const card = request(session.getByTestId('inline-requests'))
     await assertDecisions(card)

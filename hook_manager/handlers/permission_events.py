@@ -170,18 +170,22 @@ def _build_perm_attrs(payload: HookPayload) -> dict:
         if questions:
             attrs['questions'] = questions
     _apply_gated_call_identity(attrs, payload, tool)
-    _capture_codex_message(attrs, payload)
+    _capture_codex_approval(attrs, payload)
     return attrs
 
 
-def _capture_codex_message(attrs: dict, payload: HookPayload) -> None:
-    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS, message_arguments
+def _capture_codex_approval(attrs: dict, payload: HookPayload) -> None:
+    from lib.agent_codex.approval_scope import (
+        OBSERVED_APPROVAL_TOOLS, approval_arguments, observed_arguments_attr,
+    )
 
-    if (payload.resolved_provider.provider_id == 'codex'
-            and payload.tool_name in OBSERVED_MESSAGE_TOOLS):
-        details = message_arguments(payload.tool_input)
-        if details is not None:
-            attrs['message_arguments'] = details
+    tool_key = OBSERVED_APPROVAL_TOOLS.get(payload.tool_name)
+    if payload.resolved_provider.provider_id != 'codex' or tool_key is None:
+        return
+    _, tool = tool_key
+    arguments = approval_arguments(tool, payload.tool_input)
+    if arguments is not None:
+        attrs[observed_arguments_attr(tool)] = arguments
 
 
 def _apply_gated_call_identity(attrs: dict, payload: HookPayload, tool) -> None:
@@ -192,10 +196,11 @@ def _apply_gated_call_identity(attrs: dict, payload: HookPayload, tool) -> None:
     flushed when the park ends — so fall back to the gated call's own digest,
     which the PreToolUse placeholder for that same call also carries.
     """
-    from lib.agent_codex.approval_scope import stamp_message_approval_turn
+    from lib.agent_codex.approval_scope import stamp_observed_approval_turn
     from lib.trace.pending_spans import gate_key  # type: ignore
 
-    stamp_message_approval_turn(attrs, tool, payload.raw)
+    if payload.resolved_provider.provider_id == 'codex':
+        stamp_observed_approval_turn(attrs, tool, payload.raw)
 
     tu_id = (payload.raw or {}).get('tool_use_id')
     if isinstance(tu_id, str) and tu_id:

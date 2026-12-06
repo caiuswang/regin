@@ -178,7 +178,7 @@ def _live_hook_trace_ids() -> list[str]:
     recent = _recent_trace_ids()
     aged_parks = _parked_trace_ids() - recent
     aged = {t for t in aged_parks if _reachable(t)}
-    aged |= _daemon_message_traces(aged_parks - aged)
+    aged |= _daemon_approval_traces(aged_parks - aged)
     owned = sdk_child_session_ids() | {h.trace_id
                                        for h in acp_registry.handles()}
     return sorted(t for t in recent | aged
@@ -214,13 +214,13 @@ def _decision_spans(trace_ids: list[str]) -> dict:
     return by_trace
 
 
-def _daemon_message_traces(trace_ids: set[str]) -> set[str]:
+def _daemon_approval_traces(trace_ids: set[str]) -> set[str]:
     if not trace_ids:
         return set()
     from sqlalchemy import func
     from sqlmodel import select
 
-    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+    from lib.agent_codex.approval_scope import OBSERVED_APPROVAL_TOOLS
     from lib.orm import SessionLocal
     from lib.orm.models import SessionSpan
     from lib.providers.codex.daemon import loaded_threads
@@ -230,7 +230,8 @@ def _daemon_message_traces(trace_ids: set[str]) -> set[str]:
             SessionSpan.trace_id.in_(trace_ids),
             SessionSpan.name == "permission.request",
             SessionSpan.status_code == "PENDING",
-            func.json_extract(SessionSpan.attributes, "$.tool_name").in_(OBSERVED_MESSAGE_TOOLS),
+            func.json_extract(SessionSpan.attributes, "$.agent_type") == "codex",
+            func.json_extract(SessionSpan.attributes, "$.tool_name").in_(tuple(OBSERVED_APPROVAL_TOOLS)),
         )))
     return candidates & loaded_threads() if candidates else set()
 
@@ -467,7 +468,7 @@ class _RetireSignals:
 
     def retires(self, trace_id: str, span: dict) -> bool:
         attrs = _attributes(span)
-        if _is_external_codex_message(attrs):
+        if _is_observed_codex_approval(attrs):
             return self._codex_request_closed(trace_id, span, attrs)
         started = span.get('start_time') or ''
         if self._call_answered(trace_id, span, attrs):
@@ -853,7 +854,7 @@ def _retire_signals(live_traces: list[str],
         if s.get('status_code') == 'PENDING' and _attributes(s).get('tool_use_id'))
     codex_traces = {
         trace_id for trace_id, spans in spans_by_trace.items()
-        if any(_is_external_codex_message(_attributes(span)) for span in spans.values())
+        if any(_is_observed_codex_approval(_attributes(span)) for span in spans.values())
     }
     return _RetireSignals(list(live_traces), tool_use_ids, request_calls, _codex_stop_ids(codex_traces))
 
@@ -902,7 +903,7 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
     span = max(pending, key=lambda s: s.get('start_time') or '')
     attrs = _attributes(span)
     call_id = attrs.get('tool_use_id') or signals.request_calls.get((trace_id, span['span_id']))
-    attrs = _with_codex_message(attrs, trace_id, call_id)
+    attrs = _with_observed_codex_details(attrs, trace_id, call_id)
     park = {'trace_id': trace_id, 'attrs': attrs,
             'span_id': attrs.get('tool_use_id') or None,
             'parked_since': span.get('start_time') or '',
@@ -924,19 +925,25 @@ def _attach_message_approval(park: dict, span: dict) -> None:
         park['observed_approval'] = True
 
 
-def _is_external_codex_message(attrs: dict) -> bool:
-    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+def _is_observed_codex_approval(attrs: dict) -> bool:
+    from lib.agent_codex.approval_scope import OBSERVED_APPROVAL_TOOLS
 
-    return attrs.get('agent_type') == 'codex' and attrs.get('tool_name') in OBSERVED_MESSAGE_TOOLS
+    return attrs.get('agent_type') == 'codex' and attrs.get('tool_name') in OBSERVED_APPROVAL_TOOLS
 
 
-def _with_codex_message(attrs: dict, trace_id: str, call_id: str | None) -> dict:
-    if not _is_external_codex_message(attrs):
+def _with_observed_codex_details(attrs: dict, trace_id: str, call_id: str | None) -> dict:
+    from lib.agent_codex.approval_scope import (
+        OBSERVED_APPROVAL_TOOLS, approval_arguments, observed_arguments_attr, observed_details,
+    )
+
+    if not _is_observed_codex_approval(attrs):
         return attrs
-    data = attrs.get('message_arguments')
-    if not isinstance(data, dict):
-        data = _pending_message_input(trace_id, call_id, attrs['tool_name']) if call_id else {}
-    return {**attrs, 'terminal_message': _terminal_message_fields(data)}
+    server, tool = OBSERVED_APPROVAL_TOOLS[attrs['tool_name']]
+    arguments = attrs.get(observed_arguments_attr(tool))
+    if not isinstance(arguments, dict) and call_id:
+        arguments = _pending_message_input(trace_id, call_id, attrs['tool_name'])
+    details = observed_details(server, tool, approval_arguments(tool, arguments) or {})
+    return {**attrs, 'terminal_message': _terminal_message_fields(details)}
 
 
 def _terminal_message_fields(data: dict) -> dict:

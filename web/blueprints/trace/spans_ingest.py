@@ -272,15 +272,15 @@ def _announce_spans(normalised) -> None:
 
 
 def _changes_codex_approval(span: dict, attrs: dict) -> bool:
-    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS, OBSERVED_TURN_CLOSED
+    from lib.agent_codex.approval_scope import OBSERVED_APPROVAL_TOOLS, OBSERVED_TURN_CLOSED
 
     name = span.get('name') or ''
     if name.startswith('tool.'):
-        return name[5:] in OBSERVED_MESSAGE_TOOLS and span.get('status_code') in ('OK', 'ERROR')
+        return name[5:] in OBSERVED_APPROVAL_TOOLS and span.get('status_code') in ('OK', 'ERROR')
     if attrs.get('agent_type') != 'codex':
         return False
     return name in ('session.end', OBSERVED_TURN_CLOSED) or (
-        name == 'permission.request' and attrs.get('tool_name') in OBSERVED_MESSAGE_TOOLS)
+        name == 'permission.request' and attrs.get('tool_name') in OBSERVED_APPROVAL_TOOLS)
 
 
 def _spans_by_canonical(normalised) -> dict | None:

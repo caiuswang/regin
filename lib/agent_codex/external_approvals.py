@@ -14,7 +14,7 @@ from lib.agent_bridge import child_env
 from lib.notifications import hub
 from lib.providers.codex.app_server import AppServer, AppServerError
 
-from .approval_scope import OBSERVED_MESSAGE_TOOLS, message_arguments
+from .approval_scope import OBSERVED_MESSAGE_TOOLS, approval_arguments, observed_details
 from .approvals import ApprovalResolution, RpcId
 
 ELICITATION = "mcpServer/elicitation/request"
@@ -53,22 +53,22 @@ class Target:
 class _Request:
     request_id: RpcId
     turn_id: str
-    details: dict
+    arguments: dict
     parked_at: str
     item_id: str | None
     decision: str | None = None
     settlement: Future[ApprovalResolution] | None = None
 
 
-def _message_details(params: dict, server_name: str) -> dict | None:
+def _request_arguments(params: dict, server_name: str, tool: str) -> dict | None:
     if (params.get("serverName"), params.get("mode")) != (server_name, "form"):
         return None
     meta = params.get("_meta")
     if not isinstance(meta, dict):
         return None
-    if (meta.get("codex_approval_kind"), meta.get("tool_name")) != ("mcp_tool_call", TOOL):
+    if (meta.get("codex_approval_kind"), meta.get("tool_name")) != ("mcp_tool_call", tool):
         return None
-    return message_arguments(meta.get("tool_params"))
+    return approval_arguments(tool, meta.get("tool_params"))
 
 
 def _changed() -> None:
@@ -85,6 +85,7 @@ def _item_confirms(item: dict, decision: str | None) -> bool:
 
 class _Connection:
     server_name = MCP_SERVER
+    tool = TOOL
 
     def __init__(self, thread_id: str, server: AppServer):
         self.thread_id = thread_id
@@ -120,10 +121,10 @@ class _Connection:
         turn_id = params.get("turnId")
         if not isinstance(turn_id, str) or turn_id not in self._active_turns:
             return None
-        details = _message_details(params, self.server_name)
-        if details is None:
+        arguments = _request_arguments(params, self.server_name, self.tool)
+        if arguments is None:
             return None
-        return _Request(request_id, turn_id, details, datetime.now().isoformat(),
+        return _Request(request_id, turn_id, arguments, datetime.now().isoformat(),
                         self._unique_item(turn_id))
 
     def _unique_item(self, turn_id: str) -> str | None:
@@ -132,12 +133,15 @@ class _Connection:
         if len(items) != 1:
             return None
         item_id, item = next(iter(items.items()))
-        if (item.get("server"), item.get("tool")) != (self.server_name, TOOL):
+        if not self._matches_tool(item):
             return None
         if any(req.turn_id == turn_id and req.item_id == item_id
                for req in self._requests.values()) or (turn_id, item_id) in self._awaiting_result:
             return None
         return item_id
+
+    def _matches_tool(self, item: dict) -> bool:
+        return (item.get("server"), item.get("tool")) == (self.server_name, self.tool)
 
     def _notification(self, method: str, params: dict) -> None:
         if params.get("threadId") != self.thread_id:
@@ -168,8 +172,7 @@ class _Connection:
                 self._confirm(current, item)
 
     def _confirm(self, current: _Request, item: dict) -> None:
-        matches_tool = (item.get("server"), item.get("tool")) == (self.server_name, TOOL)
-        if matches_tool and _item_confirms(item, current.decision):
+        if self._matches_tool(item) and _item_confirms(item, current.decision):
             result = ApprovalResolution(True, "Codex 已确认审批决定生效。", True)
         else:
             result = _UNCONFIRMED
@@ -280,7 +283,8 @@ class _Connection:
         return {
             "target": {"threadId": self.thread_id, "connectionId": self.connection_id,
                        "generation": self.generation, "requestId": current.request_id},
-            "tool": TOOL, "details": current.details,
+            "tool": self.tool,
+            "details": observed_details(self.server_name, self.tool, current.arguments),
             "state": "sending" if sending else "pending",
             "decision_options": [] if sending else list(DECISIONS),
         }

@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+import json
 from pathlib import PureWindowsPath
 
 COMMAND = "item/commandExecution/requestApproval"
 FILE_CHANGE = "item/fileChange/requestApproval"
 PERMISSIONS = "item/permissions/requestApproval"
-OBSERVED_MESSAGE_TOOLS = ("mcp__regin__send_to_user", "mcp__send_to_user__send_to_user")
+OBSERVED_APPROVAL_TOOLS = {
+    "mcp__regin__send_to_user": ("regin", "send_to_user"),
+    "mcp__send_to_user__send_to_user": ("send-to-user", "send_to_user"),
+    "mcp__memory__recall": ("memory", "recall"),
+}
+OBSERVED_MESSAGE_TOOLS = tuple(
+    name for name, (_, tool) in OBSERVED_APPROVAL_TOOLS.items() if tool == "send_to_user"
+)
 OBSERVED_TURN_CLOSED = "permission.turn_closed"
 
 APPROVAL_TOOLS = {COMMAND: "Bash", FILE_CHANGE: "Edit", PERMISSIONS: "Permissions"}
@@ -14,15 +22,39 @@ DECISIONS = {"allow": "accept", "deny": "decline"}
 _PROTOCOLS = ("http", "https", "socks5Tcp", "socks5Udp")
 
 
-def message_arguments(details) -> dict | None:
-    if not isinstance(details, dict) or not isinstance(details.get("message"), str):
+def approval_arguments(tool: str, details) -> dict | None:
+    if tool == "recall":
+        return _recall_arguments(details)
+    if tool != "send_to_user" or not isinstance(details, dict) or not isinstance(details.get("message"), str):
         return None
     return {key: details[key] for key in ("title", "message", "key", "links") if key in details}
 
 
-def stamp_message_approval_turn(attrs: dict, tool: str, raw: dict | None) -> None:
+_RECALL_FIELDS = {"query": str, "top_k": int, "scope": str, "reinforce": bool, "brief": bool}
+
+
+def _recall_arguments(details) -> dict | None:
+    if not isinstance(details, dict) or "query" not in details:
+        return None
+    if all(type(value) is _RECALL_FIELDS.get(key) for key, value in details.items()):
+        return details
+    return None
+
+
+def observed_arguments_attr(tool: str) -> str:
+    return "recall_arguments" if tool == "recall" else "message_arguments"
+
+
+def observed_details(server: str, tool: str, arguments: dict) -> dict:
+    if tool == "recall":
+        return {"title": f"{server}/{tool}",
+                "message": json.dumps(arguments, ensure_ascii=False, indent=2) if arguments else ""}
+    return arguments
+
+
+def stamp_observed_approval_turn(attrs: dict, tool: str, raw: dict | None) -> None:
     turn_id = (raw or {}).get("turn_id")
-    if tool in OBSERVED_MESSAGE_TOOLS and isinstance(turn_id, str) and turn_id:
+    if tool in OBSERVED_APPROVAL_TOOLS and isinstance(turn_id, str) and turn_id:
         attrs["approval_turn_id"] = turn_id
 
 

@@ -11,14 +11,10 @@ from lib.orm.models import SessionSpan
 from lib.providers.codex.app_server import AppServerError
 from lib.providers.codex.daemon import DaemonServer, control_socket
 
-from .approval_scope import message_arguments
-from .external_approvals import (ELICITATION, TOOL, UNAVAILABLE, ApprovalResolution,
+from .approval_scope import OBSERVED_APPROVAL_TOOLS, approval_arguments, observed_arguments_attr
+from .external_approvals import (ELICITATION, UNAVAILABLE, ApprovalResolution,
                                  RpcId, Target, _Connection, _Request, owner_for)
 
-_SERVERS = {
-    "mcp__regin__send_to_user": "regin",
-    "mcp__send_to_user__send_to_user": "send-to-user",
-}
 _lock = Lock()
 _observers: dict[str, _Observer] = {}
 
@@ -29,7 +25,8 @@ class Observation:
     span_id: str
     turn_id: str
     server_name: str
-    details: dict
+    tool: str
+    arguments: dict
 
 
 class _Observer(_Connection):
@@ -39,6 +36,7 @@ class _Observer(_Connection):
         super().__init__(observation.trace_id, DaemonServer(observation.trace_id))
         self.observation = observation
         self.server_name = observation.server_name
+        self.tool = observation.tool
         self._item_id: str | None = None
 
     def subscribe(self) -> None:
@@ -69,16 +67,16 @@ class _Observer(_Connection):
         if not isinstance(item, dict) or turn_id != self.observation.turn_id:
             return
         if method == "item/started":
-            if (item.get("server"), item.get("tool")) != (self.server_name, TOOL):
+            if not self._matches_tool(item):
                 return
-            if message_arguments(item.get("arguments")) != self.observation.details:
+            if approval_arguments(self.tool, item.get("arguments")) != self.observation.arguments:
                 return
         super()._item_event(method, turn_id, item)
 
     def _parse_request(self, request_id: RpcId, params: dict) -> _Request | None:
         approval = super()._parse_request(request_id, params)
         if approval and approval.turn_id == self.observation.turn_id and approval.item_id:
-            if approval.details == self.observation.details:
+            if approval.arguments == self.observation.arguments:
                 self._item_id = approval.item_id
                 return approval
         return None
@@ -135,16 +133,19 @@ def _observe(observation: Observation) -> _Observer | None:
 
 
 def observed_approval(trace_id: str, span_id: str, attrs: dict) -> dict | None:
-    server_name = _SERVERS.get(attrs.get("tool_name"))
+    tool_key = OBSERVED_APPROVAL_TOOLS.get(attrs.get("tool_name"))
     turn_id = attrs.get("approval_turn_id")
-    details = message_arguments(attrs.get("message_arguments"))
-    if server_name is None or not isinstance(turn_id, str) or details is None:
+    if tool_key is None or not isinstance(turn_id, str):
+        return None
+    server_name, tool = tool_key
+    arguments = approval_arguments(tool, attrs.get(observed_arguments_attr(tool)))
+    if arguments is None:
         return None
     if not control_socket().is_socket():
         return None
     if owner_for(trace_id) is not None or acp_registry.is_owned(trace_id):
         return None
-    observer = _observe(Observation(trace_id, span_id, turn_id, server_name, details))
+    observer = _observe(Observation(trace_id, span_id, turn_id, server_name, tool, arguments))
     cards = observer.pending() if observer else []
     return cards[0][1] if len(cards) == 1 else None
 

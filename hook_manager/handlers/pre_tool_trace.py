@@ -60,7 +60,7 @@ def _emit_pending(payload: HookPayload, tool: str, tu_id: str) -> None:
     the one an SDK-owned session emits for the same call (`lib/agent_events`).
     The union fixes name/span_id/status; the tool-specific attrs below are this
     producer's own enrichment."""
-    from lib.agent_codex.approval_scope import stamp_message_approval_turn
+    from lib.agent_codex.approval_scope import stamp_observed_approval_turn
     from lib.agent_events import ToolCall, to_span  # type: ignore
     from lib.hook_plugin import post_span, stamp_source_prompt_id  # type: ignore
     from lib.trace.pending_spans import gate_key  # type: ignore
@@ -79,7 +79,8 @@ def _emit_pending(payload: HookPayload, tool: str, tu_id: str) -> None:
     if key:
         span['attributes']['gate_key'] = key
     _enrich_attrs(span['attributes'], payload, tool)
-    stamp_message_approval_turn(span['attributes'], tool, payload.raw)
+    if payload.resolved_provider.provider_id == 'codex':
+        stamp_observed_approval_turn(span['attributes'], tool, payload.raw)
     stamp_source_prompt_id(span['attributes'], payload.raw)
     post_span(**span)
 

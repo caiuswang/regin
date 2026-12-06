@@ -38,6 +38,7 @@ ARGUMENTS = {
     "links": ["https://example.com/approval"],
 }
 PROMPT = "调用 send_to_user。"
+RECALL_ARGUMENTS = {"query": "D438 审批回归", "reinforce": False}
 
 
 class Responses(BaseHTTPRequestHandler):
@@ -48,8 +49,8 @@ class Responses(BaseHTTPRequestHandler):
             if item.get("role") == "user":
                 turn.clear()
             turn.append(item)
-        namespace = next((tool for tool in body["tools"]
-                          if tool.get("name") in {"mcp__regin", "mcp__send_to_user"}), None)
+        names = {"mcp__memory"} if self.server.tool == "recall" else {"mcp__regin", "mcp__send_to_user"}
+        namespace = next((tool for tool in body["tools"] if tool.get("name") in names), None)
         outcomes = [item["output"] for item in turn if item["type"] == "function_call_output"]
         if namespace is None or outcomes:
             if outcomes:
@@ -57,12 +58,12 @@ class Responses(BaseHTTPRequestHandler):
             self.reply([("response.completed", {"response": {"id": "resp_done", "output": []}})])
             return
 
-        assert "send_to_user" in {tool["name"] for tool in namespace["tools"]}
+        arguments = RECALL_ARGUMENTS if self.server.tool == "recall" else browser_arguments(turn)
         call_id = uuid4().hex
         call = {
             "id": f"fc_{call_id}", "type": "function_call", "call_id": f"call_{call_id}",
-            "namespace": namespace["name"], "name": "send_to_user",
-            "arguments": json.dumps(browser_arguments(turn), ensure_ascii=False),
+            "namespace": namespace["name"], "name": self.server.tool,
+            "arguments": json.dumps(arguments, ensure_ascii=False),
         }
         self.reply([
             ("response.output_item.added", {"output_index": 0, "item": call}),
@@ -104,7 +105,7 @@ def responses():
 
 
 @pytest.fixture
-def codex(tmp_path, monkeypatch, responses):
+def codex(tmp_path, monkeypatch, responses, request):
     from lib.settings import settings
 
     binary = shutil.which("codex")
@@ -119,6 +120,11 @@ def codex(tmp_path, monkeypatch, responses):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.chdir(tmp_path)
     port = responses.server_port
+    responses.tool = getattr(request, "param", "send_to_user")
+    server, script = (
+        ("memory", "lib/memory/mcp_server.py") if responses.tool == "recall"
+        else ("regin", "lib/regin_mcp/server.py")
+    )
     (home / "config.toml").write_text(f"""
 model = "gpt-5.4"
 model_provider = "probe"
@@ -138,11 +144,13 @@ request_max_retries = 0
 stream_max_retries = 0
 [projects.{json.dumps(str(tmp_path))}]
 trust_level = "trusted"
-[mcp_servers.regin]
+[mcp_servers.{server}]
 command = {json.dumps(sys.executable)}
-args = [{json.dumps(str(ROOT / "lib/regin_mcp/server.py"))}]
-enabled_tools = ["send_to_user"]
+args = [{json.dumps(str(ROOT / script))}]
+env = {{ REGIN_AGENT_MEMORY__DB_PATH = {json.dumps(str(tmp_path / "memory.db"))}, REGIN_AGENT_MEMORY__DENSE_ENABLED = "false" }}
+enabled_tools = [{json.dumps(responses.tool)}]
 default_tools_approval_mode = "prompt"
+startup_timeout_sec = 45
 """, encoding="utf-8")
     return binary, home
 
@@ -481,13 +489,13 @@ def test_external_codex_approval_browser_roundtrip(codex, browser_server):
 
 
 @contextmanager
-def daemon_pending(codex):
+def daemon_pending(codex, *, server_name="send-to-user", tool="send_to_user"):
     from websockets.sync.client import unix_connect
 
     binary, home = codex
     config = home / "config.toml"
     shared_config = config.read_text().replace("[mcp_servers.regin]", '[mcp_servers."send-to-user"]')
-    config.write_text(shared_config + "\nstartup_timeout_sec = 45\n")
+    config.write_text(shared_config, encoding="utf-8")
     with TemporaryDirectory(prefix="regin-codex-", dir="/tmp") as directory:
         socket = Path(directory) / "daemon.sock"
         control = home / "app-server-control" / "app-server-control.sock"
@@ -502,13 +510,13 @@ def daemon_pending(codex):
                 rpc = Rpc(native.send, native.recv)
                 thread_id = rpc.call("thread/start", {})["thread"]["id"]
                 status = rpc.call("mcpServerStatus/list", {
-                    "threadId": thread_id, "serverName": "send-to-user", "detail": "toolsAndAuthOnly",
+                    "threadId": thread_id, "serverName": server_name, "detail": "toolsAndAuthOnly",
                 })
                 entry, = status["data"]
-                assert "send_to_user" in entry["tools"]
+                assert tool in entry["tools"]
                 turn_id = start_turn(rpc, thread_id)
                 parked = rpc.event(ELICITATION, threadId=thread_id, turnId=turn_id,
-                                   serverName="send-to-user")
+                                   serverName=server_name)
                 yield rpc, thread_id, turn_id, parked["id"]
 
 
@@ -545,6 +553,35 @@ def test_f218_shared_daemon_native_cancel(codex, browser_server, responses):
             native.event("serverRequest/resolved", threadId=thread_id, requestId=request_id)
             native.event("turn/completed", threadId=thread_id)
         assert "user cancelled MCP tool call" in str(responses.outcomes.get(timeout=TIMEOUT))
+
+
+@pytest.mark.parametrize("codex", ("recall",), indirect=True)
+@pytest.mark.parametrize("decision", ("allow_once", "cancel"))
+def test_f218_shared_daemon_memory_recall_approval(codex, browser_server, responses, decision):
+    from lib.orm import SessionLocal
+    from lib.orm.models import Session
+
+    with daemon_pending(codex, server_name="memory", tool="recall") as (native, thread_id, turn_id, request_id):
+        with SessionLocal() as db:
+            session = db.get(Session, thread_id)
+            session.last_seen = "2000-01-01T00:00:00"
+            db.add(session)
+            db.commit()
+        with chromium_approval(browser_server, "daemon-recall", thread_id, "memory/recall", decision):
+            pass
+        native.event("serverRequest/resolved", threadId=thread_id, requestId=request_id)
+        item = native.event("item/completed", threadId=thread_id, turnId=turn_id,
+                            item_type="mcpToolCall")["params"]["item"]
+        assert (item["server"], item["tool"], item["arguments"]) == ("memory", "recall", RECALL_ARGUMENTS)
+        if decision == "allow_once":
+            assert item["status"] == "completed", item
+            assert item["result"]["content"] == [
+                {"type": "text", "text": "no stored experience matched this query"}
+            ], item
+        else:
+            assert item["status"] == "failed", item
+            assert item["error"]["message"] == "user cancelled MCP tool call"
+        assert responses.outcomes.get(timeout=TIMEOUT)
 
 
 @pytest.mark.parametrize("decision", ("allow", "cancel"))
