@@ -1915,6 +1915,18 @@
     "decline_confirm": "把缺陷 #{id} 判为不是缺陷并拒绝？它会关闭，且不记录遗漏的检查。",
     "attribute_confirm": "把缺陷 #{id} 重新归属到功能 #{feature}？它会离开本功能的账本。"
   },
+  "codex_takeover": {
+    "title": "接管 Codex 终端",
+    "instructions": "原终端需以 codex --no-daemon 或 codex resume --no-daemon THREAD_ID 启动。请趁原终端仍运行时验证。",
+    "prepare": "验证原终端",
+    "prepared": "已识别原终端。请退出该终端中的 Codex，然后确认接管。网页可审批新回合的消息请求。",
+    "confirm": "确认接管并续跑",
+    "connected": "此线程已由 regin 接管。你可以开启新回合或释放连接。",
+    "prompt": "续跑提示",
+    "send": "开启新回合",
+    "release": "释放连接",
+    "failed": "无法读取 Codex 接管状态。"
+  },
   "inline_requests": {
     "heading": "等待你的回复",
     "region_aria": "此会话正在等待的请求",

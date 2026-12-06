@@ -895,10 +895,11 @@ def _is_external_codex_message(attrs: dict) -> bool:
 
 
 def _with_codex_message(attrs: dict, trace_id: str, call_id: str | None) -> dict:
-    tool = attrs.get('tool_name')
     if not _is_external_codex_message(attrs):
         return attrs
-    data = _pending_message_input(trace_id, call_id, tool) if call_id else {}
+    data = attrs.get('message_arguments')
+    if not isinstance(data, dict):
+        data = _pending_message_input(trace_id, call_id, attrs['tool_name']) if call_id else {}
     return {**attrs, 'terminal_message': _terminal_message_fields(data)}
 
 

@@ -103,6 +103,8 @@ def responses():
 
 @pytest.fixture
 def codex(tmp_path, monkeypatch, responses):
+    from lib.settings import settings
+
     binary = shutil.which("codex")
     if binary is None:
         pytest.skip("此验收需要本机安装 Codex CLI")
@@ -110,6 +112,7 @@ def codex(tmp_path, monkeypatch, responses):
     home = tmp_path / "codex"
     home.mkdir()
     monkeypatch.setenv("CODEX_HOME", str(home))
+    monkeypatch.setattr(settings, "codex_home", home)
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.chdir(tmp_path)
@@ -418,7 +421,7 @@ def native_pending(codex):
     binary, home = codex
     sessions = home / "sessions"
     before = set(sessions.rglob("*.jsonl"))
-    with terminal([binary, "--no-daemon", "--no-alt-screen", PROMPT]) as (screen, tui):
+    with terminal([binary, "--no-daemon", "--no-alt-screen", "--", PROMPT]) as (screen, tui):
         read_until(screen, rb"enter(?:\x1b\[[0-9;]*m)* to submit")
         rollout, = set(sessions.rglob("*.jsonl")) - before
         with rollout.open(encoding="utf-8") as stream:
@@ -441,7 +444,7 @@ def chromium_approval(browser_server, mode, thread_id, marker, other_id=""):
     env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
            if key in os.environ}
     env.update(REGIN_APPROVAL_TEST_ORIGIN=origin, REGIN_APPROVAL_TEST_JWT=token)
-    with process(argv, env=env, stdout=PIPE) as proc:
+    with process(argv, env=env, stdin=PIPE, stdout=PIPE) as proc:
         yield proc
         assert proc.wait(timeout=TIMEOUT) == 0
 
@@ -454,26 +457,25 @@ def assert_messages(thread_id, *, title):
     assert (message["title"], message["version"]) == (title, 1)
 
 
-def test_external_codex_approval_browser_roundtrip(codex, browser_server, responses):
-    from lib.agent_codex.external_approvals import resume
+def test_external_codex_approval_browser_roundtrip(codex, browser_server):
+    from lib.agent_codex.external_approvals import owner_for
 
-    with native_pending(codex) as (thread_id, _, tui):
-        assert tui.poll() is None
-    assert tui.poll() is not None
-    owner = resume(thread_id)
+    thread_id = None
     try:
-        resumed_turn(owner, "确认发送")
-        with chromium_approval(browser_server, "allow_once", thread_id, "确认发送"):
-            assert "delivered" in str(responses.outcomes.get(timeout=TIMEOUT))
+        with native_pending(codex) as (thread_id, _, tui), chromium_approval(
+                browser_server, "takeover", thread_id, ARGUMENTS["title"]) as browser:
+            read_until(browser.stdout.fileno(), rb"CHROMIUM_PREPARED")
+            assert owner_for(thread_id) is None
+            tui.terminate()
+            tui.wait(timeout=TIMEOUT)
+            browser.stdin.write(b"\n")
+            browser.stdin.flush()
         assert_messages(thread_id, title="确认发送")
-
-        resumed_turn(owner, "取消发送")
-        with chromium_approval(browser_server, "cancel", thread_id, "取消发送"):
-            outcomes = responses.outcomes.get(timeout=TIMEOUT)
-            assert "user cancelled MCP tool call" in str(outcomes)
-        assert_messages(thread_id, title="确认发送")
+        assert owner_for(thread_id) is None
     finally:
-        owner.close()
+        owner = owner_for(thread_id)
+        if owner is not None:
+            owner.close()
 
 
 @pytest.mark.parametrize("decision", ("allow", "cancel"))

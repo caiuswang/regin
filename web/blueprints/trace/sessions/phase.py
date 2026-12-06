@@ -431,6 +431,7 @@ def _session_summary(trace_id: str, roster=None, activity=None) -> dict:
                 SessionModel.title,
                 SessionModel.title_source,
                 SessionModel.origin,
+                SessionModel.agent_type,
             )
             # Prefer the canonical row, but fall back to whichever member of
             # the group HAS one. A regin-launched run whose child never wrote a
@@ -446,7 +447,7 @@ def _session_summary(trace_id: str, roster=None, activity=None) -> dict:
     (model, cwd, input_tokens, output_tokens,
      cache_read, cache_creation, peak, peak_main, live, active_work_ms,
      started_at, ended_at, last_seen, status, ended_reason,
-     title, title_source, origin) = row
+     title, title_source, origin, agent_type) = row
     ended_reason = _group_ended_reason(group, ended_reason)
     # Compute window at read time from the session's richer `model` id —
     # see _row_to_dict() for the rationale. Window inference uses the
@@ -490,6 +491,7 @@ def _session_summary(trace_id: str, roster=None, activity=None) -> dict:
         # pane). Null for every ordinary session.
         'successor_trace_id': _live_child_of(trace_id),
         'model': model,
+        'agent_type': agent_type,
         # Server phase verdict — the /live card selects on this, never
         # re-derives it. `phase` = session rollup; `agent_phase` = "main"
         # + each subagent id → its phase.

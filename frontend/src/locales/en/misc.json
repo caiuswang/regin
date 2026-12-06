@@ -1915,6 +1915,18 @@
     "decline_confirm": "Decline defect #{id} as not a defect? It closes without naming a check.",
     "attribute_confirm": "Re-attribute defect #{id} to feature #{feature}? It leaves this feature's ledger."
   },
+  "codex_takeover": {
+    "title": "Take over Codex terminal",
+    "instructions": "Verify while the original terminal is running. Start it with codex --no-daemon or codex resume --no-daemon THREAD_ID.",
+    "prepare": "Verify original terminal",
+    "prepared": "Original terminal identified. Exit Codex in that terminal, then confirm takeover. You can approve new message requests from the web.",
+    "confirm": "Confirm takeover and resume",
+    "connected": "regin owns this connection. Start a new turn or release the connection.",
+    "prompt": "Resume prompt",
+    "send": "Start new turn",
+    "release": "Release connection",
+    "failed": "Could not load Codex takeover status."
+  },
   "inline_requests": {
     "heading": "Waiting on you",
     "region_aria": "Requests this session is waiting on",

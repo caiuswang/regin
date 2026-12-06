@@ -294,6 +294,9 @@ class Settings(BaseSettings):
     workbuddy_config_dir: Path | None = Field(
         default=None,
         validation_alias=AliasChoices("WORKBUDDY_CONFIG_DIR", "workbuddy_config_dir"))
+    codex_home: Path = Field(
+        default_factory=lambda: Path.home() / ".codex",
+        validation_alias=AliasChoices("CODEX_HOME", "codex_home"))
 
     # Gate for the dense (semantic) pattern search UI on the Patterns
     # page. When false (default), the "Dense search" toggle, query

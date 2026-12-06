@@ -196,11 +196,11 @@ def test_a_park_with_no_card_row_still_surfaces(tmp_db):
     assert rows[0]['msg_key'] == PERM_KEY
 
 
-def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db):
+@pytest.mark.parametrize("tool", ("mcp__regin__send_to_user", "mcp__send_to_user__send_to_user"))
+def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db, tool):
     from lib.trace.pending_spans import tool_pending_id
 
     _seed_session(tmp_db)
-    tool = 'mcp__send_to_user__send_to_user'
     _seed_span(tmp_db, tool_pending_id('call-1'), name=f'tool.{tool}', attrs={
         'tool_use_id': 'call-1', 'gate_key': 'call-gate',
         'tool_input': {'title': '调研启动', 'message': '核对命令行与网页。',
@@ -225,6 +225,32 @@ def test_external_codex_message_request_shows_the_paired_mcp_call(tmp_db):
     }
     assert card['options'] == []
     assert card['answerable'] is None
+
+
+def test_external_codex_message_request_shows_its_hook_arguments(tmp_db, flask_client, monkeypatch):
+    from hook_manager.core import HookPayload
+    from hook_manager.handlers import permission_events
+
+    _seed_session(tmp_db)
+    tool = 'mcp__regin__send_to_user'
+    payload = HookPayload.from_stdin_json("PermissionRequest", {
+        'session_id': _TRACE, 'tool_name': tool, 'turn_id': 'turn-1', 'agent_type': 'codex',
+        'tool_input': {'title': '调研启动', 'message': '核对命令行与网页。',
+                       'key': 'session-changes', 'links': ['lib/trace/payload.py']},
+    })
+
+    def ingest(**span):
+        _seed_span(tmp_db, 'permission-1', attrs={**span['attributes'], 'agent_type': 'codex'})
+
+    monkeypatch.setattr("lib.hook_plugin.post_span", ingest)
+    permission_events.handle_request(payload)
+    card, = flask_client.get('/api/agent-messages/blockers').get_json()['blockers']
+    assert (card['tool_name'], card['title'], card['header'], card['terminal_only']) == (
+        tool, '调研启动', '核对命令行与网页。', True,
+    )
+    assert card['terminal_details'] == {
+        'key': 'session-changes', 'links': ['lib/trace/payload.py'],
+    }
 
 
 def test_codex_stop_retires_only_earlier_observations_of_its_turn(tmp_db):

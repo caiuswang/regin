@@ -39,8 +39,9 @@ from flask import Blueprint, Response, request, jsonify
 
 from lib.auth import get_current_user, require_editor
 from lib.agent_acp import registry as acp_registry
-from lib.agent_codex import external_approvals
+from lib.agent_codex import external_approvals, external_takeover
 from lib.agent_codex.approvals import ApprovalResolution, CodexPermissions, TARGET_PREFIX
+from lib.providers.codex.app_server import AppServerError
 from lib.settings import settings
 from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
                               attachments, attach, mod_channel,
@@ -687,6 +688,71 @@ def api_external_codex_approval(trace_id):
     result = external_approvals.decide(trace_id, payload.get("target"), payload["decision"])
     return jsonify({"delivered": result.delivered, "detail": result.detail,
                     "request_closed": result.request_closed}), 200 if result.delivered else 409
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-takeover', methods=['GET'])
+@require_editor
+def api_external_codex_takeover_status(trace_id):
+    return jsonify(external_takeover.status(trace_id, get_current_user()["id"]))
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-takeover/prepare', methods=['POST'])
+@require_editor
+def api_external_codex_takeover_prepare(trace_id):
+    try:
+        return jsonify(ticket=external_takeover.prepare(trace_id, get_current_user()["id"]))
+    except external_takeover.TakeoverError as exc:
+        return jsonify(error=str(exc)), 409
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-takeover', methods=['POST'])
+@require_editor
+def api_external_codex_takeover_confirm(trace_id):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or payload.get("confirmed") is not True:
+        return jsonify(error="请明确确认接管并提交新回合。"), 400
+    ticket, prompt = payload.get("ticket"), _takeover_prompt(payload)
+    if not isinstance(ticket, str) or not prompt:
+        return jsonify(error="缺少接管凭据或续跑提示。"), 400
+    try:
+        generation = external_takeover.confirm(trace_id, get_current_user()["id"], ticket, prompt)
+    except external_takeover.TakeoverError as exc:
+        return jsonify(error=str(exc)), 409
+    except AppServerError:
+        return jsonify(error="Codex 未能恢复该线程并启动新回合。"), 409
+    return jsonify(generation=generation)
+
+
+def _takeover_prompt(payload: dict) -> str:
+    text = payload.get("prompt")
+    return delivery.sanitize_body(text) if isinstance(text, str) else ""
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-takeover/turn', methods=['POST'])
+@require_editor
+def api_external_codex_takeover_turn(trace_id):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not (prompt := _takeover_prompt(payload)):
+        return jsonify(error="请输入续跑提示。"), 400
+    owner = external_approvals.owner_for(trace_id)
+    if owner is None or owner.generation != payload.get("generation"):
+        return jsonify(error="Codex 接管连接已失效。"), 409
+    try:
+        owner.start_turn(prompt)
+    except AppServerError:
+        return jsonify(error="Codex 未能启动新回合。"), 409
+    return jsonify(generation=owner.generation)
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-takeover', methods=['DELETE'])
+@require_editor
+def api_external_codex_takeover_release(trace_id):
+    payload = request.get_json(silent=True)
+    owner = external_approvals.owner_for(trace_id)
+    if owner is None or not isinstance(payload, dict) or owner.generation != payload.get("generation"):
+        return jsonify(error="Codex 接管连接已失效。"), 409
+    owner.close()
+    return jsonify(released=True)
 
 
 @bridge_bp.route('/api/sessions/<trace_id>/bridge-decide', methods=['POST'])

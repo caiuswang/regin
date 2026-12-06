@@ -58,6 +58,7 @@ import { useSuccessorFollow } from '../composables/useSuccessorFollow'
 import { useQueuedPrompts } from '../composables/useQueuedPrompts.js'
 import TraceQueuedPrompts from '../components/TraceQueuedPrompts.vue'
 import SessionInlineRequests from '../components/trace/SessionInlineRequests.vue'
+import ExternalCodexTakeover from '../components/trace/ExternalCodexTakeover.vue'
 import SessionColdPane from '../components/trace/SessionColdPane.vue'
 import { restoreToComposer, cancelComposerRestore } from '../composables/useComposerRestore.js'
 
@@ -1732,6 +1733,7 @@ watch(turnsSidebarShown, (shown) => {
       </div>
     </div>
 
+    <ExternalCodexTakeover v-if="session.agent_type === 'codex'" :key="`takeover-${session.trace_id}`" :trace-id="session.trace_id" />
     <!-- Outside the header details and above the mode switch, so a parked
          agent is answerable with details collapsed and in every reader mode. -->
     <SessionInlineRequests :key="session.trace_id" :trace-id="session.trace_id" />

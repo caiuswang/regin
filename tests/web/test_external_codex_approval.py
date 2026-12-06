@@ -6,12 +6,13 @@ from contextlib import ExitStack
 from datetime import datetime
 from queue import Queue
 from threading import Event
+from uuid import uuid4
 
 import pytest
 
 from hook_manager.core import HookPayload
 from hook_manager.handlers import permission_events
-from lib.agent_codex import external_approvals
+from lib.agent_codex import external_approvals, external_takeover
 from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
 from lib.auth import create_token
 from lib.notifications import hub
@@ -359,3 +360,86 @@ def test_owned_external_codex_hook_does_not_create_a_second_observation(monkeypa
             "session_id": thread, "tool_name": tool, "hook_event_name": "PermissionRequest",
         }))
     assert observed == ["external", "owned"]
+
+
+def test_external_codex_takeover_requires_editor_confirmation(flask_client, monkeypatch):
+    thread_id = str(uuid4())
+    endpoint = f"/api/sessions/{thread_id}/external-codex-takeover"
+    with SessionLocal() as db:
+        now = datetime.now().isoformat()
+        db.add(Session(trace_id=thread_id, agent_type="codex", started_at=now, last_seen=now))
+        db.commit()
+
+    monkeypatch.setattr(external_takeover, "_prepared", {})
+    monkeypatch.setattr(external_takeover, "_capture_writer", lambda _path: 10)
+    verified = []
+    monkeypatch.setattr(external_takeover, "_verify_exit", verified.append)
+    prepared = flask_client.post(f"{endpoint}/prepare")
+    assert prepared.status_code == 200
+    payload = {"ticket": prepared.get_json()["ticket"], "confirmed": True, "prompt": "续跑"}
+    viewer = {"Authorization": f"Bearer {create_token(2, 'viewer', 'viewer')}"}
+    other_editor = {"Authorization": f"Bearer {create_token(3, 'other', 'editor')}"}
+    assert flask_client.post(endpoint, json=payload, headers=viewer).status_code == 403
+    assert flask_client.post(endpoint, json=payload, headers=other_editor).status_code == 409
+    assert flask_client.post(endpoint, json={**payload, "confirmed": "true"}).status_code == 400
+    assert flask_client.post(endpoint, json={**payload, "ticket": "missing"}).status_code == 409
+    assert flask_client.post(endpoint.replace(thread_id, str(uuid4())), json=payload).status_code == 409
+    assert verified == []
+
+
+@pytest.mark.parametrize("command", (
+    "/bin/codex app-server --listen unix://",
+    "/bin/codex --no-daemon app-server --listen unix://",
+    "/bin/codex --no-daemon exec resume 01a24b17-0d93-7640-956e-009602bdc09a",
+    "/bin/codex resume --remote unix:// --no-daemon",
+    "/bin/codex --no-daemon --remote=unix://",
+    "/bin/codex --no-daemon --cloud",
+))
+def test_external_codex_takeover_rejects_shared_runtime(monkeypatch, tmp_path, command):
+    monkeypatch.setattr(external_takeover, "_closed_lock", lambda _path: False)
+    monkeypatch.setattr(external_takeover.os, "getuid", lambda: 100, raising=False)
+    monkeypatch.setattr(external_takeover, "_command",
+                        lambda executable, *_args: "10\n" if executable == "lsof" else f"100 {command}")
+    with pytest.raises(external_takeover.TakeoverError, match="本机 Codex 终端"):
+        external_takeover._capture_writer(tmp_path / "thread.lock")
+
+
+def test_external_codex_takeover_requires_released_writer(monkeypatch, tmp_path):
+    fcntl = pytest.importorskip("fcntl")
+    lock_path = tmp_path / "thread.lock"
+    prepared = external_takeover.Preparation(1, "ticket", 10, lock_path, None)
+
+    def exited(*_args):
+        raise ProcessLookupError
+
+    monkeypatch.setattr(external_takeover.os, "kill", exited)
+    with lock_path.open("w") as writer:
+        fcntl.flock(writer, fcntl.LOCK_EX)
+        with pytest.raises(external_takeover.TakeoverError, match="线程仍有写入者"):
+            external_takeover._verify_exit(prepared)
+    external_takeover._verify_exit(prepared)
+
+
+@pytest.mark.parametrize(("status", "tools", "starts"), (
+    ("starting", {"send_to_user": {}}, False),
+    ("connected", {}, False),
+    ("connected", {"send_to_user": {}}, True),
+))
+def test_external_codex_takeover_checks_message_tool_before_turn(own, status, tools, starts, monkeypatch):
+    owner = own("thread")
+    calls = []
+
+    def request(method, params):
+        calls.append((method, params))
+        return {"data": [{"name": "regin", "runtimeStatus": status, "tools": tools}]}
+
+    monkeypatch.setattr(owner.server, "request", request)
+    if starts:
+        owner.start_turn("续跑")
+    else:
+        with pytest.raises(AppServerError, match="尚未"):
+            owner.start_turn("续跑")
+    assert calls[0] == ("mcpServerStatus/list", {
+        "threadId": "thread", "serverName": "regin", "detail": "toolsAndAuthOnly",
+    })
+    assert [method for method, _ in calls[1:]] == (["turn/start"] if starts else [])

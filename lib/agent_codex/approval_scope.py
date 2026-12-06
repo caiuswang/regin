@@ -14,6 +14,12 @@ DECISIONS = {"allow": "accept", "deny": "decline"}
 _PROTOCOLS = ("http", "https", "socks5Tcp", "socks5Udp")
 
 
+def message_arguments(details) -> dict | None:
+    if not isinstance(details, dict) or not isinstance(details.get("message"), str):
+        return None
+    return {key: details[key] for key in ("title", "message", "key", "links") if key in details}
+
+
 def stamp_message_approval_turn(attrs: dict, tool: str, raw: dict | None) -> None:
     turn_id = (raw or {}).get("turn_id")
     if tool in OBSERVED_MESSAGE_TOOLS and isinstance(turn_id, str) and turn_id:

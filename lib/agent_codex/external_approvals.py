@@ -4,6 +4,7 @@ import os
 from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
@@ -13,11 +14,12 @@ from lib.agent_bridge import child_env
 from lib.notifications import hub
 from lib.providers.codex.app_server import AppServer, AppServerError
 
-from .approval_scope import OBSERVED_MESSAGE_TOOLS
+from .approval_scope import OBSERVED_MESSAGE_TOOLS, message_arguments
 from .approvals import ApprovalResolution, RpcId
 
 ELICITATION = "mcpServer/elicitation/request"
 TOOL = "send_to_user"
+MCP_SERVER = "regin"
 DECISIONS = ("allow_once", "cancel")
 UNAVAILABLE = ApprovalResolution(False, "该审批请求已失效或不属于此会话。", True)
 _UNCONFIRMED = ApprovalResolution(False, "请求已关闭，Codex 未确认此决定生效。", True)
@@ -59,17 +61,14 @@ class _Request:
 
 
 def _message_details(params: dict) -> dict | None:
-    if (params.get("serverName"), params.get("mode")) != ("regin", "form"):
+    if (params.get("serverName"), params.get("mode")) != (MCP_SERVER, "form"):
         return None
     meta = params.get("_meta")
     if not isinstance(meta, dict):
         return None
     if (meta.get("codex_approval_kind"), meta.get("tool_name")) != ("mcp_tool_call", TOOL):
         return None
-    details = meta.get("tool_params")
-    if not isinstance(details, dict) or not isinstance(details.get("message"), str):
-        return None
-    return {key: details[key] for key in ("title", "message", "key", "links") if key in details}
+    return message_arguments(meta.get("tool_params"))
 
 
 def _changed() -> None:
@@ -93,6 +92,7 @@ class _Connection:
         self._lock = Lock()
         self._close_lock = Lock()
         self._closed = False
+        self._bound = False
         self._seen: set[RpcId] = set()
         self._active_turns: set[str] = set()
         self._requests: dict[RpcId, _Request] = {}
@@ -130,7 +130,7 @@ class _Connection:
         if len(items) != 1:
             return None
         item_id, item = next(iter(items.items()))
-        if (item.get("server"), item.get("tool")) != ("regin", TOOL):
+        if (item.get("server"), item.get("tool")) != (MCP_SERVER, TOOL):
             return None
         if any(req.turn_id == turn_id and req.item_id == item_id
                for req in self._requests.values()) or (turn_id, item_id) in self._awaiting_result:
@@ -166,7 +166,7 @@ class _Connection:
                 self._confirm(current, item)
 
     def _confirm(self, current: _Request, item: dict) -> None:
-        matches_tool = (item.get("server"), item.get("tool")) == ("regin", TOOL)
+        matches_tool = (item.get("server"), item.get("tool")) == (MCP_SERVER, TOOL)
         if matches_tool and _item_confirms(item, current.decision):
             result = ApprovalResolution(True, "Codex 已确认审批决定生效。", True)
         else:
@@ -281,10 +281,38 @@ class _Connection:
             return [(current.parked_at, self._card(current))
                     for current in self._requests.values()]
 
+    def start_turn(self, prompt: str) -> None:
+        self._require_message_tool()
+        self.server.request("turn/start", {
+            "threadId": self.thread_id, "input": [{"type": "text", "text": prompt}],
+        })
 
-def resume(thread_id: str, *, cwd: str | None = None) -> _Connection:
+    def _require_message_tool(self) -> None:
+        response = self.server.request("mcpServerStatus/list", {
+            "threadId": self.thread_id, "serverName": MCP_SERVER, "detail": "toolsAndAuthOnly",
+        })
+        for entry in response.get("data", []):
+            if entry.get("name") == MCP_SERVER and entry.get("runtimeStatus") == "connected":
+                if TOOL in (entry.get("tools") or {}):
+                    return
+        raise AppServerError("Codex 尚未在此线程接通 regin 的 send_to_user 工具。")
+
+    def is_bound(self) -> bool:
+        with self._lock:
+            return self._bound and not self._closed
+
+
+def owner_for(thread_id: str) -> _Connection | None:
+    with _lock:
+        owner = _owners.get(thread_id)
+    return owner if owner and owner.is_bound() else None
+
+
+def resume(thread_id: str, *, cwd: str | None = None, home: Path | None = None) -> _Connection:
     """调用前须取得操作者的接管确认，并验证原运行时已释放线程。"""
     env = child_env(os.environ)
+    if home is not None:
+        env["CODEX_HOME"] = str(home)
     env["REGIN_EXTERNAL_CODEX_APPROVAL_THREAD"] = thread_id
     server = AppServer(cwd=cwd, env=env)
     owner = _Connection(thread_id, server)
@@ -302,6 +330,8 @@ def resume(thread_id: str, *, cwd: str | None = None) -> _Connection:
         _retire_terminal_observations(thread_id)
         server.listen(on_notification=owner._notification, on_exit=owner.close,
                       inline_handlers={ELICITATION: owner._request})
+        with owner._lock:
+            owner._bound = True
         bound = True
     finally:
         if not bound:

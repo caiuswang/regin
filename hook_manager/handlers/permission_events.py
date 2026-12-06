@@ -170,7 +170,18 @@ def _build_perm_attrs(payload: HookPayload) -> dict:
         if questions:
             attrs['questions'] = questions
     _apply_gated_call_identity(attrs, payload, tool)
+    _capture_codex_message(attrs, payload)
     return attrs
+
+
+def _capture_codex_message(attrs: dict, payload: HookPayload) -> None:
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS, message_arguments
+
+    if (payload.resolved_provider.provider_id == 'codex'
+            and payload.tool_name in OBSERVED_MESSAGE_TOOLS):
+        details = message_arguments(payload.tool_input)
+        if details is not None:
+            attrs['message_arguments'] = details
 
 
 def _apply_gated_call_identity(attrs: dict, payload: HookPayload, tool) -> None:
