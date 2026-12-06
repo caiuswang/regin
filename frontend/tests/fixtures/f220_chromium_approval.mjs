@@ -68,12 +68,12 @@ async function takeover(session, pending) {
   await expect(dialog.getByRole('button', { name: 'Verify original terminal' })).toBeEnabled()
 }
 
-async function decide(session, pending, decision, marker) {
+async function decide(session, pending, decision, marker, body = `${marker}的正文`) {
   await pending.locator('.blocker-banner').getByRole('button', { name: /Answer/ }).click()
   const inline = request(session.getByTestId('inline-requests'), marker)
   const popout = request(pending.getByRole('dialog'), marker)
   for (const card of [inline, popout]) {
-    await assertMessage(card, `${marker}的正文`, 'send_to_user', marker)
+    await assertMessage(card, body, 'send_to_user', marker)
     await assertDecisions(card)
   }
   const allow = decision === 'allow_once'
@@ -98,6 +98,13 @@ try {
   const pending = await open(context, '/trace/sessions')
   if (mode === 'takeover') {
     await takeover(session, pending)
+  } else if (mode === 'daemon') {
+    await decide(session, pending, otherId, title, '审批传输测试正文')
+  } else if (mode === 'daemon-native') {
+    const card = request(session.getByTestId('inline-requests'))
+    await assertDecisions(card)
+    process.stdout.write('CHROMIUM_READY\n')
+    await expect(card).toHaveCount(0, { timeout: 15000 })
   } else {
     await pending.locator('.blocker-banner').getByRole('button', { name: 'View request' }).click()
     const inline = request(session.getByTestId('inline-requests'))

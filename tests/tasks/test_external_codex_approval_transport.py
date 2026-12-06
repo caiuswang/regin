@@ -6,6 +6,7 @@ from pathlib import Path
 from queue import Empty, Queue
 from shlex import join as shell_join
 from subprocess import DEVNULL, PIPE, STDOUT, Popen, TimeoutExpired
+from tempfile import TemporaryDirectory
 from threading import Thread
 from uuid import uuid4
 import json
@@ -47,7 +48,8 @@ class Responses(BaseHTTPRequestHandler):
             if item.get("role") == "user":
                 turn.clear()
             turn.append(item)
-        namespace = next((tool for tool in body["tools"] if tool.get("name") == "mcp__regin"), None)
+        namespace = next((tool for tool in body["tools"]
+                          if tool.get("name") in {"mcp__regin", "mcp__send_to_user"}), None)
         outcomes = [item["output"] for item in turn if item["type"] == "function_call_output"]
         if namespace is None or outcomes:
             if outcomes:
@@ -476,6 +478,73 @@ def test_external_codex_approval_browser_roundtrip(codex, browser_server):
         owner = owner_for(thread_id)
         if owner is not None:
             owner.close()
+
+
+@contextmanager
+def daemon_pending(codex):
+    from websockets.sync.client import unix_connect
+
+    binary, home = codex
+    config = home / "config.toml"
+    shared_config = config.read_text().replace("[mcp_servers.regin]", '[mcp_servers."send-to-user"]')
+    config.write_text(shared_config + "\nstartup_timeout_sec = 45\n")
+    with TemporaryDirectory(prefix="regin-codex-", dir="/tmp") as directory:
+        socket = Path(directory) / "daemon.sock"
+        control = home / "app-server-control" / "app-server-control.sock"
+        control.parent.mkdir()
+        control.symlink_to(socket)
+        with process([binary, "app-server", "--listen", f"unix://{socket}"], stdin=DEVNULL) as proc:
+            deadline = time.monotonic() + TIMEOUT
+            while not socket.exists():
+                assert proc.poll() is None and time.monotonic() < deadline
+                time.sleep(0.01)
+            with unix_connect(socket) as native:
+                rpc = Rpc(native.send, native.recv)
+                thread_id = rpc.call("thread/start", {})["thread"]["id"]
+                status = rpc.call("mcpServerStatus/list", {
+                    "threadId": thread_id, "serverName": "send-to-user", "detail": "toolsAndAuthOnly",
+                })
+                entry, = status["data"]
+                assert "send_to_user" in entry["tools"]
+                turn_id = start_turn(rpc, thread_id)
+                parked = rpc.event(ELICITATION, threadId=thread_id, turnId=turn_id,
+                                   serverName="send-to-user")
+                yield rpc, thread_id, turn_id, parked["id"]
+
+
+@pytest.mark.parametrize("decision", ("allow_once", "cancel"))
+def test_f218_shared_daemon_message_approval(codex, browser_server, responses, decision):
+    from lib.orm import SessionLocal
+    from lib.orm.models import Session
+
+    with daemon_pending(codex) as (native, thread_id, turn_id, request_id):
+        with SessionLocal() as db:
+            session = db.get(Session, thread_id)
+            session.last_seen = "2000-01-01T00:00:00"
+            db.add(session)
+            db.commit()
+        with chromium_approval(browser_server, "daemon", thread_id, ARGUMENTS["title"], decision):
+            native.event("serverRequest/resolved", threadId=thread_id, requestId=request_id)
+            native.event("turn/completed", threadId=thread_id)
+        allowed = decision == "allow_once"
+        expected = "delivered" if allowed else "user cancelled MCP tool call"
+        assert expected in str(responses.outcomes.get(timeout=TIMEOUT))
+        if allowed:
+            assert_messages(thread_id, title=ARGUMENTS["title"])
+        else:
+            from lib.agent_messages.store import list_session_messages
+
+            assert not list_session_messages(thread_id)
+
+
+def test_f218_shared_daemon_native_cancel(codex, browser_server, responses):
+    with daemon_pending(codex) as (native, thread_id, turn_id, request_id):
+        with chromium_approval(browser_server, "daemon-native", thread_id, ARGUMENTS["title"]) as browser:
+            read_until(browser.stdout.fileno(), rb"CHROMIUM_READY")
+            native.decide(request_id, "cancel")
+            native.event("serverRequest/resolved", threadId=thread_id, requestId=request_id)
+            native.event("turn/completed", threadId=thread_id)
+        assert "user cancelled MCP tool call" in str(responses.outcomes.get(timeout=TIMEOUT))
 
 
 @pytest.mark.parametrize("decision", ("allow", "cancel"))

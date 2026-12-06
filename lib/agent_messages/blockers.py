@@ -176,7 +176,9 @@ def _live_hook_trace_ids() -> list[str]:
     from lib.agent_acp import registry as acp_registry
     from lib.agent_sdk.store import sdk_child_session_ids
     recent = _recent_trace_ids()
-    aged = {t for t in _parked_trace_ids() - recent if _reachable(t)}
+    aged_parks = _parked_trace_ids() - recent
+    aged = {t for t in aged_parks if _reachable(t)}
+    aged |= _daemon_message_traces(aged_parks - aged)
     owned = sdk_child_session_ids() | {h.trace_id
                                        for h in acp_registry.handles()}
     return sorted(t for t in recent | aged
@@ -210,6 +212,27 @@ def _decision_spans(trace_ids: list[str]) -> dict:
     for r in rows:
         by_trace.setdefault(r['trace_id'], {})[r['span_id']] = dict(r)
     return by_trace
+
+
+def _daemon_message_traces(trace_ids: set[str]) -> set[str]:
+    if not trace_ids:
+        return set()
+    from sqlalchemy import func
+    from sqlmodel import select
+
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+    from lib.orm import SessionLocal
+    from lib.orm.models import SessionSpan
+    from lib.providers.codex.daemon import loaded_threads
+
+    with SessionLocal() as db:
+        candidates = set(db.exec(select(SessionSpan.trace_id).distinct().where(
+            SessionSpan.trace_id.in_(trace_ids),
+            SessionSpan.name == "permission.request",
+            SessionSpan.status_code == "PENDING",
+            func.json_extract(SessionSpan.attributes, "$.tool_name").in_(OBSERVED_MESSAGE_TOOLS),
+        )))
+    return candidates & loaded_threads() if candidates else set()
 
 
 def _attributes(span: dict) -> dict:
@@ -880,12 +903,25 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
     attrs = _attributes(span)
     call_id = attrs.get('tool_use_id') or signals.request_calls.get((trace_id, span['span_id']))
     attrs = _with_codex_message(attrs, trace_id, call_id)
-    return {'trace_id': trace_id, 'attrs': attrs,
+    park = {'trace_id': trace_id, 'attrs': attrs,
             'span_id': attrs.get('tool_use_id') or None,
             'parked_since': span.get('start_time') or '',
             'kind': attrs.get('kind')
             or ('question' if _question_of(attrs) else 'tool'),
             'sdk': False}
+    if 'terminal_message' in attrs:
+        _attach_message_approval(park, span)
+    return park
+
+
+def _attach_message_approval(park: dict, span: dict) -> None:
+    from lib.agent_codex.daemon_approvals import observed_approval
+
+    approval = observed_approval(park['trace_id'], span['span_id'], park['attrs'])
+    if approval:
+        park['message_approval'] = approval
+        park['attrs'].pop('terminal_message', None)
+        park['observed_approval'] = True
 
 
 def _is_external_codex_message(attrs: dict) -> bool:
@@ -936,7 +972,7 @@ def _pending_message_input(trace_id: str, call_id: str, tool: str) -> dict:
 
 def _key_for(park: dict) -> str:
     from lib.agent_messages.event_notify import PERM_KEY, PLAN_KEY
-    if 'message_approval' in park:
+    if 'message_approval' in park and not park.get('observed_approval'):
         return json.dumps(park['message_approval']['target'], sort_keys=True)
     if 'approval' in park:
         return park['approval']['target']
@@ -1099,7 +1135,8 @@ def _card_for(park: dict, rows: dict, titles: dict, claimed: set,
     """One park → its card, stamped with whether the user dismissed this very
     ask; None when they did and the caller did not ask for those."""
     from web.blueprints.trace.sessions import _bridge_reachability
-    row = None if 'approval' in park or 'message_approval' in park else (
+    standalone_approval = 'message_approval' in park and not park.get('observed_approval')
+    row = None if 'approval' in park or standalone_approval else (
         park.get('row') or rows.get((park['trace_id'], _key_for(park))))
     dismissed = False
     if row is not None and row.get('dismissed_at') and 'row' not in park:

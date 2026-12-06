@@ -60,8 +60,8 @@ class _Request:
     settlement: Future[ApprovalResolution] | None = None
 
 
-def _message_details(params: dict) -> dict | None:
-    if (params.get("serverName"), params.get("mode")) != (MCP_SERVER, "form"):
+def _message_details(params: dict, server_name: str) -> dict | None:
+    if (params.get("serverName"), params.get("mode")) != (server_name, "form"):
         return None
     meta = params.get("_meta")
     if not isinstance(meta, dict):
@@ -84,6 +84,8 @@ def _item_confirms(item: dict, decision: str | None) -> bool:
 
 
 class _Connection:
+    server_name = MCP_SERVER
+
     def __init__(self, thread_id: str, server: AppServer):
         self.thread_id = thread_id
         self.server = server
@@ -103,7 +105,7 @@ class _Connection:
         if type(request_id) not in (int, str):
             return
         with self._lock:
-            if request_id in self._seen:
+            if self._closed or request_id in self._seen:
                 return
             self._seen.add(request_id)
             request = self._parse_request(request_id, params)
@@ -118,7 +120,7 @@ class _Connection:
         turn_id = params.get("turnId")
         if not isinstance(turn_id, str) or turn_id not in self._active_turns:
             return None
-        details = _message_details(params)
+        details = _message_details(params, self.server_name)
         if details is None:
             return None
         return _Request(request_id, turn_id, details, datetime.now().isoformat(),
@@ -130,7 +132,7 @@ class _Connection:
         if len(items) != 1:
             return None
         item_id, item = next(iter(items.items()))
-        if (item.get("server"), item.get("tool")) != (MCP_SERVER, TOOL):
+        if (item.get("server"), item.get("tool")) != (self.server_name, TOOL):
             return None
         if any(req.turn_id == turn_id and req.item_id == item_id
                for req in self._requests.values()) or (turn_id, item_id) in self._awaiting_result:
@@ -166,7 +168,7 @@ class _Connection:
                 self._confirm(current, item)
 
     def _confirm(self, current: _Request, item: dict) -> None:
-        matches_tool = (item.get("server"), item.get("tool")) == (MCP_SERVER, TOOL)
+        matches_tool = (item.get("server"), item.get("tool")) == (self.server_name, TOOL)
         if matches_tool and _item_confirms(item, current.decision):
             result = ApprovalResolution(True, "Codex 已确认审批决定生效。", True)
         else:
@@ -195,7 +197,11 @@ class _Connection:
                 else:
                     self._awaiting_result[current.turn_id, current.item_id] = current
         if current:
+            self._request_settled(current)
             _changed()
+
+    def _request_settled(self, current: _Request) -> None:
+        pass
 
     def _end_turn(self, turn_id: str) -> None:
         with self._lock:
@@ -232,11 +238,14 @@ class _Connection:
             if self._closed:
                 return
             self._invalidate()
-            _changed()
+            self._connection_closed()
             self.server.close()
             with _lock:
                 if _owners.get(self.thread_id) is self:
                     del _owners[self.thread_id]
+
+    def _connection_closed(self) -> None:
+        _changed()
 
     def _reply(self, current: _Request, decision: str) -> None:
         result = ({"action": "accept", "content": {}} if decision == "allow_once"
@@ -362,7 +371,11 @@ def decide(thread_id: str, data, decision: str) -> ApprovalResolution:
         return UNAVAILABLE
     with _lock:
         owner = _owners.get(thread_id)
-    return owner.decide(target, decision) if owner else UNAVAILABLE
+    if owner:
+        return owner.decide(target, decision)
+    from .daemon_approvals import decide_observed
+
+    return decide_observed(thread_id, target, decision)
 
 
 def pending() -> list[tuple[str, dict]]:

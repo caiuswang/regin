@@ -83,6 +83,9 @@ class AppServer:
             )
         except OSError as exc:
             raise AppServerError(f"could not start codex app-server: {exc}") from exc
+        return self._initialize(experimental_api)
+
+    def _initialize(self, experimental_api: bool) -> dict:
         params = {"clientInfo": {"name": CLIENT_NAME, "version": CLIENT_VERSION}}
         if experimental_api:
             params["capabilities"] = {"experimentalApi": True}
@@ -142,8 +145,11 @@ class AppServer:
             msg = self._read()
             if msg.get("id") == rid and "method" not in msg:
                 return self._result(method, msg)
-            if "method" in msg and "id" in msg:
-                self._refuse(msg)
+            self._before_listening(msg)
+
+    def _before_listening(self, msg: dict) -> None:
+        if "method" in msg and "id" in msg:
+            self._refuse(msg)
 
     def _result(self, method: str, msg: dict) -> dict:
         if "error" in msg:
@@ -187,17 +193,23 @@ class AppServer:
 
     # ── listening mode ───────────────────────────────────────────
 
-    def _read_loop(self) -> None:
+    def _messages(self):
         proc = self._proc
+        if proc is None:
+            return
+        for line in proc.stdout:
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(msg, dict):
+                yield msg
+
+    def _read_loop(self) -> None:
         try:
-            for line in proc.stdout:
-                try:
-                    msg = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(msg, dict):
-                    self._dispatch(msg)
-        except (OSError, ValueError):
+            for msg in self._messages():
+                self._dispatch(msg)
+        except (AppServerError, OSError, ValueError):
             pass
         finally:
             self._mark_exited()
