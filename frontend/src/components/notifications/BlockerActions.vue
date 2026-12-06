@@ -91,7 +91,7 @@ function confirmDecision() {
 
 <template>
   <CodexApprovalScope v-if="row.approval" :approval="row.approval" />
-  <div class="blocker-actions" :class="{ 'blocker-actions-compact': compact }">
+  <div class="blocker-actions" :class="{ 'blocker-actions-compact': compact, 'blocker-actions-approval': row.approval }">
     <!-- Answerable question: the span's options, verbatim and in its order. -->
     <template v-if="canAnswer">
       <Button
@@ -168,6 +168,16 @@ function confirmDecision() {
 }
 
 .blocker-actions-compact { gap: 0.4rem; }
+
+.blocker-actions-approval:not(:empty) {
+  justify-content: flex-end;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.blocker-actions-approval > button {
+  min-height: 2.5rem;
+}
 
 /* The mock's white pills: the card's own wash is the alert, so a filled
    button on top of it would compete with the banner rather than read as a

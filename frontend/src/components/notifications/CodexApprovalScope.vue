@@ -58,41 +58,79 @@ function text(value) {
 <template>
   <div class="approval-scope" data-testid="codex-approval-scope" :data-scope="scope.kind">
     <dl>
-      <div v-for="([name, value], at) in fields" :key="at">
+      <div v-for="([name, value], at) in fields" :key="at" class="approval-field" :data-field="name">
         <dt>{{ label(name) }}</dt>
         <dd><code>{{ text(value) }}</code></dd>
       </div>
     </dl>
-    <p v-if="scope.kind === 'permissions'">{{ label('turn') }}</p>
-    <p v-if="approval.approval_disabled_reason">{{ approval.approval_disabled_reason }}</p>
+    <p v-if="scope.kind === 'permissions'" class="approval-note">{{ label('turn') }}</p>
+    <p v-if="approval.approval_disabled_reason" class="approval-limitation">{{ approval.approval_disabled_reason }}</p>
   </div>
 </template>
 
 <style scoped>
 .approval-scope {
   min-width: 0;
+  container-type: inline-size;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.75rem;
   color: var(--color-fg);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 dl {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.625rem;
 }
 
-dl, dd, p {
+dl, dt, dd, p {
   margin: 0;
+}
+
+.approval-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 dt {
   color: var(--color-fg-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 dd {
+  min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.approval-field[data-field='command'] dd {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface-2);
+}
+
+.approval-field:is([data-field='reason'], [data-field='network'], [data-field='globDepth']) code {
+  font-family: inherit;
+}
+
+.approval-note {
+  color: var(--color-fg-muted);
+}
+
+.approval-limitation {
+  color: var(--color-warning-strong);
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 28rem) {
+  .approval-field:not([data-field='command']) {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
 }
 </style>

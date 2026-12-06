@@ -171,7 +171,9 @@ onUnmounted(() => {
           <span class="blocker-dot blocker-dot-pulse" />
         </span>
         <div class="blocker-popout-headings">
-          <div id="blocker-popout-heading" class="blocker-popout-title">{{ t('misc.blocker_popout.title') }}</div>
+          <div id="blocker-popout-heading" class="blocker-popout-title">
+            {{ t(blocker.approval ? 'misc.codex_approval.heading' : 'misc.blocker_popout.title') }}
+          </div>
           <div class="blocker-popout-meta" :title="meta">{{ meta }}</div>
         </div>
 
@@ -236,7 +238,7 @@ onUnmounted(() => {
         </p>
       </div>
 
-      <div class="blocker-popout-foot">
+      <div class="blocker-popout-foot" :class="{ 'blocker-popout-foot-approval': blocker.approval }">
         <Button
           v-if="canAnswer"
           size="sm"
@@ -263,7 +265,7 @@ onUnmounted(() => {
         </Button>
       </div>
 
-      <p class="blocker-popout-rule">
+      <p v-if="!blocker.approval" class="blocker-popout-rule">
         {{ t('misc.blocker_popout.rule') }}
       </p>
     </div>
@@ -400,6 +402,10 @@ onUnmounted(() => {
   gap: 0.5rem;
   flex-wrap: wrap;
   padding: 0 1.25rem;
+}
+
+.blocker-popout-foot-approval {
+  padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
 }
 
 .blocker-later { color: var(--color-warning-strong); }
