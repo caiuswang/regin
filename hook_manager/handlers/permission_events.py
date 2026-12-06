@@ -29,10 +29,19 @@ def handle_pre_tool_request(payload: HookPayload) -> HookResponse | None:
 
 def handle_request(payload: HookPayload) -> HookResponse | None:
     try:
-        _emit_span(payload, 'permission.request', status='PENDING')
+        if not _external_codex_owns_request(payload):
+            _emit_span(payload, 'permission.request', status='PENDING')
     except Exception:
         pass
     return HookResponse(suppress_output=True)
+
+
+def _external_codex_owns_request(payload: HookPayload) -> bool:
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+    from lib.settings import settings
+
+    thread_id = settings.external_codex_approval_thread
+    return bool(thread_id) and payload.session_id == thread_id and payload.tool_name in OBSERVED_MESSAGE_TOOLS
 
 
 def handle_denied(payload: HookPayload) -> HookResponse | None:
@@ -156,7 +165,10 @@ def _apply_gated_call_identity(attrs: dict, payload: HookPayload, tool) -> None:
     flushed when the park ends — so fall back to the gated call's own digest,
     which the PreToolUse placeholder for that same call also carries.
     """
+    from lib.agent_codex.approval_scope import stamp_message_approval_turn
     from lib.trace.pending_spans import gate_key  # type: ignore
+
+    stamp_message_approval_turn(attrs, tool, payload.raw)
 
     tu_id = (payload.raw or {}).get('tool_use_id')
     if isinstance(tu_id, str) and tu_id:

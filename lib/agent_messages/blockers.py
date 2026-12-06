@@ -223,7 +223,7 @@ def _attributes(span: dict) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _answered_tool_use_ids(trace_ids: list[str], tool_use_ids: set[str]) -> set[str]:
+def _answered_tool_use_ids(trace_ids: list[str], tool_use_ids: set[str]) -> set[tuple[str, str]]:
     """Gated calls that have since resolved, whatever tool carried them.
 
     The resolved twin of a permission gate is the tool's own span — a
@@ -239,14 +239,14 @@ def _answered_tool_use_ids(trace_ids: list[str], tool_use_ids: set[str]) -> set[
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT DISTINCT json_extract(attributes,'$.tool_use_id') AS tu "
+            "SELECT DISTINCT trace_id, json_extract(attributes,'$.tool_use_id') AS tu "
             "  FROM session_spans "
             f" WHERE trace_id IN ({traces}) AND status_code != 'PENDING' "
             f"   AND json_extract(attributes,'$.tool_use_id') IN ({ids})",
             (*trace_ids, *wanted)).fetchall()
     finally:
         conn.close()
-    return {r['tu'] for r in rows if r['tu']}
+    return {(r['trace_id'], r['tu']) for r in rows if r['tu']}
 
 
 def _latest_prompt_times(trace_ids: list[str]) -> dict[str, str]:
@@ -324,6 +324,7 @@ def _request_call_ids(trace_ids: list[str]) -> dict:
         rows = conn.execute(
             "SELECT id, trace_id, span_id, name, "
             "       json_extract(attributes,'$.gate_key') AS gk, "
+            "       json_extract(attributes,'$.approval_turn_id') AS approval_turn_id, "
             "       json_extract(attributes,'$.tool_use_id') AS tu "
             "  FROM session_spans "
             f" WHERE trace_id IN ({traces}) AND status_code = 'PENDING' "
@@ -362,7 +363,7 @@ def _pair_gates(rows) -> dict:
     unclaimed: dict = {}
     paired: dict = {}
     for row in rows:
-        key = (row['trace_id'], row['gk'])
+        key = (row['trace_id'], row['approval_turn_id'], row['gk'])
         if row['name'] == 'permission.request':
             candidates = unclaimed.pop(key, ())
             if len(candidates) == 1:
@@ -423,6 +424,9 @@ class _RetireSignals:
 
     def retires(self, trace_id: str, span: dict) -> bool:
         attrs = _attributes(span)
+        if _is_external_codex_message(attrs):
+            call_id = attrs.get('tool_use_id') or self.request_calls.get((trace_id, span.get('span_id')))
+            return (trace_id, call_id) in self.answered
         started = span.get('start_time') or ''
         if self._call_answered(trace_id, span, attrs):
             return True
@@ -432,12 +436,13 @@ class _RetireSignals:
         """Did the call this park gates already resolve?"""
         tu = attrs.get('tool_use_id')
         if tu:
-            return tu in self.answered
+            return (trace_id, tu) in self.answered
+        borrowed = self.request_calls.get((trace_id, span.get('span_id')))
         # The gated call's id, borrowed off the placeholder this request
         # pairs with — see `_request_call_ids`. Strictly additive: the name
         # leg below still runs for a park it cannot name (a denial carries
         # neither a tool_use_id nor a placeholder to borrow from).
-        if self._gated_call_answered(trace_id, span):
+        if (trace_id, borrowed) in self.answered:
             return True
         # Name-based matching is strictly the fallback for a park that names
         # no call. A park that DOES carry a tool_use_id has an exact signal
@@ -447,10 +452,6 @@ class _RetireSignals:
         tool = attrs.get('tool_name') or _span_tool_name(span)
         started = span.get('start_time') or ''
         return bool(tool) and self._tool_decided(trace_id, tool, started)
-
-    def _gated_call_answered(self, trace_id: str, span: dict) -> bool:
-        borrowed = self.request_calls.get((trace_id, span.get('span_id')))
-        return bool(borrowed) and borrowed in self.answered
 
     def _tool_decided(self, trace_id: str, tool: str, started: str) -> bool:
         return ((self.completed.get((trace_id, tool)) or '') > started
@@ -734,7 +735,18 @@ def _sdk_parked() -> list[dict]:
                     'parked_since': ask.parked_at,
                     'alias_trace_ids': [child] if child else [],
                     'kind': ask.kind, 'sdk': True})
-    return out + _acp_parked()
+    return out + _acp_parked() + _external_codex_parked()
+
+
+def _external_codex_parked() -> list[dict]:
+    from lib.agent_codex.external_approvals import pending
+
+    return [
+        {'trace_id': approval['target']['threadId'], 'parked_since': parked_at,
+         'attrs': {'tool_name': approval['tool']}, 'span_id': None,
+         'kind': 'tool', 'sdk': False, 'message_approval': approval}
+        for parked_at, approval in pending()
+    ]
 
 
 def _acp_parked() -> list[dict]:
@@ -845,9 +857,15 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
             'sdk': False}
 
 
+def _is_external_codex_message(attrs: dict) -> bool:
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+
+    return attrs.get('agent_type') == 'codex' and attrs.get('tool_name') in OBSERVED_MESSAGE_TOOLS
+
+
 def _with_codex_message(attrs: dict, trace_id: str, call_id: str | None) -> dict:
-    tool = 'mcp__send_to_user__send_to_user'
-    if attrs.get('agent_type') != 'codex' or attrs.get('tool_name') != tool:
+    tool = attrs.get('tool_name')
+    if not _is_external_codex_message(attrs):
         return attrs
     data = _pending_message_input(trace_id, call_id, tool) if call_id else {}
     title = data.get('title')
@@ -879,6 +897,8 @@ def _pending_message_input(trace_id: str, call_id: str, tool: str) -> dict:
 
 def _key_for(park: dict) -> str:
     from lib.agent_messages.event_notify import PERM_KEY, PLAN_KEY
+    if 'message_approval' in park:
+        return json.dumps(park['message_approval']['target'], sort_keys=True)
     if 'approval' in park:
         return park['approval']['target']
     return PLAN_KEY if park['kind'] == 'plan' else PERM_KEY
@@ -926,6 +946,8 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
         options = park['decision_options']
         card.update(approval=park['approval'], decision_options=options,
                     answerable='decision' if options else None)
+    if 'message_approval' in park:
+        card.update(message_approval=park['message_approval'], answerable=None)
     return card
 
 
@@ -1035,7 +1057,7 @@ def _card_for(park: dict, rows: dict, titles: dict, claimed: set,
     """One park → its card, stamped with whether the user dismissed this very
     ask; None when they did and the caller did not ask for those."""
     from web.blueprints.trace.sessions import _bridge_reachability
-    row = None if 'approval' in park else (
+    row = None if 'approval' in park or 'message_approval' in park else (
         park.get('row') or rows.get((park['trace_id'], _key_for(park))))
     dismissed = False
     if row is not None and row.get('dismissed_at') and 'row' not in park:

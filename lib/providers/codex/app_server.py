@@ -69,12 +69,15 @@ class AppServer:
         proc = self._proc
         return proc.pid if proc is not None else None
 
-    def start(self, *, experimental_api: bool = False) -> dict:
+    def start(self, *, experimental_api: bool = False, explicit_stdio: bool = False) -> dict:
         if not self._binary:
             raise AppServerError("codex is not on PATH")
+        command = [self._binary, "app-server"]
+        if explicit_stdio:
+            command += ["--listen", "stdio://"]
         try:
             self._proc = subprocess.Popen(
-                [self._binary, "app-server"],
+                command,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 text=True, encoding="utf-8", bufsize=1, env=self._env, cwd=self._cwd,
             )
@@ -91,7 +94,8 @@ class AppServer:
                on_exit=None, *, inline_handlers: dict | None = None) -> None:
         """Start the reader thread. `handlers` maps a server-request method
         to `fn(params) -> result`. Non-waiting `inline_handlers` receive
-        `fn(request_id, params)` in wire order and send their own replies."""
+        `fn(request_id, params)` in wire order and send their own replies.
+        返回 False 时继续使用常规请求处理。"""
         self._on_notification = on_notification
         self._handlers = dict(handlers or {})
         self._inline_handlers = dict(inline_handlers or {})
@@ -210,8 +214,7 @@ class AppServer:
             self._notify(method, msg.get("params") or {})
             return
         inline = self._inline_handlers.get(method)
-        if inline is not None:
-            inline(msg["id"], msg.get("params") or {})
+        if inline is not None and inline(msg["id"], msg.get("params") or {}) is not False:
             return
         handler = self._handlers.get(method)
         if handler is None:

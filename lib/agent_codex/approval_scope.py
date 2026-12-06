@@ -5,11 +5,18 @@ from pathlib import PureWindowsPath
 COMMAND = "item/commandExecution/requestApproval"
 FILE_CHANGE = "item/fileChange/requestApproval"
 PERMISSIONS = "item/permissions/requestApproval"
+OBSERVED_MESSAGE_TOOLS = ("mcp__regin__send_to_user", "mcp__send_to_user__send_to_user")
 
 APPROVAL_TOOLS = {COMMAND: "Bash", FILE_CHANGE: "Edit", PERMISSIONS: "Permissions"}
 ITEM_TYPES = {COMMAND: "commandExecution", FILE_CHANGE: "fileChange"}
 DECISIONS = {"allow": "accept", "deny": "decline"}
 _PROTOCOLS = ("http", "https", "socks5Tcp", "socks5Udp")
+
+
+def stamp_message_approval_turn(attrs: dict, tool: str, raw: dict | None) -> None:
+    turn_id = (raw or {}).get("turn_id")
+    if tool in OBSERVED_MESSAGE_TOOLS and isinstance(turn_id, str) and turn_id:
+        attrs["approval_turn_id"] = turn_id
 
 
 def item_details(item: dict) -> dict:

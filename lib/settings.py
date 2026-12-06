@@ -379,6 +379,7 @@ class Settings(BaseSettings):
 
     # ── Agent bridge (HTTP → guarded tmux keystroke injection) ──
     agent_bridge: AgentBridgeConfig = Field(default_factory=AgentBridgeConfig)
+    external_codex_approval_thread: str = ""
 
     # ── Agent SDK (regin-launched sessions with a typed control channel) ──
     agent_sdk: AgentSdkConfig = Field(default_factory=AgentSdkConfig)

@@ -39,6 +39,7 @@ from flask import Blueprint, Response, request, jsonify
 
 from lib.auth import get_current_user, require_editor
 from lib.agent_acp import registry as acp_registry
+from lib.agent_codex import external_approvals
 from lib.agent_codex.approvals import ApprovalResolution, CodexPermissions, TARGET_PREFIX
 from lib.settings import settings
 from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
@@ -603,6 +604,10 @@ def _bridge_tier_decide(trace_id: str, payload: dict, sender: str | None):
     """
     if not settings.agent_bridge.enabled:
         return jsonify({"delivered": False, "detail": "bridge disabled"})
+    from lib.providers.base import session_agent_type
+
+    if session_agent_type(trace_id) == "codex":
+        return jsonify({"delivered": False, "detail": "请在原 Codex 终端处理此请求。"}), 409
     option_index = payload.get("option_index")
     if not isinstance(option_index, int) or option_index < 0:
         return jsonify({"error": "option_index required"}), 400
@@ -671,6 +676,17 @@ def _codex_decide(trace_id: str, target: str, payload: dict, sender: str | None)
     store.mark_delivered(row_id, result.delivered, result.detail, path="codex")
     return jsonify({"delivered": result.delivered, "detail": result.detail,
                     "request_closed": result.request_closed, "id": row_id})
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/external-codex-approval', methods=['POST'])
+@require_editor
+def api_external_codex_approval(trace_id):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or payload.get("decision") not in external_approvals.DECISIONS:
+        return jsonify({"delivered": False, "detail": "该请求只支持一次允许或取消。"}), 400
+    result = external_approvals.decide(trace_id, payload.get("target"), payload["decision"])
+    return jsonify({"delivered": result.delivered, "detail": result.detail,
+                    "request_closed": result.request_closed}), 200 if result.delivered else 409
 
 
 @bridge_bp.route('/api/sessions/<trace_id>/bridge-decide', methods=['POST'])

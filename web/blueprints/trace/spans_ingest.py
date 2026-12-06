@@ -258,15 +258,29 @@ def _announce_spans(normalised) -> None:
     """
     from lib.notifications import hub
 
+    if not hub.subscriber_count():
+        return
+    if any(_changes_codex_approval(span, attrs) for span, attrs in normalised):
+        hub.broadcast_event(hub.CODEX_APPROVALS_EVENT, {}, topic=hub.CODEX_APPROVALS_TOPIC)
     moved = _spans_by_canonical(normalised)
-    # Resolving each group costs a query, and this runs inside an ingest a hook
-    # is blocking on. With nobody watching there is no frame to build.
-    if not moved or not hub.subscriber_count():
+    if not moved:
         return
     groups = _canonical_trace_groups(moved)
     if groups is None:
         return
     _broadcast_trace_frames(hub, moved, groups)
+
+
+def _changes_codex_approval(span: dict, attrs: dict) -> bool:
+    from lib.agent_codex.approval_scope import OBSERVED_MESSAGE_TOOLS
+
+    name = span.get('name') or ''
+    if name.startswith('tool.'):
+        return name[5:] in OBSERVED_MESSAGE_TOOLS and span.get('status_code') in ('OK', 'ERROR')
+    if attrs.get('agent_type') != 'codex':
+        return False
+    return name == 'session.end' or (
+        name == 'permission.request' and attrs.get('tool_name') in OBSERVED_MESSAGE_TOOLS)
 
 
 def _spans_by_canonical(normalised) -> dict | None:
