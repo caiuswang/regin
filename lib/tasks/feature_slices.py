@@ -17,6 +17,8 @@ from __future__ import annotations
 import os
 from typing import Optional
 
+from sqlmodel import select
+
 from lib.activity_log import get_activity_logger
 from lib.agent_sdk import worktree
 from lib.features import store as feature_store
@@ -143,13 +145,11 @@ def integration_branch(feature: Feature) -> str:
     return feature.branch or default_tail_base(feature.id)
 
 
-def _start_point(feature: Feature, root) -> str:
-    if feature.project_id is not None:
-        with SessionLocal() as session:
-            repo = session.get(Repo, feature.project_id)
-        if repo is not None and repo.default_branch:
-            return repo.default_branch
-    return worktree.default_base(root)
+def _start_point(root) -> str:
+    with SessionLocal() as session:
+        default_branch = session.exec(select(Repo.default_branch).where(
+            Repo.path == os.fspath(root))).first()
+    return default_branch or worktree.default_base(root)
 
 
 def _slice_feature(task_id) -> Optional[Feature]:
@@ -177,7 +177,7 @@ def ensure_integration_base(task_id, fields: dict) -> None:
     try:
         root = worktree.repo_root(params.get("cwd")
                                   or str(settings.project_root))
-        if worktree.create_branch(root, base, _start_point(feature, root)):
+        if worktree.create_branch(root, base, _start_point(root)):
             log.write("integration_branch_created", feature_id=feature.id,
                       branch=base)
     except worktree.WorktreeRefused:

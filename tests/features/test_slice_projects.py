@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlmodel import select
@@ -15,6 +17,7 @@ from lib.orm import SessionLocal
 from lib.orm.models.sync import Repo
 from lib.orm.models.tasks import AgentTask, DEP_KIND_AFTER, DEP_KIND_REQUIRES
 from lib.regin_mcp import server
+from lib.sync.git_ops import git
 from lib.tasks import deps, runs, store
 from lib.tasks.slice_table import parse_slice_table
 from lib.tasks.slicing import append_rows, render_slice_table
@@ -63,6 +66,128 @@ def _transcribe(client, fid):
 
 def _proposal(client, tid):
     return client.get(f"/api/tasks/{tid}/arm-proposal", headers=EDITOR)
+
+
+@pytest.fixture
+def git_repos(repos):
+    with SessionLocal() as session:
+        for repo in repos:
+            Path(repo.path).mkdir()
+            git(repo.path, "init", "-b", "checkout")
+            git(repo.path, "config", "user.email", "t@example.com")
+            git(repo.path, "config", "user.name", "T")
+            git(repo.path, "commit", "--allow-empty", "-m", repo.name)
+            repo.default_branch = f"default-{repo.name}"
+            git(repo.path, "branch", repo.default_branch)
+            git(repo.path, "commit", "--allow-empty", "-m", "checkout only")
+            session.add(repo)
+        session.commit()
+        for repo in repos:
+            session.refresh(repo)
+    return repos
+
+
+def _transcribed_targets(client, repos, base=None):
+    a, b = repos
+    feature = feature_store.create("cross-repo", project_id=a.id)
+    base = base or f"f{feature.id}/integration"
+    feature_store.set_body(feature.id, _body("", b.id).replace(BASE, base))
+    response = _transcribe(client, feature.id)
+    assert response.status_code == 200, response.get_json()
+    items = []
+    for out in response.get_json()["slices"]:
+        arm = out["arm"]
+        items.append({"task_id": out["task_id"], "cwd": arm["cwd"],
+                      "worktree": arm["worktree"], "skill": arm["skill"]})
+    return feature.id, items
+
+
+def _batch_arm(client, fid, items):
+    response = client.post(f"/api/features/{fid}/arm-slices", headers=EDITOR,
+                           json={"items": items})
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()
+
+
+@pytest.mark.parametrize("single_index", [0, 1], ids=["single-a", "single-b"])
+def test_slice_arms_and_launches_against_its_own_repository(
+        flask_client, git_repos, monkeypatch, single_index):
+    launches = []
+
+    def launch(prompt, *, cwd, **kwargs):
+        launches.append((Path(cwd), prompt))
+        return SimpleNamespace(trace_id=f"sdk-cross-repo-{len(launches)}",
+                               add_done_callback=lambda callback: None)
+
+    monkeypatch.setattr(runs.supervisor, "launch_run", launch)
+    fid, items = _transcribed_targets(flask_client, git_repos)
+    base = f"f{fid}/integration"
+    _, b = git_repos
+    subdir = Path(b.path) / "subdir"
+    subdir.mkdir()
+    items[1]["cwd"] = str(subdir)
+    s1, s2 = (item["task_id"] for item in items)
+    single = items[single_index]
+    task_id = single["task_id"]
+    response = flask_client.post(f"/api/tasks/{task_id}/arm", headers=EDITOR,
+                                 json={k: v for k, v in single.items() if k != "task_id"})
+    assert response.status_code == 200, response.get_json()
+    other = items[1 - single_index]
+    assert _batch_arm(flask_client, fid, [other]) == {
+        "armed": [other["task_id"]], "refused": []}
+
+    expected = [git(repo.path, "rev-parse", repo.default_branch) for repo in git_repos]
+    assert expected[0] != expected[1]
+    assert [git(repo.path, "rev-parse", base) for repo in git_repos] == expected
+    for item in items:
+        pending = runs.armed_attempt(item["task_id"])["params"]
+        assert (pending["cwd"], pending["worktree"]) == (item["cwd"], item["worktree"])
+
+    assert launches == []
+    blocked = flask_client.post(f"/api/tasks/{s2}/run", headers=EDITOR)
+    assert blocked.status_code == 409 and blocked.get_json()["blocking"] == [s1]
+    started = flask_client.post(f"/api/tasks/{s1}/run", headers=EDITOR)
+    assert started.status_code == 201, started.get_json()
+
+    for index, (repo, item, name) in enumerate(zip(git_repos, items, ("a", "b"), strict=True)):
+        assert len(launches) == index + 1
+        cwd, prompt = launches[index]
+        assert cwd.is_relative_to(Path(repo.path).resolve())
+        assert f"`{base}`" in prompt.split("<finish>", 1)[1]
+        branch = item["worktree"]["branch"]
+        assert git(str(cwd), "branch", "--show-current") == branch
+        assert git(str(cwd), "rev-parse", "HEAD") == expected[index]
+        (cwd / "test_slice.py").write_text(f"def test_{name}():\n    pass\n")
+        git(str(cwd), "add", "test_slice.py")
+        git(str(cwd), "commit", "-m", f"finish {name}")
+        git(repo.path, "switch", base)
+        git(repo.path, "merge", "--ff-only", branch)
+        run, = runs.list_runs(item["task_id"])
+        finished = flask_client.post(f"/api/tasks/runs/{run['id']}/finish",
+                                     json={"task_id": item["task_id"]})
+        assert finished.get_json() == {
+            "run_id": run["id"], "task_id": item["task_id"],
+            "settled": True, "fired": [s2] if index == 0 else []}
+        assert [task.status for task in _tasks(fid)] == (
+            ["done", "running"] if index == 0 else ["done", "done"])
+
+
+def test_arm_slices_reports_repository_local_base_error(flask_client, git_repos):
+    a, b = git_repos
+    base = "local-base"
+    git(a.path, "branch", base)
+    fid, items = _transcribed_targets(flask_client, git_repos, base)
+    s1, s2 = (item["task_id"] for item in items)
+
+    result = _batch_arm(flask_client, fid, items)
+
+    assert result["armed"] == [s1]
+    [refused] = result["refused"]
+    assert (refused["task_id"], refused["field"]) == (s2, "worktree.base")
+    assert f"unknown base ref '{base}'" in refused["reason"]
+    assert [task.status for task in _tasks(fid)] == ["armed", "idea"]
+    assert runs.list_runs(s2) == []
+    assert git(b.path, "branch", "--list", base) == ""
 
 
 @pytest.mark.parametrize("surface", ["cli", "api", "mcp"])
