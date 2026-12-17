@@ -31,9 +31,9 @@ from datetime import datetime
 from lib.activity_log import get_activity_logger
 from lib.agent_acp import registry as acp_registry
 from lib.agent_acp.launcher import (AcpRunHandle, LaunchRefused, RunOutcome,
-                                    _record_run_started)
+                                    _QueuedPrompt, _record_run_started)
 from lib.agent_acp.permissions import AcpPark
-from lib.agent_bridge import child_env
+from lib.agent_bridge import attachments, child_env
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
 from .approval_scope import APPROVAL_TOOL_PAIRS, APPROVAL_TOOLS
@@ -107,44 +107,60 @@ class CodexRunHandle(AcpRunHandle):
 
     # ── steer ────────────────────────────────────────────────────
 
-    def enqueue(self, text: str, row_id: int | None = None) -> bool:
+    def enqueue(self, text: str, row_id: int | None = None, *,
+                images: list[dict] | None = None) -> bool:
         with self._cond:
             if self._closed or self._ending or self._sealed:
                 return False
             turn_id = self._active_turn
-        if turn_id and self._steer(turn_id, text):
+        if turn_id and self._steer(turn_id, _prompt_items(text, images), row_id):
             return True
-        return super().enqueue(text, row_id)
+        return super().enqueue(text, row_id, images=images)
 
-    def _steer(self, turn_id: str, text: str) -> bool:
-        """Into the turn now running. False when that turn is already over
-        (expectedTurnId no longer matches) — the caller queues instead."""
+    def _edit_entry(self, entry: _QueuedPrompt, text: str) -> _QueuedPrompt:
+        return entry._replace(text=text,
+                              images=attachments.edit_codex_pictures(text, entry.images))
+
+    def _steer(self, turn_id: str, items: list[dict], row_id: int | None) -> bool:
         try:
             self._client.request("turn/steer", {
                 "threadId": self._session_id, "expectedTurnId": turn_id,
-                "input": [_text_item(text)]})
+                "input": items})
         except AppServerError as exc:
+            message = str(exc)
+            if (message != "turn/steer: no active turn to steer"
+                    and not message.startswith("turn/steer: expected active turn id ")):
+                raise
             log.write("codex_steer_queued", trace_id=self.trace_id,
-                      turn_id=turn_id, reason=str(exc))
+                      turn_id=turn_id, row_id=row_id)
             return False
-        log.write("codex_steered", trace_id=self.trace_id, turn_id=turn_id)
+        log.write("codex_steered", trace_id=self.trace_id, turn_id=turn_id,
+                  row_id=row_id)
         return True
 
     # ── turns ────────────────────────────────────────────────────
 
-    def run_turn(self, items: list[dict]) -> RunOutcome:
+    def run_turn(self, items: list[dict], entry: _QueuedPrompt | None = None) -> RunOutcome:
         """One `turn/start`, awaited to its `turn/completed`."""
         params = {"threadId": self._session_id, "input": items}
         if self._effort:
             params["effort"] = self._effort
-        turn = (self._client.request("turn/start", params).get("turn") or {})
-        if not turn.get("id"):
-            raise AppServerError("turn/start answered without a turn id")
+        try:
+            turn = self._client.request("turn/start", params).get("turn") or {}
+            if not turn.get("id"):
+                raise AppServerError("turn/start answered without a turn id")
+        except AppServerError:
+            if entry is not None:
+                self._report_drops([entry], "Codex did not accept the queued prompt")
+                raise AppServerError("Codex did not accept the queued prompt") from None
+            raise
         finished = self._await_turn(turn["id"])
         status = finished.get("status") or _TURN_OK
         if status == _TURN_OK:
             return RunOutcome(self.trace_id, "exited", status)
         error = (finished.get("error") or {}).get("message") or ""
+        if entry and entry.images:
+            error = ""
         return RunOutcome(self.trace_id, "failed",
                           f"{status}: {error}" if error else status)
 
@@ -285,14 +301,17 @@ def _text_item(text: str) -> dict:
     return {"type": "text", "text": text}
 
 
-def _image_items(images: list | None) -> list[dict]:
-    """Task images as data-URL image inputs."""
+def _image_items(images) -> list[dict]:
     items = []
     for image in images or []:
         data, mime = image.get("data_b64"), image.get("media_type")
         if data and mime:
             items.append({"type": "image", "url": f"data:{mime};base64,{data}"})
     return items
+
+
+def _prompt_items(text: str, images) -> list[dict]:
+    return [_text_item(text)] + _image_items(images)
 
 
 def _skill_item(server: AppServer, cwd: str, name: str) -> dict | None:
@@ -320,7 +339,7 @@ def _launch_items(server: AppServer, cwd: str, prompt: str,
             prompt = f"Load and follow the `{skill}` skill.\n\n{prompt}"
         else:
             items.append(item)
-    return items + [_text_item(prompt)] + _image_items(images)
+    return items + _prompt_items(prompt, images)
 
 
 def _open_thread(server: AppServer, cwd: str, model: str,
@@ -401,6 +420,7 @@ def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> 
     A turn whose wire died closes the run; a turn that ended interrupted or
     failed settles the handle `failed` but keeps the thread steerable."""
     while True:
+        entry = None
         if launch is not None:
             items, launch = launch, None
         else:
@@ -408,15 +428,16 @@ def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> 
             if entry is None:
                 handle.close("one-shot turn ended" if one_shot else "ended after the turn")
                 return
-            items = [_text_item(entry.text)]
+            items = _prompt_items(entry.text, entry.images)
         handle._set_in_flight(True)
         try:
-            outcome, dead = handle.run_turn(items), False
+            outcome, dead = handle.run_turn(items, entry), False
         except Exception as exc:  # noqa: BLE001 — wire death is a failed turn
             log.error("codex_turn_failed", trace_id=handle.trace_id, exc_info=True)
             outcome, dead = RunOutcome(handle.trace_id, "failed", str(exc)), True
         finally:
             handle._set_in_flight(False)
+            del items
         handle.turns.append(outcome)
         if dead and handle.is_closed:
             return

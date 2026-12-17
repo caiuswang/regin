@@ -86,6 +86,9 @@ class Fake:
         if method == "turn/steer":
             if self.active is None or params.get("expectedTurnId") != self.active:
                 return "no active turn to steer"
+            if os.environ.get("FAKE_CODEX_STALE_STEER") and self.turns == 1:
+                self.finish()
+                return "no active turn to steer"
             return {"turnId": self.active}
         if method == "turn/interrupt":
             return {}
@@ -103,6 +106,8 @@ class Fake:
                              "reason": "outside the sandbox"}})
             return
         if os.environ.get("FAKE_CODEX_HOLD_TURN"):
+            return
+        if os.environ.get("FAKE_CODEX_STALE_STEER") and self.turns == 1:
             return
         self.finish()
 

@@ -48,6 +48,8 @@ from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
                               mod_hold, phase_state)
 from lib import agent_sdk, live_session
 from lib.agent_sdk import registry as sdk_registry
+from lib.providers.base import session_agent_type
+from lib.providers.registry import canonical_agent_kind
 from lib.tasks import message_gate
 
 bridge_bp = Blueprint('bridge', __name__)
@@ -160,8 +162,11 @@ def _sdk_prompt_text(raw) -> str:
     return cleaned.strip()[:_SDK_PROMPT_MAX]
 
 
-def _sdk_deliver(trace_id: str, text: str, images: list | None = None,
-                 row_id: int | None = None) -> tuple[bool, str]:
+def _is_codex(trace_id: str) -> bool:
+    return canonical_agent_kind(session_agent_type(trace_id)) == "codex"
+
+
+def _sdk_deliver(trace_id: str, text: str, row_id: int) -> tuple[bool, str]:
     """Carry out what `text` asks of a session regin drives over the SDK.
 
     A slash command is not automatically a prompt here. This tier has no TUI,
@@ -180,7 +185,17 @@ def _sdk_deliver(trace_id: str, text: str, images: list | None = None,
         return False, (f"/{name} is not available in this session — it is a "
                        "terminal-only command and regin drives this agent "
                        "over the SDK")
-    return agent_sdk.submit_prompt(trace_id, text, images, row_id)
+    if not _is_codex(trace_id):
+        return agent_sdk.submit_prompt(trace_id, text,
+                                       attachments.for_sdk(trace_id, text), row_id)
+    try:
+        pictures = attachments.for_codex(trace_id, text)
+    except ValueError as exc:
+        return False, str(exc)
+    delivered, detail = agent_sdk.submit_prompt(trace_id, text, pictures, row_id)
+    if not delivered:
+        attachments.release_codex_refusal(trace_id, text, pictures)
+    return delivered, detail
 
 
 def _sdk_send(trace_id: str, raw_text, body: str, sender: str | None):
@@ -196,9 +211,7 @@ def _sdk_send(trace_id: str, raw_text, body: str, sender: str | None):
     if attempt is not None and attempt["sealed"]:
         return _refused(row_id, attempt, trace_id)
     text = _sdk_prompt_text(raw_text)
-    delivered, detail = _sdk_deliver(trace_id, text,
-                                     attachments.for_sdk(trace_id, text),
-                                     row_id)
+    delivered, detail = _sdk_deliver(trace_id, text, row_id)
     if detail == sdk_registry.SEALED_DETAIL and attempt is not None:
         return _refused(row_id, attempt, trace_id)
     store.mark_delivered(row_id, delivered, detail)
@@ -905,7 +918,7 @@ def api_session_bridge_attachment(trace_id):
     except (ValueError, binascii.Error):
         return jsonify({"error": "data_b64 is not valid base64"}), 400
     try:
-        staged = attachments.stage(trace_id, data)
+        staged = attachments.stage(trace_id, data, codex=_is_codex(trace_id))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(staged)

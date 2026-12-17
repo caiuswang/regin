@@ -11,6 +11,7 @@ import json
 import os
 import stat
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,9 +19,12 @@ from pathlib import Path
 import pytest
 
 from lib.agent_acp import registry as acp_registry
+from lib.agent_bridge import attachments, store as bridge_store
 from lib.agent_codex import launcher
+from lib.agent_sdk import registry as sdk_registry, supervisor
 from lib.orm.models.tasks import RUN_STATUS_RUNNING, TASK_STATUS_ARMED
 from lib.providers.codex import CodexProvider
+from lib.settings import settings
 from lib.tasks import runs
 from lib.tasks.arm import parse_arm
 from lib.tasks.capture import CaptureRejected
@@ -170,6 +174,177 @@ def test_enqueue_while_idle_starts_a_new_turn(tmp_db, fake_codex, tmp_path, hand
     second = _until(lambda: _calls(fake_codex, "turn/start")[1:])[0]
     assert second["input"] == [{"type": "text", "text": "next step"}]
     assert _calls(fake_codex, "turn/steer") == []
+
+
+_THREAD = "thread-fake-1"
+_PNG1 = ("iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAEElEQVR42mM4oaEBRAzYKAB/"
+         "nAjB1BwJlwAAAABJRU5ErkJggg==")
+_PNG2 = ("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAEElEQVR42mM4oaEBQQx4WQAO"
+         "Nw0hwo0ilwAAAABJRU5ErkJggg==")
+
+
+@pytest.fixture
+def pause_codex_queue(monkeypatch):
+    drain = threading.Event()
+    take = launcher.CodexRunHandle._take
+
+    def paused(handle, block):
+        assert drain.wait(10)
+        return take(handle, block)
+
+    monkeypatch.setattr(launcher.CodexRunHandle, "_take", paused)
+    yield drain.set
+    drain.set()
+
+
+def _stage_image(client, png, trace_id=_THREAD):
+    response = client.post(f"/api/sessions/{trace_id}/bridge-attachments",
+                           json={"data_b64": png})
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()["marker"]
+
+
+def _send(client, text):
+    return client.post(f"/api/sessions/{_THREAD}/bridge-send",
+                       json={"text": text}).get_json()
+
+
+def _prompt_input(text, *images):
+    return [{"type": "text", "text": text}] + [
+        {"type": "image", "url": f"data:image/png;base64,{image}"} for image in images]
+
+
+def test_codex_paste_reaches_active_turn(flask_client, fake_codex, tmp_path,
+                                         handles, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_HOLD_TURN", "1")
+    handle = _launch(handles, tmp_path)
+    _until(lambda: handle._active_turn == "turn-1")
+    first, second = [_stage_image(flask_client, png) for png in (_PNG1, _PNG2)]
+    text = f"compare {second} {first} {second}"
+
+    sent = _send(flask_client, text)
+
+    assert sent["delivered"]
+    assert _calls(fake_codex, "turn/steer") == [
+        {"threadId": _THREAD, "expectedTurnId": "turn-1",
+         "input": _prompt_input(text, _PNG2, _PNG1)}]
+    assert len(_calls(fake_codex, "turn/start")) == 1
+    assert handle.queued_prompts() == []
+    audit, = bridge_store.list_bridge_messages(_THREAD)
+    assert (audit["id"], audit["body"]) == (sent["id"], text)
+
+
+@pytest.mark.parametrize("mode", ["idle", "resume", "stale"])
+def test_codex_queued_image_delivery(flask_client, fake_codex, tmp_path, handles,
+                                     monkeypatch, pause_codex_queue, mode):
+    if mode == "resume":
+        launcher._record_session_start(_THREAD, str(tmp_path), "")
+        marker = _stage_image(flask_client, _PNG1)
+        sent = {}
+
+        def launch_during_reservation(prompt, **kwargs):
+            sent.update(_send(flask_client, marker))
+            assert sent["delivered"] and "starting" in sent["detail"]
+            assert _calls(fake_codex, "turn/start") == []
+            return _launch(handles, tmp_path, prompt=prompt,
+                           resume=kwargs["resume"])
+
+        monkeypatch.setattr(settings.agent_sdk, "enabled", True)
+        supervisor.launch_channel(launch_during_reservation, "", resume=_THREAD)
+        handle = handles[-1]
+    else:
+        if mode == "stale":
+            monkeypatch.setenv("FAKE_CODEX_STALE_STEER", "1")
+        handle = _launch(handles, tmp_path, prompt="launch" if mode == "stale" else "")
+        if mode == "stale":
+            _until(lambda: handle._active_turn == "turn-1")
+        marker = _stage_image(flask_client, _PNG1)
+        sent = _send(flask_client, marker)
+
+    assert sent["delivered"]
+    entry, = handle._queue
+    assert entry.row_id == sent["id"]
+    summary, = sdk_registry.queued_prompts(_THREAD)
+    assert summary == {"id": entry.id, "text": marker}
+    pause_codex_queue()
+
+    turns = _until(lambda: handle.turns[1:] if mode == "stale" else handle.turns)
+    assert [turn.status for turn in turns] == ["exited"]
+    starts = _calls(fake_codex, "turn/start")
+    assert [call["input"] for call in starts] == (
+        [_prompt_input("launch"), _prompt_input(marker, _PNG1)] if mode == "stale"
+        else [_prompt_input(marker, _PNG1)])
+    assert [call["input"] for call in _calls(fake_codex, "turn/steer")] == (
+        [_prompt_input(marker, _PNG1)] if mode == "stale" else [])
+    assert handle.queued_prompts() == []
+
+
+def test_codex_attachment_edit_and_isolation(flask_client, fake_codex, tmp_path,
+                                             handles, pause_codex_queue):
+    handle = _launch(handles, tmp_path, prompt="")
+    first, second, cancelled = [_stage_image(flask_client, png)
+                                for png in (_PNG1, _PNG2, _PNG1)]
+    _stage_image(flask_client, _PNG2, "other-trace")
+    assert _stage_image(flask_client, _PNG1, "other-trace") == second
+
+    original = f"compare {first} {second}"
+    assert _send(flask_client, original)["delivered"]
+    cancel_row = _send(flask_client, cancelled)["id"]
+    entry, to_cancel = handle.queued_prompts()
+    queue = f"/api/agent-runs/{_THREAD}/queue"
+    result = flask_client.patch(f"{queue}/{entry['id']}",
+                                json={"prompt": cancelled}).get_json()
+    assert not result["updated"] and cancelled in result["detail"]
+    assert handle.queued_prompts()[0]["text"] == original
+    reordered = f"{second} {first} {second}"
+    assert flask_client.patch(f"{queue}/{entry['id']}",
+                              json={"prompt": reordered}).get_json()["updated"]
+    assert [pic["idx"] for pic in handle._queue[0].images] == [2, 1]
+    assert flask_client.patch(f"{queue}/{entry['id']}",
+                              json={"prompt": second}).get_json()["updated"]
+    removed = flask_client.delete(f"{queue}/{to_cancel['id']}")
+    assert removed.status_code == 200, removed.get_json()
+    assert removed.get_json()["removed"]
+    bridge_store.mark_delivered(cancel_row, True, "prompt queued")
+    audit = next(row for row in bridge_store.list_bridge_messages(_THREAD)
+                 if row["id"] == cancel_row)
+    assert audit["delivery_detail"] == "cancelled by operator"
+    assert not audit["delivered"]
+
+    pause_codex_queue()
+
+    assert _until(lambda: handle.turns)[0].status == "exited"
+    assert [call["input"] for call in _calls(fake_codex, "turn/start")] == [
+        _prompt_input(second, _PNG2)]
+    assert handle.queued_prompts() == []
+
+
+@pytest.mark.parametrize("invalid", ["missing", "claimed", "other_trace", "admitted"])
+def test_codex_invalid_picture_refusal(flask_client, fake_codex, tmp_path, handles,
+                                       pause_codex_queue, invalid):
+    handle = _launch(handles, tmp_path, prompt="")
+    valid = _stage_image(flask_client, _PNG1)
+    bad = "[Image #2]"
+    if invalid == "claimed":
+        assert _stage_image(flask_client, _PNG2) == bad
+        assert attachments.mark_claimed(_THREAD, 2, "previous-prompt")
+    elif invalid == "other_trace":
+        _stage_image(flask_client, _PNG2, "other-trace")
+        assert _stage_image(flask_client, _PNG2, "other-trace") == bad
+    elif invalid == "admitted":
+        assert _stage_image(flask_client, _PNG2) == bad
+        assert _send(flask_client, bad)["delivered"]
+    prior_queue = handle.queued_prompts()
+
+    refused = _send(flask_client, f"{valid} {bad}")
+
+    assert not refused["delivered"] and bad in refused["detail"]
+    assert handle.queued_prompts() == prior_queue
+    assert _calls(fake_codex, "turn/start") == _calls(fake_codex, "turn/steer") == []
+    assert _send(flask_client, valid)["delivered"]
+    pause_codex_queue()
+    _until(lambda: len(handle.turns) == len(prior_queue) + 1)
+    assert _calls(fake_codex, "turn/start")[-1]["input"] == _prompt_input(valid, _PNG1)
 
 
 def test_approval_request_parks_for_the_operator(tmp_db, fake_codex, tmp_path,

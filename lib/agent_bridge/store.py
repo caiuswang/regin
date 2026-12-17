@@ -184,6 +184,7 @@ UPDATE bridge_messages
 SET delivered = ?, delivery_detail = ?, delivery_path = ?,
     delivered_at = datetime('now')
 WHERE id = ? AND COALESCE(delivery_detail, '') NOT LIKE '{_DROPPED_PREFIX}%'
+  AND state != 'cancelled'
 """
 
 # `state` stays `pending` so the existing dismiss route can retire the chip

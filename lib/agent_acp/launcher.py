@@ -75,6 +75,7 @@ class _QueuedPrompt(NamedTuple):
     id: str
     text: str
     row_id: int | None = None
+    images: tuple[dict, ...] = ()
 
 
 class AcpRunHandle:
@@ -170,7 +171,8 @@ class AcpRunHandle:
 
     # ── steer queue ──────────────────────────────────────────────
 
-    def enqueue(self, text: str, row_id: int | None = None) -> bool:
+    def enqueue(self, text: str, row_id: int | None = None, *,
+                images: list[dict] | None = None) -> bool:
         """Queue a follow-up prompt behind the current turn. False once the
         handle is closed or sealed — the prompt has nowhere to run. `row_id`
         is the `bridge_messages` row the send recorded, so a drop can be
@@ -179,7 +181,7 @@ class AcpRunHandle:
             if self._closed or self._ending or self._sealed:
                 return False
             self._queue.append(_QueuedPrompt(f"acp-{next(self._prompt_ids)}",
-                                             text, row_id))
+                                             text, row_id, tuple(images or ())))
             self._cond.notify()
             return True
 
@@ -210,17 +212,33 @@ class AcpRunHandle:
         with self._cond:
             for i, q in enumerate(self._queue):
                 if q.id == prompt_id:
-                    self._queue.pop(i)
-                    return True
-            return False
+                    entry = self._queue.pop(i)
+                    break
+            else:
+                return False
+        if entry.row_id is not None:
+            from lib.agent_bridge import store as bridge_store
+
+            try:
+                bridge_store.mark_cancelled(entry.row_id)
+            except Exception:  # noqa: BLE001 — the queue entry is already gone
+                log.error("acp_prompt_cancel_unrecorded", trace_id=self.trace_id,
+                          row_id=entry.row_id, exc_info=True)
+        return True
 
     def edit_queued(self, prompt_id: str, text: str) -> tuple[bool, str]:
         with self._cond:
             for i, q in enumerate(self._queue):
                 if q.id == prompt_id:
-                    self._queue[i] = q._replace(text=text)
+                    try:
+                        self._queue[i] = self._edit_entry(q, text)
+                    except ValueError as exc:
+                        return False, str(exc)
                     return True, ""
         return False, "that prompt is no longer queued"
+
+    def _edit_entry(self, entry: _QueuedPrompt, text: str) -> _QueuedPrompt:
+        return entry._replace(text=text)
 
     def _take(self, block: bool) -> _QueuedPrompt | None:
         """Pop the next queued steer. None when closed or ending, or —

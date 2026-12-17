@@ -107,7 +107,7 @@ function closeMenus() {
 }
 
 const delivering = computed(() => phase.value === 'delivering')
-const canSend = computed(() => !!draft.value.trim() && !delivering.value)
+const canSend = computed(() => !!draft.value.trim() && !delivering.value && !imgUploading.value)
 const placeholder = computed(() => t(props.steer
   ? 'sessions.live_composer.steer_placeholder'
   : 'sessions.live_composer.placeholder'))
@@ -152,8 +152,8 @@ function logSend(res, chars) {
 }
 
 async function send() {
+  if (!canSend.value) return
   const text = draft.value.trim()
-  if (!text || delivering.value) return
   clearConfirmTimer()
   phase.value = 'delivering'
   let res = null
@@ -288,7 +288,7 @@ async function onDrop(e) {
 // Removing a chip must also remove its marker, or the delivered text would
 // name an image the prompt no longer carries.
 function dropImage(img) {
-  draft.value = draft.value.replace(img.marker, '').replace(/\s{2,}/g, ' ').trimStart()
+  draft.value = draft.value.replaceAll(img.marker, '').replace(/\s{2,}/g, ' ').trimStart()
   images.remove(img.idx)
 }
 

@@ -33,15 +33,17 @@ export function useImagePaste() {
   const uploading = ref(false)
   const error = ref('')
 
-  let sessionId = ''
+  let binding = { id: '', pending: 0 }
   // Switching sessions must drop the staged chips, not just retarget the
   // uploads: an `[Image #2]` staged against the old trace means a different
   // picture on the new one, and the thumbnails would sit above a fresh draft
   // that never carried them.
   function bind(id) {
     const next = id || ''
-    if (next !== sessionId) clear()
-    sessionId = next
+    if (next === binding.id) return
+    clear()
+    binding = { id: next, pending: 0 }
+    uploading.value = false
   }
 
   function revokeAll() {
@@ -57,12 +59,14 @@ export function useImagePaste() {
     error.value = ''
   }
 
-  async function stageOne(file) {
+  async function stageOne(file, target) {
     const data_b64 = await toBase64(file)
+    if (target !== binding) return
     const res = await api.post(
-      `/sessions/${encodeURIComponent(sessionId)}/bridge-attachments`,
+      `/sessions/${encodeURIComponent(target.id)}/bridge-attachments`,
       { data_b64 },
     )
+    if (target !== binding) return
     if (!res || res.error) throw new Error(res?.error || formatter().t('sessions.use_image_paste.upload_failed'))
     staged.value = [...staged.value, {
       idx: res.idx,
@@ -81,19 +85,27 @@ export function useImagePaste() {
    */
   async function stage(source) {
     const files = imageFilesFrom(source)
-    if (!files.length || !sessionId) return []
+    const target = binding
+    if (!files.length || !target.id) return []
+    target.pending += 1
     uploading.value = true
     error.value = ''
     const markers = []
     try {
-      for (const file of files) markers.push(await stageOne(file))
+      for (const file of files) {
+        const marker = await stageOne(file, target)
+        if (target !== binding) return []
+        markers.push(marker)
+      }
     } catch (e) {
       // Partial success is kept: the markers already handed back are in the
       // draft and their rows are staged, so discarding them would strand the
       // bytes and blank text the operator can see on screen.
+      if (target !== binding) return []
       error.value = e?.message || formatter().t('sessions.use_image_paste.attach_failed')
     } finally {
-      uploading.value = false
+      target.pending -= 1
+      if (target === binding) uploading.value = target.pending > 0
     }
     return markers
   }
@@ -107,7 +119,7 @@ export function useImagePaste() {
   // Object URLs outlive the component that made them, so a composer that is
   // torn down (a session switch, a collapsed follow-up) would leak one blob
   // per staged image for the life of the page.
-  onUnmounted(clear)
+  onUnmounted(() => bind(''))
 
   return { staged, uploading, error, bind, stage, remove, clear }
 }

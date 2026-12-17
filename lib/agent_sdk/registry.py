@@ -196,22 +196,23 @@ def hand_over_reservation(trace_id: str, token: object, handle) -> None:
     """Release a claim whose run came up as a channel handle rather than a
     runner here, moving what was parked under it onto that handle's queue —
     `release_run` would drop it, and the composer already cleared the text."""
-    with _lock:
-        if _reserved.get(trace_id, _MISSING) is not token:
-            return
-        _reserved.pop(trace_id, None)
-        parked = _reserved_prompts.pop(trace_id, [])
-        _drop_aliases(trace_id)
+    while True:
+        with _lock:
+            if _reserved.get(trace_id, _MISSING) is not token:
+                return
+            parked = _reserved_prompts.pop(trace_id, [])
+            if not parked:
+                _reserved.pop(trace_id)
+                _drop_aliases(trace_id)
+                break
+        for item in parked:
+            accepted, detail = _submit_channel_prompt(handle, item)
+            if accepted:
+                log.write("sdk_parked_prompt_released", trace_id=trace_id,
+                          row_id=item.row_id, chars=len(item.text))
+            else:
+                _abandon_parked(trace_id, [item], detail)
     log.write("sdk_run_released", trace_id=trace_id)
-    for item in parked:
-        if item.images:
-            log.error("sdk_parked_images_dropped", trace_id=trace_id,
-                      row_id=item.row_id, count=len(item.images))
-        if handle.enqueue(item.text):
-            log.write("sdk_parked_prompt_released", trace_id=trace_id,
-                      row_id=item.row_id, chars=len(item.text))
-        else:
-            _abandon_parked(trace_id, [item], "channel_closed_at_handover")
 
 
 def _drop_aliases(trace_id: str) -> None:
@@ -668,6 +669,22 @@ def _live_runner(trace_id: str):
     return runner, ""
 
 
+def _submit_channel_prompt(handle, item: _Parked) -> tuple[bool, str]:
+    from lib.providers.codex.app_server import AppServerError
+
+    try:
+        accepted = handle.enqueue(item.text, row_id=item.row_id, images=item.images)
+    except AppServerError:
+        log.error("codex_steer_refused", trace_id=handle.trace_id, row_id=item.row_id)
+        return False, "Codex refused the follow-up"
+    if accepted:
+        log.write("sdk_prompt_queued", trace_id=handle.trace_id, row_id=item.row_id)
+        return True, "prompt queued"
+    if handle.sealed:
+        return False, SEALED_DETAIL
+    return False, "agent session is no longer running"
+
+
 def submit_prompt(trace_id: str, text: str, images: list | None = None,
                   row_id: int | None = None) -> tuple[bool, str]:
     """Queue a follow-up prompt. Safe to call from any thread.
@@ -695,21 +712,17 @@ def submit_prompt(trace_id: str, text: str, images: list | None = None,
 
     if is_restricted(trace_id):
         return False, "历史讨论会话不可续聊"
-    handle = _acp_handle(trace_id)
-    if handle is not None:
-        if handle.enqueue(text, row_id=row_id):
-            log.write("sdk_prompt_queued", trace_id=trace_id, row_id=row_id)
-            return True, "prompt queued"
-        if handle.sealed:
-            return False, SEALED_DETAIL
-        return False, "agent session is no longer running"
     # Parked before the closed-channel refusal: resuming a session this
     # process once ran reserves an id that `was_owned` still names.
     run_id = owning_run(trace_id)
-    if _park_if_starting(run_id, _Parked(text, list(images or []), row_id)):
+    pending = _Parked(text, list(images or []), row_id)
+    if _park_if_starting(run_id, pending):
         log.write("sdk_prompt_parked", trace_id=run_id, row_id=row_id,
                   chars=len(text))
         return True, _PARKED_DETAIL
+    handle = _acp_handle(trace_id)
+    if handle is not None:
+        return _submit_channel_prompt(handle, pending)
     from lib.agent_acp import registry as acp_registry
     if acp_registry.was_owned(trace_id):
         return False, "agent session is no longer running"
@@ -820,11 +833,11 @@ def cancel_queued(trace_id: str, prompt_id: str) -> tuple[bool, str]:
     flight is untouched — cancelling that is `interrupt_run`."""
     handle = _acp_handle(trace_id)
     if handle is not None:
-        ok, detail = handle.cancel_queued(prompt_id)
+        ok = handle.cancel_queued(prompt_id)
         if ok:
             log.write("sdk_prompt_cancelled", trace_id=trace_id,
                       prompt_id=prompt_id)
-        return ok, detail
+        return ok, "prompt removed" if ok else "that prompt is no longer queued"
     runner, refusal = _live_runner(trace_id)
     if runner is None:
         return False, refusal

@@ -93,18 +93,19 @@ def _next_idx(session, trace_id: str) -> int:
     return (max(used) + 1) if used else 1
 
 
-def staged_count(trace_id: str) -> int:
+def staged_count(trace_id: str, *, codex: bool = False) -> int:
     """Images staged and not yet claimed by a prompt span on this trace."""
+    query = select(BridgeAttachment.id).where(
+        BridgeAttachment.trace_id == trace_id,
+        BridgeAttachment.claimed_span_id.is_(None))
+    if codex:
+        query = query.where(BridgeAttachment.dispatched_sha.is_(None))
     with SessionLocal() as session:
-        rows = session.execute(
-            select(BridgeAttachment.id).where(
-                BridgeAttachment.trace_id == trace_id,
-                BridgeAttachment.claimed_span_id.is_(None))
-        ).scalars().all()
+        rows = session.execute(query).scalars().all()
     return len(rows)
 
 
-def stage(trace_id: str, data: bytes) -> dict:
+def stage(trace_id: str, data: bytes, *, codex: bool = False) -> dict:
     """Record `data` as a pending attachment on `trace_id`.
 
     Returns `{id, idx, media_type, byte_size, marker}`. Raises ValueError with
@@ -120,7 +121,7 @@ def stage(trace_id: str, data: bytes) -> dict:
     if len(data) > settings.prompt_image_max_bytes:
         raise ValueError(
             f"image is larger than {settings.prompt_image_max_bytes} bytes")
-    if staged_count(trace_id) >= settings.prompt_images_max_count:
+    if staged_count(trace_id, codex=codex) >= settings.prompt_images_max_count:
         raise ValueError(
             f"at most {settings.prompt_images_max_count} images per prompt")
 
@@ -347,6 +348,65 @@ def for_sdk(trace_id: str, text: str) -> list[dict]:
     return [{"media_type": row.media_type,
              "data_b64": base64.b64encode(row.bytes_).decode("ascii")}
             for row in rows]
+
+
+def _codex_markers(text: str) -> dict[int, str]:
+    markers = {}
+    for match in _MARKER_RE.finditer(text):
+        digits = match[1].lstrip("0")
+        idx = int(digits) if 0 < len(digits) <= 19 else 0
+        if not 0 < idx < 2**63:
+            raise ValueError(f"{match[0]} is unavailable")
+        markers.setdefault(idx, match[0])
+    return markers
+
+
+def for_codex(trace_id: str, text: str) -> list[dict]:
+    markers = _codex_markers(text)
+    if not markers:
+        return []
+    with SessionLocal() as session:
+        rows = session.execute(
+            update(BridgeAttachment)
+            .where(BridgeAttachment.trace_id == trace_id,
+                   BridgeAttachment.idx.in_(markers),
+                   BridgeAttachment.claimed_span_id.is_(None),
+                   BridgeAttachment.dispatched_sha.is_(None))
+            .values(dispatched_sha=text_digest(text))
+            .returning(BridgeAttachment)
+        ).scalars().all()
+        by_idx = {row.idx: row for row in rows}
+        for idx, marker in markers.items():
+            if idx not in by_idx:
+                raise ValueError(f"{marker} is missing or has already been used")
+        pictures = [{"idx": idx, "media_type": by_idx[idx].media_type,
+                     "data_b64": base64.b64encode(by_idx[idx].bytes_).decode("ascii")}
+                    for idx in markers]
+        session.commit()
+    return pictures
+
+
+def release_codex_refusal(trace_id: str, text: str, pictures: list[dict]) -> None:
+    if not pictures:
+        return
+    with SessionLocal() as session:
+        session.execute(
+            update(BridgeAttachment)
+            .where(BridgeAttachment.trace_id == trace_id,
+                   BridgeAttachment.idx.in_([pic["idx"] for pic in pictures]),
+                   BridgeAttachment.claimed_span_id.is_(None),
+                   BridgeAttachment.dispatched_sha == text_digest(text))
+            .values(dispatched_sha=None))
+        session.commit()
+
+
+def edit_codex_pictures(text: str, pictures: tuple[dict, ...]) -> tuple[dict, ...]:
+    by_idx = {pic["idx"]: pic for pic in pictures}
+    markers = _codex_markers(text)
+    for idx, marker in markers.items():
+        if idx not in by_idx:
+            raise ValueError(f"{marker} is not attached to this prompt")
+    return tuple(by_idx[idx] for idx in markers)
 
 
 def for_tmux(trace_id: str, text: str) -> str:
