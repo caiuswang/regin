@@ -40,6 +40,7 @@ export function armDraft(task) {
     // Ordered: the first opens the run as its slash command, the rest are
     // named after it — so selection order is part of the value.
     skills: armedSkills(skill),
+    skillChoice: skill.id ? { name: skill.name, id: skill.id } : null,
     skillArgs: skill.args || '',
     // '' until a source names one, so the prefill can tell "unset" from a
     // pick; `prefilledArmDraft` settles it to DEFAULT_PROVIDER.
@@ -89,6 +90,9 @@ export function armBody(draft, row) {
   const [first, ...also] = draft.skills
   if (first) {
     body.skill = { name: first, args: draft.skillArgs.trim() }
+    if (body.provider === 'codex' && draft.skillChoice?.name === first) {
+      body.skill.id = draft.skillChoice.id
+    }
     if (also.length) body.skill.also = also
   }
   return body
@@ -173,14 +177,16 @@ export function useTaskArm() {
   // answer may describe the menu.
   // Keyed on the provider too: each CLI reads its own skill dirs, so a skill
   // claude resolves can be a dead slash command under kimi.
-  async function loadSkills(cwd, provider = '') {
+  async function loadSkills(cwd, provider = '', branch = '') {
     const asked = ++skillsAsked
     skillsLoaded.value = false
     skillsLoading.value = true
     skillsError.value = ''
     const params = new URLSearchParams()
     if (cwd) params.set('cwd', cwd)
+    else if (provider === 'codex') params.set('server_cwd', '1')
     if (provider) params.set('provider', provider)
+    if (provider === 'codex' && branch) params.set('branch', branch)
     const query = params.toString() ? `?${params}` : ''
     try {
       const res = await api.get(`/agent-runs/skill-options${query}`)
@@ -192,6 +198,11 @@ export function useTaskArm() {
     } finally {
       if (asked === skillsAsked) skillsLoading.value = false
     }
+  }
+
+  function loadDraftSkills(draft) {
+    return loadSkills(draft.cwd, draft.provider,
+      draft.useWorktree ? draft.worktreeBranch.trim() : '')
   }
 
   const skillNames = computed(() => new Set(skillCatalog.value.map(s => s.name)))
@@ -271,7 +282,11 @@ export function useTaskArm() {
     if (saving.value) return false
     saving.value = true
     try {
-      const result = await api.post(`/tasks/${task.id}/arm`, armBody(draft, providerRow(draft.provider)))
+      const body = armBody(draft, providerRow(draft.provider))
+      if (body.provider === 'codex' && body.skill && !body.skill.id) {
+        body.skill.id = skillCatalog.value.find(skill => skill.name === body.skill.name)?.id
+      }
+      const result = await api.post(`/tasks/${task.id}/arm`, body)
       if (result.ok === false) {
         armError.value = { message: result.msg || formatter().t('pipeline.use_task_arm.refused'), field: result.body?.field || '' }
         return false
@@ -288,7 +303,7 @@ export function useTaskArm() {
 
   return {
     options, loading, error, saving, armError,
-    skillCatalog, skillsLoaded, skillsLoading, skillsError, loadSkills, pruneUnavailableSkills, skillMissing,
+    skillCatalog, skillsLoaded, skillsLoading, skillsError, loadDraftSkills, pruneUnavailableSkills, skillMissing,
     cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
     providers, providerRow, providerOptions, launchOptions,
     effortShown, settleDraftVocabulary,

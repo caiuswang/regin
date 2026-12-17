@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import subprocess
 import sys
 import threading
 import time
@@ -42,6 +43,8 @@ def fake_codex(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     wire = tmp_path / "wire.jsonl"
     monkeypatch.setenv("FAKE_CODEX_LOG", str(wire))
+    skill_path = _make_skill(tmp_path / "native", "demo")
+    monkeypatch.setenv("FAKE_CODEX_SKILL_PATH", str(skill_path))
     return wire
 
 
@@ -68,6 +71,13 @@ def _wire(path: Path) -> list[dict]:
 
 def _calls(path: Path, method: str) -> list[dict]:
     return [m.get("params") or {} for m in _wire(path) if m.get("method") == method]
+
+
+def _make_skill(root: Path, name: str, body="") -> Path:
+    path = root / name / "SKILL.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body or f"---\nname: {name}\ndescription: Describe {name}\n---\nUse this workflow.")
+    return path.resolve()
 
 
 def _until(predicate, timeout: float = 20):
@@ -144,7 +154,7 @@ def test_armed_skill_rides_as_a_skill_input_item(tmp_db, fake_codex, tmp_path, h
     _launch(handles, tmp_path, skill="demo", one_shot=True)
     items = _until(lambda: _calls(fake_codex, "turn/start"))[0]["input"]
     assert items[0] == {"type": "skill", "name": "demo",
-                        "path": "/skills/demo/SKILL.md"}
+                        "path": str((tmp_path / "native/demo/SKILL.md").resolve())}
     assert items[1] == {"type": "text", "text": "do the thing"}
 
 
@@ -204,9 +214,9 @@ def _stage_image(client, png, trace_id=_THREAD):
     return response.get_json()["marker"]
 
 
-def _send(client, text):
+def _send(client, text, **fields):
     return client.post(f"/api/sessions/{_THREAD}/bridge-send",
-                       json={"text": text}).get_json()
+                       json={"text": text, **fields}).get_json()
 
 
 def _prompt_input(text, *images):
@@ -846,3 +856,164 @@ def test_f218_command_status(flask_client, approval_handle, turn_status, expecte
     assert corrected["turn-1", "unfinished"]["status"] == "completed"
     assert corrected["turn-1", "unfinished"]["stdout"] == "partial"
     assert corrected["other", "unfinished"]["status"] == "inProgress"
+def _skill_options(client, cwd):
+    return client.get("/api/agent-runs/skill-options",
+                      query_string={"cwd": str(cwd), "provider": "codex"})
+
+
+def _session_skills(client):
+    return client.get(f"/api/sessions/{_THREAD}/bridge-skills")
+
+
+def _choose(client, name, start=0):
+    skill = next(row for row in _session_skills(client).get_json()["skills"] if row["name"] == name)
+    return {"name": skill["name"], "id": skill["id"], "start": start}
+
+
+def test_codex_skill_catalog_scopes(flask_client, fake_codex, tmp_path, handles, monkeypatch):
+    from lib.providers.registry import build_provider
+
+    project = tmp_path / "project"
+    nested = project / "src"
+    nested.mkdir(parents=True)
+    (project / ".git").mkdir()
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    _make_skill(project / ".agent/skills", "review")
+    nearest = _make_skill(nested / ".agent/skills", "review")
+    _make_skill(home / ".agents/skills", "review")
+    _make_skill(home / ".agent/skills", "personal", "No frontmatter here.")
+    plural = _make_skill(nested / ".agents/skills", "plural")
+    _make_skill(nested / ".agent/skills", "plural")
+    native = _make_skill(nested / "extensions", "native")
+    _make_skill(nested / ".agents/skills", "native")
+    disabled = _make_skill(project / ".agents/skills", "disabled")
+    _make_skill(project / ".agent/skills", "broken", "---\nname: [\n---\n")
+    _make_skill(tmp_path / ".agents/skills", "outside")
+    configured = _make_skill(tmp_path / "custom", "configured")
+    provider = CodexProvider({"skills_dir": str(configured.parents[1])})
+    monkeypatch.setattr("lib.providers.registry.build_provider",
+                        lambda name: provider if name == "codex" else build_provider(name))
+    monkeypatch.setenv("FAKE_CODEX_SKILLS", json.dumps([
+        {"name": "native", "path": str(native), "enabled": True, "scope": "repo",
+         "description": "Native description"},
+        {"name": "disabled", "path": str(disabled), "enabled": False, "scope": "repo"},
+        {"name": "other", "path": str(_make_skill(tmp_path / "bundle", "other")),
+         "enabled": True, "scope": "system"},
+    ]))
+    _launch(handles, nested, prompt="")
+
+    arm = _skill_options(flask_client, nested)
+    assert arm.status_code == 200, arm.get_json()
+    session = _session_skills(flask_client)
+    assert session.status_code == 200, session.get_json()
+    assert arm.get_json()["skills"] == session.get_json()["skills"]
+    rows = {skill["name"]: skill for skill in arm.get_json()["skills"]}
+    assert set(rows) == {"configured", "native", "other", "personal", "plural", "review"}
+    assert rows["review"]["path"] == str(nearest)
+    assert rows["plural"]["path"] == str(plural)
+    assert rows["native"]["native"] and rows["native"]["description"] == "Native description"
+    assert (rows["personal"]["source"], rows["personal"]["description"]) == ("user", "")
+    assert rows["configured"]["source"] == "user"
+    assert rows["other"]["source"] == "other"
+    assert _skill_options(flask_client, "").status_code == 400
+    monkeypatch.setenv("FAKE_CODEX_SKILL_ERROR", "1")
+    assert "Could not read" in _skill_options(flask_client, nested).get_json()["error"]
+
+
+@pytest.mark.parametrize("mode", ["launch", "worktree", "active", "queued", "stale", "local"])
+def test_codex_skill_input_with_picture(flask_client, fake_codex, tmp_path, handles,
+                                       pause_codex_queue, monkeypatch, native_task, mode):
+    if mode in {"launch", "worktree"}:
+        name = "demo"
+        worktree = None
+        if mode == "worktree":
+            name = "review"
+            _make_skill(tmp_path / ".agent/skills", name)
+            for args in (["init", "-b", "main"], ["add", ".agent"],
+                         ["-c", "user.name=Test", "-c", "user.email=test@example.com",
+                          "commit", "-m", "Project skill"]):
+                subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+            worktree = {"branch": "review-branch", "base": "main"}
+        task_id = native_task(title="codex skill task")
+        option = next(row for row in _skill_options(flask_client, tmp_path).get_json()["skills"]
+                      if row["name"] == name)
+        armed = flask_client.post(f"/api/tasks/{task_id}/arm", json={
+            "provider": "codex", "cwd": str(tmp_path), "worktree": worktree,
+            "skill": {"name": name, "id": option["id"], "args": "inspect this picture",
+                      "path": "/client/supplied/SKILL.md"},
+        })
+        assert armed.status_code == 200, armed.get_json()
+        monkeypatch.setattr(runs, "_launch_images", lambda task: [
+            {"media_type": "image/png", "data_b64": _PNG1}])
+        view = runs.start_run(task_id)
+        if handle := acp_registry.get(view["trace_id"]):
+            handles.append(handle)
+        items = _until(lambda: _calls(fake_codex, "turn/start"))[0]["input"]
+        if mode == "worktree":
+            cwd = Path(_calls(fake_codex, "thread/start")[0]["cwd"])
+            path = cwd / ".agent/skills/review/SKILL.md"
+            assert path != Path(option["path"]) and path.is_file()
+            assert str(path) in items[0]["text"]
+        else:
+            assert items.pop(0) == {"type": "skill", "name": "demo", "path": option["path"]}
+        assert "inspect this picture" in items[0]["text"]
+        assert items[1:] == _prompt_input("", _PNG1)[1:]
+        return
+
+    local_path = _make_skill(tmp_path / ".agent/skills", "local")
+    if mode == "active":
+        monkeypatch.setenv("FAKE_CODEX_HOLD_TURN", "1")
+    if mode == "stale":
+        monkeypatch.setenv("FAKE_CODEX_STALE_STEER", "1")
+    active = mode in {"active", "stale"}
+    handle = _launch(handles, tmp_path, prompt="launch" if active else "")
+    if active:
+        _until(lambda: handle._active_turn == "turn-1")
+    name = "local" if mode == "local" else "demo"
+    selection = _choose(flask_client, name, start=8)
+    selection["path"] = "/client/supplied/SKILL.md"
+    marker = _stage_image(flask_client, _PNG1)
+    text = f"please  ${name} inspect {marker}"
+    assert _send(flask_client, text, skill=selection)["delivered"]
+    pause_codex_queue()
+
+    expected = _prompt_input(text, _PNG1)
+    if mode == "local":
+        expected[0]["text"] = f"Read and follow the skill in {str(local_path)!r}.\n\n{text}"
+    else:
+        expected.insert(0, {"type": "skill", "name": name,
+                            "path": str((tmp_path / "native/demo/SKILL.md").resolve())})
+    if mode == "active":
+        assert _calls(fake_codex, "turn/steer")[0]["input"] == expected
+    else:
+        index = int(mode == "stale")
+        assert _until(lambda: _calls(fake_codex, "turn/start")[index:])[0]["input"] == expected
+        if mode == "stale":
+            assert _calls(fake_codex, "turn/steer")[0]["input"] == expected
+
+
+def test_codex_skill_selection_validation(flask_client, fake_codex, tmp_path, handles,
+                                          pause_codex_queue):
+    local = _make_skill(tmp_path / ".agent/skills", "review")
+    handle = _launch(handles, tmp_path, prompt="")
+    choice = _choose(flask_client, "review")
+    marker = _stage_image(flask_client, _PNG1)
+    local.unlink()
+    _make_skill(tmp_path / ".agents/skills", "review")
+    response = _send(flask_client, f"$review {marker}", skill=choice)
+    assert not response["delivered"] and "$review" in response["detail"]
+    assert handle.queued_prompts() == []
+    assert _calls(fake_codex, "turn/start") == []
+
+    choice = _choose(flask_client, "review")
+    assert _send(flask_client, f"$review {marker}", skill=choice)["delivered"]
+    queued, = handle.queued_prompts()
+    revised = f"literal $HOME {marker}"
+    result = flask_client.patch(f"/api/agent-runs/{_THREAD}/queue/{queued['id']}",
+                                json={"prompt": revised}).get_json()
+    assert result["updated"]
+    assert handle._queue[0].skill is None
+    pause_codex_queue()
+    assert _until(lambda: _calls(fake_codex, "turn/start"))[0]["input"] == _prompt_input(revised, _PNG1)

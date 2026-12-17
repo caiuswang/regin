@@ -537,8 +537,11 @@ def _start_channel(task: dict, row: dict, runner, kwargs: dict) -> dict:
     launch_kwargs = {name: kwargs.get(name)
                      for name in ("cwd", "env", "model", "permission_mode",
                                   "effort")}
-    launch_kwargs["skill"] = ((row["params"] or {}).get("skill") or {}).get(
-        "name") or ""
+    params = row["params"] or {}
+    skill = params.get("skill") or {}
+    launch_kwargs["skill"] = skill.get("name") or ""
+    if params.get("provider") == "codex" and skill.get("id"):
+        launch_kwargs.update(skill_id=skill["id"], skill_cwd=skill["cwd"])
     try:
         _prepare_workspace(row, launch_kwargs["cwd"])
         handle = runner(_prompt(task, row["id"], row["params"]),

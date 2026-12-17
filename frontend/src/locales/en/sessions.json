@@ -436,6 +436,11 @@
     "interrupt_sent": "interrupt sent",
     "failed": "cancel failed"
   },
+  "skill_menu": {
+    "label": "$ skill",
+    "empty": "no skill matches",
+    "source": { "project": "project", "user": "user", "other": "other" }
+  },
   "live_command_menu": {
     "aria": "Slash commands and skills",
     "empty": "no command matches",

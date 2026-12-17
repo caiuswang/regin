@@ -16,8 +16,11 @@ const props = defineProps({
   catalog: { type: Array, default: () => [] },
   missing: { type: Function, required: true },
   cwd: { type: String, default: '' },
+  codex: { type: Boolean, default: false },
+  loaded: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:skills', 'update:args'])
+const choice = defineModel('choice', { type: Object, default: null })
 const { t } = useI18n()
 
 const BY_NAME = '__by_name__'
@@ -31,6 +34,10 @@ const typed = ref('')
 const sourceOf = computed(() => new Map(props.catalog.map(s => [s.name, s.source])))
 
 const menu = computed(() => {
+  if (props.codex) {
+    return props.catalog.map(s => ({ value: s.name, count: s.source,
+      label: s.description ? `$${s.name} · ${s.description}` : `$${s.name}` }))
+  }
   const offered = props.catalog
     .filter(s => !props.skills.includes(s.name))
     .map(s => ({ value: s.name, label: s.name, count: s.source }))
@@ -50,6 +57,13 @@ function add(name) {
 
 function pick(value) {
   menuKey.value++
+  if (props.codex) {
+    const selected = props.catalog.find(skill => skill.name === value)
+    if (!props.loaded || !selected) return
+    choice.value = { name: selected.name, id: selected.id }
+    emit('update:skills', [selected.name])
+    return
+  }
   if (value === BY_NAME) {
     byName.value = true
     return
@@ -58,6 +72,7 @@ function pick(value) {
 }
 
 function remove(name) {
+  if (choice.value?.name === name) choice.value = null
   emit('update:skills', props.skills.filter(n => n !== name))
 }
 
@@ -73,7 +88,7 @@ function addTyped() {
 <template>
   <div class="arm-skills" data-testid="task-arm-skills">
     <label class="live-launch-lbl" for="task-arm-skill" data-pl-part="field-label">
-      {{ t('pipeline.task_arm_skills.label') }} <i18n-t keypath="pipeline.task_arm_skills.label_note" tag="span" class="arm-skills-note" data-pl-part="field-hint" scope="global">
+      {{ t('pipeline.task_arm_skills.label') }} <i18n-t v-if="!codex" keypath="pipeline.task_arm_skills.label_note" tag="span" class="arm-skills-note" data-pl-part="field-hint" scope="global">
         <template #command><code>/&lt;skill&gt;</code></template>
       </i18n-t>
     </label>
@@ -83,17 +98,18 @@ function addTyped() {
       :model-value="null"
       block
       :options="menu"
-      :placeholder="skills.length ? t('pipeline.task_arm_skills.add_another') : t('pipeline.task_arm_skills.pick')"
+      :placeholder="skills.length && !codex ? t('pipeline.task_arm_skills.add_another') : t('pipeline.task_arm_skills.pick')"
+      :disabled="codex && (!loaded || !menu.length)"
       data-pl-part="input"
       data-pl-field="skill-menu"
       data-testid="task-arm-skill"
       @update:model-value="pick"
     />
-    <p v-if="!catalog.length" class="arm-skills-note" data-testid="task-arm-skills-none">
+    <p v-if="loaded && !catalog.length" class="arm-skills-note" data-testid="task-arm-skills-none">
       {{ t('pipeline.task_arm_skills.none_found', { where }) }}
     </p>
 
-    <div v-if="byName" class="arm-skills-add">
+    <div v-if="byName && !codex" class="arm-skills-add">
       <Input
         v-model="typed"
         data-pl-part="input"

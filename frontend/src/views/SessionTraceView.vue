@@ -575,6 +575,8 @@ const followUpMeta = computed(() => {
     canFollowUp: !!s && !!s.bridge_reachable
       && (!s.ended_at || !!s.successor_trace_id),
     ...resumeMeta.value,
+    codex: s?.agent_kind === 'codex' && !!s.sdk_owned,
+    cwd: s?.cwd || '',
     model: s?.model || '',
     ctxPct: s?.context_pct ?? null,
     // Just the three fields the terminal peek reads, not the whole row: the

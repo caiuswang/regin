@@ -22,7 +22,7 @@ const TASK = {
   action: 'arm', waits_on: null, menu: ['arm', 'edit'],
 }
 
-async function openTaskArm(page) {
+async function openTaskArm(page, routes) {
   await page.route('**/api/tasks/65/runs', route => route.fulfill({ json: { runs: [] } }))
   await page.route('**/api/tasks/65/arm-proposal',
     route => route.fulfill({ status: 404, json: { error: 'not a slice' } }))
@@ -33,6 +33,7 @@ async function openTaskArm(page) {
   await page.route('**/api/agent-runs/worktree-options*', route => route.fulfill({ json: {
     branches: ['main'], default_base: 'main', worktrees_root: '/tmp/wt',
   } }))
+  await routes?.()
   await page.goto('/tasks/65')
   await page.getByTestId('task-detail-actions').getByTestId('task-menu').click()
   await page.getByTestId('task-verb-arm').click()
@@ -129,4 +130,54 @@ test('test_worktree_is_disabled_for_a_non_git_workspace_root', async ({ page }) 
   await expect(worktree).toBeDisabled()
   await expect(page.getByTestId('live-launch-worktree-blocked'))
     .toHaveText('the workspace root is not a git repo, so it cannot use a worktree')
+})
+
+test('test_codex_skill_catalog_scopes discards late arm results', async ({ page }) => {
+  const second = '/tmp/f167-ws/b'
+  let projectRequested
+  let releaseProject
+  const requested = new Promise(resolve => { projectRequested = resolve })
+  const release = new Promise(resolve => { releaseProject = resolve })
+  await openTaskArm(page, async () => {
+    await page.route('**/api/agent-runs/launch-options', route => route.fulfill({
+      json: launchOptions({ cwds: [REPO, second], providers: [
+        { id: 'claude', display_name: 'Claude', available: true, launch_modes: ['sdk'] },
+        { id: 'codex', display_name: 'OpenAI Codex', available: true, launch_modes: ['sdk'] },
+      ] }),
+    }))
+    await page.route('**/api/agent-runs/skill-options*', async route => {
+      const query = new URL(route.request().url()).searchParams
+      if (query.get('provider') !== 'codex') return route.fulfill({ json: { skills: [] } })
+      if (query.get('cwd') === REPO) {
+        projectRequested()
+        await release
+        return route.fulfill({ json: { skills: [
+          { name: 'late', description: 'First project', source: 'project', id: 'late-id' },
+        ] } })
+      }
+      return route.fulfill({ json: { skills: query.get('cwd') === second ? [
+        { name: 'review', description: 'Second project', source: 'project', id: 'review-id' },
+      ] : [] } })
+    })
+  })
+  await page.getByTestId('task-arm-provider').click()
+  await page.getByRole('option', { name: 'OpenAI Codex' }).click()
+  await page.getByTestId('task-arm-cwd').click()
+  await page.getByRole('option', { name: REPO, exact: true }).click()
+  await requested
+  try {
+    await page.getByTestId('task-arm-cwd').click()
+    await page.getByRole('option', { name: second, exact: true }).click()
+    await page.getByTestId('task-arm-skill').click()
+    await expect(page.getByRole('option', { name: /Second project/ })).toBeVisible()
+  } finally {
+    const response = page.waitForResponse(res =>
+      new URL(res.url()).searchParams.get('cwd') === REPO && res.url().includes('/skill-options'))
+    releaseProject()
+    await (await response).finished()
+  }
+  await expect(page.getByRole('option', { name: /Second project/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /First project/ })).toHaveCount(0)
+  await page.getByRole('option', { name: /Second project/ }).click()
+  await expect(page.getByTestId('task-arm-skill-picked-review')).toBeVisible()
 })

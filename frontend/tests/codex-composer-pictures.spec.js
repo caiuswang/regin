@@ -97,3 +97,66 @@ for (const [surface, textareaId, sendId, attachmentsId] of [
     expect(sends).toEqual([{ text: invalid }, { text: corrected }])
   })
 }
+
+for (const [surface, textareaId, sendId, acceptKey] of [
+  ['live', 'live-composer-ta', 'live-composer-send', 'Enter'],
+  ['follow-up', 'followup-textarea', 'followup-send', 'Tab'],
+]) {
+  test(`test_codex_skill_hint_interaction in the ${surface} composer`, async ({ page }) => {
+    const traceId = randomUUID()
+    const sends = []
+    let requests = 0
+    await page.route(`**/api/sessions/${traceId}/bridge-skills`, route => {
+      requests++
+      if (requests === 1) return route.fulfill({ status: 400, json: { error: 'Skill lookup failed' } })
+      return route.fulfill({ json: { skills: [
+        { name: 'read', description: 'Read the sources', source: 'user', id: 'read-id' },
+        { name: 'review', description: 'Review the changes', source: 'project', id: 'review-id' },
+        { name: 'write', description: 'Write a report', source: 'other', id: 'write-id' },
+      ] } })
+    })
+    await page.route(`**/api/sessions/${traceId}/bridge-send`, route => {
+      sends.push(route.request().postDataJSON())
+      return route.fulfill({ json: sends.length === 1
+        ? { delivered: false, detail: 'Codex skill $review is unavailable or has changed' }
+        : { delivered: true, id: 2 } })
+    })
+    await openComposer(page, surface, traceId)
+    const textarea = page.getByTestId(textareaId)
+    const menu = page.getByRole('listbox', { name: '$ skill', exact: true })
+    await expect(page.getByTestId('composer-skill-hint')).toBeVisible()
+    await page.getByTestId('composer-skill-hint').click()
+    await expect(menu.getByRole('alert')).toHaveText('Skill lookup failed')
+    await textarea.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(textarea).toHaveValue('$')
+
+    await textarea.fill('🛠 before  after.')
+    await textarea.evaluate(el => el.setSelectionRange(10, 10))
+    await textarea.pressSequentially('$RE')
+    await expect(menu.getByRole('option')).toHaveCount(2)
+    await expect(menu.getByRole('option').last()).toContainText('Review the changes')
+    await expect(menu.getByRole('option').last()).toContainText('project')
+    await textarea.press('ArrowDown')
+    await textarea.press(acceptKey)
+    await expect(textarea).toHaveValue('🛠 before $review after.')
+    await expect(menu).toHaveCount(0)
+    expect(sends).toEqual([])
+
+    await page.getByTestId(sendId).click()
+    await expect(page.getByText('Codex skill $review is unavailable or has changed')).toBeVisible()
+    await expect(textarea).toHaveValue('🛠 before $review after.')
+    expect(sends[0]).toEqual({ text: '🛠 before $review after.',
+      skill: { name: 'review', id: 'review-id', start: 9 } })
+
+    await textarea.evaluate(el => el.setSelectionRange(el.value.length, el.value.length))
+    await textarea.pressSequentially(' $wr')
+    await menu.getByRole('option', { name: /\$write/ }).click()
+    await expect(textarea).toHaveValue('🛠 before $review after. $write')
+    expect(sends).toHaveLength(1)
+    await textarea.fill('literal $HOME')
+    await page.getByTestId(sendId).click()
+    await expect(textarea).toHaveValue('')
+    expect(sends[1]).toEqual({ text: 'literal $HOME' })
+  })
+}

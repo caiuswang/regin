@@ -31,6 +31,7 @@ from lib.activity_log import get_activity_logger
 
 if TYPE_CHECKING:
     from lib.agent_bridge.screen_state import ScreenState
+    from lib.agent_codex.skills import SkillBinding
 
 log = get_activity_logger("agent_sdk")
 
@@ -109,6 +110,7 @@ class _Parked(NamedTuple):
     text: str
     images: list
     row_id: int | None
+    skill: SkillBinding | None = None
 
 
 # What the composer is told when a send lands in that window. Distinct from
@@ -278,6 +280,9 @@ def _release_parked(trace_id: str, runner, item: _Parked) -> None:
     before `start()`, and callbacks run in submission order, so a parked
     prompt lands behind it exactly as the operator sent it.
     """
+    if item.skill:
+        _mark_parked_dropped(item, "The target no longer accepts Codex skills")
+        return
     loop = getattr(runner, "loop", None)
     try:
         # `is_running` as well as `is_closed`: a stopped loop takes
@@ -670,10 +675,19 @@ def _live_runner(trace_id: str):
 
 
 def _submit_channel_prompt(handle, item: _Parked) -> tuple[bool, str]:
+    from lib.agent_codex.skills import SkillError
     from lib.providers.codex.app_server import AppServerError
 
     try:
-        accepted = handle.enqueue(item.text, row_id=item.row_id, images=item.images)
+        if item.skill:
+            if not hasattr(handle, "skill_catalog_context"):
+                return False, "The target no longer accepts Codex skills"
+            accepted = handle.enqueue(item.text, row_id=item.row_id, images=item.images,
+                                      skill=item.skill)
+        else:
+            accepted = handle.enqueue(item.text, row_id=item.row_id, images=item.images)
+    except SkillError as exc:
+        return False, str(exc)
     except AppServerError:
         log.error("codex_steer_refused", trace_id=handle.trace_id, row_id=item.row_id)
         return False, "Codex refused the follow-up"
@@ -686,7 +700,8 @@ def _submit_channel_prompt(handle, item: _Parked) -> tuple[bool, str]:
 
 
 def submit_prompt(trace_id: str, text: str, images: list | None = None,
-                  row_id: int | None = None) -> tuple[bool, str]:
+                  row_id: int | None = None, *,
+                  skill: SkillBinding | None = None) -> tuple[bool, str]:
     """Queue a follow-up prompt. Safe to call from any thread.
 
     `images` are `{media_type, data_b64}` entries the composer staged; they
@@ -715,7 +730,7 @@ def submit_prompt(trace_id: str, text: str, images: list | None = None,
     # Parked before the closed-channel refusal: resuming a session this
     # process once ran reserves an id that `was_owned` still names.
     run_id = owning_run(trace_id)
-    pending = _Parked(text, list(images or []), row_id)
+    pending = _Parked(text, list(images or []), row_id, skill)
     if _park_if_starting(run_id, pending):
         log.write("sdk_prompt_parked", trace_id=run_id, row_id=row_id,
                   chars=len(text))
@@ -726,6 +741,8 @@ def submit_prompt(trace_id: str, text: str, images: list | None = None,
     from lib.agent_acp import registry as acp_registry
     if acp_registry.was_owned(trace_id):
         return False, "agent session is no longer running"
+    if skill:
+        return False, "The target no longer accepts Codex skills"
     runner, refusal = _live_runner(trace_id)
     if runner is None:
         return False, refusal

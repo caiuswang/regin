@@ -784,6 +784,8 @@ onUnmounted(() => {
         :bridge-reachable="!!meta.bridge_reachable"
         :bridge-pane="meta.bridge_pane || ''"
         :sdk-owned="!!meta.sdk_owned"
+        :codex="meta.agent_kind === 'codex'"
+        :cwd="meta.cwd || ''"
         :server-now="meta.server_now || ''"
         :server-now-at="meta.server_now_at || 0"
         :ctx-pct="ctxPct"

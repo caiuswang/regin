@@ -35,7 +35,7 @@ const { t } = useI18n()
 
 const {
   options, loading, error, saving, armError,
-  skillCatalog, skillsLoaded, skillsLoading, skillsError, loadSkills, pruneUnavailableSkills, skillMissing,
+  skillCatalog, skillsLoaded, skillsLoading, skillsError, loadDraftSkills, pruneUnavailableSkills, skillMissing,
   cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
   providerRow, providerOptions, launchOptions, effortShown, settleDraftVocabulary,
   loadOptions, adoptUnlisted, pruneUnlisted, arm,
@@ -107,13 +107,15 @@ async function layerHigherSources() {
 // Registered in setup so it stops with the sheet; it starts answering only
 // after mount, whose own load has already read the first cwd.
 let skillsFollowCwd = false
-watch(() => [draft.cwd, draft.provider], () => {
+const skillBranch = computed(() => draft.provider === 'codex' && draft.useWorktree
+  ? draft.worktreeBranch.trim() : '')
+watch(() => [draft.cwd, draft.provider, skillBranch.value], () => {
   if (skillsFollowCwd) refreshSkills()
 }, { flush: 'sync' })
 
 async function refreshSkills() {
-  await loadSkills(draft.cwd, draft.provider)
-  if (!skillsLoaded.value) return
+  await loadDraftSkills(draft)
+  if (!skillsLoaded.value || draft.provider === 'codex') return
   const before = draft.skills.length
   pruneUnavailableSkills(draft)
   if (before !== draft.skills.length) vocabularyNote.value = t('pipeline.task_arm_sheet.incompatible_cleared')
@@ -179,7 +181,7 @@ async function settleDraft() {
   seedProjectCwd()
   adoptUnlisted(draft)
   settleVocabulary()
-  await loadSkills(draft.cwd, draft.provider)
+  await loadDraftSkills(draft)
   if (recalledFields.includes('skills')) {
     const before = draft.skills.length
     pruneUnavailableSkills(draft)
@@ -371,6 +373,9 @@ async function submit() {
         <TaskArmSkills
           v-model:skills="draft.skills"
           v-model:args="draft.skillArgs"
+          v-model:choice="draft.skillChoice"
+          :codex="draft.provider === 'codex'"
+          :loaded="skillsLoaded"
           :catalog="skillCatalog"
           :missing="skillMissing"
           :cwd="draft.cwd"

@@ -144,6 +144,7 @@ function sourceFields(attempt) {
   }
   if (Object.hasOwn(params, 'skill')) {
     values.skills = from.skills
+    values.skillChoice = from.skillChoice
     values.skillArgs = from.skillArgs
   }
   if (Object.hasOwn(attempt, 'autorun')) values.autorun = from.autorun

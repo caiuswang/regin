@@ -37,9 +37,11 @@ export function useBatchArm(tasks, accepted) {
         if (!arm.launchOptions(draft.provider).some(o => o.value === draft.launch)) draft.launch = ''
         if (before !== JSON.stringify(draft)) row.notice = formatter().t('pipeline.batch_arm.cleared')
         arm.adoptUnlisted(draft)
-        await arm.loadSkills(draft.cwd, draft.provider)
+        await arm.loadDraftSkills(draft)
         if (seeded.recalledFields.includes('skills')) arm.pruneUnavailableSkills(draft)
-        stops.push(watch(() => [draft.cwd, draft.provider], () => arm.loadSkills(draft.cwd, draft.provider), { flush: 'sync' }))
+        stops.push(watch(() => [draft.cwd, draft.provider,
+          draft.provider === 'codex' && draft.useWorktree && draft.worktreeBranch.trim()],
+        () => arm.loadDraftSkills(draft), { flush: 'sync' }))
         return row
       }))
       rows.value = prepared

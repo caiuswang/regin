@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from lib.providers.base import (AgentProvider, LaunchCapabilities, ModelOption,
-                                ProviderCapabilities)
+                                ProviderCapabilities, SkillCatalogLayout)
 from lib.providers.launch_caps import model_option
 from hook_manager.core import HookPayload, HookResponse, PermissionOption, PermissionRequestInfo
 
@@ -74,6 +74,10 @@ class CodexProvider(AgentProvider):
 
     def project_skills_subpath(self) -> tuple[str, ...]:
         return (".agents", "skills")
+
+    def skill_catalog_layout(self) -> SkillCatalogLayout:
+        return SkillCatalogLayout(skill_dirs=(self.project_skills_subpath(),
+                                              (".agent", "skills")))
 
     def config_root(self) -> Path:
         # Its skills dir is the shared `~/.agents`, which other agents create.

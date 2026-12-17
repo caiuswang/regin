@@ -112,6 +112,10 @@ def available_skills(cwd: str | Path, home: Optional[Path] = None,
 
     Raises `ValueError` for an unknown provider id."""
     from lib.providers.registry import build_provider  # noqa: PLC0415
+    if provider == "codex":
+        from lib.agent_codex.skills import catalog
+        root, choices = catalog(cwd, home=home)
+        return [skill.option(root) for skill in choices]
     layout = build_provider(provider).skill_catalog_layout()
     home = (home or Path.home()).resolve()
     root = Path(cwd).expanduser().resolve()

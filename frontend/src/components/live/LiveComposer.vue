@@ -28,6 +28,7 @@ import LiveCommandMenu from './LiveCommandMenu.vue'
 import LiveCtxMeter from './LiveCtxMeter.vue'
 import ComposerHighlight from '../conversation/ComposerHighlight.vue'
 import { useSlashCommands } from '../../composables/useSlashCommands'
+import { useSkillMentions } from '../../composables/useSkillMentions'
 import { useFileMentions } from '../../composables/useFileMentions'
 import { useImagePaste, imageFilesFrom } from '../../composables/useImagePaste'
 import { useSuccessorJump } from '../../composables/useSuccessorJump'
@@ -36,6 +37,8 @@ import RefusedSendNotice from '../conversation/RefusedSendNotice.vue'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
+  codex: { type: Boolean, default: false },
+  cwd: { type: String, default: '' },
   steer: { type: Boolean, default: false },
   pane: { type: String, default: '' },
   // Segment-aware live-peak ctx% — the second surface for the header's ctx
@@ -59,14 +62,17 @@ let confirmTimer = null
 const { jumpTo } = useSuccessorJump()
 const cmds = useSlashCommands()
 const files = useFileMentions()
-const active = computed(() => (files.open.value ? files : cmds.open.value ? cmds : null))
+const skillsEnabled = computed(() => props.codex)
+const skills = useSkillMentions(draft, () => [props.sessionId, props.cwd, skillsEnabled.value])
+const active = computed(() => [files, skills, cmds].find(menu => menu.open.value) ?? null)
 const menuOpen = computed(() => active.value !== null)
 const fileMode = computed(() => files.open.value)
+const skillMode = computed(() => skills.open.value)
 const menuItems = computed(() => (active.value ? active.value.filtered.value : []))
 const menuActive = computed(() => (active.value ? active.value.activeIndex.value : 0))
 const menuQuery = computed(() => (active.value ? active.value.query.value : ''))
 const menuLoading = computed(() => (active.value ? active.value.loading.value : false))
-const menuStale = computed(() => (active.value ? active.value.stale.value : false))
+const menuStale = computed(() => (active.value ? active.value.stale?.value : false))
 // aria-activedescendant must name a rendered `role=option`; the loading and
 // empty branches of the menu render none, so it is emitted only when the list
 // actually has rows.
@@ -104,6 +110,7 @@ onUnmounted(() => trackViewport(false))
 function closeMenus() {
   cmds.close()
   files.close()
+  skills.close()
 }
 
 const delivering = computed(() => phase.value === 'delivering')
@@ -158,7 +165,7 @@ async function send() {
   phase.value = 'delivering'
   let res = null
   try {
-    res = await api.post(`/sessions/${props.sessionId}/bridge-send`, { text })
+    res = await api.post(`/sessions/${props.sessionId}/bridge-send`, { text, skill: skills.selection() })
   } catch { res = null }
   logSend(res, text.length)
   if (res && res.delivered) {
@@ -233,7 +240,13 @@ function caret() {
 function syncMenus() {
   files.ensureLoaded(props.sessionId)
   files.sync(draft.value, caret())
-  if (files.open.value) { cmds.close(); return }
+  if (files.open.value) {
+    skills.close()
+    cmds.close()
+    return
+  }
+  skills.sync(draft.value, caret())
+  if (skills.open.value) { cmds.close(); return }
   cmds.ensureLoaded(props.sessionId)
   cmds.sync(draft.value, caret())
 }
@@ -320,7 +333,19 @@ watch(files.armedResolved, () => {
 function onMenuSelect(item) {
   const m = active.value
   const res = m && m.accept(draft.value, item)
-  if (res) applyAccepted(res.text, res.caret)
+  if (res) {
+    applyAccepted(res.text, res.caret)
+    if (res.select) nextTick(res.select)
+  }
+}
+
+function openSkills() {
+  const { text, caret: end } = skills.trigger(caret())
+  applyAccepted(text, end)
+  files.close()
+  cmds.close()
+  skills.sync(text, end)
+  nextTick(updateMenuPos)
 }
 
 function onMenuHover(i) {
@@ -336,7 +361,10 @@ function onKeydown(e) {
   const r = m ? m.handleKeydown(e, draft.value) : { handled: false }
   if (r.handled) {
     e.preventDefault()
-    if (r.text !== undefined) applyAccepted(r.text, r.caret)
+    if (r.text !== undefined) {
+      applyAccepted(r.text, r.caret)
+      if (r.select) nextTick(r.select)
+    }
     return
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && canSend.value) send()
@@ -352,9 +380,10 @@ function onKeydown(e) {
       :query="menuQuery"
       :loading="menuLoading"
       :stale="menuStale"
-      :prefix="fileMode ? '@' : '/'"
-      :aria-label="fileMode ? t('sessions.live_composer.files_aria') : t('sessions.live_composer.commands_aria')"
-      :empty-text="fileMode ? t('sessions.live_composer.no_file') : t('sessions.live_composer.no_command')"
+      :prefix="skillMode ? '$' : fileMode ? '@' : '/'"
+      :error="skillMode ? skills.error.value : ''"
+      :aria-label="skillMode ? t('sessions.skill_menu.label') : fileMode ? t('sessions.live_composer.files_aria') : t('sessions.live_composer.commands_aria')"
+      :empty-text="skillMode ? t('sessions.skill_menu.empty') : fileMode ? t('sessions.live_composer.no_file') : t('sessions.live_composer.no_command')"
       :anchor-style="menuStyle"
       @select="onMenuSelect"
       @hover="onMenuHover"
@@ -429,6 +458,10 @@ function onKeydown(e) {
     >
       <Icon name="image" :size="15" />
     </Button>
+    <Button v-if="skillsEnabled" variant="ghost" size="sm"
+        data-testid="composer-skill-hint" @mousedown.prevent @click="openSkills">
+        {{ t('sessions.skill_menu.label') }}
+      </Button>
     <Button
       v-if="pane"
       variant="ghost"

@@ -17,7 +17,7 @@ import sys
 
 LOG = os.environ["FAKE_CODEX_LOG"]
 THREAD = os.environ.get("FAKE_CODEX_THREAD", "thread-fake-1")
-SKILL_PATH = "/skills/demo/SKILL.md"
+SKILL_PATH = os.environ.get("FAKE_CODEX_SKILL_PATH")
 
 
 def log(entry):
@@ -76,9 +76,13 @@ class Fake:
                     "approvalPolicy": params.get("approvalPolicy"),
                     "sandbox": params.get("sandbox"), "cwd": params.get("cwd")}
         if method == "skills/list":
-            return {"data": [{"cwd": params["cwds"][0], "errors": [], "skills": [
+            if os.environ.get("FAKE_CODEX_SKILL_ERROR"):
+                return "catalog failed"
+            rows = os.environ.get("FAKE_CODEX_SKILLS")
+            skills = json.loads(rows) if rows is not None else [
                 {"name": "demo", "path": SKILL_PATH, "description": "",
-                 "enabled": True, "scope": "user"}]}]}
+                 "enabled": True, "scope": "user"}]
+            return {"data": [{"cwd": params["cwds"][0], "errors": [], "skills": skills}]}
         if method == "turn/start":
             self.turns += 1
             self.active = f"turn-{self.turns}"

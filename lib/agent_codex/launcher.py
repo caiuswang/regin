@@ -27,6 +27,7 @@ import os
 import threading
 from concurrent.futures import Future
 from datetime import datetime
+from pathlib import Path
 
 from lib.activity_log import get_activity_logger
 from lib.agent_acp import registry as acp_registry
@@ -34,6 +35,7 @@ from lib.agent_acp.launcher import (AcpRunHandle, LaunchRefused, RunOutcome,
                                     _QueuedPrompt, _record_run_started)
 from lib.agent_acp.permissions import AcpPark
 from lib.agent_bridge import attachments, child_env
+from lib.agent_codex import skills
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
 from .approval_scope import APPROVAL_TOOL_PAIRS, APPROVAL_TOOLS
@@ -108,18 +110,25 @@ class CodexRunHandle(AcpRunHandle):
     # ── steer ────────────────────────────────────────────────────
 
     def enqueue(self, text: str, row_id: int | None = None, *,
-                images: list[dict] | None = None) -> bool:
+                images: list[dict] | None = None,
+                skill: skills.SkillBinding | None = None) -> bool:
         with self._cond:
             if self._closed or self._ending or self._sealed:
                 return False
             turn_id = self._active_turn
-        if turn_id and self._steer(turn_id, _prompt_items(text, images), row_id):
+        if skill and skill.skill.identity(Path(self._cwd)) != skill.id:
+            raise skills.SkillError("The Codex working directory has changed. Choose the skill again.")
+        if turn_id and self._steer(turn_id, _prompt_items(text, images, skill and skill.skill), row_id):
             return True
-        return super().enqueue(text, row_id, images=images)
+        return super().enqueue(text, row_id, images=images, skill=skill)
+
+    def skill_catalog_context(self) -> dict:
+        return {"cwd": self._cwd, "server": self._client}
 
     def _edit_entry(self, entry: _QueuedPrompt, text: str) -> _QueuedPrompt:
-        return entry._replace(text=text,
-                              images=attachments.edit_codex_pictures(text, entry.images))
+        return entry._replace(
+            text=text, images=attachments.edit_codex_pictures(text, entry.images),
+            skill=entry.skill.edited(entry.text, text) if entry.skill else None)
 
     def _steer(self, turn_id: str, items: list[dict], row_id: int | None) -> bool:
         try:
@@ -310,36 +319,21 @@ def _image_items(images) -> list[dict]:
     return items
 
 
-def _prompt_items(text: str, images) -> list[dict]:
-    return [_text_item(text)] + _image_items(images)
-
-
-def _skill_item(server: AppServer, cwd: str, name: str) -> dict | None:
-    """The armed skill as codex resolves it for `cwd` (`skills/list`), or
-    None when codex does not know it."""
-    try:
-        listed = server.request("skills/list", {"cwds": [cwd]}).get("data") or []
-    except AppServerError:
-        log.error("codex_skills_list_failed", skill=name, exc_info=True)
-        return None
-    for entry in listed:
-        for skill in entry.get("skills") or []:
-            if skill.get("name") == name and skill.get("path"):
-                return {"type": "skill", "name": name, "path": skill["path"]}
-    return None
+def _prompt_items(text: str, images, skill: skills.Skill | None = None) -> list[dict]:
+    items = []
+    if skill and skill.native:
+        items.append({"type": "skill", "name": skill.name, "path": skill.path})
+    elif skill:
+        text = f"Read and follow the skill in {skill.path!r}.\n\n{text}"
+    return items + [_text_item(text)] + _image_items(images)
 
 
 def _launch_items(server: AppServer, cwd: str, prompt: str,
-                  images: list | None, skill: str) -> list[dict]:
-    items: list[dict] = []
-    if skill:
-        item = _skill_item(server, cwd, skill)
-        if item is None:
-            log.write("codex_skill_unresolved", skill=skill, cwd=cwd)
-            prompt = f"Load and follow the `{skill}` skill.\n\n{prompt}"
-        else:
-            items.append(item)
-    return items + _prompt_items(prompt, images)
+                  images: list | None, skill: str, skill_id: str,
+                  skill_cwd: str, provider) -> list[dict]:
+    selected = (skills.for_launch(cwd, skill, skill_id, skill_cwd, server, provider)
+                if skill else None)
+    return _prompt_items(prompt, images, selected)
 
 
 def _open_thread(server: AppServer, cwd: str, model: str,
@@ -377,12 +371,14 @@ def launch_run(prompt: str, *, cwd: str | None = None,
                permission_mode: str = "", effort: str = "",
                one_shot: bool = False, images: list | None = None,
                resume: str | None = None, skill: str = "",
-               provider=None) -> CodexRunHandle:
+               skill_id: str = "", skill_cwd: str = "", provider=None) -> CodexRunHandle:
     """Start `codex app-server`, open the thread and schedule the launch turn
     on a worker thread; the contract of `lib.agent_acp.launcher.launch_run`."""
-    cwd = os.path.abspath(cwd or settings.project_root)
+    cwd = str(Path(cwd or settings.project_root).expanduser().resolve())
     server = _spawn(env, cwd)
     try:
+        items = (_launch_items(server, cwd, prompt, images, skill, skill_id, skill_cwd, provider)
+                 if prompt.strip() else None)
         thread_id, model = _open_thread(server, cwd, model, permission_mode, resume)
     except Exception:
         server.close()
@@ -397,8 +393,6 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
                   handlers={"item/tool/requestUserInput": handle.on_user_input},
                   inline_handlers={**approval_handlers, ELICITATION: handle.mcp_approvals._request})
-    items = (_launch_items(server, cwd, prompt, images, skill)
-             if prompt.strip() else None)
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
                      args=(handle, items, one_shot)).start()
     return handle
@@ -428,7 +422,13 @@ def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> 
             if entry is None:
                 handle.close("one-shot turn ended" if one_shot else "ended after the turn")
                 return
-            items = _prompt_items(entry.text, entry.images)
+            try:
+                skill = (skills.lookup(name=entry.skill.skill.name, selection_id=entry.skill.id,
+                                       **handle.skill_catalog_context()) if entry.skill else None)
+            except skills.SkillError as exc:
+                handle._report_drops([entry], str(exc))
+                continue
+            items = _prompt_items(entry.text, entry.images, skill)
         handle._set_in_flight(True)
         try:
             outcome, dead = handle.run_turn(items, entry), False

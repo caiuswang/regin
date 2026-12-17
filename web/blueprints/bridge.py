@@ -45,7 +45,9 @@ from lib.providers.codex.app_server import AppServerError
 from lib.settings import settings
 from lib.agent_bridge import (store, delivery, commands, files, ansi_html,
                               attachments, attach, mod_channel,
-                              mod_hold, phase_state)
+                              mod_hold, phase_state, roots)
+from lib.agent_acp import registry as acp_registry
+from lib.agent_codex import skills as codex_skills
 from lib import agent_sdk, live_session
 from lib.agent_sdk import registry as sdk_registry
 from lib.providers.base import session_agent_type
@@ -166,7 +168,16 @@ def _is_codex(trace_id: str) -> bool:
     return canonical_agent_kind(session_agent_type(trace_id)) == "codex"
 
 
-def _sdk_deliver(trace_id: str, text: str, row_id: int) -> tuple[bool, str]:
+def _codex_skill_context(trace_id: str) -> dict:
+    if not _is_codex(trace_id):
+        raise codex_skills.SkillError("Codex skills are unavailable for this session")
+    handle = acp_registry.get(trace_id)
+    if handle is not None and hasattr(handle, "skill_catalog_context"):
+        return handle.skill_catalog_context()
+    return {"cwd": roots.session_dir(trace_id)}
+
+
+def _sdk_deliver(trace_id: str, text: str, row_id: int, selection=None) -> tuple[bool, str]:
     """Carry out what `text` asks of a session regin drives over the SDK.
 
     A slash command is not automatically a prompt here. This tier has no TUI,
@@ -177,7 +188,7 @@ def _sdk_deliver(trace_id: str, text: str, row_id: int) -> tuple[bool, str]:
     refused in the composer where the operator is looking, and everything else
     is queued exactly as before.
     """
-    route, name = commands.route_for_sdk(trace_id, text)
+    route, name = commands.route_for_sdk(trace_id, text) if selection is None else (None, None)
     if route == commands.STOP:
         stopped, detail = agent_sdk.stop_run(trace_id)
         return stopped, detail if stopped else f"/{name} refused: {detail}"
@@ -186,19 +197,25 @@ def _sdk_deliver(trace_id: str, text: str, row_id: int) -> tuple[bool, str]:
                        "terminal-only command and regin drives this agent "
                        "over the SDK")
     if not _is_codex(trace_id):
+        if selection is not None:
+            return False, "Codex skills are unavailable for this session"
         return agent_sdk.submit_prompt(trace_id, text,
                                        attachments.for_sdk(trace_id, text), row_id)
     try:
+        skill = (codex_skills.bind(text=text, selection=selection,
+                                  **_codex_skill_context(trace_id))
+                 if selection is not None else None)
         pictures = attachments.for_codex(trace_id, text)
     except ValueError as exc:
         return False, str(exc)
-    delivered, detail = agent_sdk.submit_prompt(trace_id, text, pictures, row_id)
+    skill_kwargs = {"skill": skill} if skill else {}
+    delivered, detail = agent_sdk.submit_prompt(trace_id, text, pictures, row_id, **skill_kwargs)
     if not delivered:
         attachments.release_codex_refusal(trace_id, text, pictures)
     return delivered, detail
 
 
-def _sdk_send(trace_id: str, raw_text, body: str, sender: str | None):
+def _sdk_send(trace_id: str, raw_text, body: str, sender: str | None, selection=None):
     """Steer a session regin owns by queuing the prompt on its input queue.
 
     No keystrokes and no pane: the runner picks it up when the turn in flight
@@ -211,7 +228,7 @@ def _sdk_send(trace_id: str, raw_text, body: str, sender: str | None):
     if attempt is not None and attempt["sealed"]:
         return _refused(row_id, attempt, trace_id)
     text = _sdk_prompt_text(raw_text)
-    delivered, detail = _sdk_deliver(trace_id, text, row_id)
+    delivered, detail = _sdk_deliver(trace_id, text, row_id, selection)
     if detail == sdk_registry.SEALED_DETAIL and attempt is not None:
         return _refused(row_id, attempt, trace_id)
     store.mark_delivered(row_id, delivered, detail)
@@ -293,7 +310,9 @@ def api_session_bridge_send(trace_id):
     user = get_current_user()
     sender = _clip_sender(f"web:{user['username']}" if user else "web")
     if owned:
-        return _sdk_send(trace_id, raw_text, text, sender)
+        return _sdk_send(trace_id, raw_text, text, sender, payload.get("skill"))
+    if payload.get("skill") is not None:
+        return jsonify({"delivered": False, "detail": "This session cannot receive Codex skill selections"})
     as_command = delivery.is_slash_command(text)
     target = trace_id if as_command else (store.clear_successor(trace_id)
                                           or trace_id)
@@ -868,6 +887,19 @@ def api_session_bridge_commands(trace_id):
     except Exception:  # noqa: BLE001 — read-only convenience list, never 500
         rows = []
     return jsonify({"commands": rows})
+
+
+@bridge_bp.route('/api/sessions/<trace_id>/bridge-skills', methods=['GET'])
+@require_editor
+def api_session_bridge_skills(trace_id):
+    if not agent_sdk.is_sdk_owned(trace_id):
+        return jsonify({"error": "This session cannot receive Codex skill selections"}), 400
+    try:
+        root, choices = codex_skills.catalog(**_codex_skill_context(trace_id))
+    except codex_skills.SkillError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"cwd": str(root), "provider": "codex",
+                    "skills": [skill.option(root) for skill in choices]})
 
 
 @bridge_bp.route('/api/sessions/<trace_id>/bridge-files', methods=['GET'])

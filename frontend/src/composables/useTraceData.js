@@ -251,6 +251,9 @@ const SESSION_SUMMARY_KEYS = [
   // off this list it froze at its page-load value while `bridge_reachable`
   // refreshed beside it.
   'bridge_pane',
+  'sdk_owned',
+  'cwd',
+  'agent_kind',
   // The terminal's own verdict on what this session is doing — the spine's
   // live node renders it. Anchored to the session, not to any span, so it
   // survives the hook-silent stretches a PENDING row cannot cover.

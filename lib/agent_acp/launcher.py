@@ -34,7 +34,7 @@ import threading
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from lib.activity_log import get_activity_logger
 from lib.providers import launch_caps
@@ -44,6 +44,9 @@ from . import registry as acp_registry
 from .activity import AcpActivity
 from .client import (AcpClient, AcpError, AcpLaunchRefused, AcpTurnBusy)
 from .permissions import PermissionParks
+
+if TYPE_CHECKING:
+    from lib.agent_codex.skills import SkillBinding
 
 log = get_activity_logger("agent_acp")
 
@@ -76,6 +79,7 @@ class _QueuedPrompt(NamedTuple):
     text: str
     row_id: int | None = None
     images: tuple[dict, ...] = ()
+    skill: SkillBinding | None = None
 
 
 class AcpRunHandle:
@@ -172,7 +176,8 @@ class AcpRunHandle:
     # ── steer queue ──────────────────────────────────────────────
 
     def enqueue(self, text: str, row_id: int | None = None, *,
-                images: list[dict] | None = None) -> bool:
+                images: list[dict] | None = None,
+                skill: SkillBinding | None = None) -> bool:
         """Queue a follow-up prompt behind the current turn. False once the
         handle is closed or sealed — the prompt has nowhere to run. `row_id`
         is the `bridge_messages` row the send recorded, so a drop can be
@@ -181,7 +186,7 @@ class AcpRunHandle:
             if self._closed or self._ending or self._sealed:
                 return False
             self._queue.append(_QueuedPrompt(f"acp-{next(self._prompt_ids)}",
-                                             text, row_id, tuple(images or ())))
+                                             text, row_id, tuple(images or ()), skill))
             self._cond.notify()
             return True
 

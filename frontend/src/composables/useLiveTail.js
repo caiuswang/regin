@@ -269,7 +269,7 @@ export function useLiveTail(getRouteId) {
     // listed here to reach the view at all.
     const keys = ['title', 'started_at', 'ended_at', 'last_seen',
       'status', 'ended_reason', 'bridge_reachable', 'bridge_pane', 'server_now',
-      'task_list', 'agent_roster', 'model', 'repo', 'context_pct',
+      'task_list', 'agent_roster', 'model', 'repo', 'cwd', 'agent_kind', 'context_pct',
       'phase', 'agent_phase', 'queued_prompts', 'sdk_owned', 'live_screen',
       'canonical_trace_id', 'successor_trace_id', 'resumable']
     for (const k of keys) {

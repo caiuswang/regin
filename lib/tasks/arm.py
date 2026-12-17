@@ -119,7 +119,7 @@ def _worktree(payload: dict) -> Optional[dict]:
     return {"branch": branch, "base": _string(spec, "base", _ID_MAX)}
 
 
-def _skill(payload: dict) -> Optional[dict]:
+def _skill(payload: dict, provider: str) -> Optional[dict]:
     """The skill the run opens with, or None for a bare prompt.
 
     The name is the invocation: the launch prompt begins `/<name> <args>` and
@@ -135,6 +135,8 @@ def _skill(payload: dict) -> Optional[dict]:
     if not name:
         return None
     skill = {"name": name, "args": _string(spec, "args", _SKILL_ARGS_MAX)}
+    if provider == "codex" and (selection_id := _string(spec, "id", 64)):
+        skill["id"] = selection_id
     also = _also(spec.get("also"), name)
     if also:
         skill["also"] = also
@@ -234,7 +236,7 @@ def _params(payload: dict, provider: str, caps: dict,
         "one_shot": _flag(payload, "one_shot", default=True),
         "env": _env(payload),
         "worktree": _worktree(payload),
-        "skill": _skill(payload),
+        "skill": _skill(payload, provider),
         "launch": launch,
         "provider": provider,
     }
@@ -260,6 +262,23 @@ def check_target(fields: dict) -> None:
                               spec.get("base") or "")
     except worktree.WorktreeRefused as exc:
         raise CaptureRejected(str(exc), exc.field) from exc
+    skill = params.get("skill") or {}
+    if params["provider"] == "codex" and skill.get("id"):
+        from pathlib import Path
+
+        from lib.agent_codex.skills import SkillError, lookup
+        from lib.settings import settings
+
+        cwd = Path(params.get("cwd") or settings.project_root).expanduser().resolve()
+        try:
+            if branch := spec.get("branch"):
+                existing = worktree.existing_worktree(cwd, branch)
+                if existing:
+                    cwd = Path(existing["path"]).resolve()
+            lookup(cwd, skill["name"], skill["id"])
+        except (SkillError, worktree.WorktreeRefused) as exc:
+            raise CaptureRejected(str(exc), "skill") from exc
+        skill["cwd"] = str(cwd)
 
 
 def parse_arm(payload) -> dict:

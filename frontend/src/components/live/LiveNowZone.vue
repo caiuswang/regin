@@ -62,6 +62,8 @@ const props = defineProps({
   // status + a way back — the composer is hidden (the bridge only reaches
   // the MAIN agent). null = normal main-scope zone.
   scopeAgent: { type: Object, default: null },
+  codex: { type: Boolean, default: false },
+  cwd: { type: String, default: '' },
   // Roster counts for the idle sub-note: a subagent's question is invisible
   // to the main projection (its ask is agent-internal), so an idle-looking
   // session with running/waiting agents must say so.
@@ -521,6 +523,8 @@ const elapsed = computed(() => {
       v-model:draft="composerDraft"
       :session-id="sessionId"
       :steer="composerMode === 'steer'"
+      :codex="codex && sdkOwned"
+      :cwd="cwd"
       :pane="bridgePane"
       :ctx-pct="ctxPct"
     />

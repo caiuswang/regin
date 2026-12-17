@@ -436,6 +436,11 @@
     "interrupt_sent": "已发送中断",
     "failed": "取消失败"
   },
+  "skill_menu": {
+    "label": "$ 技能",
+    "empty": "没有匹配的技能",
+    "source": { "project": "项目", "user": "用户", "other": "其他" }
+  },
   "live_command_menu": {
     "aria": "斜杠命令和技能",
     "empty": "没有匹配的命令",

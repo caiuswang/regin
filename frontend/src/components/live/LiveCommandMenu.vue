@@ -25,6 +25,7 @@ const props = defineProps({
   prefix: { type: String, default: '/' },
   ariaLabel: { type: String, default: '' },
   emptyText: { type: String, default: '' },
+  error: { type: String, default: '' },
   loading: { type: Boolean, default: false },
   // The rows on screen answer a superseded query, so an accept will be refused
   // until the live one lands: dim them, or a click that does nothing looks like
@@ -66,6 +67,11 @@ watch(() => props.activeIndex, async () => {
       <span>{{ t('sessions.live_command_menu.loading') }}</span>
     </div>
     <div
+      v-else-if="error"
+      class="live-cmd-empty"
+      role="alert"
+    >{{ error }}</div>
+    <div
       v-else-if="items.length === 0"
       class="live-cmd-empty"
       data-testid="live-command-empty"
@@ -91,6 +97,7 @@ watch(() => props.activeIndex, async () => {
       >{{ prefix }}{{ rowName(item) }}</span>
       <span v-if="item.argumentHint" class="live-cmd-hint">{{ item.argumentHint }}</span>
       <span class="live-cmd-desc">{{ item.description }}</span>
+      <span v-if="prefix === '$'" class="live-cmd-kind">{{ t(`sessions.skill_menu.source.${item.source}`) }}</span>
       <span
         v-if="item.risk === 'destructive'"
         class="live-cmd-kind live-cmd-risk"

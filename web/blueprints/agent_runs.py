@@ -342,15 +342,21 @@ def api_worktree_options():
 def api_skill_options():
     """The skills a run in `cwd` can open with — per-repo, like the worktree
     options, because a skill one repo carries is a dead slash command in
-    another, and per-provider, because each CLI reads its own dirs. An empty
-    `cwd` is the server working directory and an empty `provider` is claude,
-    as at launch."""
+    another, and per-provider, because each CLI reads its own dirs. For Codex
+    the caller must name the directory or explicitly choose the server cwd."""
     cwd = (request.args.get('cwd') or '').strip()[:_PATH_MAX]
-    cwd = cwd or str(settings.project_root)
     provider = (request.args.get('provider') or '').strip() or "claude"
+    if not cwd and (provider != "codex" or request.args.get("server_cwd") == "1"):
+        cwd = str(settings.project_root)
     try:
+        if provider == "codex":
+            branch = (request.args.get("branch") or "").strip()[:_ID_MAX]
+            if branch and cwd:
+                existing = worktree.existing_worktree(cwd, branch)
+                if existing:
+                    cwd = existing["path"]
         skills = skill_catalog.available_skills(cwd, provider=provider)
-    except ValueError as exc:
+    except (ValueError, worktree.WorktreeRefused) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"cwd": cwd, "provider": provider, "skills": skills})
 

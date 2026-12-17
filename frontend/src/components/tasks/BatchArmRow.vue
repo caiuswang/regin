@@ -18,7 +18,7 @@ defineProps({ row: { type: Object, required: true } })
       <label>{{ t('sessions.launch_worktree_fields.base') }}<Input v-model="row.draft.worktreeBase" data-testid="live-launch-worktree-base" :aria-label="t('sessions.launch_worktree_fields.base')" /></label>
     </template>
     <p v-if="row.arm.skillsLoading.value" role="status">{{ t('pipeline.batch_arm.validating') }}</p>
-    <p v-if="row.arm.skillsError.value" role="alert">{{ row.arm.skillsError.value }} <Button @click="row.arm.loadSkills(row.draft.cwd, row.draft.provider)">{{ t('pipeline.batch_arm.retry_skills') }}</Button></p>
+    <p v-if="row.arm.skillsError.value" role="alert">{{ row.arm.skillsError.value }} <Button @click="row.arm.loadDraftSkills(row.draft)">{{ t('pipeline.batch_arm.retry_skills') }}</Button></p>
     <p v-if="row.draft.skills.some(row.arm.skillMissing)" role="alert">{{ t('pipeline.batch_arm.missing_skills', { names: row.draft.skills.filter(row.arm.skillMissing).join(', ') }) }}</p>
     <p v-if="row.notice" role="status">{{ row.notice }}</p>
     <p v-if="row.reason" role="alert">{{ row.reason }}</p>
