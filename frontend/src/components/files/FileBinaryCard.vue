@@ -38,11 +38,13 @@ async function download() {
       <dt>{{ t('misc.file_binary_card.type') }}</dt><dd data-testid="file-binary-mime">{{ meta.mime }}</dd>
     </dl>
     <p class="fbc-why">
-      {{ meta.preview === 'too_large'
+      {{ source.preview
+        ? t(`misc.file_viewer.external_${meta.preview}`)
+        : meta.preview === 'too_large'
         ? t('misc.file_binary_card.too_large')
         : t('misc.file_binary_card.binary') }}
     </p>
-    <div>
+    <div v-if="!source.preview">
       <Button variant="primary" size="sm" :disabled="busy" data-testid="file-binary-download"
               @click="download">{{ t('common.actions.download') }}</Button>
     </div>

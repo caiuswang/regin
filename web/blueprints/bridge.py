@@ -909,8 +909,8 @@ def api_session_bridge_files(trace_id):
 
     Files and directories under the target session's own cwd (a registered
     pane's, or an SDK run's), so an `@`-reference typed on the phone names what
-    the raw terminal would name. Confined to that root — editors are not
-    trusted to browse the host filesystem. Same JWT + `require_editor` gate,
+    the raw terminal would name. Explicit paths can browse a named directory
+    outside that root. Same JWT + `require_editor` gate,
     the same disabled-bridge carve-out for an owned session, and the same
     fail-closed contract as `bridge-commands`: any error, and a session with
     no known cwd, collapse to `{"files": []}` rather than a 500, so the

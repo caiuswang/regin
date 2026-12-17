@@ -25,7 +25,9 @@ let disposed = false
 
 onMounted(async () => {
   try {
-    const blobUrl = await api.getBlobUrl(rawUrl(props.source))
+    const blobUrl = props.source.preview
+      ? URL.createObjectURL(props.source.preview.blob)
+      : await api.getBlobUrl(rawUrl(props.source))
     if (disposed) {
       URL.revokeObjectURL(blobUrl)
       return

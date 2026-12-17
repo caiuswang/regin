@@ -163,6 +163,7 @@ async function _mutate(method, path, body, options = {}) {
     return { ok: false, msg: msg || errors?.join('; ') || t('common.errors.server_error', { status: res.status }),
              detail, errors, body, status: res.status }
   }
+  if (options.response) return options.response(res)
   return res.json()
 }
 

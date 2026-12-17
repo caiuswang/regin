@@ -4,13 +4,12 @@
 // drawer's store), and a different file is a `navigate`, like a relative link.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
 import Button from '../ui/Button.vue'
 import { useCopy } from '../../composables/useCopy'
 import {
-  TEXT_BACKED, downloadFile, isLoopbackHost, lineAnchor, vscodeHref,
+  TEXT_BACKED, downloadFile, isLoopbackHost, lineAnchor, readFileText, vscodeHref,
 } from './actions'
-import { filesPageHref, rawUrl } from './source'
+import { filesPageHref } from './source'
 
 const props = defineProps({
   meta: { type: Object, required: true },
@@ -32,7 +31,7 @@ const atWorktree = computed(() => !props.source.rev || props.source.rev === 'WOR
 const showRevSwitch = computed(() => isPathSource.value && (props.meta.in_head || atHead.value))
 const copyPath = computed(() => (props.source.project ? props.source.path : props.meta.abs_path) || '')
 const canOnDisk = computed(() => !!props.source.span && !!props.meta.abs_path)
-const vscode = computed(() => (props.meta.abs_path && isLoopbackHost()
+const vscode = computed(() => (!props.source.preview && props.meta.abs_path && isLoopbackHost()
   ? vscodeHref(props.meta.abs_path, props.lines?.start)
   : ''))
 
@@ -62,7 +61,7 @@ async function run(action) {
   }
 }
 
-const copyContent = () => run(async () => copyText(await api.getText(rawUrl(props.source)), 'content'))
+const copyContent = () => run(async () => copyText(await readFileText(props.source), 'content'))
 const download = () => run(() => downloadFile(props.source, props.meta.name))
 
 // The link names the page, not the drawer, so it opens the same view in any
@@ -110,9 +109,9 @@ const copyLabel = (what) => (isCopied(what) ? t('common.status.copied') : t(`mis
             @click="copyText(copyPath, 'path')">{{ copyLabel('path') }}</Button>
     <Button v-if="TEXT_BACKED.has(meta.preview)" size="sm" variant="ghost" data-testid="file-action-copy-content"
             @click="copyContent">{{ copyLabel('content') }}</Button>
-    <Button size="sm" variant="ghost" data-testid="file-action-copy-link"
+    <Button v-if="!source.preview" size="sm" variant="ghost" data-testid="file-action-copy-link"
             @click="copyLink">{{ copyLabel('link') }}</Button>
-    <Button size="sm" variant="ghost" data-testid="file-action-download" @click="download">{{ t('common.actions.download') }}</Button>
+    <Button v-if="!source.preview" size="sm" variant="ghost" data-testid="file-action-download" @click="download">{{ t('common.actions.download') }}</Button>
     <Button v-if="vscode" as="a" :href="vscode" size="sm" variant="ghost"
             data-testid="file-action-vscode">{{ t('misc.file_actions.open_vscode') }}</Button>
     <p v-if="error" class="fa-error" role="alert">{{ error }}</p>

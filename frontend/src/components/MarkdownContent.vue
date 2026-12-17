@@ -1,7 +1,8 @@
 <script setup>
-import { computed, h, ref, render, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { computed, h, inject, ref, render, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import RefChip from './refs/RefChip.vue'
 import CodeBlock from './markdown/CodeBlock.vue'
 import MermaidDiagram from './markdown/MermaidDiagram.vue'
@@ -40,6 +41,8 @@ const html = computed(() => marked(
   { breaks: false }))
 const container = ref(null)
 const router = useRouter()
+const codexConversation = inject('codexConversation', null)
+const explicitPreview = computed(() => !!(props.sessionId && codexConversation?.value))
 const { items } = useRefResolve(
   () => found.value.map((r) => r.ref),
   // Only a file reference is looked up per project; a body without one asks
@@ -100,10 +103,10 @@ function releaseSessionImages() {
   sessionBlobUrls = []
 }
 
-function prepareSessionReferences() {
-  if (!container.value || !props.sessionId) return
-  for (const link of container.value.querySelectorAll('a[href]')) {
-    const resolved = resolveSessionReference(link.getAttribute('href'), props.sessionId, props.sessionCwd)
+function prepareSessionReferences(root) {
+  if (!props.sessionId) return
+  for (const link of root.querySelectorAll('a[href]')) {
+    const resolved = resolveSessionReference(link.getAttribute('href'), props.sessionId, props.sessionCwd, explicitPreview.value)
     if (!resolved) continue
     if (resolved.kind === 'local') {
       link.dataset.sessionPath = resolved.source.path
@@ -113,11 +116,17 @@ function prepareSessionReferences() {
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
     } else {
-      link.removeAttribute('href')
-      link.dataset.sessionRefused = 'true'
+      if (explicitPreview.value) {
+        link.dataset.sessionError = 'bad_source'
+        link.setAttribute('href', '#')
+      } else {
+        link.removeAttribute('href')
+        link.dataset.sessionRefused = 'true'
+      }
     }
   }
-  for (const image of container.value.querySelectorAll('img[src]')) {
+  for (const image of root.querySelectorAll('img[src]')) {
+    if (explicitPreview.value) image.removeAttribute('srcset')
     const resolved = resolveSessionReference(image.getAttribute('src'), props.sessionId, props.sessionCwd)
     if (!resolved) continue
     if (resolved.kind === 'local') {
@@ -178,14 +187,16 @@ function followAttachment(event) {
 
 function onClick(event) {
   followAttachment(event)
-  const target = event.target?.closest?.('[data-session-path]')
+  const target = event.target?.closest?.('[data-session-path], [data-session-error]')
   if (target && event.button === 0) {
     event.preventDefault()
     event.stopPropagation()
-    openFilePreview(
-      { session: props.sessionId, path: target.dataset.sessionPath },
-      target.dataset.sessionAnchor || '',
-    )
+    const file = { session: props.sessionId, path: target.dataset.sessionPath }
+    if (explicitPreview.value && target.tagName === 'A') {
+      file.conversation = true
+      file.error = target.dataset.sessionError
+    }
+    openFilePreview(file, target.dataset.sessionAnchor || '')
     return
   }
   if (props.refs) followChip(event, (to) => router.push(to))
@@ -240,9 +251,24 @@ function applyConceal() {
 function settle() {
   dropBlocks()
   if (!container.value) return
-  container.value.innerHTML = html.value
+  if (explicitPreview.value) {
+    const template = document.createElement('template')
+    template.innerHTML = html.value
+    const fragment = template.content
+    for (const node of fragment.querySelectorAll('[data-session-path], [data-session-anchor], [data-session-error], [data-session-external-src]')) {
+      for (const attr of ['path', 'anchor', 'error', 'external-src']) node.removeAttribute(`data-session-${attr}`)
+    }
+    prepareSessionReferences(fragment)
+    container.value.replaceChildren(DOMPurify.sanitize(fragment, {
+      RETURN_DOM_FRAGMENT: true,
+      FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'style'],
+      FORBID_ATTR: ['style', 'srcset'],
+    }))
+  } else {
+    container.value.innerHTML = html.value
+  }
   applyConceal()
-  prepareSessionReferences()
+  if (!explicitPreview.value) prepareSessionReferences(container.value)
   numberHeadings()
   drawChips()
   mountBlocks()
@@ -260,7 +286,7 @@ onMounted(() => {
 // the placeholders, and so `html`, exactly as they were.
 watch(() => (props.refs ? source.value : html.value), () => nextTick(settle))
 watch(() => props.concealedTexts, () => nextTick(settle))
-watch(() => [props.sessionId, props.sessionCwd], () => nextTick(settle))
+watch(() => [props.sessionId, props.sessionCwd, explicitPreview.value], () => nextTick(settle))
 watch(items, paintChips)
 onBeforeUnmount(() => {
   disposed = true
@@ -271,7 +297,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="container" class="pattern-content" v-html="html"></div>
+  <div ref="container" class="pattern-content"></div>
 </template>
 
 <style scoped>

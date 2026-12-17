@@ -778,8 +778,13 @@ def test_bridge_files_typed_path_reaches_outside_the_session_root(
     cwd = tmp_path / "proj"
     (cwd / "src").mkdir(parents=True)
     (cwd / "src" / "app.py").write_text("x", encoding="utf-8")
-    (tmp_path / "sibling").mkdir()
-    (tmp_path / "sibling" / "shared.py").write_text("y", encoding="utf-8")
+    sibling = tmp_path / "sibling"
+    sibling.mkdir()
+    home = tmp_path / "home"
+    home.mkdir()
+    for directory in (sibling, home):
+        (directory / "shared notes.txt").write_text("y", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(roots.store, "get_pane_cwd", lambda tid: str(cwd))
 
     def _files(query, headers):
@@ -788,7 +793,11 @@ def test_bridge_files_typed_path_reaches_outside_the_session_root(
             headers=headers).get_json()["files"]
 
     assert _files("../sibling/", editor) == [
-        {"path": "../sibling/shared.py", "kind": "file"}]
+        {"path": "../sibling/shared notes.txt", "kind": "file"}]
+    assert _files(f"{sibling}/shared n", editor) == [
+        {"path": str(sibling / "shared notes.txt"), "kind": "file"}]
+    assert _files("~/shared n", editor) == [
+        {"path": str(home / "shared notes.txt"), "kind": "file"}]
     assert [r["path"] for r in _files("/", editor)] != []
     # A bare term is still a search of the PROJECT, never of the filesystem.
     assert _files("shared", editor) == []

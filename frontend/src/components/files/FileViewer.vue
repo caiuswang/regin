@@ -66,7 +66,7 @@ async function load() {
   }
   status.value = 'loading'
   try {
-    const m = await api.get(metaUrl(props.source))
+    const m = props.source.preview?.meta ?? await api.get(metaUrl(props.source))
     if (id !== requestId) return
     meta.value = m
     status.value = rendererFor(m.preview).mode

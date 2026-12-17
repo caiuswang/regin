@@ -108,7 +108,7 @@ function splitLocalReference(ref) {
 }
 
 /** Resolve a local Markdown file/image reference against one trace's cwd. */
-export function resolveSessionReference(ref, traceId, cwd) {
+export function resolveSessionReference(ref, traceId, cwd, explicit = false) {
   const raw = String(ref || '')
   if (!raw || !traceId) return null
   if (raw.startsWith('#')) return null
@@ -119,10 +119,11 @@ export function resolveSessionReference(ref, traceId, cwd) {
     if (!uriPath) return { kind: 'refused' }
     const { anchor } = splitLocalReference(raw)
     const target = lineReference(uriPath, anchor)
-    const path = normalizeAbsolutePath(target.path)
+    const path = explicit ? target.path : normalizeAbsolutePath(target.path)
     return path ? { kind: 'local', source: { session: traceId, path }, anchor: target.anchor } : { kind: 'refused' }
   }
   const { path: target, anchor } = splitLocalReference(raw)
+  if (explicit && target) return { kind: 'local', source: { session: traceId, path: target }, anchor }
   const base = String(cwd || '')
   if (!target || !base.startsWith('/')) return { kind: 'unavailable', anchor }
   const path = normalizeAbsolutePath(target.startsWith('/') ? target : `${base}/${target}`)

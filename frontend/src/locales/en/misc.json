@@ -611,7 +611,9 @@
   "file_preview_drawer": {
     "close_aria": "Close file preview",
     "aria": "File preview",
-    "open_page": "Open page"
+    "open_page": "Open page",
+    "confirm_external": "Preview this file outside the session workspace?",
+    "confirm_open": "Open preview"
   },
   "editor_load_notice": {
     "message": "The editor failed to load; the file itself is fine. Reloading the page fixes this.",
@@ -621,6 +623,11 @@
     "denied": "You do not have access to this file, or it lies outside its root.",
     "missing": "This file does not exist.",
     "failed": "The file could not be read.",
+    "bad_source": "Use a local file path or a file:// link.",
+    "unknown_cwd": "This session has no recorded working directory. Use an absolute path.",
+    "target_changed": "The file target changed. Open the link again to review the new path.",
+    "external_binary": "This file type has no preview.",
+    "external_too_large": "This file exceeds the preview size limit.",
     "no_file": "No file selected.",
     "load_failed": "The file could not be loaded."
   },

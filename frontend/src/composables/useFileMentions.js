@@ -7,12 +7,9 @@
 //     token is found by scanning BACKWARDS from the caret;
 //   - the catalog is a server-side *search* (the tree is unbounded), so every
 //     query round-trips instead of filtering one cached list.
-//
-// Accepted text keeps the leading `@` — that is what Claude Code's file
-// reference parser reads — and is never quoted: the bridge types this straight
-// into a terminal, where a quote would be delivered literally.
 import { ref, computed } from 'vue'
 import api from '../api'
+import { openFilePreview } from './useFilePreview'
 
 const DEBOUNCE_MS = 180
 const LIMIT = 50
@@ -20,23 +17,24 @@ const LIMIT = 50
 // The `@mention` the caret sits in, scanning backwards for the nearest `@`.
 // Returns { start, end, query } or null. Three rejections keep this off
 // ordinary prose: an `@` that is not at a word boundary (`foo@bar.com`, `"@`),
-// a query that already ran past the mention (whitespace or a quote inside it,
-// i.e. the caret moved on), and a query that is itself another `@` (`@@`, which
+// a query that already ran past the mention (a quote or whitespace outside a
+// Codex path), and a query that is itself another `@` (`@@`, which
 // is not a path the user is halfway through typing). An empty query is valid —
 // it lists the root.
-export function mentionToken(text, caret) {
+export function mentionToken(text, caret, codex = false) {
   const pos = Math.min(Math.max(caret ?? 0, 0), text.length)
   for (let i = pos - 1; i >= 0; i--) {
     if (text[i] !== '@') continue
     if (i > 0 && !/\s/.test(text[i - 1])) continue
     const query = text.slice(i + 1, pos)
-    if (/[\s"']/.test(query) || query.startsWith('@')) continue
+    const pathWithSpaces = codex && query.includes('/') && !/[\r\n]/.test(query)
+    if (/["']/.test(query) || (!pathWithSpaces && /\s/.test(query)) || query.startsWith('@')) continue
     return { start: i, end: pos, query }
   }
   return null
 }
 
-export function useFileMentions() {
+export function useFileMentions(isCodex = () => false) {
   const items = ref([])
   const open = ref(false)
   const query = ref('')
@@ -72,7 +70,9 @@ export function useFileMentions() {
   // Named for parity with useSlashCommands.ensureLoaded: there is no catalog to
   // prefetch, only the session whose tree subsequent queries search.
   function ensureLoaded(id) {
-    if (id) sessionId = id
+    if (sessionId === id) return
+    close()
+    sessionId = id
   }
 
   function clampIndex() {
@@ -112,6 +112,7 @@ export function useFileMentions() {
   // per keystroke. `pending` flips immediately: the menu is already open, and a
   // 180ms window of "no file matches" would be a lie.
   function schedule(q) {
+    seq++
     if (timer) clearTimeout(timer)
     pending.value = true
     if (!sessionId) { pending.value = false; items.value = []; listQuery.value = q; return }
@@ -119,7 +120,7 @@ export function useFileMentions() {
   }
 
   function sync(text, caret) {
-    const tok = mentionToken(text, caret)
+    const tok = mentionToken(text, caret, isCodex())
     if (!tok) { close(); return }
     const changed = !open.value || tok.query !== query.value
     token = tok
@@ -162,16 +163,14 @@ export function useFileMentions() {
   // pressed into that window is deferred (`armed`), never satisfied from the
   // rows that happen to be on screen.
   //
-  // The insert is never quoted. A path with a space (`@docs/my notes.md`) is
-  // therefore delivered as-is and the terminal reads only `@docs/my` — the same
-  // limitation Claude Code's own `@` parser has, so there is no quoting that
-  // would be more correct here.
   function accept(text, item) {
     if (stale.value) return null
     const chosen = item || filtered.value[activeIndex.value]
     if (!chosen || !token) return null
     const dir = chosen.kind === 'directory'
-    const insert = dir ? `@${chosen.path}/` : `@${chosen.path} `
+    const path = !dir && isCodex() && /[\s"']/.test(chosen.path)
+      ? JSON.stringify(chosen.path) : chosen.path
+    const insert = dir ? `@${path}/` : `@${path} `
     const before = text.slice(0, token.start)
     const caret = before.length + insert.length
     const next = before + insert + text.slice(token.end)
@@ -185,6 +184,12 @@ export function useFileMentions() {
       close()
     }
     return { text: next, caret }
+  }
+
+  function preview(item) {
+    if (!open.value || loading.value || !filtered.value.includes(item) || item.kind !== 'file') return
+    openFilePreview({ session: sessionId, path: item.path, conversation: true })
+    close()
   }
 
   // Same contract as useSlashCommands.handleKeydown — Cmd/Ctrl+Enter is left
@@ -214,6 +219,6 @@ export function useFileMentions() {
 
   return {
     open, query, activeIndex, filtered, loading, stale, armedResolved,
-    ensureLoaded, sync, move, setActive, close, accept, handleKeydown,
+    ensureLoaded, sync, move, setActive, close, accept, handleKeydown, preview,
   }
 }

@@ -8,6 +8,8 @@ STATUS = {
     "outside_root": 403,
     "missing": 404,
     "unreadable": 422,
+    "unknown_cwd": 422,
+    "target_changed": 409,
 }
 
 

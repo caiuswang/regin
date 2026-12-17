@@ -61,7 +61,8 @@ let confirmTimer = null
 // (a draft can hold both, and the mention is where the caret is).
 const { jumpTo } = useSuccessorJump()
 const cmds = useSlashCommands()
-const files = useFileMentions()
+const files = useFileMentions(() => props.codex)
+const canPreviewFiles = computed(() => props.codex && api.getStoredUser()?.role === 'admin')
 const skillsEnabled = computed(() => props.codex)
 const skills = useSkillMentions(draft, () => [props.sessionId, props.cwd, skillsEnabled.value])
 const active = computed(() => [files, skills, cmds].find(menu => menu.open.value) ?? null)
@@ -386,6 +387,8 @@ function onKeydown(e) {
       :empty-text="skillMode ? t('sessions.skill_menu.empty') : fileMode ? t('sessions.live_composer.no_file') : t('sessions.live_composer.no_command')"
       :anchor-style="menuStyle"
       @select="onMenuSelect"
+      :preview-files="canPreviewFiles && fileMode"
+      @open-file="files.preview"
       @hover="onMenuHover"
     />
     <div

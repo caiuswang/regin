@@ -6,10 +6,9 @@
 // a sandboxed frame that never runs scripts.
 import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
 import { useTheme } from '../../composables/useTheme'
 import FileMarkdownView from './FileMarkdownView.vue'
-import { rawUrl } from './source'
+import { readFileText } from './actions'
 import { monacoTheme } from './render'
 import { loadMonaco } from './loadMonaco'
 import EditorLoadNotice from './EditorLoadNotice.vue'
@@ -81,7 +80,7 @@ async function colorize(list) {
 
 onMounted(async () => {
   try {
-    const nb = JSON.parse(await api.getText(rawUrl(props.source)))
+    const nb = JSON.parse(await readFileText(props.source))
     if (nb?.nbformat !== 4 || !Array.isArray(nb.cells)) throw new Error(t('misc.file_notebook_view.not_nbformat'))
     const md = nb.metadata || {}
     const lang = md.language_info?.name || md.kernelspec?.language || 'plaintext'

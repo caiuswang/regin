@@ -3,7 +3,7 @@
 // fold row, tail (the ONLY scroll region), sticky NOW zone; row detail /
 // full-message / filter interactions live in bottom sheets. Data + poll
 // lifecycle live in useLiveTail; row semantics in utils/liveRows.js.
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { endedReasonLabel } from '../utils/endedReason.js'
@@ -318,6 +318,8 @@ const sheetSpan = computed(() => {
     || scope.scopedSpans.find(s => s.span_id === id)
     || null
 })
+const codexConversation = computed(() => meta.value?.agent_kind === 'codex')
+provide('codexConversation', codexConversation)
 
 // A span-pinned sheet whose span gets pruned mid-open (placeholder resolved,
 // window aged out) would linger as a blank title bar over an empty body —
@@ -801,7 +803,9 @@ onUnmounted(() => {
 
       <LiveSheet v-model:open="sheetOpen" :title="sheetTitle" :copy-payload="sheetCopy">
         <template v-if="sheetKind === 'message'">
-          <MarkdownContent :markdown="sheetSpan?.attributes?.text || ''" />
+          <MarkdownContent :markdown="sheetSpan?.attributes?.text || ''"
+                           :session-id="codexConversation ? sheetSpan?.trace_id || sessionId : ''"
+                           :session-cwd="meta.cwd || ''" />
         </template>
 
         <template v-else-if="sheetKind === 'detail'">

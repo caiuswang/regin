@@ -8,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import { rawUrl } from './source'
+import { readFileText } from './actions'
 import { resolveRelative, sanitizeMarkdown, splitFrontmatter } from './render'
 
 const props = defineProps({
@@ -96,7 +97,7 @@ async function paintImages() {
   const id = ++paint
   revokeAll()
   await nextTick()
-  if (!container.value) return
+  if (!container.value || props.source.preview) return
   for (const img of container.value.querySelectorAll('img[data-fv-src], img[data-fv-external-src], img[data-fv-attachment]')) loadImage(img, id)
 }
 
@@ -111,6 +112,10 @@ function openImage(img) {
 }
 
 function onClick(event) {
+  if (props.source.preview) {
+    if (event.target.closest?.('[data-fv-href]')) event.preventDefault()
+    return
+  }
   const el = event.target instanceof Element ? event.target : null
   const a = el?.closest('a')
   if (a) {
@@ -126,7 +131,7 @@ function onClick(event) {
 onMounted(async () => {
   if (props.text != null) return
   try {
-    fetched.value = await api.getText(rawUrl(props.source))
+    fetched.value = await readFileText(props.source)
   } catch (err) {
     error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)

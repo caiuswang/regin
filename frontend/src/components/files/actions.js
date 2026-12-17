@@ -5,6 +5,10 @@ import { rawUrl } from './source'
 
 export const TEXT_BACKED = new Set(['code', 'markdown', 'html', 'svg', 'csv', 'notebook'])
 
+export function readFileText(source) {
+  return source.preview ? source.preview.blob.text() : api.getText(rawUrl(source))
+}
+
 // `vscode://file/` opens the path on the browser's machine, which is the
 // server's only when the browser is local (D9). `[::1]` is how a browser
 // reports the IPv6 loopback in `location.hostname`.

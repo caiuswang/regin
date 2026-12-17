@@ -8,21 +8,26 @@ There is deliberately no write route.
 from __future__ import annotations
 
 import ipaddress
+import json
 import socket
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, Response, jsonify, request, send_file
+from itsdangerous import BadSignature, URLSafeSerializer
 
-from lib.auth import get_current_user, require_auth
-from lib.files.confine import authorize
+from lib.auth import _get_secret, get_current_user, require_auth, require_role
+from lib.files import conversation
+from lib.files.confine import authorize, confine
 from lib.files.errors import FileAccessError
 from lib.files.reader import read_meta, read_raw
-from lib.files.sources import parse_source
+from lib.files.sources import SessionRoot, parse_source
 from lib.features import attribution
 from lib.features import attachments as feature_attachments
+from lib.providers.base import session_agent_type
+from lib.providers.registry import canonical_agent_kind
 from web import attachment_http
 
 files_bp = Blueprint("files", __name__)
@@ -99,6 +104,64 @@ def _authorized_source():
 
 def _error(exc: FileAccessError):
     return jsonify({"error": exc.error}), exc.status
+
+
+@files_bp.post("/api/files/conversation-preview")
+@require_role("admin")
+def api_conversation_preview():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _error(FileAccessError("bad_source"))
+    trace_id = body.get("session")
+    if not isinstance(trace_id, str) or not trace_id:
+        return _error(FileAccessError("bad_source"))
+    if canonical_agent_kind(session_agent_type(trace_id)) != "codex":
+        return _error(FileAccessError("forbidden"))
+    scope = {"session": trace_id, "user": get_current_user()["id"]}
+    signer = URLSafeSerializer(_get_secret(), salt="conversation-file-preview")
+    try:
+        if "confirmation" in body:
+            if not isinstance(body["confirmation"], str):
+                raise FileAccessError("forbidden")
+            confirmed = signer.loads(body["confirmation"])
+            if confirmed["scope"] != scope:
+                raise FileAccessError("forbidden")
+            try:
+                path = conversation.resolve(trace_id, confirmed["path"])
+            except FileAccessError:
+                raise FileAccessError("target_changed") from None
+            if str(path) != confirmed["canonical"]:
+                raise FileAccessError("target_changed")
+            with conversation.open_regular(path) as (fd, info):
+                if (conversation.identity(info) != confirmed["identity"]
+                        or conversation.resolve(trace_id, confirmed["path"]) != path):
+                    raise FileAccessError("target_changed")
+                meta, data = conversation.read_preview(fd, path, info.st_size)
+            return Response(data, mimetype="application/octet-stream", headers={
+                "X-File-Preview": json.dumps(meta),
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            })
+
+        path = conversation.resolve(trace_id, body.get("path"))
+        try:
+            confine(SessionRoot(trace_id), str(path))
+        except FileAccessError as exc:
+            if exc.error != "outside_root":
+                raise
+        else:
+            return jsonify({"path": str(path)})
+        with conversation.open_regular(path) as (_, info):
+            confirmation = signer.dumps({"scope": scope, "path": body["path"],
+                                         "canonical": str(path),
+                                         "identity": conversation.identity(info)})
+        response = jsonify({"path": str(path), "confirmation": confirmation})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except BadSignature:
+        return _error(FileAccessError("forbidden"))
+    except FileAccessError as exc:
+        return _error(exc)
 
 
 @files_bp.route("/api/files/meta")

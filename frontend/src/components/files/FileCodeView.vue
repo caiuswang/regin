@@ -5,9 +5,8 @@
 // gutter and the `#L` anchor both count from `meta.first_line`.
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
 import { useTheme } from '../../composables/useTheme'
-import { rawUrl } from './source'
+import { readFileText } from './actions'
 import { monacoTheme } from './render'
 import { lineHighlighter, onUserSelection } from './editorLines'
 import { loadMonaco } from './loadMonaco'
@@ -39,7 +38,7 @@ onMounted(async () => {
   try {
     const [loaded, body] = await Promise.all([
       loadMonaco().catch(() => null),
-      api.getText(rawUrl(props.source)),
+      readFileText(props.source),
     ])
     monacoApi = loaded
     text = body

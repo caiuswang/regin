@@ -10,7 +10,7 @@
 //
 // The parent mounts this only for a session that is both live and bridgeable,
 // so there is no disabled state to render.
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, inject, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import Button from '../ui/Button.vue'
@@ -78,7 +78,10 @@ let confirmTimer = null
 // Autocomplete: `/` commands+skills and `@` file mentions. An `@` mention
 // outranks `/` (a draft can hold both, and the mention is where the caret is).
 const cmds = useSlashCommands()
-const files = useFileMentions()
+const codexConversation = inject('codexConversation', null)
+const codexFiles = computed(() => codexConversation?.value ?? props.context.codex)
+const files = useFileMentions(() => codexFiles.value)
+const canPreviewFiles = computed(() => codexFiles.value && api.getStoredUser()?.role === 'admin')
 const skillsEnabled = computed(() => props.context.codex)
 const skills = useSkillMentions(draft, () => [props.sessionId, props.context.cwd, skillsEnabled.value])
 const active = computed(() => [files, skills, cmds].find(menu => menu.open.value) ?? null)
@@ -433,6 +436,8 @@ onUnmounted(() => {
       :empty-text="skillMode ? t('sessions.skill_menu.empty') : fileMode ? t('sessions.follow_up_composer.no_file_matches') : t('sessions.follow_up_composer.no_command_matches')"
       :anchor-style="menuStyle"
       @select="onMenuSelect"
+      :preview-files="canPreviewFiles && fileMode"
+      @open-file="files.preview"
       @hover="onMenuHover"
     />
     <div v-if="!open && bubble" class="followup-bubble-row">

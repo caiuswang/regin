@@ -611,7 +611,9 @@
   "file_preview_drawer": {
     "close_aria": "关闭文件预览",
     "aria": "文件预览",
-    "open_page": "打开页面"
+    "open_page": "打开页面",
+    "confirm_external": "预览此会话工作区之外的文件？",
+    "confirm_open": "打开预览"
   },
   "editor_load_notice": {
     "message": "编辑器组件加载失败，文件本身没有问题。刷新页面即可恢复。",
@@ -621,6 +623,11 @@
     "denied": "你无权访问该文件，或该文件位于其根目录之外。",
     "missing": "该文件不存在。",
     "failed": "无法读取该文件。",
+    "bad_source": "请使用本地文件路径或 file:// 链接。",
+    "unknown_cwd": "此会话没有记录工作目录。请使用绝对路径。",
+    "target_changed": "文件目标已变化。请重新打开链接以核对新路径。",
+    "external_binary": "此文件类型不支持预览。",
+    "external_too_large": "此文件超出预览大小限制。",
     "no_file": "未选择文件。",
     "load_failed": "无法加载该文件。"
   },

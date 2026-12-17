@@ -6,8 +6,7 @@
 import Papa from 'papaparse'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
-import { rawUrl } from './source'
+import { readFileText } from './actions'
 
 const ROW_CAP = 1000
 
@@ -30,7 +29,7 @@ const fmt = (v) => fmtNumber(v)
 
 onMounted(async () => {
   try {
-    const text = await api.getText(rawUrl(props.source))
+    const text = await readFileText(props.source)
     rows.value = Papa.parse(text, { skipEmptyLines: true }).data
   } catch (err) {
     error.value = err.message || t('misc.file_viewer.load_failed')

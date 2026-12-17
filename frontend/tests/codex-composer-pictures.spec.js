@@ -1,25 +1,38 @@
 import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import { test, expect } from './auth-fixture.js'
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
 
 const pictures = [
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAEElEQVR42mM4oaEBRAzYKAB/nAjB1BwJlwAAAABJRU5ErkJggg==',
   'iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAEElEQVR42mM4oaEBQQx4WQAONw0hwo0ilwAAAABJRU5ErkJggg==',
 ]
 
-async function openComposer(page, surface, traceId) {
+async function openComposer(page, surface, traceId, { cwd, reply = 'fixture reply', touched } = {}) {
   await page.goto('/trace/sessions')
   const token = await page.evaluate(() => localStorage.getItem('regin_auth_token'))
   const now = new Date().toISOString()
   const response = await page.request.post('/api/session-spans', {
     headers: { Authorization: `Bearer ${token}` },
     data: [
+      ...(cwd ? [{ trace_id: traceId, span_id: `start-${traceId}`, name: 'session.start',
+        start_time: now, attributes: { cwd, agent_type: 'codex', is_test: true } }] : []),
       { trace_id: traceId, span_id: `prompt-${traceId}`, name: 'prompt', start_time: now,
         attributes: { text: 'fixture', agent_type: 'codex', is_test: true } },
+      ...(touched ? [{ trace_id: traceId, span_id: `touched-${traceId}`, name: 'tool.Read',
+        start_time: now, attributes: { file_path: touched, agent_type: 'codex', is_test: true } }] : []),
       { trace_id: traceId, span_id: `response-${traceId}`, name: 'assistant_response',
-        start_time: now, attributes: { text: 'fixture reply', is_test: true } },
+        start_time: now, attributes: { text: reply, is_test: true } },
     ],
   })
   expect(response.ok()).toBeTruthy()
+  await page.route(`**/api/sessions/${traceId}/bridge-commands`, route =>
+    route.fulfill({ json: { commands: [] } }))
   await page.route(`**/api/sessions/${traceId}/map*`, async (route) => {
     const res = await route.fetch()
     await route.fulfill({ response: res, json: {
@@ -162,4 +175,112 @@ test('test_codex_skill_hint_interaction in the live composer', async ({ page }) 
 
 test('test_codex_skill_hint_interaction in the follow-up composer', async ({ page }) => {
   await checkSkillHint(page, 'follow-up', 'followup-textarea', 'followup-send', 'Tab')
+})
+
+for (const [surface, textareaId] of [['live', 'live-composer-ta'], ['follow-up', 'followup-textarea']]) {
+  test(`test_codex_external_file_suggestion in the ${surface} composer`, async ({ page }) => {
+    const root = await mkdtemp(join(tmpdir(), 'regin-preview-'))
+    const home = await mkdtemp(join(homedir(), 'regin-preview-test-'))
+    try {
+      const cwd = join(root, 'workspace')
+      const sibling = join(root, 'sibling')
+      await mkdir(cwd)
+      await mkdir(sibling)
+      const name = 'outside report.txt'
+      const outside = join(sibling, name)
+      const homeFile = join(home, 'home report.txt')
+      await writeFile(outside, 'Outside report')
+      await writeFile(homeFile, 'Home report')
+      const traceId = randomUUID()
+      const queries = new Map([
+        ['../sibling/outside re', `../sibling/${name}`],
+        [join(sibling, 'outside'), outside],
+        [`~/${basename(home)}/home`, homeFile],
+      ])
+      await page.route(`**/api/sessions/${traceId}/bridge-files?*`, async (route) => {
+        const response = await route.fetch()
+        if ((await response.json()).detail !== 'bridge disabled') return route.fulfill({ response })
+        const query = new URL(route.request().url()).searchParams.get('q')
+        const path = queries.get(query) || (query === '../sibling/outside' ? `../sibling/${name}` : null)
+        return route.fulfill({ json: { files: path ? [{ kind: 'file', path }] : [] } })
+      })
+      await openComposer(page, surface, traceId, { cwd })
+      const draft = page.getByTestId(textareaId)
+      const menu = page.getByTestId('live-command-menu')
+
+      await draft.fill('read @outside')
+      await expect(menu.getByTestId('live-command-empty')).toBeVisible()
+      for (const [query, path] of queries) {
+        await draft.fill(`read @${query}`)
+        await expect(menu.getByRole('option')).toContainText(path)
+        await draft.press('Enter')
+        await expect(draft).toHaveValue(`read @"${path}" `)
+      }
+      await draft.fill('review @../sibling/outside')
+      await menu.getByTestId('file-suggestion-open').click()
+      await expect(page.getByTestId('external-preview-path')).toHaveText(await realpath(outside))
+      await page.getByTestId('external-preview-confirm').click()
+      await expect(page.getByTestId('file-code-view')).toContainText('Outside report')
+      await page.getByTestId('file-preview-close').click()
+      await expect(draft).toHaveValue('review @../sibling/outside')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+}
+
+test('test_codex_explicit_external_preview', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'regin-preview-'))
+  try {
+    const cwd = join(root, 'workspace')
+    await mkdir(cwd)
+    const outside = join(root, 'external report.md')
+    const touched = join(root, 'previously read.txt')
+    await writeFile(outside, '# Outside\n\n3\n4\n5\n6\nselected line\n')
+    await writeFile(touched, 'Already authorized')
+    const rawRequests = []
+    const explicitRequests = []
+    const sends = []
+    page.on('request', request => {
+      if (request.url().includes('/api/files/raw?')) rawRequests.push(request)
+      if (request.url().endsWith('/api/files/conversation-preview')) explicitRequests.push(request)
+      if (request.url().endsWith('/bridge-send')) sends.push(request)
+    })
+    const traceId = randomUUID()
+    await openComposer(page, 'follow-up', traceId, { cwd, touched,
+      reply: '[Outside](../external%20report.md#L7) · [Already read](../previously%20read.txt)\n\n![Outside image](../external%20report.md)' })
+    const draft = page.getByTestId('followup-textarea')
+    await draft.fill('keep this draft')
+    const image = page.getByRole('img', { name: 'Outside image' })
+    await expect(image).toHaveAttribute('data-session-refused', 'true')
+    expect(rawRequests).toHaveLength(1)
+    expect(explicitRequests).toHaveLength(0)
+
+    const drawer = page.getByTestId('file-preview-drawer')
+    const link = page.getByRole('link', { name: 'Outside', exact: true })
+    await link.click()
+    await expect(drawer.getByTestId('external-preview-path')).toHaveText(await realpath(outside))
+    await drawer.getByRole('button', { name: 'Cancel' }).click()
+    await expect(drawer).toHaveCount(0)
+    expect(explicitRequests).toHaveLength(1)
+    expect(explicitRequests[0].postDataJSON()).toEqual({ session: traceId, path: '../external report.md' })
+
+    await link.click()
+    await drawer.getByTestId('external-preview-confirm').click()
+    await expect(drawer.getByTestId('file-code-view')).toContainText('selected line')
+    await expect(drawer.locator('.view-overlays .fv-line-highlight')).toHaveCount(1)
+    await expect(drawer.getByTestId('file-preview-open-page')).toHaveCount(0)
+    expect(rawRequests).toHaveLength(1)
+    await drawer.getByTestId('file-preview-close').click()
+
+    await page.getByRole('link', { name: 'Already read' }).click()
+    await expect(drawer.getByTestId('file-code-view')).toContainText('Already authorized')
+    await expect(drawer.getByTestId('external-preview-confirm')).toHaveCount(0)
+    await drawer.getByTestId('file-preview-close').click()
+    await expect(draft).toHaveValue('keep this draft')
+    expect(sends).toEqual([])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

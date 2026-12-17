@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import api from '../api'
@@ -66,6 +66,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = ref(null)
+provide('codexConversation', computed(() => session.value?.agent_kind === 'codex'))
 const loading = ref(true)
 // Queued / steer prompts (server-authoritative), plus the edit/remove round
 // trips for the rows that carry a server id. Same rows and same routes the

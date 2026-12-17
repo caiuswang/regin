@@ -6,9 +6,8 @@
 // remounts this view on every source change, which resets the toggle.
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import api from '../../api'
 import Button from '../ui/Button.vue'
-import { rawUrl } from './source'
+import { readFileText } from './actions'
 
 const props = defineProps({
   meta: { type: Object, required: true },
@@ -24,7 +23,7 @@ const scripts = ref(false)
 
 onMounted(async () => {
   try {
-    text.value = await api.getText(rawUrl(props.source))
+    text.value = await readFileText(props.source)
   } catch (err) {
     error.value = err.message || t('misc.file_viewer.load_failed')
     emit('failed', error.value)

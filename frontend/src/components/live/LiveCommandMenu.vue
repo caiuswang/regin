@@ -16,6 +16,7 @@ import { useI18n } from 'vue-i18n'
 import { enumLabel } from '../../utils/enumLabel.js'
 import { ref, watch, nextTick } from 'vue'
 import Icon from '../ui/Icon.vue'
+import Button from '../ui/Button.vue'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -31,8 +32,9 @@ const props = defineProps({
   // until the live one lands: dim them, or a click that does nothing looks like
   // a broken menu instead of a busy one.
   stale: { type: Boolean, default: false },
+  previewFiles: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'hover'])
+const emit = defineEmits(['select', 'hover', 'open-file'])
 
 const i18n = useI18n()
 const { t } = i18n
@@ -108,6 +110,11 @@ watch(() => props.activeIndex, async () => {
         class="live-cmd-kind"
         :class="`live-cmd-kind-${item.kind}`"
       >{{ enumLabel(i18n, 'command_kind', item.kind) }}</span>
+      <Button
+        v-if="previewFiles && item.kind === 'file'"
+        size="sm" variant="ghost" :disabled="loading" data-testid="file-suggestion-open"
+        @mousedown.prevent.stop @click.stop="emit('open-file', item)"
+      >{{ t('common.actions.open') }}</Button>
     </div>
   </div>
   </Teleport>
