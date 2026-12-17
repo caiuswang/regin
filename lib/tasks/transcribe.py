@@ -26,9 +26,10 @@ from sqlmodel import select
 
 from lib.activity_log import get_activity_logger
 from lib.orm import SessionLocal
+from lib.orm.models.features import Feature
+from lib.orm.models.sync import Repo
 from lib.orm.models.tasks import (
-    AgentTask, TASK_KIND_BUILD, TASK_STATUS_ARMED, TASK_STATUS_DONE,
-    TASK_STATUS_FAILED,
+    AgentTask, TASK_KIND_BUILD, TASK_STATUS_ARMED,
     TASK_STATUS_IDEA, TASK_STATUS_QUEUED, TASK_STATUS_RUNNING,
 )
 from lib.tasks import deps as deps_module
@@ -44,9 +45,7 @@ TITLE_JOINER = " — "
 
 # A slice already in flight keeps the parameters it is flying with; a slice
 # that has settled keeps its record. Only an idea is still the plan's to move.
-UPDATABLE = (TASK_STATUS_IDEA,)
 IN_FLIGHT = (TASK_STATUS_ARMED, TASK_STATUS_QUEUED, TASK_STATUS_RUNNING)
-SETTLED = (TASK_STATUS_DONE, TASK_STATUS_FAILED)
 
 # What the fourth body section always says. It is written by transcription
 # and never by a human: R6 makes merging back a precondition of reporting
@@ -142,7 +141,29 @@ def slice_body(row: SliceRow) -> str:
     ])
 
 
-def arm_proposal(row: SliceRow, *, branch: str) -> dict:
+def resolve_project(session, row: SliceRow, task: Optional[AgentTask],
+                    feature_project_id: Optional[int]) -> Optional[Repo]:
+    if row.project is None:
+        project_id = task.project_id if task is not None else None
+        if project_id is None:
+            project_id = feature_project_id
+        return session.get(Repo, project_id) if project_id is not None else None
+
+    digits = row.project.lstrip("0")
+    if not digits or not digits.isascii() or not digits.isdecimal():
+        raise TranscribeRefused(
+            f"slice {row.n} Project {row.project!r} must be a positive integer",
+            row.n, "project")
+    project_id = int(digits) if len(digits) <= 19 else 0
+    repo = session.get(Repo, project_id) if 0 < project_id < 2**63 else None
+    if repo is None:
+        raise TranscribeRefused(
+            f"slice {row.n} Project {row.project!r} is not a registered repository",
+            row.n, "project")
+    return repo
+
+
+def arm_proposal(row: SliceRow, *, branch: str, repo: Optional[Repo]) -> dict:
     """The parameters a human would arm this slice with — proposed, not set.
 
     `worktree.base` comes from the table and from nowhere else: Invariant 3
@@ -150,6 +171,8 @@ def arm_proposal(row: SliceRow, *, branch: str) -> dict:
     table said so, and a default filled in here is exactly how it would be.
     """
     return {
+        "project_id": repo.id if repo is not None else None,
+        "cwd": (repo.path or None) if repo is not None else None,
         "worktree": {"branch": branch, "base": row.base},
         "skill": {"name": row.skill},
     }
@@ -223,13 +246,12 @@ def branch_for(row: SliceRow, branch_prefix: str) -> str:
 
 
 def _write_one(row: SliceRow, existing: Optional[AgentTask], *,
-               feature_id: int, branch_prefix: str) -> SliceOutcome:
+               feature_id: int, arm: dict) -> SliceOutcome:
     title, body = slice_title(row), slice_body(row)
-    arm = arm_proposal(row, branch=branch_for(row, branch_prefix))
     if existing is None:
         view, _ = store.capture_task(
             title=title, source=TRANSCRIBE_SOURCE, body=body,
-            feature_id=feature_id, kind=TASK_KIND_BUILD,
+            feature_id=feature_id, kind=TASK_KIND_BUILD, project_id=arm["project_id"],
             external_id=slice_key(feature_id, row.n))
         return SliceOutcome(row.n, "created", view["id"], view["status"],
                             arm=arm)
@@ -237,16 +259,18 @@ def _write_one(row: SliceRow, existing: Optional[AgentTask], *,
         return SliceOutcome(
             row.n, "refused", existing.id, existing.status,
             f"slice {row.n} is {existing.status} — its parameters are already "
-            "in flight, so the table cannot move it")
-    if existing.status in SETTLED:
+            "in flight, so the table cannot move it", arm=arm)
+    if existing.status != TASK_STATUS_IDEA:
         return SliceOutcome(
             row.n, "untouched", existing.id, existing.status,
-            f"slice {row.n} has settled {existing.status} — not updated")
+            f"slice {row.n} has settled {existing.status} — not updated", arm=arm)
     # `feature_id` is re-asserted, not assumed: the external id is keyed to
     # this feature, so a slice moved out from under it would otherwise be
     # transcribed here forever while living somewhere else.
-    store.update_task(existing.id, {"title": title, "body": body,
-                                    "feature_id": feature_id})
+    fields = {"title": title, "body": body, "feature_id": feature_id}
+    if arm["project_id"] is not None and arm["project_id"] != existing.project_id:
+        fields["project_id"] = arm["project_id"]
+    store.update_task(existing.id, fields)
     return SliceOutcome(row.n, "updated", existing.id, existing.status,
                         arm=arm)
 
@@ -301,9 +325,7 @@ def transcribe(feature_id: int, body: str, *, branch_prefix: str
                ) -> Transcription:
     """Land the spec's slice table as tasks and edges, or refuse wholesale.
 
-    Wholesale refusals — an unknown or cyclic edge, a missing column, two
-    slices both changing schema — are raised before any write, so a refused
-    table leaves the database exactly as it found it.
+    Table, graph and project validation run before any task or edge write.
     """
     try:
         rows = parse_slice_table(body)
@@ -312,11 +334,21 @@ def transcribe(feature_id: int, body: str, *, branch_prefix: str
     check_graph(rows)
 
     existing = existing_slices(feature_id, rows)
+    with SessionLocal() as session:
+        feature = session.get(Feature, feature_id)
+        feature_project_id = feature.project_id if feature is not None else None
+        proposals = {
+            row.n: arm_proposal(
+                row, branch=branch_for(row, branch_prefix),
+                repo=resolve_project(session, row, existing.get(row.n), feature_project_id),
+            )
+            for row in rows
+        }
     outcomes: dict[str, SliceOutcome] = {}
     for row in rows:
         outcomes[row.n] = _write_one(
             row, existing.get(row.n), feature_id=feature_id,
-            branch_prefix=branch_prefix)
+            arm=proposals[row.n])
     _write_edges(rows, outcomes)
 
     result = Transcription(feature_id, [outcomes[row.n] for row in rows])

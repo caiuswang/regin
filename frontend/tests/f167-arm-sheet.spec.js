@@ -77,7 +77,7 @@ async function openSliceArm(page) {
   })
   await page.goto(`/features/${FID}#slices`)
   await page.getByTestId('feature-slices').getByTestId('slices-arm-all').click()
-  await expect(page.getByTestId('slice-arm-form')).toBeVisible()
+  await expect(page.getByTestId('batch-arm-form')).toBeVisible()
   return bodies
 }
 
@@ -90,15 +90,15 @@ test('test_task_arm_sheet_auto_close_is_checked_by_default', async ({ page }) =>
   await expect(box).toBeChecked()
 })
 
-test('test_slice_arm_sheet_exposes_the_auto_close_checkbox', async ({ page }) => {
+test('test_slice_arm_sheet_exposes_the_shared_auto_close_setting', async ({ page }) => {
   const bodies = await openSliceArm(page)
-  const box = page.getByTestId('slice-arm-oneshot')
-  await expect(page.getByText('Auto close — end the session once the agent reports done')).toBeVisible()
-  await expect(box).toBeChecked()
+  const setting = page.getByTestId('batch-arm-one_shot')
+  await expect(setting).toHaveText('On')
 
-  await box.click()
-  await expect(box).not.toBeChecked()
-  await page.getByTestId('slice-arm-submit').click()
+  await setting.click()
+  await page.getByRole('option', { name: 'Off', exact: true }).click()
+  await expect(setting).toHaveText('Off')
+  await page.getByTestId('batch-arm-submit').click()
 
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0].items.map(i => i.one_shot)).toEqual([false, false])

@@ -1654,25 +1654,6 @@
     "adopt": "Adopt",
     "declare": "Declare"
   },
-  "slice_arm_sheet": {
-    "refused": "the arm was refused",
-    "title": "Arm {n} slices",
-    "description": "Each row opens with its slice-table proposal. A slice starts only once its dependencies are done.",
-    "loading": "reading launch options…",
-    "cwd": "working directory (every slice)",
-    "cwd_aria": "Working directory",
-    "provider": "agent (every slice)",
-    "provider_aria": "Agent provider",
-    "auto_close": "Auto close — end the session once the agent reports done",
-    "branch_aria": "{n} branch",
-    "branch": "branch",
-    "base_aria": "{n} base",
-    "base": "base",
-    "skill_aria": "{n} skill",
-    "skill": "skill",
-    "arming": "Arming…",
-    "arm": "Arm {n}"
-  },
   "full_text_search": {
     "keep_typing": "keep typing",
     "matches": "{n} match | {n} matches",

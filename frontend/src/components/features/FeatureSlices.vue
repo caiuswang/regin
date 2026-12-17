@@ -12,7 +12,7 @@ import api from '../../api'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
 import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
-import SliceArmSheet from './SliceArmSheet.vue'
+import BatchArmSheet from '../tasks/BatchArmSheet.vue'
 import { SLICES_ANCHOR } from '../../utils/featureLinks'
 import { ARM_SHEET_QUERY } from '../../utils/scopeHeadAction.js'
 
@@ -46,6 +46,9 @@ watch(() => [props.featureId, props.body], load, { immediate: true })
 
 const rows = computed(() => report.value?.rows || [])
 const ideas = computed(() => rows.value.filter(r => r.task_status === 'idea'))
+const armTasks = computed(() => ideas.value.map(row => ({
+  id: row.task_id, title: row.title, project_id: props.projectId,
+})))
 const canTranscribe = computed(() => props.canWrite && report.value?.sliceable)
 // The spec reader's problems — the list slice-check and transcribe refuse on.
 const problems = computed(() => report.value?.problems || [])
@@ -96,7 +99,6 @@ watch(() => [route.query[ARM_SHEET_QUERY], report.value, loadError.value, ideas.
   }, { immediate: true })
 
 async function onArmed() {
-  arming.value = false
   await load()
   emit('changed')
 }
@@ -194,13 +196,12 @@ async function onArmed() {
       </ul>
     </div>
 
-    <SliceArmSheet
+    <BatchArmSheet
       v-if="arming"
-      :feature-id="featureId"
-      :rows="ideas"
-      :project-id="projectId"
+      :slice-feature-id="featureId"
+      :tasks="armTasks"
       @close="arming = false"
-      @armed="onArmed"
+      @accepted="onArmed"
     />
   </Card>
 </template>

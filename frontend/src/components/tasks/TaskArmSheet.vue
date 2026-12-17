@@ -18,7 +18,7 @@ import { CUSTOM_MODEL, declares, useTaskArm } from '../../composables/useTaskArm
 import api from '../../api'
 import {
   blankArmDraft, cwdWithin, forgetArm, hasRecalledValues, prefilledArmDraft,
-  projectCwd, rememberArm, seededArmDraft, readArmSources,
+  projectCwd, proposalAttempt, rememberArm, seededArmDraft, readArmSources,
 } from '../../composables/useArmPrefs.js'
 import { useProjects } from '../../composables/useProjects.js'
 import { ADD_PROJECT_VALUE, withAddProject } from '../../composables/useAddProject.js'
@@ -71,7 +71,7 @@ const vocabularyNote = ref('')
 // own project is not a carry-over from another task, and must not raise it.
 function seedProjectCwd() {
   if (props.task?.armed?.params || attemptCwd.value) return
-  if (Object.hasOwn(higher.proposal || {}, 'cwd') || Object.hasOwn(higher.proposal?.params || {}, 'cwd')
+  if (Object.hasOwn(proposalAttempt(higher.proposal)?.params || {}, 'cwd')
     || Object.hasOwn(higher.lastRun?.params || {}, 'cwd')) return
   const cwd = projectCwd(props.task, projects.value)
   if (cwd !== null) draft.cwd = cwd

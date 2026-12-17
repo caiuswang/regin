@@ -32,6 +32,7 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "depends_on": ("depends on", "depends", "deps", "depends upon"),
     "base": ("base", "base branch", "branch base"),
     "skill": ("skill", "arm skill"),
+    "project": ("project",),
     # Which slice owns the install-wide schema move. Declared rather than
     # inferred: a transcriber that sniffed the word "migrate" out of a
     # `delivers` cell would refuse the very slice that delivers the command
@@ -102,6 +103,7 @@ class SliceRow:
     owns_schema_change: bool = False
     #: 1-based spec line of the row; 0 for a row built in code.
     line: int = field(default=0, compare=False)
+    project: Optional[str] = None
 
 
 def is_slice_id(value: str) -> bool:
@@ -241,6 +243,7 @@ def _parse_row(reader: _RowReader, ordinal: int) -> SliceRow:
         skill=reader.optional("skill") or DEFAULT_SKILL,
         owns_schema_change=_clean(reader.cell("schema").raw).lower() in _AFFIRMATIONS,
         line=reader.line,
+        project=reader.optional("project"),
     )
 
 

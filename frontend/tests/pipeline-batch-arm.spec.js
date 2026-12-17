@@ -1,5 +1,5 @@
 import { test, expect } from './auth-fixture.js'
-import { workbenchPath } from './feature-page.js'
+import { openSection, workbenchPath } from './feature-page.js'
 
 const FID = 242
 const fields = ['model', 'permission_mode', 'effort']
@@ -169,4 +169,170 @@ test('test_arm_submit_waits_for_current_options_and_skill_validation', async ({ 
   expect(posted[0].body.provider).toBe('claude')
   expect(posted[0].body).not.toHaveProperty('skill')
   expect(errors).toEqual([])
+})
+
+const mixedProjects = [
+  { id: 1, name: 'Repo Alpha', path: '/repo/a' },
+  { id: 2, name: 'Repo Beta', path: '/repo/b' },
+]
+const proposedSlices = (projects = mixedProjects) => projects.map((project, index) => ({
+  id: 71 + index, title: `Slice ${index + 1}`, project_id: project.id, cwd: project.path,
+  branch: `feature/s${index + 1}`, base: `base-${index + 1}`, skill: `verify-${index + 1}`,
+}))
+const batchRow = (page, id) => page.getByTestId(`batch-arm-row-${id}`)
+const directory = (page, id) => batchRow(page, id).getByRole('textbox', { name: `Directory for #${id}` })
+const repository = (page, id) => batchRow(page, id).getByRole('combobox', { name: `Repository for #${id}` })
+const skill = (page, id) => batchRow(page, id).getByRole('textbox', { name: 'Ordered skills (comma separated)' })
+const base = (page, id) => batchRow(page, id).getByTestId('live-launch-worktree-base')
+
+async function setupSlices(page, { projects = mixedProjects, reject } = {}) {
+  const slices = proposedSlices(projects)
+  const statuses = new Map(slices.map(({ id }) => [id, 'idea']))
+  const requests = []
+  const tasks = slices.map(({ id, title }) =>
+    task(id, {}, { title, armed: null, project_id: mixedProjects[0].id }))
+  const result = await setup(page, tasks, {
+    projects,
+    skills: route => route.fulfill({ json: { skills: ['verify-1', 'verify-2', 'custom-check'].map(name => ({ name })) } }),
+  })
+  await page.route('**/api/features/242/slices', route => route.fulfill({ json: {
+    sliceable: true, rows: slices.map(({ id, title }, index) => ({
+      n: `S${index + 1}`, title, task_id: id, task_status: statuses.get(id), depends_on: [],
+    })),
+  } }))
+  for (const slice of slices) {
+    await page.route(`**/api/tasks/${slice.id}/arm-proposal`, route => route.fulfill({ json: slice }))
+  }
+  await page.route('**/api/features/242/arm-slices', route => {
+    const { items } = route.request().postDataJSON()
+    requests.push(items)
+    const armed = []
+    const refused = []
+    for (const item of items) {
+      const reason = reject?.(item)
+      if (reason) refused.push({ task_id: item.task_id, reason, field: 'base' })
+      else {
+        armed.push(item.task_id)
+        statuses.set(item.task_id, 'armed')
+      }
+    }
+    return route.fulfill({ json: { armed, refused } })
+  })
+  return { ...result, requests }
+}
+
+async function openSliceBatch(page) {
+  await openSection(page, 'slices')
+  await page.getByTestId('slices-arm-all').click()
+  await expect(page.getByTestId('batch-arm-form')).toBeVisible()
+}
+
+test('test_feature_batch_arm_uses_slice_repository_prefills', async ({ page }) => {
+  const projects = [...mixedProjects]
+  const { posted, requests } = await setupSlices(page, { projects })
+  const added = { id: 3, name: 'Repo Gamma', path: '/repo/c' }
+  await page.route('**/api/repos/probe?*', route => route.fulfill({ json: {
+    path: added.path, exists: true, is_git: true, child_repos: [], workspace_id: null,
+  } }))
+  await page.route('**/api/repos', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    projects.push(added)
+    return route.fulfill({ json: { ok: true, repo: added } })
+  })
+  async function expectPrefills() {
+    await expect(page.getByTestId('batch-arm-shared').getByTestId('batch-arm-one_shot')).toBeVisible()
+    for (const slice of proposedSlices()) {
+      await expect(repository(page, slice.id)).toHaveText(mixedProjects.find(p => p.id === slice.project_id).name)
+      await expect(directory(page, slice.id)).toHaveValue(slice.cwd)
+      await expect(base(page, slice.id)).toHaveValue(slice.base)
+      await expect(batchRow(page, slice.id).getByTestId('live-launch-worktree-branch')).toHaveValue(slice.branch)
+      await expect(skill(page, slice.id)).toHaveValue(slice.skill)
+    }
+  }
+  await openBatch(page, [71, 72])
+  await expectPrefills()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('batch-arm')).toHaveCount(0)
+  await openSliceBatch(page)
+  await expectPrefills()
+  await repository(page, 71).click()
+  await page.getByRole('option', { name: 'Repo Beta' }).click()
+  await expect(directory(page, 71)).toHaveValue('/repo/b')
+  await repository(page, 71).click()
+  await page.getByRole('option', { name: '+ Add project…', exact: true }).click()
+  await page.getByTestId('add-project-path').fill(added.path)
+  await page.getByTestId('add-project-submit').click()
+  await page.getByTestId('add-project-submit').click()
+  await expect(page.getByTestId('add-project-dialog')).toHaveCount(0)
+  await expect(repository(page, 71)).toHaveText(added.name)
+  await expect(directory(page, 72)).toHaveValue('/repo/b')
+  await directory(page, 71).fill('/repo/c/subdir')
+  await skill(page, 71).fill('custom-check')
+  await page.getByTestId('batch-arm-submit').click()
+  await expect(page.getByTestId('batch-arm')).toHaveCount(0)
+  expect(posted).toEqual([])
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject([
+    { task_id: 71, cwd: '/repo/c/subdir', worktree: { base: 'base-1', branch: 'feature/s1' }, skill: { name: 'custom-check' } },
+    { task_id: 72, cwd: '/repo/b', worktree: { base: 'base-2', branch: 'feature/s2' }, skill: { name: 'verify-2' } },
+  ])
+})
+
+test('test_feature_batch_arm_retries_only_failed_rows', async ({ page }) => {
+  const { requests } = await setupSlices(page, {
+    reject: item => item.task_id === 72 && item.worktree.base !== 'fixed-base' ? 'Base is missing in Repo Beta' : '',
+  })
+  await openSliceBatch(page)
+  await skill(page, 72).fill('custom-check')
+  await page.getByTestId('batch-arm-submit').click()
+  await expect(page.getByTestId('slice-task-S1')).toContainText('armed')
+  await expect(page.getByTestId('slice-task-S2')).toContainText('idea')
+  await expect(batchRow(page, 71)).toHaveCount(0)
+  await expect(batchRow(page, 72).getByRole('alert')).toContainText('Base is missing in Repo Beta')
+  await expect(batchRow(page, 72).getByRole('alert').locator('code')).toHaveText('base')
+  await expect(directory(page, 72)).toHaveValue('/repo/b')
+  await expect(base(page, 72)).toHaveValue('base-2')
+  await expect(skill(page, 72)).toHaveValue('custom-check')
+  await base(page, 72).fill('fixed-base')
+  await page.getByTestId('batch-arm-submit').click()
+  await expect(page.getByTestId('batch-arm')).toHaveCount(0)
+  await expect(page.getByTestId('slice-task-S2')).toContainText('armed')
+  expect(requests.map(items => items.map(item => item.task_id))).toEqual([[71, 72], [72]])
+  expect(requests[1][0]).toEqual({
+    ...requests[0][1], worktree: { ...requests[0][1].worktree, base: 'fixed-base' },
+  })
+})
+
+test('test_feature_batch_arm_keyboard_and_narrow_viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 })
+  const projects = mixedProjects.map(project => ({
+    ...project, path: `/Users/example/${'long-repository-directory/'.repeat(8)}${project.id}`,
+  }))
+  const { requests } = await setupSlices(page, { projects })
+  await openSliceBatch(page)
+  const dialog = page.getByTestId('batch-arm')
+
+  const targets = [
+    page.getByTestId('batch-arm-provider'), repository(page, 71), directory(page, 71),
+    repository(page, 72), directory(page, 72), page.getByTestId('batch-arm-submit'),
+  ]
+  for (const target of targets) {
+    for (let tabs = 0; tabs < 25 && !await target.evaluate(el => el === document.activeElement); tabs++) {
+      await page.keyboard.press('Tab')
+    }
+    await expect(target).toBeFocused()
+    await expect(target).toBeInViewport({ ratio: 0.95 })
+    const box = await target.boundingBox()
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+  }
+  const scroll = await dialog.evaluate(el => ({
+    top: el.scrollTop, vertical: el.scrollHeight - el.clientHeight, horizontal: el.scrollWidth - el.clientWidth,
+  }))
+  expect(scroll.top).toBeGreaterThan(0)
+  expect(scroll.vertical).toBeGreaterThan(0)
+  expect(scroll.horizontal).toBe(0)
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  expect(requests[0].map(item => item.cwd)).toEqual(projects.map(project => project.path))
 })

@@ -87,7 +87,7 @@ test.describe('test_scope_head_action_follows_decision_table', () => {
     await expect(primary).toHaveText('Arm 1 slice')
     await primary.click()
     await expect(page).toHaveURL(new RegExp(`/features/${feature.id}/workbench#slices$`))
-    await expect(page.getByTestId('slice-arm-form')).toBeVisible()
+    await expect(page.getByTestId('batch-arm-form')).toBeVisible()
     // The ask is spent: a reload does not open the sheet again.
     await expect(page).not.toHaveURL(/[?&]arm=/)
   })

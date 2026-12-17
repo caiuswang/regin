@@ -103,9 +103,11 @@ export function useFeatureTaskVerbs(featureId, changed, { armed = () => {} } = {
     return true
   }
 
-  async function batchAccepted(id) {
-    clear(id)
-    armed(id)
+  async function batchAccepted(ids) {
+    for (const id of ids) {
+      clear(id)
+      armed(id)
+    }
     await changed()
   }
 

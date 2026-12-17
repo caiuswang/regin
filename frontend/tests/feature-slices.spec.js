@@ -108,11 +108,12 @@ test('test_feature_slice_panel_transcribe_and_arm_all', async ({ page }) => {
   await panel.getByTestId('slices-arm-all').click()
   await expect(panel.getByTestId('slices-arm-all')).toHaveText('Arm 3')
   // Each row opens with its own slice-table proposal.
-  await expect(page.getByTestId('slice-arm-branch-S2')).toHaveValue('f242/s2')
-  await expect(page.getByTestId('slice-arm-base-S2')).toHaveValue('f242/integration')
-  await expect(page.getByTestId('slice-arm-skill-S2')).toHaveValue('goal-verified')
+  const second = page.getByTestId('batch-arm-row-72')
+  await expect(second.getByTestId('live-launch-worktree-branch')).toHaveValue('f242/s2')
+  await expect(second.getByTestId('live-launch-worktree-base')).toHaveValue('f242/integration')
+  await expect(second.getByRole('textbox', { name: 'Ordered skills (comma separated)' })).toHaveValue('goal-verified')
 
-  await page.getByTestId('slice-arm-submit').click()
+  await page.getByTestId('batch-arm-submit').click()
   await expect.poll(() => state.armBodies.length).toBe(1)
   const items = state.armBodies[0].items
   expect(items.map(i => i.task_id)).toEqual([71, 72, 73])
@@ -122,7 +123,7 @@ test('test_feature_slice_panel_transcribe_and_arm_all', async ({ page }) => {
   })
 
   // One request, no run: the sheet closes and the panel shows three armed.
-  await expect(page.getByTestId('slice-arm-form')).toHaveCount(0)
+  await expect(page.getByTestId('batch-arm-form')).toHaveCount(0)
   for (const n of ['S1', 'S2', 'S3']) {
     await expect(panel.getByTestId(`slice-task-${n}`)).toContainText('armed')
   }
@@ -135,12 +136,12 @@ test('an arm-all refusal is named on its row and the sheet stays open', async ({
   await page.goto(workbenchPath(FID, 'slices'))
 
   await page.getByTestId('slices-arm-all').click()
-  await expect(page.getByTestId('slice-arm-branch-S1')).toHaveValue('f242/s1')
-  await page.getByTestId('slice-arm-submit').click()
+  await expect(page.getByTestId('batch-arm-row-71').getByTestId('live-launch-worktree-branch')).toHaveValue('f242/s1')
+  await page.getByTestId('batch-arm-submit').click()
 
-  await expect(page.getByTestId('slice-arm-refusal-S2')).toHaveText('unknown skill name')
-  await expect(page.getByTestId('slice-arm-row-S1')).toHaveCount(0)
-  await expect(page.getByTestId('slice-arm-submit')).toHaveText('Arm 1')
+  await expect(page.getByTestId('batch-arm-row-72')).toContainText('unknown skill name')
+  await expect(page.getByTestId('batch-arm-row-71')).toHaveCount(0)
+  await expect(page.getByTestId('batch-arm-submit')).toHaveText('Arm 1')
 })
 
 test('test_slices_tail_button_removed', async ({ page }) => {
@@ -198,8 +199,6 @@ test('the expanded features row counts idea slices and links to the panel', asyn
 })
 
 test('the arm sheet prefills a slice from its proposal before the remembered prefs (R4b)', async ({ page }) => {
-  // The last arm in this browser carried another task's cwd; once
-  // the slice row has spoken, only its skill and model may carry over.
   await page.addInitScript(() => localStorage.setItem(
     'regin.tasks.arm.last',
     JSON.stringify({ cwd: '/r/regin', model: 'opus' })))
@@ -214,7 +213,10 @@ test('the arm sheet prefills a slice from its proposal before the remembered pre
     route.fulfill({ json: { task, feature: null, armed: null } }))
   await page.route(/\/api\/tasks\/72\/runs$/, route => route.fulfill({ json: { runs: [] } }))
   await page.route(/\/api\/tasks\/72\/arm-proposal$/, route => route.fulfill({ json: {
-    branch: 'f242/s2', base: 'f242/integration', skill: 'goal-verified',
+    project_id: 9, cwd: '/r/slice-repo', branch: 'f242/s2', base: 'f242/integration', skill: 'goal-verified',
+  } }))
+  await page.route('**/api/features/242/branches', route => route.fulfill({ json: {
+    integration: { name: 'f242/integration' },
   } }))
   await page.route('**/api/agent-runs/launch-options', route => route.fulfill({ json: {
     enabled: true, cwds: ['/r/regin'], models: ['opus'],
@@ -228,7 +230,7 @@ test('the arm sheet prefills a slice from its proposal before the remembered pre
 
   await expect(page.getByTestId('task-arm-form')).toBeVisible()
   await expect(page.getByTestId('live-launch-worktree-branch')).toHaveValue('f242/s2')
-  await expect(page.getByTestId('task-arm-cwd')).not.toContainText('/r/regin')
+  await expect(page.getByTestId('task-arm-cwd')).toHaveText('/r/slice-repo')
   await expect(page.getByTestId('task-arm-model')).toContainText('opus')
   await expect(page.getByTestId('task-arm-recalled')).toBeVisible()
 })

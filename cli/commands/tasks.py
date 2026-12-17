@@ -589,9 +589,15 @@ def _render_transcription(payload: dict) -> None:
         if entry["detail"]:
             print(f"       {entry['detail']}")
         if entry["arm"]:
-            worktree = entry["arm"]["worktree"]
-            print(f"       arm: {worktree['branch']} off {worktree['base']} "
-                  f"· {entry['arm']['skill']['name']}")
+            arm = entry["arm"]
+            worktree = arm["worktree"]
+            proposal = (f"{worktree['branch']} off {worktree['base']} "
+                        f"· {arm['skill']['name']}")
+            if arm["project_id"] is not None:
+                proposal += f" · project #{arm['project_id']}"
+            if arm["cwd"] is not None:
+                proposal += f" · {arm['cwd']}"
+            print(f"       arm: {proposal}")
 
 
 @tasks_app.command(

@@ -553,6 +553,9 @@ def api_task_arm_proposal(task_id: int):
         return jsonify(feature_slices.proposal_for_task(task_id))
     except feature_slices.NoProposal as exc:
         return jsonify({"error": str(exc)}), 404
+    except feature_slices.TranscribeRefused as exc:
+        return jsonify({"error": str(exc), "row": exc.row,
+                        "column": exc.column}), 409
 
 
 @tasks_bp.route('/api/tasks/<int:task_id>/disarm', methods=['POST'])

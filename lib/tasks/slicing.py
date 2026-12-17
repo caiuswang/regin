@@ -27,9 +27,10 @@ from __future__ import annotations
 from typing import Iterable, Optional, Sequence
 
 from lib.activity_log import get_activity_logger
+from lib.orm.models.tasks import DEP_KIND_REQUIRES
 from lib.specs.problems import Problem
 from lib.specs.reader import read_spec
-from lib.tasks.slice_table import SliceRow, table_bounds
+from lib.tasks.slice_table import SliceDep, SliceRow, table_bounds
 
 log = get_activity_logger("tasks")
 
@@ -210,7 +211,7 @@ def preview(spec_body: str) -> tuple[list[SliceRow], Optional[SlicingRefusal]]:
 
 
 _HEADERS = ("#", "Slice", "Delivers", "Spec refs", "Tests", "Schema",
-            "Depends on", "Base", "Skill")
+            "Depends on", "Base", "Skill", "Project")
 
 
 def _cell(value: str, row_id: str, column: str) -> str:
@@ -239,14 +240,18 @@ def _row_values(row: SliceRow) -> dict[str, str]:
         "spec_refs": ", ".join(row.spec_refs),
         "tests": ", ".join(row.tests),
         "schema": "yes" if row.owns_schema_change else "",
-        "depends_on": ", ".join(row.depends_on),
+        "depends_on": ", ".join(
+            f"{dep} ({dep.kind})" if isinstance(dep, SliceDep) and dep.kind != DEP_KIND_REQUIRES
+            else dep for dep in row.depends_on
+        ),
         "base": row.base,
         "skill": row.skill,
+        "project": row.project or "",
     }
 
 
 _COLUMN_ORDER = ("n", "title", "delivers", "spec_refs", "tests", "schema",
-                 "depends_on", "base", "skill")
+                 "depends_on", "base", "skill", "project")
 
 
 def render_slice_table(rows: Sequence[SliceRow], base: str) -> str:
