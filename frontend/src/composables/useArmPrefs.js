@@ -110,9 +110,11 @@ export function rememberedAutoClose() {
 export function proposalAttempt(proposal) {
   if (!proposal) return null
   const params = { ...(proposal.params || {}) }
-  for (const field of ['provider', 'cwd', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
+  for (const field of ['provider', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
     if (Object.hasOwn(proposal, field)) params[field] = proposal[field]
   }
+  if (proposal.cwd != null) params.cwd = proposal.cwd
+  else if (params.cwd == null) delete params.cwd
   if (Object.hasOwn(proposal, 'branch')) {
     params.worktree = proposal.branch ? { branch: proposal.branch, base: proposal.base || '' } : null
   }
@@ -185,12 +187,16 @@ export function prefilledArmDraft(task, { proposal = null, lastRun = null, integ
   return { draft: withProvider(draft), recalled: recalledFields.length > 0, recalledFields }
 }
 
+export function readArmProposal(task) {
+  return api.get(`/tasks/${task.id}/arm-proposal`).catch(error => {
+    if (error.status === 404) return null
+    throw error
+  })
+}
+
 export async function readArmSources(task) {
   const [proposal, history, branches] = await Promise.all([
-    api.get(`/tasks/${task.id}/arm-proposal`).catch(error => {
-      if (error.status === 404) return null
-      throw error
-    }),
+    readArmProposal(task),
     api.get(`/tasks/${task.id}/runs`),
     task.feature_id == null ? null : api.get(`/features/${task.feature_id}/branches`),
   ])

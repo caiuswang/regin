@@ -3,12 +3,17 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import Select from '../ui/Select.vue'
 import Input from '../ui/Input.vue'
-const props = defineProps({ rows: { type: Array, required: true } })
+import { CUSTOM_MODEL } from '../../composables/useTaskArm.js'
+const props = defineProps({
+  rows: { type: Array, required: true },
+  disabled: { type: Boolean, default: false },
+})
 const emit = defineEmits(['change'])
 const MIXED = '__mixed__'
 const fields = ['provider', 'model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs', 'one_shot']
 function value(field) {
-  const values = props.rows.map(row => field === 'model' && row.draft.model === '__custom__' ? row.draft.modelCustom : row.draft[field])
+  const values = props.rows.map(row => row.draft[field])
+  if (field === 'model' && values.every(v => v === CUSTOM_MODEL) && value('modelCustom') === MIXED) return MIXED
   return values.length && values.every(v => JSON.stringify(v) === JSON.stringify(values[0])) ? values[0] : MIXED
 }
 function choices(field) {
@@ -29,16 +34,20 @@ function change(field, next) { if (next !== MIXED) emit('change', field, field =
 </script>
 
 <template>
-  <div class="batch-shared">
+  <div class="batch-shared" data-testid="batch-arm-shared">
     <label v-for="field in fields" :key="field">
       {{ t(`pipeline.batch_arm.${field}`) }}
-      <Input v-if="['skills', 'skillArgs'].includes(field)" :model-value="value(field) === MIXED ? '' : field === 'skills' ? value(field).join(', ') : value(field)" :placeholder="value(field) === MIXED ? t('pipeline.batch_arm.mixed') : ''" :aria-label="t(`pipeline.batch_arm.${field}`)" @update:model-value="v => change(field, v)" />
-      <Select v-else :model-value="value(field)" :options="choices(field)" :aria-label="t(`pipeline.batch_arm.${field}`)" :data-testid="`batch-arm-${field}`" @update:model-value="v => change(field, v)" />
+      <Input v-if="['skills', 'skillArgs'].includes(field)" :model-value="value(field) === MIXED ? '' : field === 'skills' ? value(field).join(', ') : value(field)" :placeholder="value(field) === MIXED ? t('pipeline.batch_arm.mixed') : ''" :aria-label="t(`pipeline.batch_arm.${field}`)" @change="change(field, $event.target.value)" />
+      <Select v-else block :disabled="disabled" :model-value="value(field)" :options="choices(field)" :aria-label="t(`pipeline.batch_arm.${field}`)" :data-testid="`batch-arm-${field}`" @update:model-value="v => change(field, v)" />
     </label>
-    <Input v-if="rows.some(r => r.draft.model === '__custom__')" :aria-label="t('pipeline.batch_arm.custom_model')" :placeholder="t('pipeline.batch_arm.custom_model')" @update:model-value="v => emit('change', 'modelCustom', v)" />
+    <label v-if="rows.some(r => r.draft.model === CUSTOM_MODEL)">
+      {{ t('pipeline.batch_arm.custom_model') }}
+      <Input :model-value="value('modelCustom') === MIXED ? '' : value('modelCustom')" :placeholder="value('modelCustom') === MIXED ? t('pipeline.batch_arm.mixed') : ''" @update:model-value="v => emit('change', 'modelCustom', v)" />
+    </label>
   </div>
 </template>
 
 <style scoped>
-.batch-shared { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.batch-shared { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.batch-shared > label { display: grid; align-content: start; min-width: 0; gap: .25rem; overflow-wrap: anywhere; }
 </style>

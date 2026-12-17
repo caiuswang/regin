@@ -1647,25 +1647,6 @@
     "adopt": "采纳",
     "declare": "声明"
   },
-  "slice_arm_sheet": {
-    "refused": "启动被拒绝",
-    "title": "启动 {n} 个切片",
-    "description": "每一行预填其切片表中的提议。切片只有在其依赖完成后才会开始。",
-    "loading": "正在读取启动选项…",
-    "cwd": "工作目录（所有切片）",
-    "cwd_aria": "工作目录",
-    "provider": "智能体（所有切片）",
-    "provider_aria": "智能体提供方",
-    "auto_close": "自动关闭 —— 智能体报告完成后结束会话",
-    "branch_aria": "{n} 分支",
-    "branch": "分支",
-    "base_aria": "{n} 基线",
-    "base": "基线",
-    "skill_aria": "{n} 技能",
-    "skill": "技能",
-    "arming": "启动中…",
-    "arm": "启动 {n} 个"
-  },
   "full_text_search": {
     "keep_typing": "继续输入",
     "matches": "{n} 个匹配",

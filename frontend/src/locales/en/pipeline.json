@@ -1848,13 +1848,15 @@
   },
   "batch_arm": {
     "title": "Arm selected tasks",
-    "counts": "{selected} selected · {eligible} eligible · {skipped} skipped",
+    "counts": "{selected} selected · {remaining} to arm · {skipped} skipped",
     "skipped": "#{id} — Arm unavailable ({status})",
     "reading": "Reading launch configuration…",
     "retry": "Retry",
     "close": "Close",
     "arming": "Arming…",
-    "submit": "Arm / retry remaining",
+    "submit": "Arm {n}",
+    "repository": "Repository",
+    "repository_for": "Repository for #{id}",
     "directory": "Directory",
     "directory_for": "Directory for #{id}",
     "validating": "Validating target skills…",
@@ -1875,7 +1877,7 @@
     "keep": "Keep per task",
     "custom_model": "Custom model ID",
     "cleared": "Unsupported settings cleared; review effective parameters.",
-    "missing_skills": "Unavailable skills for this target: {names}. Update ordered skills to continue."
+    "missing_skills": "Unavailable skills for this target: {names}."
   },
   "extension_templates": {
     "preset_label": "Apply a preset",
