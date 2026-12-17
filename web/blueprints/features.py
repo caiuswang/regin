@@ -388,7 +388,8 @@ def _slices_call(fn, *args, ok_status: int = 200):
     except feature_slices.SlicesRefused as exc:
         return jsonify({"error": str(exc), "problems": exc.problems}), 409
     except TranscribeRefused as exc:
-        return jsonify({"error": str(exc)}), 409
+        return jsonify({"error": str(exc), "row": exc.row,
+                        "column": exc.column}), 409
     except feature_slices.SlicesRejected as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result), ok_status

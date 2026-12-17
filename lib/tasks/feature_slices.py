@@ -34,7 +34,7 @@ from lib.specs.reader import read_spec
 from lib.tasks.slicing import SlicingRefusal, check_slicing, preview
 from lib.tasks.transcribe import (
     Transcription, TranscribeRefused, arm_proposal, branch_for, check_graph,
-    default_branch_prefix, existing_slices, slice_of, transcribe,
+    default_branch_prefix, existing_slices, resolve_project, slice_of, transcribe,
 )
 
 log = get_activity_logger("tasks")
@@ -238,9 +238,12 @@ def proposal_for_task(task_id: int) -> dict:
     if row is None:
         raise NoProposal(
             f"feature #{feature_id}'s slice table no longer has a row {n}")
-    proposed = arm_proposal(
-        row, branch=branch_for(row, default_branch_prefix(feature_id)))
-    return {"branch": proposed["worktree"]["branch"],
+    with SessionLocal() as session:
+        repo = resolve_project(session, row, task, feature.project_id)
+        proposed = arm_proposal(
+            row, branch=branch_for(row, default_branch_prefix(feature_id)), repo=repo)
+    return {"project_id": proposed["project_id"], "cwd": proposed["cwd"],
+            "branch": proposed["worktree"]["branch"],
             "base": proposed["worktree"]["base"],
             "skill": proposed["skill"]["name"]}
 

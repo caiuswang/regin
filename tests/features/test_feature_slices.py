@@ -178,7 +178,8 @@ def test_task_arm_proposal_from_slice_row(tmp_db, flask_client):
 
     body = flask_client.get(f"/api/tasks/{s1}/arm-proposal",
                             headers=EDITOR).get_json()
-    assert body == {"branch": f"f{fid}/s1", "base": "f9/integration",
+    assert body == {"project_id": None, "cwd": None,
+                    "branch": f"f{fid}/s1", "base": "f9/integration",
                     "skill": "goal-verified"}
     # An empty Skill cell proposes the column default.
     s3_body = flask_client.get(f"/api/tasks/{s3}/arm-proposal",
