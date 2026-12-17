@@ -177,58 +177,64 @@ test('test_codex_skill_hint_interaction in the follow-up composer', async ({ pag
   await checkSkillHint(page, 'follow-up', 'followup-textarea', 'followup-send', 'Tab')
 })
 
-for (const [surface, textareaId] of [['live', 'live-composer-ta'], ['follow-up', 'followup-textarea']]) {
-  test(`test_codex_external_file_suggestion in the ${surface} composer`, async ({ page }) => {
-    const root = await mkdtemp(join(tmpdir(), 'regin-preview-'))
-    const home = await mkdtemp(join(homedir(), 'regin-preview-test-'))
-    try {
-      const cwd = join(root, 'workspace')
-      const sibling = join(root, 'sibling')
-      await mkdir(cwd)
-      await mkdir(sibling)
-      const name = 'outside report.txt'
-      const outside = join(sibling, name)
-      const homeFile = join(home, 'home report.txt')
-      await writeFile(outside, 'Outside report')
-      await writeFile(homeFile, 'Home report')
-      const traceId = randomUUID()
-      const queries = new Map([
-        ['../sibling/outside re', `../sibling/${name}`],
-        [join(sibling, 'outside'), outside],
-        [`~/${basename(home)}/home`, homeFile],
-      ])
-      await page.route(`**/api/sessions/${traceId}/bridge-files?*`, async (route) => {
-        const response = await route.fetch()
-        if ((await response.json()).detail !== 'bridge disabled') return route.fulfill({ response })
-        const query = new URL(route.request().url()).searchParams.get('q')
-        const path = queries.get(query) || (query === '../sibling/outside' ? `../sibling/${name}` : null)
-        return route.fulfill({ json: { files: path ? [{ kind: 'file', path }] : [] } })
-      })
-      await openComposer(page, surface, traceId, { cwd })
-      const draft = page.getByTestId(textareaId)
-      const menu = page.getByTestId('live-command-menu')
+async function checkExternalFileSuggestion(page, surface, textareaId) {
+  const root = await mkdtemp(join(tmpdir(), 'regin-preview-'))
+  const home = await mkdtemp(join(homedir(), 'regin-preview-test-'))
+  try {
+    const cwd = join(root, 'workspace')
+    const sibling = join(root, 'sibling')
+    await mkdir(cwd)
+    await mkdir(sibling)
+    const name = 'outside report.txt'
+    const outside = join(sibling, name)
+    const homeFile = join(home, 'home report.txt')
+    await writeFile(outside, 'Outside report')
+    await writeFile(homeFile, 'Home report')
+    const traceId = randomUUID()
+    const queries = new Map([
+      ['../sibling/outside re', `../sibling/${name}`],
+      [join(sibling, 'outside'), outside],
+      [`~/${basename(home)}/home`, homeFile],
+    ])
+    await page.route(`**/api/sessions/${traceId}/bridge-files?*`, async (route) => {
+      const response = await route.fetch()
+      if ((await response.json()).detail !== 'bridge disabled') return route.fulfill({ response })
+      const query = new URL(route.request().url()).searchParams.get('q')
+      const path = queries.get(query) || (query === '../sibling/outside' ? `../sibling/${name}` : null)
+      return route.fulfill({ json: { files: path ? [{ kind: 'file', path }] : [] } })
+    })
+    await openComposer(page, surface, traceId, { cwd })
+    const draft = page.getByTestId(textareaId)
+    const menu = page.getByTestId('live-command-menu')
 
-      await draft.fill('read @outside')
-      await expect(menu.getByTestId('live-command-empty')).toBeVisible()
-      for (const [query, path] of queries) {
-        await draft.fill(`read @${query}`)
-        await expect(menu.getByRole('option')).toContainText(path)
-        await draft.press('Enter')
-        await expect(draft).toHaveValue(`read @"${path}" `)
-      }
-      await draft.fill('review @../sibling/outside')
-      await menu.getByTestId('file-suggestion-open').click()
-      await expect(page.getByTestId('external-preview-path')).toHaveText(await realpath(outside))
-      await page.getByTestId('external-preview-confirm').click()
-      await expect(page.getByTestId('file-code-view')).toContainText('Outside report')
-      await page.getByTestId('file-preview-close').click()
-      await expect(draft).toHaveValue('review @../sibling/outside')
-    } finally {
-      await rm(root, { recursive: true, force: true })
-      await rm(home, { recursive: true, force: true })
+    await draft.fill('read @outside')
+    await expect(menu.getByTestId('live-command-empty')).toBeVisible()
+    for (const [query, path] of queries) {
+      await draft.fill(`read @${query}`)
+      await expect(menu.getByRole('option')).toContainText(path)
+      await draft.press('Enter')
+      await expect(draft).toHaveValue(`read @"${path}" `)
     }
-  })
+    await draft.fill('review @../sibling/outside')
+    await menu.getByTestId('file-suggestion-open').click()
+    await expect(page.getByTestId('external-preview-path')).toHaveText(await realpath(outside))
+    await page.getByTestId('external-preview-confirm').click()
+    await expect(page.getByTestId('file-code-view')).toContainText('Outside report')
+    await page.getByTestId('file-preview-close').click()
+    await expect(draft).toHaveValue('review @../sibling/outside')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(home, { recursive: true, force: true })
+  }
 }
+
+test('test_codex_external_file_suggestion in the live composer', async ({ page }) => {
+  await checkExternalFileSuggestion(page, 'live', 'live-composer-ta')
+})
+
+test('test_codex_external_file_suggestion in the follow-up composer', async ({ page }) => {
+  await checkExternalFileSuggestion(page, 'follow-up', 'followup-textarea')
+})
 
 test('test_codex_explicit_external_preview', async ({ page }) => {
   const root = await mkdtemp(join(tmpdir(), 'regin-preview-'))
