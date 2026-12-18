@@ -287,9 +287,11 @@ def _prune_ineligible(existing: dict[str, set[Path]],
 
 def _eligible_rows(store, scope: Optional[str]) -> list[dict]:
     """Active, non-test, non-digest memories, optionally scope-filtered."""
+    from lib.memory.scoping import is_feature_scope
+
     return [m for m in store.list_memories(status="active", scope=scope,
                                            include_tests=False, limit=100_000)
-            if m["kind"] != "digest"]
+            if m["kind"] != "digest" and not is_feature_scope(m["scope"])]
 
 
 def _all_eligible_ids(store, scope: Optional[str], rows: list[dict]) -> set[str]:

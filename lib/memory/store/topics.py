@@ -9,6 +9,7 @@ from sqlmodel import select
 
 from lib.activity_log import get_activity_logger
 from lib.memory.engine import MemorySessionLocal
+from lib.memory.scoping import retrieval_scope_filter
 from lib.memory.models import (
     Memory,
     MemoryAuthoritativeTopic,
@@ -154,17 +155,12 @@ class TopicsMixin:
                     .where(
                         MemoryAuthoritativeTopic.topic_node_id == topic_node_id,
                         Memory.status == "active"))
-            if scope is not None:
-                # Same union as `_eligible_rows`: a scope filter on a
-                # retrieval path means "this repo *and* global", never
-                # repo-only — else a scoped walk hides every cross-repo
-                # lesson while `recall` for the same query surfaces it.
-                stmt = stmt.where(Memory.scope.in_(["global", scope]))
-            rows = session.exec(stmt).all()
+            rows = session.exec(stmt.where(retrieval_scope_filter(scope))).all()
         return list(rows)
 
     def memories_for_topic_subtree(self, topic_node_ids: list[str], *,
-                                   scope: Optional[str] = None) -> list[str]:
+                                   scope: Optional[str] = None,
+                                   exact_scope: bool = False) -> list[str]:
         """Active memory ids linked to *any* node in `topic_node_ids` — the
         subtree generalisation of `memories_for_topic_node`, backing the
         navigation `index_fetch`. Ranked by importance then recall_count
@@ -182,13 +178,8 @@ class TopicsMixin:
                         Memory.status == "active")
                     .order_by(Memory.importance.desc(),
                               Memory.recall_count.desc()))
-            if scope is not None:
-                # Same union as `_eligible_rows`: a scope filter on a
-                # retrieval path means "this repo *and* global", never
-                # repo-only — else a scoped walk hides every cross-repo
-                # lesson while `recall` for the same query surfaces it.
-                stmt = stmt.where(Memory.scope.in_(["global", scope]))
-            rows = session.exec(stmt).all()
+            rows = session.exec(stmt.where(
+                retrieval_scope_filter(scope, exact=exact_scope))).all()
         return list(dict.fromkeys(rows))
 
     def bump_wiki_recall(self, topic_id: str, *,
@@ -273,7 +264,8 @@ class TopicsMixin:
             session.commit()
 
     def orphaned_memory_ids(self, *,
-                            scope: Optional[str] = None) -> list[str]:
+                            scope: Optional[str] = None,
+                            exact_scope: bool = False) -> list[str]:
         """Active memory ids with NO authoritative-topic link — the
         'unfiled' bucket the taxonomy surface exposes so a user can file
         them. Same ranking as `memories_for_topic_subtree` (importance then
@@ -289,13 +281,8 @@ class TopicsMixin:
                            MemoryAuthoritativeTopic.memory_id.is_(None))
                     .order_by(Memory.importance.desc(),
                               Memory.recall_count.desc()))
-            if scope is not None:
-                # Same union as `_eligible_rows`: a scope filter on a
-                # retrieval path means "this repo *and* global", never
-                # repo-only — else a scoped walk hides every cross-repo
-                # lesson while `recall` for the same query surfaces it.
-                stmt = stmt.where(Memory.scope.in_(["global", scope]))
-            rows = session.exec(stmt).all()
+            rows = session.exec(stmt.where(
+                retrieval_scope_filter(scope, exact=exact_scope))).all()
         out = list(dict.fromkeys(rows))
         log.read("memory_orphans_listed", count=len(out))
         return out

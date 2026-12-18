@@ -226,6 +226,34 @@ def new_cmd(
     typer.echo(f"#{row.id}  {row.title}  {events.stage(row.id)}")
 
 
+@feature_app.command("projects")
+def projects_cmd(
+    feature_id: int = typer.Argument(..., help="Feature id"),
+    projects: Optional[str] = typer.Option(
+        None, "--set", help="Replace additional participants with comma-separated project IDs. "
+                            "Pass an empty string to clear them."),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Show the owning project and all participating projects."""
+    from lib.features.projects import get_projects, set_projects
+
+    try:
+        if projects is None:
+            membership = get_projects(feature_id)
+        else:
+            repo_ids = {int(value) for value in projects.split(",")} if projects.strip() else set()
+            membership = set_projects(feature_id, repo_ids)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    if as_json:
+        typer.echo(json.dumps(membership))
+        return
+    typer.echo(f"Feature #{feature_id} · owning project: {membership['project_id']}")
+    participants = ", ".join(map(str, membership["participant_ids"]))
+    typer.echo(f"Participating projects: {participants or '(none)'}")
+
+
 def _link_args(key: str, other: str, kind: str) -> tuple[int, int, str]:
     from lib.orm.models.features import LINK_KINDS  # noqa: PLC0415
     if kind not in LINK_KINDS:

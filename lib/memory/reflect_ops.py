@@ -10,6 +10,7 @@ import math
 import re
 from dataclasses import dataclass, field as dc_field
 
+from lib.memory.scoping import is_feature_scope
 from lib.settings import settings
 
 
@@ -74,6 +75,10 @@ def _pair_similarities(working: list[dict], pool: list[dict],
         wi = index_of[w["id"]]
         for other in pool:
             if other["id"] == w["id"] or other["scope"] != w["scope"]:
+                continue
+            if w["scope"] != other["scope"] and (
+                is_feature_scope(w["scope"]) or is_feature_scope(other["scope"])
+            ):
                 continue
             if cos is not None:
                 sim = float(cos[wi][index_of[other["id"]]])

@@ -137,6 +137,19 @@ class Feature(Base, table=True):
         default=None, sa_column=Column("cold_package_id", Integer))
 
 
+class FeatureParticipant(Base, table=True):
+    __tablename__ = "feature_participants"
+
+    feature_id: int = Field(
+        sa_column=Column("feature_id", Integer,
+                         ForeignKey("features.id", ondelete="CASCADE"),
+                         primary_key=True))
+    repo_id: int = Field(
+        sa_column=Column("repo_id", Integer,
+                         ForeignKey("repos.id", ondelete="CASCADE"),
+                         primary_key=True, index=True))
+
+
 class FeatureEvent(Base, table=True):
     """One declared step of a feature's life. Append-only.
 

@@ -43,6 +43,8 @@ _SESSION_OPT = typer.Option(
          "`regin gate recall-ran` can prove the walk happened. "
          "Get it from `regin session-id`.")
 
+_PROJECT_OPT = typer.Option(None, "--project", help="Browse a registered project by ID")
+
 
 def _walk(session: Optional[str], tool: str, rendered: str, **attrs) -> str:
     """Print a walk step and leave the trace fingerprint the MCP tools leave.
@@ -91,6 +93,32 @@ def _tool_scope(scope: Optional[str]) -> Optional[str]:
     """
     from lib.memory.scoping import current_directory, resolve_tool_scope
     return resolve_tool_scope(scope, current_directory())
+
+
+def _feature_scope(feature_id: int, scope: Optional[str]) -> str:
+    from lib.features.store import get
+    from lib.memory.scoping import feature_scope
+
+    if scope is not None:
+        raise typer.BadParameter("choose either --feature or --scope")
+    if get(feature_id) is None:
+        raise typer.BadParameter(f"no feature {feature_id}", param_hint="--feature")
+    return feature_scope(feature_id)
+
+
+def _navigation_scope(project_id: Optional[int], scope: Optional[str]):
+    if project_id is None:
+        return _tool_scope(scope) or "", None
+    if scope is not None:
+        raise typer.BadParameter("choose either --project or --scope")
+    from lib.orm import SessionLocal
+    from lib.orm.models import Repo
+
+    with SessionLocal() as session:
+        project = session.get(Repo, project_id)
+        if project is None:
+            raise typer.BadParameter(f"unknown project {project_id}", param_hint="--project")
+    return f"repo:{project.name}", project
 
 
 def tree_nav_module():

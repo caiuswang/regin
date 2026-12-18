@@ -7,13 +7,14 @@ import math
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import column, func, literal_column, or_, table
+from sqlalchemy import column, func, literal_column, table
 from sqlmodel import select
 
 from lib.activity_log import get_activity_logger
 from lib.settings import settings
 from lib.memory.engine import MemorySessionLocal
 from lib.memory.models import Memory, MemoryEmbedding, MemoryHit
+from lib.memory.scoping import is_feature_scope, retrieval_scope_filter
 from lib.memory.store.helpers import (
     _IDF_MIN_CORPUS,
     _document_frequency,
@@ -29,19 +30,7 @@ from lib.memory.store.helpers import (
 )
 
 log = get_activity_logger("memory")
-
-
-def _candidate_filters(scope: Optional[str], include_tests: bool):
-    filters = [
-        Memory.status == "active",
-        Memory.kind != "digest",
-        or_(Memory.valid_until.is_(None), Memory.valid_until >= _now()),
-    ]
-    if not include_tests:
-        filters.append(Memory.is_test == 0)
-    if scope:
-        filters.append(Memory.scope.in_(["global", scope]))
-    return filters
+_fts = table("memories_fts", column("memory_id"))
 
 
 class RecallMixin:
@@ -57,16 +46,18 @@ class RecallMixin:
         with the query — the precision gate for speculative surfaces
         (auto-inject), where BM25's always-rank-something behavior would
         otherwise attach tangential memories to every prompt."""
+        if is_feature_scope(scope) and not query.strip():
+            return self._recall_feature(scope, top_k, include_tests, reinforce)
         retrieval_k = max(top_k * 4, 20)
         # Embed the query once (dense path only) and reuse it across the
         # dense leg, so recall pays at most one query-embedding cost.
         q_vec = None if mode == "fts" else self._embed_query(query)
-        filters = _candidate_filters(scope, include_tests)
-        lex_ids = self._lexical_ids(query, retrieval_k, filters)
+        lex_ids = self._lexical_ids(query, retrieval_k, scope)
         dense_ids = ([] if mode == "fts"
-                     else self._dense_ids(query, retrieval_k, filters, q_vec))
+                     else self._dense_ids(query, retrieval_k, q_vec, scope))
         fused = _rrf([dense_ids, lex_ids])[:retrieval_k]
-        rows = self._eligible_rows([mid for mid, _ in fused], filters)
+        rows = self._eligible_rows([mid for mid, _ in fused],
+                                   scope, include_tests)
         rows = self._gate_lexical_overlap(rows, query, min_overlap,
                                           dense_ids)
         fused = [(mid, s) for mid, s in fused if mid in rows]
@@ -86,6 +77,13 @@ class RecallMixin:
                  score_kind=score_kind)
         return hits
 
+    def _recall_feature(self, scope, top_k, include_tests, reinforce) -> list[MemoryHit]:
+        rows = self.feature_memories(scope, limit=top_k, include_tests=include_tests)
+        if reinforce and rows:
+            self._bump_recall([row["id"] for row in rows])
+        return [MemoryHit(memory=row, score=row["importance"], score_kind="importance")
+                for row in rows]
+
     def _expand_candidates(self, selected, have, scope, include_tests, cfg):
         """`{neighbour_id: (hit, score)}` for the in-scope, not-yet-selected
         `related` neighbours of every seed hit. Score discounts seed-score by
@@ -96,7 +94,9 @@ class RecallMixin:
             for hit in self.edge_neighbors(mid, top_k=cap,
                                            include_tests=include_tests):
                 nid = hit["id"]
-                in_scope = scope is None or hit.get("scope") == scope
+                hit_scope = hit["scope"]
+                in_scope = (hit_scope == scope if scope is not None
+                            else not is_feature_scope(hit_scope))
                 if nid in have or nid in cands or not in_scope:
                     continue
                 cands[nid] = (hit, score * float(hit.get("similarity") or 0.0)
@@ -146,19 +146,21 @@ class RecallMixin:
         return sorted((p for p in ordered if p[0] in rank),
                       key=lambda p: rank[p[0]])
 
-    def _lexical_ids(self, query: str, k: int, filters) -> list[str]:
+    def _lexical_ids(self, query: str, k: int, scope: Optional[str]) -> list[str]:
         expr = _fts_query(query)
         if not expr:
             return []
-        fts = table("memories_fts", column("memory_id"))
-        fts_name = literal_column(fts.name)
-        stmt = (select(fts.c.memory_id)
-                .join(Memory, Memory.id == fts.c.memory_id)
-                .where(fts_name.match(expr), *filters)
-                .order_by(func.bm25(fts_name))
-                .limit(k))
+        name = literal_column(_fts.name)
+        stmt = (select(_fts.c.memory_id)
+                .join(Memory, Memory.id == _fts.c.memory_id)
+                .where(name.match(expr), self._candidate_scope(scope))
+                .order_by(func.bm25(name)).limit(k))
         with MemorySessionLocal() as session:
             return list(session.exec(stmt).all())
+
+    @staticmethod
+    def _candidate_scope(scope: Optional[str]):
+        return retrieval_scope_filter(scope if is_feature_scope(scope) else None)
 
     def _lazy_backfill(self, embedder, cap: int = 32) -> None:
         """Embed up to `cap` stale active rows in the calling process.
@@ -181,12 +183,13 @@ class RecallMixin:
         except Exception:
             log.error("memory_backfill_failed", exc_info=True)
 
-    def _dense_ids(self, query: str, k: int, filters, q_vec=None) -> list[str]:
+    def _dense_ids(self, query: str, k: int, q_vec=None, scope=None) -> list[str]:
         embedder = self._embedder
         if embedder is None or embedder.model_id is None:
             return []
         self._lazy_backfill(embedder)
-        ids, mat = self._embedding_matrix(embedder.model_id, filters=filters)
+        ids, mat = self._embedding_matrix(
+            embedder.model_id, scope_filter=self._candidate_scope(scope))
         if not ids:
             return []
         if q_vec is None:
@@ -218,11 +221,11 @@ class RecallMixin:
         import numpy as np
         return np.asarray(vecs[0], dtype="float32")
 
-    def _embedding_matrix(self, model_id: str, *, filters=()):
+    def _embedding_matrix(self, model_id: str, *, scope_filter=None):
         import numpy as np
         stmt = select(MemoryEmbedding).where(MemoryEmbedding.model_id == model_id)
-        if filters:
-            stmt = stmt.join(Memory, Memory.id == MemoryEmbedding.memory_id).where(*filters)
+        if scope_filter is not None:
+            stmt = stmt.join(Memory, Memory.id == MemoryEmbedding.memory_id).where(scope_filter)
         with MemorySessionLocal() as session:
             rows = session.exec(stmt).all()
         ids = [r.memory_id for r in rows]
@@ -295,12 +298,24 @@ class RecallMixin:
         self._common_tok_cache = (n, common)
         return common
 
-    def _eligible_rows(self, ids: list[str], filters) -> dict[str, Memory]:
+    def _eligible_rows(self, ids: list[str], scope: Optional[str],
+                       include_tests: bool) -> dict[str, Memory]:
         if not ids:
             return {}
+        now = _now()
         with MemorySessionLocal() as session:
-            rows = session.exec(select(Memory).where(Memory.id.in_(ids), *filters))
-            return {row.id: row for row in rows}
+            stmt = (select(Memory)
+                    .where(Memory.id.in_(ids))
+                    .where(Memory.status == "active")
+                    # Digests are standing context read by scope, never a
+                    # similarity-recall hit — keep them out of every candidate
+                    # set (auto-inject and the deliberate `recall` tool alike).
+                    .where(Memory.kind != "digest"))
+            if not include_tests:
+                stmt = stmt.where(Memory.is_test == 0)
+            rows = session.exec(stmt.where(retrieval_scope_filter(scope))).all()
+        return {r.id: r for r in rows
+                if r.valid_until is None or r.valid_until >= now}
 
     def _order_candidates(self, query: str, fused: list[tuple[str, float]],
                           rows: dict[str, Memory], *, used_dense: bool,
