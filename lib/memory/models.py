@@ -71,6 +71,7 @@ DEFAULT_STATUS = "active"
 # would be falsely flagged as already distilled.
 DISTILL_TAG = "distill"
 SEND_TO_USER_TAG = "send_to_user"
+SOURCE_REF_TAG_PREFIX = "source-ref:"
 
 
 class Memory(MemoryBase, table=True):

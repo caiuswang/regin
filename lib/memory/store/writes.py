@@ -45,13 +45,14 @@ log = get_activity_logger("memory")
 class WritesMixin:
     # ── Writes ───────────────────────────────────────────────
 
-    def remember(self, mem: MemoryInput) -> str:
+    def remember(self, mem: MemoryInput, *, memory_id: str | None = None,
+                 topic_id: str | None = None) -> str:
         body = (mem.body or "").strip()[:_BODY_MAX]
         if not body:
             raise ValueError("memory body must be non-empty")
         kind = _normalize_choice(mem.kind, MEMORY_KINDS, DEFAULT_KIND)
         _require_lesson_title(kind, mem.title)
-        memory_id = _new_id()
+        memory_id = memory_id or _new_id()
         now = _now()
         row = Memory(
             id=memory_id,
@@ -73,6 +74,9 @@ class WritesMixin:
         with MemorySessionLocal() as session:
             session.add(row)
             self._upsert_fts(session, row)
+            if topic_id is not None:
+                session.add(MemoryAuthoritativeTopic(
+                    memory_id=memory_id, topic_node_id=topic_id, added_at=now))
             session.commit()
         log.write("memory_remembered", memory_id=memory_id, kind=row.kind,
                   tier=row.tier, scope=row.scope, status=row.status)
