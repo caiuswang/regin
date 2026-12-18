@@ -1132,6 +1132,15 @@ CREATE TABLE IF NOT EXISTS feature_links (
 CREATE INDEX IF NOT EXISTS idx_feature_links_other
     ON feature_links(other_id);
 
+CREATE TABLE IF NOT EXISTS feature_participants (
+    feature_id INTEGER NOT NULL REFERENCES features(id) ON DELETE CASCADE,
+    repo_id    INTEGER NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+    PRIMARY KEY (feature_id, repo_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_feature_participants_repo_id
+    ON feature_participants(repo_id);
+
 
 -- Captured task ideas — the intent layer in front of the SDK launcher. No
 -- execution parameter lives here by construction (no cwd, no model, no

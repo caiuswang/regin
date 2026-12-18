@@ -45,7 +45,7 @@ def test_f217_core_preserves_shared_workflows_and_data(flask_client, monkeypatch
 
     original = _seed()
     command.stamp(db_migrate._config(), '0063')
-    command.upgrade(db_migrate._config(), 'head')
+    command.upgrade(db_migrate._config(), '0065')
     _assert_migrated(original)
 
     with SessionLocal() as db:

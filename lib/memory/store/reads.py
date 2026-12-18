@@ -83,6 +83,18 @@ class ReadsMixin:
             log.read("memories_listed", count=len(rows))
             return [_serialize(r) for r in rows]
 
+    def feature_memories(self, scope: str, *, limit: Optional[int] = None,
+                         include_tests: bool = False) -> list[dict]:
+        stmt = (select(Memory).where(
+            Memory.scope == scope, Memory.status == "active", Memory.kind != "digest",
+            or_(Memory.valid_until.is_(None), Memory.valid_until >= _now()))
+            .order_by(Memory.importance.desc(), Memory.recall_count.desc(), Memory.id)
+            .limit(limit))
+        if not include_tests:
+            stmt = stmt.where(Memory.is_test == 0)
+        with MemorySessionLocal() as session:
+            return [_serialize(row) for row in session.exec(stmt).all()]
+
     def list_memories_page(self, *, tier: Optional[str] = None,
                            status: Optional[str] = None,
                            kind: Optional[str] = None,

@@ -29,7 +29,7 @@ def test_discussion_trace_migration_matches_fresh_schema(tmp_db):
         conn.execute(text('DROP TABLE discussion_traces'))
     legacy_tables()
     command.stamp(db_migrate._config(), '0062')
-    command.upgrade(db_migrate._config(), 'head')
+    command.upgrade(db_migrate._config(), '0065')
     assert _shape() == expected
 
 

@@ -14,11 +14,13 @@ which importing `lib.memory` at module scope would pull in.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from lib.orm.models import Repo
 
 DISABLED = "agent memory is disabled (settings.agent_memory.enabled)"
+_RELATED_FEATURES = "feature:related"
 
 #: Leads of every "nothing to show you" render. A caller that fingerprints the
 #: walk for the anti-skip gate must not count these: `read <typo>` did not walk
@@ -73,7 +75,10 @@ def format_memory(m: dict, *, score: Optional[float] = None,
     # 8 chars, the prefix convention the inject block already displays: a
     # full 32-hex id costs ~20 tokens on every hit, and `get_dict` resolves
     # prefixes, so the short form is still a working address.
-    head += f" (id: {m['id'][:8]})"
+    from lib.memory.scoping import is_feature_scope
+
+    memory_id = m["id"] if is_feature_scope(m["scope"]) else m["id"][:8]
+    head += f" (id: {memory_id})"
     title = f" — {m['title']}" if m.get("title") else ""
     # Provenance is a drill-down address, not something acted on inline — a
     # 36-char session UUID per hit is pure overhead in a survey. `brief=False`
@@ -141,89 +146,49 @@ def render_memory_read(memory_id: str, part: str = "") -> str:
     return f"[{m['kind']}|{m['scope']}] (id: {m['id']}) — part {part!r}\n{text}"
 
 
-@dataclass(frozen=True)
-class TopicNavigation:
-    graph: dict
-    project: Path | None
-    scope: str | None
+def _load_graph(project: Optional[Repo] = None) -> dict:
+    """The repo's approved topic graph (the taxonomy tree the index walks),
+    plus the global meta-roots overlay (`skills` / `preferences`) so
+    cross-repo skill-usage and preference memories are navigable from here."""
+    from lib.settings import settings
+    from lib.topics.graph_io import load_authoritative_graph
+    from lib.topics.meta_roots import merge_meta_roots
+    if project is not None:
+        return _project_graph(project)
+    return merge_meta_roots(
+        load_authoritative_graph(str(settings.project_root)))
 
 
-def _current_project(cwd: Path, registered: list[Path]) -> Path:
-    from lib.topics.core import graph_exists
-
-    for root in (cwd, *cwd.parents):
-        if root in registered or (root / ".git").exists() or graph_exists(root):
-            return root
-    return cwd
-
-
-def _target_project(cwd: Path | None, requested: str | None,
-                    registered: list[Path]) -> Path | None:
-    current = _current_project(cwd, registered) if cwd is not None else None
-    if requested and requested.startswith("repo:"):
-        name = requested.removeprefix("repo:")
-        return next((path for path in [*registered, current]
-                     if path is not None and path.name == name), None)
-    return current
-
-
-def _navigation_scope(requested: str | None, project: Path | None,
-                      registered: list[Path]) -> str | None:
-    from lib.memory.scoping import resolve_tool_scope
-    from lib.settings import _main_worktree, settings
-
-    if requested or settings.agent_memory.scope_policy != "per-repo":
-        return resolve_tool_scope(requested, None)
-    if project in registered:
-        return f"repo:{project.name}"
-    owner = _main_worktree(project) if project is not None else None
-    return f"repo:{owner.name}" if owner in registered else "global"
-
-
-def _project_graph(project: Path) -> dict:
-    from lib.topics.core import TopicGraphError, graph_exists
+def _project_graph(project: Repo) -> dict:
+    from lib.features.projects import features_for_project
+    from lib.memory.scoping import feature_scope, is_feature_scope
     from lib.topics.graph_io import load_authoritative_graph
 
-    try:
-        return load_authoritative_graph(project)
-    except TopicGraphError:
-        if graph_exists(project):
-            raise
-        return {}
+    graph = load_authoritative_graph(project.path)
+    features = features_for_project(project.id)
+    topics = {key: node for key, node in graph["topics"].items() if not is_feature_scope(key)}
+    related = {
+        feature_scope(feature_id): {
+            "label": title, "parent_id": _RELATED_FEATURES,
+            "blurb": f"[Feature #{feature_id}](/features/{feature_id})",
+        }
+        for feature_id, title in features
+    }
+    if related:
+        related[_RELATED_FEATURES] = {"label": "关联需求", "kind": "bucket"}
+    return {**graph, "topics": {**topics, **related}}
 
 
-def _navigation_graph(graph: dict) -> dict:
-    from lib.topics.meta_roots import merge_meta_roots
-    from lib.topics.tree import UNCLASSIFIED, build_tree
-
-    merged = merge_meta_roots(graph)
-    topics = merged.get("topics") or {}
-    if UNCLASSIFIED in build_tree(merged)["roots"] and UNCLASSIFIED not in topics:
-        bucket = {"kind": "bucket", "label": "Unclassified",
-                  "blurb": "Topics without a parent bucket"}
-        return {**merged, "topics": {**topics, UNCLASSIFIED: bucket}}
-    return merged
-
-
-def resolve_navigation(requested: str | None = None) -> TopicNavigation:
-    """Resolve the graph target from the raw scope, before applying filtering."""
-    from lib.memory.scoping import current_directory
-    from lib.settings import settings
-
-    directory = current_directory()
-    cwd = Path(directory).resolve() if directory is not None else None
-    registered = [path.resolve() for path in settings.repo_paths]
-    project = _target_project(cwd, requested, registered)
-    graph = _project_graph(project) if project is not None else {}
-    scope = _navigation_scope(requested, project, registered)
-    return TopicNavigation(_navigation_graph(graph),
-                           project if graph.get("topics") else None, scope)
-
-
-def _subtree_mem_count(store, graph, node_id: str, scope: str | None) -> int:
+def _subtree_mem_count(store, graph, node_id: str, scope: str,
+                       project: Optional[Repo]) -> Optional[int]:
+    from lib.memory.scoping import is_feature_scope
     from lib.topics.tree import subtree_ids
+
+    if project is not None and is_feature_scope(node_id):
+        return None
     ids = subtree_ids(graph, node_id)
-    return len(store.memories_for_topic_subtree(ids, scope=scope))
+    return len(store.memories_for_topic_subtree(
+        ids, scope=scope or None, exact_scope=project is not None))
 
 
 def _format_card(card: dict, mem_count: Optional[int],
@@ -245,19 +210,23 @@ def _orphan_nav_card(node_id: str, label: str, blurb: str, count: int) -> str:
         count)
 
 
-def _wiki_section(project: Path | None, node_id: str,
-                  read_count: int = 0) -> tuple[str, bool]:
+def _wiki_section(node_id: str, read_count: int = 0, *,
+                  project: Optional[Repo] = None) -> tuple[str, bool]:
     """Address of the curated per-topic wiki — the agent Reads it if it wants
     the narrative. We hand over the path, not the contents. Returns
     (section_text, wiki_exists); the bool lets index_fetch record an exposure
     only when a real wiki was actually surfaced. `read_count` annotates how
     many past sessions actually read this wiki (a battle-tested signal)."""
+    from lib.settings import settings
     from lib.topics.wiki import topic_wiki_page
-    path = topic_wiki_page(project, node_id) if project is not None else None
-    if path is None or not path.is_file():
+
+    root = project.path if project is not None else settings.project_root
+    page = topic_wiki_page(root, node_id)
+    if not page.exists():
         return "## wiki\n(none — bucket or un-accepted topic)", False
     consulted = f"read in {read_count} past session(s); " if read_count else ""
-    return (f"## wiki\n{path}  "
+    address = page.resolve() if project is not None else page.relative_to(root)
+    return (f"## wiki\n{address}  "
             f"({consulted}Read this for the full topic narrative)"), True
 
 
@@ -288,11 +257,14 @@ def _memories_section(store, ids: list[str], top_k: int) -> str:
     """Memory addresses (kind · title · id), importance-ranked and capped —
     labels for the agent to choose from, not a body dump. The agent reads a
     chosen one with `recall`."""
-    total = len(ids)
+    limit = max(1, min(int(top_k), 50))
+    shown = [m for m in (store.get_dict(mid) for mid in ids[:limit]) if m]
+    return _render_memory_addresses(shown, len(ids))
+
+
+def _render_memory_addresses(shown: list[dict], total: int) -> str:
     if not total:
         return "## memories\n(none linked under this subtree)"
-    cap = max(1, min(int(top_k), 50))
-    shown = [m for m in (store.get_dict(mid) for mid in ids[:cap]) if m]
     lines = "\n".join(_memory_headline(m) for m in shown)
     more = total - len(shown)
     tail = f"\n… +{more} more (raise top_k / --top-k)" if more > 0 else ""
@@ -300,101 +272,115 @@ def _memories_section(store, ids: list[str], top_k: int) -> str:
             f"recall to read one)\n{lines}{tail}")
 
 
-def render_index_root(scope: str | None = None) -> str:
+def render_index_root(scope: str = "", *, project: Optional[Repo] = None) -> str:
     """The taxonomy roots as router cards — step 1 of the walk."""
-    rendered, _ = render_index_root_with_scope(scope)
-    return rendered
-
-
-def render_index_root_with_scope(scope: str | None) -> tuple[str, str | None]:
-    """The root render and the effective filter recorded in the CLI span."""
     import lib.memory as memory
     from lib.topics.tree import build_tree, node_card
     if not memory.enabled():
-        return DISABLED, None
-    navigation = resolve_navigation(scope)
-    graph, scope = navigation.graph, navigation.scope
+        return DISABLED
+    graph = _load_graph(project)
     store = memory.get_store()
     reads = store.wiki_read_counts()
     lines = [_format_card(node_card(graph, rid),
-                          _subtree_mem_count(store, graph, rid, scope),
+                          _subtree_mem_count(store, graph, rid, scope, project),
                           reads.get(rid, 0))
              for rid in build_tree(graph)["roots"]]
     # Surface the unfiled bucket only when it holds something — untopiced
     # memories hang under no subtree, so without this they're invisible here.
-    orphans = store.orphaned_memory_ids(scope=scope)
+    orphans = store.orphaned_memory_ids(scope=scope or None, exact_scope=project is not None)
     if orphans:
         lines.append(_orphan_nav_card(
             memory.ORPHAN_NODE_ID, memory.ORPHAN_LABEL, memory.ORPHAN_BLURB,
             len(orphans)))
     if not lines:
-        return "topic graph has no nodes (run `regin topics scan`)", scope
-    if navigation.project is None:
-        lines.insert(0, "(no project topic graph)")
+        return "topic graph has no nodes (run `regin topics scan`)"
+    if project is not None:
+        return (f"{project.name} · 展开或读取节点 "
+                f"(`regin memory index-expand|index-fetch <node> --project {project.id}`):\n"
+                + "\n".join(lines))
     return ("top-level topics (then expand / fetch a node — index_expand / "
             "index_fetch, or `regin memory index-expand|index-fetch`):\n"
-            + "\n".join(lines)), scope
+            + "\n".join(lines))
 
 
-def render_index_expand(node_id: str, scope: str | None = None) -> str:
+def _leaf_hint(project: Optional[Repo]) -> str:
+    if project is None:
+        return _LEAF_HINT
+    return f"\n\n(`regin memory index-fetch <node> --project {project.id}`)"
+
+
+def render_index_expand(node_id: str, scope: str = "", *,
+                        project: Optional[Repo] = None) -> str:
     """One node's card plus its children — step 2, the descend/stop decision."""
     import lib.memory as memory
-    from lib.topics.tree import build_tree, node_card
     if not memory.enabled():
         return DISABLED
-    navigation = resolve_navigation(scope)
-    graph, scope = navigation.graph, navigation.scope
     if node_id == memory.ORPHAN_NODE_ID:
-        orphans = memory.get_store().orphaned_memory_ids(scope=scope)
+        orphans = memory.get_store().orphaned_memory_ids(
+            scope=scope or None, exact_scope=project is not None)
         return (f"{memory.ORPHAN_NODE_ID} · {memory.ORPHAN_LABEL} "
                 f"({len(orphans)} mem in subtree)\n{memory.ORPHAN_BLURB}"
-                + _LEAF_HINT)
+                + _leaf_hint(project))
+    return _expand_node(memory.get_store(), _load_graph(project), node_id, scope, project)
+
+
+def _expand_node(store, graph, node_id: str, scope: str, project: Optional[Repo]) -> str:
+    from lib.topics.tree import build_tree, node_card
+
     card = node_card(graph, node_id)
     if card is None:
         return _NO_NODE.format(node_id=node_id)
-    store = memory.get_store()
-    self_mc = _subtree_mem_count(store, graph, node_id, scope)
-    head = (f"{node_id} · {card['label']} "
-            f"({self_mc} mem in subtree)\n{card['blurb']}")
+    count = _subtree_mem_count(store, graph, node_id, scope, project)
+    total = f" ({count} mem in subtree)" if count is not None else ""
+    head = f"{node_id} · {card['label']}{total}\n{card['blurb']}"
     kids = build_tree(graph)["children"].get(node_id, [])
     if not kids:
-        return head + _LEAF_HINT
+        return head + _leaf_hint(project)
     reads = store.wiki_read_counts()
     ranked = sorted(kids, key=lambda k: reads.get(k, 0), reverse=True)
     lines = [_format_card(node_card(graph, k),
-                          _subtree_mem_count(store, graph, k, scope),
+                          _subtree_mem_count(store, graph, k, scope, project),
                           reads.get(k, 0))
              for k in ranked]
     return (head + "\n\nchildren (most-read wiki first):\n"
             + "\n".join(lines))
 
 
-def render_index_fetch(node_id: str, top_k: int = 10, scope: str | None = None,
-                       reinforce: bool = True) -> str:
+def render_index_fetch(node_id: str, top_k: int = 10, scope: str = "",
+                       reinforce: bool = True, *, project: Optional[Repo] = None) -> str:
     """A node's wiki path, source refs and memory titles — step 3, addresses."""
     import lib.memory as memory
-    from lib.topics.tree import subtree_ids
     if not memory.enabled():
         return DISABLED
-    navigation = resolve_navigation(scope)
-    graph, scope = navigation.graph, navigation.scope
+    store = memory.get_store()
     if node_id == memory.ORPHAN_NODE_ID:
-        store = memory.get_store()
-        ids = store.orphaned_memory_ids(scope=scope)
+        ids = store.orphaned_memory_ids(scope=scope or None, exact_scope=project is not None)
         sections = ["## wiki\n(none — unfiled memories, not a topic)",
                     "## source refs\n(none)",
                     _memories_section(store, ids, top_k)]
         return (f"{memory.ORPHAN_NODE_ID} · {memory.ORPHAN_LABEL}\n\n"
                 + "\n\n".join(sections))
+    return _fetch_node(store, _load_graph(project), node_id, top_k, scope, reinforce, project)
+
+
+def _fetch_node(store, graph, node_id, top_k, scope, reinforce, project) -> str:
+    from lib.memory.scoping import is_feature_scope
+    from lib.topics.tree import subtree_ids
+
     node = (graph.get("topics") or {}).get(node_id)
     if node is None:
         return _NO_NODE.format(node_id=node_id)
-    store = memory.get_store()
+    if project is not None and is_feature_scope(node_id):
+        if node_id == _RELATED_FEATURES:
+            return _expand_node(store, graph, node_id, scope, project)
+        rows = store.feature_memories(node_id)
+        addresses = _render_memory_addresses(rows[:max(1, min(int(top_k), 50))], len(rows))
+        return f"{node_id} · {node['label']}\n{node['blurb']}\n\n{addresses}"
     ids = store.memories_for_topic_subtree(subtree_ids(graph, node_id),
-                                           scope=scope)
+                                           scope=scope or None, exact_scope=project is not None)
     label = node.get("label") or node_id
     read_count = store.wiki_read_counts().get(node_id, 0)
-    wiki_text, wiki_exists = _wiki_section(navigation.project, node_id, read_count)
+    wiki_text, wiki_exists = _wiki_section(node_id, read_count, project=project)
     if wiki_exists and reinforce:
         store.bump_wiki_recall(node_id, signal="exposure")
     sections = [wiki_text, _refs_section(node),

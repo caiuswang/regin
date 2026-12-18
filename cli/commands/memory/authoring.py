@@ -8,7 +8,7 @@ from typing import Optional
 
 import typer
 
-from ._common import _merged_graph, _print_memory_line, memory_app
+from ._common import _feature_scope, _merged_graph, _print_memory_line, memory_app
 
 
 @memory_app.command("list")
@@ -86,6 +86,7 @@ def cmd_remember(
     title: Optional[str] = typer.Option(None, "--title"),
     scope: Optional[str] = typer.Option(
         None, "--scope", help="写入范围为 global 或 repo:<name>，默认按配置策略解析"),
+    feature: Optional[int] = typer.Option(None, "--feature", help="Share under a Feature ID"),
     topic: Optional[str] = typer.Option(
         None, "--topic", help="Authoritative topic node id to file under — "
         "incl. the global meta-roots (skills, preferences, …)"),
@@ -106,13 +107,16 @@ def cmd_remember(
     from lib.settings import settings
 
     _validate_remember_args(kind, title, topic)
-    if not scope and settings.agent_memory.scope_policy != "per-repo":
-        scope = "global"
-    try:
-        scope = resolve_write_scope(None if scope else current_directory(), requested=scope)
-    except MemoryScopeError as exc:
-        typer.echo(f"{exc} 请传入 --scope。", err=True)
-        raise typer.Exit(1) from exc
+    if feature is not None:
+        scope = _feature_scope(feature, scope)
+    else:
+        if not scope and settings.agent_memory.scope_policy != "per-repo":
+            scope = "global"
+        try:
+            scope = resolve_write_scope(None if scope else current_directory(), requested=scope)
+        except MemoryScopeError as exc:
+            typer.echo(f"{exc} 请传入 --scope。", err=True)
+            raise typer.Exit(1) from exc
     mid = memory.remember(
         body, kind=kind, title=title, scope=scope, importance=importance,
         tags=[t.strip() for t in tags.split(",") if t.strip()]
@@ -166,7 +170,7 @@ def cmd_retitle(
 def cmd_export_tree(
     repo: Optional[str] = typer.Option(
         None, "--repo", help="Repo whose approved topic graph to file memories "
-             "under; default: project root"),
+             "under; an explicit registered repo exports its own scope by default"),
     out_dir: Optional[str] = typer.Option(
         None, "--out-dir",
         help="Target dir; default: .regin/memory/tree/ under the repo"),
@@ -179,10 +183,19 @@ def cmd_export_tree(
     stub at every other linked node, and `_unfiled/` for memories with no
     authoritative link."""
     from pathlib import Path
+    from sqlmodel import select
+
     import lib.memory as memory
+    from lib.orm import SessionLocal
+    from lib.orm.models import Repo
     from lib.settings import settings
 
     repo_path = Path(repo).resolve() if repo else Path(settings.project_root)
+    if repo and scope is None:
+        with SessionLocal() as session:
+            registered = session.exec(select(Repo.name).where(Repo.path == str(repo_path))).first()
+        if registered is not None:
+            scope = f"repo:{registered}"
     summary = memory.export_memory_tree(str(repo_path), out_dir=out_dir,
                                         scope=scope)
     if summary.get("refused"):

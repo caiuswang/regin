@@ -26,7 +26,7 @@ def test_discussion_legacy_retired(tmp_db):
         assert not (root / path).exists(), path
     original = _seed()
     command.stamp(db_migrate._config(), '0063')
-    command.upgrade(db_migrate._config(), 'head')
+    command.upgrade(db_migrate._config(), '0065')
     assert not LEGACY & set(inspect(engine.get_engine()).get_table_names())
     _assert_migrated(original)
 

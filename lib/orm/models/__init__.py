@@ -31,7 +31,7 @@ from lib.orm.models.proposals import (
 )
 from lib.orm.models.rules import Experiment, RuleTrigger, RuleTriggerSuppression
 from lib.orm.models.stages import ProjectStage
-from lib.orm.models.features import Feature, FeatureEvent, FeatureLink
+from lib.orm.models.features import Feature, FeatureEvent, FeatureLink, FeatureParticipant
 from lib.orm.models.sync import Branch, Repo, Workspace
 from lib.orm.models.tasks import AgentTask
 from lib.orm.models.trace import (
@@ -56,6 +56,7 @@ __all__ = [
     "Feature",
     "FeatureEvent",
     "FeatureLink",
+    "FeatureParticipant",
     "SessionFeature",
     "SessionGrade",
     "User", "AuditLog",

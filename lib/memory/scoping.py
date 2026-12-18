@@ -22,6 +22,25 @@ from lib.settings import settings
 # The escape hatch a caller passes to opt out of the scope policy entirely.
 # Not a stored scope: no memory is ever written with it.
 ALL_SCOPES = "all"
+FEATURE_SCOPE_PREFIX = "feature:"
+
+
+def feature_scope(feature_id: int) -> str:
+    return f"{FEATURE_SCOPE_PREFIX}{feature_id}"
+
+
+def is_feature_scope(scope: Optional[str]) -> bool:
+    return bool(scope and scope.startswith(FEATURE_SCOPE_PREFIX))
+
+
+def retrieval_scope_filter(scope: Optional[str], *, exact: bool = False):
+    from lib.memory.models import Memory
+
+    if exact or is_feature_scope(scope):
+        return Memory.scope == scope
+    if scope:
+        return Memory.scope.in_(["global", scope])
+    return ~Memory.scope.startswith(FEATURE_SCOPE_PREFIX)
 
 
 class MemoryScopeError(ValueError):
