@@ -219,6 +219,51 @@ def _existing_tree_files(base: Path) -> dict[str, set[Path]]:
     return existing
 
 
+class ProjectTreeConflict(ValueError):
+    pass
+
+
+def _project_file_id(path: Path, scope: str) -> str | None:
+    if path.is_symlink() or not path.is_file():
+        return None
+    temp = re.fullmatch(r"\..+-([0-9a-f]{32})\.md\.[^.]+\.tmp", path.name)
+    if temp:
+        return temp[1]
+    if path.suffix != ".md":
+        return None
+    try:
+        fm, _ = _parse_memory_file(path)
+    except (OSError, ValueError, yaml.YAMLError):
+        return None
+    if not isinstance(fm, dict):
+        return None
+    mid = fm.get("id")
+    if not isinstance(mid, str) or not path.name.endswith(f"-{mid}.md"):
+        return None
+    return mid if fm.get("scope") == scope or isinstance(fm.get("canonical"), str) else None
+
+
+def check_project_tree(base: Path, scope: str,
+                       visible_ids: set[str]) -> dict[str, set[Path]]:
+    existing: dict[str, set[Path]] = {}
+    conflicts = []
+    if base.is_symlink() or (base.exists() and not base.is_dir()):
+        raise ProjectTreeConflict(f"tree conflict: {base} is not a project directory")
+    for path in base.rglob("*"):
+        if not path.is_symlink() and path.is_dir():
+            continue
+        mid = _project_file_id(path, scope)
+        if mid is not None and mid in visible_ids:
+            existing.setdefault(mid, set()).add(path)
+        else:
+            conflicts.append(path)
+    if conflicts:
+        raise ProjectTreeConflict("\n".join(
+            f"tree conflict: {path} cannot be matched to a visible project memory"
+            for path in sorted(conflicts)))
+    return existing
+
+
 def _prune_ineligible(existing: dict[str, set[Path]],
                       all_eligible_ids: set[str]) -> None:
     """Remove every previously-exported file belonging to a memory id that
@@ -264,7 +309,8 @@ _WIPE_GUARD_MIN_IDS = 10
 
 
 def export_memory_tree(repo_path: str, *, out_dir: Optional[str] = None,
-                       scope: Optional[str] = None) -> dict:
+                       scope: Optional[str] = None,
+                       preserve_unmatched: bool = False) -> dict:
     """Write every eligible active memory into a git-shareable markdown
     tree mirrored onto the authoritative topic graph. Returns
     `{"canonical": N, "stub": N, "unfiled": N}`."""
@@ -277,7 +323,13 @@ def export_memory_tree(repo_path: str, *, out_dir: Optional[str] = None,
     store = get_store()
     rows = _eligible_rows(store, scope)
 
-    existing = _existing_tree_files(base)
+    if preserve_unmatched:
+        if scope is None:
+            raise ValueError("a project scope is required")
+        existing = check_project_tree(base, scope, {mem["id"] for mem in rows})
+        base.mkdir(parents=True, exist_ok=True)
+    else:
+        existing = _existing_tree_files(base)
     if not rows and len(existing) > _WIPE_GUARD_MIN_IDS:
         # A store that reads as empty while the tree holds a whole corpus is
         # not a real transition — retiring or deleting every memory at once
@@ -291,7 +343,8 @@ def export_memory_tree(repo_path: str, *, out_dir: Optional[str] = None,
                   existing_ids=len(existing), scope=scope or "*",
                   base=str(base))
         return {"canonical": 0, "stub": 0, "unfiled": 0, "refused": 1}
-    _prune_ineligible(existing, _all_eligible_ids(store, scope, rows))
+    if not preserve_unmatched:
+        _prune_ineligible(existing, _all_eligible_ids(store, scope, rows))
 
     counts = {"canonical": 0, "stub": 0, "unfiled": 0}
     for mem in rows:

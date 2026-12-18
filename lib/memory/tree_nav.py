@@ -117,7 +117,14 @@ def render_memory_read(memory_id: str, part: str = "") -> str:
     if m is None:
         return f"no memory {memory_id!r} — check the id from the recall hit"
     if not part:
-        return format_memory(m, brief=False)
+        from lib.memory.models import SOURCE_REF_TAG_PREFIX
+
+        sources = [
+            tag.removeprefix(SOURCE_REF_TAG_PREFIX)
+            for tag in m["tags"] if tag.startswith(SOURCE_REF_TAG_PREFIX)
+        ]
+        return format_memory(m, brief=False) + "".join(
+            f"\nSource: {source}" for source in sources)
     from lib.memory import parts as parts_mod
     # Resolve against the withheld portion first, because that is what the
     # recall hit's part index was built from. Searching the whole body would

@@ -11,7 +11,7 @@ from __future__ import annotations
 # Import order is `regin memory --help` order: each module registers its
 # commands on `memory_app` as it is imported.
 from ._common import memory_app
-from . import recall, authoring, linking, curation  # noqa: F401
+from . import recall, authoring, linking, curation, project_init  # noqa: F401
 from ._common import tree_nav_module  # noqa: F401
 from .authoring import (  # noqa: F401
     cmd_backfill_titles, cmd_distill, cmd_exemplar_add, cmd_exemplar_forget,

@@ -335,6 +335,11 @@ def _split_topic_filename(tid: Any) -> str:
     return f"{tid}.json"
 
 
+def write_split_topic(repo_path: str | Path, topic_id: str, topic: dict) -> None:
+    _atomic_write(topic_split_dir(repo_path) / _split_topic_filename(topic_id),
+                  _dumps(topic))
+
+
 def write_split_graph(repo_path: str | Path, graph: dict[str, Any]) -> Path:
     """Write ``graph`` in the split layout: ``_meta.json`` carries every
     top-level field except ``topics``; each topic gets ``<topic_id>.json``;
@@ -345,7 +350,7 @@ def write_split_graph(repo_path: str | Path, graph: dict[str, Any]) -> Path:
                   _dumps({k: v for k, v in graph.items() if k != "topics"}))
     topics = graph.get("topics") or {}
     for tid, body in topics.items():
-        _atomic_write(split_dir / _split_topic_filename(tid), _dumps(body))
+        write_split_topic(repo_path, tid, body)
     for stale in split_dir.glob("*.json"):
         if stale.name != TOPIC_META_FILE and stale.stem not in topics:
             stale.unlink()
