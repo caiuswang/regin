@@ -322,7 +322,7 @@ Command groups — `regin <group> <subcommand>`:
 | `regin trace` | Session trace maintenance | `dump` · `span` · `spawn` · `decision` · `backfill-tokens` · `backfill-skill-tokens` · `backfill-model` · `resolve-repos` · `ingest-workflows` · `backfill-costs` · `reap-pending` · `prune` · `backfill-subagents` · `import-transcripts` |
 | `regin wiki` | Manage the wiki-page dense index (per-topic accepted wikis) | `index` |
 | `regin logs` | View and manage the regin activity log | `list` · `tail` · `grep` · `prune` · `path` |
-| `regin memory` | Cross-session agent memory | `recall` · `read` · `index-root` · `index-expand` · `index-fetch` · `recall-for-task` · `list` · `stats` · `remember` · `backfill-titles` · `retitle` · `export-tree` · `import-tree` · `topic-feedback` · `topic-decide` · `exemplar-add` · `exemplar-rm` · `exemplar-list` · `exemplar-forget` · `reflect` · `distill` · `link-topics` · `consolidate-skills` · `approve` · `forget` · `restore` · `supersede` · `eval` · `curate-apply` |
+| `regin memory` | Cross-session agent memory | `recall` · `read` · `index-root` · `index-expand` · `index-fetch` · `recall-for-task` · `list` · `stats` · `remember` · `backfill-titles` · `retitle` · `export-tree` · `import-tree` · `topic-feedback` · `topic-decide` · `exemplar-add` · `exemplar-rm` · `exemplar-list` · `exemplar-forget` · `reflect` · `distill` · `link-topics` · `consolidate-skills` · `approve` · `forget` · `restore` · `supersede` · `eval` · `curate-apply` · `init-project` |
 | `regin messages` | Inspect and prune the send_to_user inbox (agent_messages) | `list` · `read` · `stats` · `prune` |
 | `regin bridge` | Agent bridge: a session's Mod channel | `listen` · `hold` · `release` · `phase` |
 | `regin events` | Inspect the declared notification event bus (agent_messages). | `list` |
@@ -332,10 +332,12 @@ Command groups — `regin <group> <subcommand>`:
 | `regin stats` | Engineering-time analytics over real (non-test) sessions | `time` · `sessions` · `daily` · `session` · `by` |
 | `regin defects` | The defect ledger: what a feature got wrong, and what escaped | `open` · `list` · `rounds` · `attribute` · `close` · `reopen` · `edit` · `merge` · `fix-item` · `attachment` |
 | `regin feature` | Where a feature stands in the pipeline, and what it cost | `stage` · `attribute` · `unattribute` · `ledger` · `new` · `link` · `unlink` · `spec` · `attachment` · `ship` · `reopen` · `abandon` · `archive` · `unarchive` · `refresh` |
-| `regin archive` | Cold archive packages: pack, restore, list, verify, remove | `pack` · `restore` · `ls` · `verify` · `rm` |
+| `regin archive` | Cold archive packages: pack, restore, list, verify, remove | `pack` · `sweep` · `restore` · `ls` · `verify` · `rm` |
 | `regin task` | Capture and inspect task ideas (agent_tasks) | `add` · `list` · `show` · `attachment` · `delete` · `comment` · `finish` · `arm` · `commands` · `slice-check` · `transcribe` · `tail` · `schedule` · `schedules` |
 | `regin usage` | Act on a session's usage measurements (rate-limit alerts) | `measure` |
 | `regin workspace` | Manage workspaces (a root directory whose members are the repos under it) | `add` · `list` · `remove` |
+| `regin workbench` | Show, apply or reset a project's workbench layout (workbench-layout/v1) | `show` · `apply` · `reset` |
+| `regin extension` | Workbench extensions: list, install, trust, enable per project | `list` · `install` · `trust` · `untrust` · `enable` · `disable` · `apply-preset` · `apply-stage` |
 
 <!-- cli-reference:end -->
 
