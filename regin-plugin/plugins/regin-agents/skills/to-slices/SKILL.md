@@ -91,12 +91,18 @@ carry the base and both are load-bearing:
 | `Spec refs` | the Rules / Acceptance paragraph numbers |
 | `Tests` | acceptance test **names**, not descriptions — each the name a ```gherkin `Scenario:` under Acceptance derives (rule below), split on `,` or `、` |
 | `Depends on` | other slice ids. `S3` means this slice consumes S3's result and parks if S3 fails; `S3 (after)` means ordering only — it runs once S3 has stopped, succeeded or not |
-| `Base` | branch name. A human fills it when reviewing the spec; a machine cannot derive it |
+| `Project` | optional. Use the registered repository's numeric ID for each slice that targets another repository. A blank cell keeps the existing task's project, or inherits the feature's project when the task has none |
+| `Base` | branch name in the slice's selected repository. A human fills it when reviewing the spec |
 | `Skill` | optional; defaults to `goal-verified-treenav` |
 | `Verify` | optional; defaults to the project's `test` command |
 
 Invariant 3: a slice's base is **never** the repo's default branch unless
 the table says so explicitly.
+
+A task runs in one repository. Split work that changes multiple repositories
+into one slice per repository and connect them with `Depends on` where one
+slice needs another's result. Verify each `Base` in its selected repository
+before handing the plan to transcription.
 
 ## The chain tail — you write it, every time
 
