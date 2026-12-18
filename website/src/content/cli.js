@@ -25,7 +25,7 @@ export const COMMAND_GROUPS = [
   { group: 'regin hooks', sub: 'status · install · remove · adopt · repair', desc: 'Guidance: inspect, install and repair regin’s agent hook wiring.' },
   { group: 'regin mcp', sub: 'register', desc: 'Guidance: register regin’s MCP servers (memory, regin) with agent providers.' },
   { group: 'regin schema', sub: 'list · bootstrap · validate · diff', desc: 'Guidance: PostToolUse payload schemas.' },
-  { group: 'regin memory', sub: 'recall · read · list · remember · supersede · forget · reflect · index-root · index-expand · index-fetch · export-tree · …', desc: 'Guidance: inspect and curate the cross-session agent memory store.' },
+  { group: 'regin memory', sub: 'recall · read · list · remember · supersede · forget · reflect · index-root · index-expand · index-fetch · init-project · export-tree · …', desc: 'Guidance: inspect and curate the cross-session agent memory store.' },
   { group: 'regin topics', sub: 'bootstrap · scan · list · promote · drift · evolve · propose · proposal-* · wiki-debt · route · audit · …', desc: 'Guidance: the per-repo topic graph — proposals, drift detection, wiki debt.' },
   { group: 'regin wiki', sub: 'index', desc: 'Guidance: the dense index over accepted topic wiki pages.' },
   { group: 'regin users', sub: 'init-db · list · create · reset-password · set-role · delete', desc: 'Account management. The first user created gets the admin role automatically.' },
