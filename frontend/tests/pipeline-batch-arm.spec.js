@@ -227,6 +227,34 @@ async function openSliceBatch(page) {
   await expect(page.getByTestId('batch-arm-form')).toBeVisible()
 }
 
+test('test_feature_batch_arm_uses_active_theme', async ({ page, pipelineTheme }) => {
+  await setupSlices(page)
+  const dialog = page.getByTestId('batch-arm')
+  for (const open of [() => openBatch(page, [71, 72]), () => openSliceBatch(page)]) {
+    await open()
+    const row = batchRow(page, 71)
+    const controls = [
+      page.getByTestId('batch-arm-provider'),
+      repository(page, 71),
+      directory(page, 71),
+      row.getByTestId('live-launch-worktree-branch'),
+    ]
+    const label = dialog.getByTestId('batch-arm-shared').getByText('Provider', { exact: true })
+    const worktree = row.getByRole('checkbox')
+    if (pipelineTheme === 'pixel') {
+      for (const control of [...controls, row]) await expect(control).toHaveCSS('border-radius', '0px')
+      await expect(label).toHaveCSS('font-family', /Silkscreen/)
+      await expect(worktree).toHaveCSS('appearance', 'none')
+    } else {
+      for (const control of [...controls, row]) await expect(control).not.toHaveCSS('border-radius', '0px')
+      await expect(label).not.toHaveCSS('font-family', /Silkscreen/)
+      await expect(worktree).toHaveCSS('appearance', 'auto')
+    }
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})
+
 test('test_feature_batch_arm_uses_slice_repository_prefills', async ({ page }) => {
   const projects = [...mixedProjects]
   const { posted, requests } = await setupSlices(page, { projects })

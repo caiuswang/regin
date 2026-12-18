@@ -44,11 +44,13 @@ onMounted(prepare)
     </p>
     <p v-for="task in skipped" :key="task.id">{{ t('pipeline.batch_arm.skipped', { id: task.id, status: task.status }) }}</p>
     <p v-if="loading" role="status">{{ t('pipeline.batch_arm.reading') }}</p>
-    <div v-else-if="error" role="alert">{{ error }} <Button @click="prepare">{{ t('pipeline.batch_arm.retry') }}</Button></div>
+    <div v-else-if="error" role="alert" data-pl-part="batch-arm-warning">
+      {{ error }} <Button data-pl-part="key" @click="prepare">{{ t('pipeline.batch_arm.retry') }}</Button>
+    </div>
     <fieldset v-else :disabled="saving" class="batch-fields" data-testid="batch-arm-form">
       <BatchArmShared :rows="rows" :disabled="saving" @change="changeShared" />
       <BatchArmRow v-for="row in rows" :key="row.task.id" :row="row" :disabled="saving" />
-      <p v-if="submitError" role="alert">{{ submitError }}</p>
+      <p v-if="submitError" role="alert" data-pl-part="batch-arm-warning">{{ submitError }}</p>
     </fieldset>
     <template #footer>
       <Button variant="ghost" data-pl-part="key" :disabled="saving" @click="close">{{ t('pipeline.batch_arm.close') }}</Button>

@@ -36,13 +36,29 @@ function change(field, next) { if (next !== MIXED) emit('change', field, field =
 <template>
   <div class="batch-shared" data-testid="batch-arm-shared">
     <label v-for="field in fields" :key="field">
-      {{ t(`pipeline.batch_arm.${field}`) }}
-      <Input v-if="['skills', 'skillArgs'].includes(field)" :model-value="value(field) === MIXED ? '' : field === 'skills' ? value(field).join(', ') : value(field)" :placeholder="value(field) === MIXED ? t('pipeline.batch_arm.mixed') : ''" :aria-label="t(`pipeline.batch_arm.${field}`)" @change="change(field, $event.target.value)" />
-      <Select v-else block :disabled="disabled" :model-value="value(field)" :options="choices(field)" :aria-label="t(`pipeline.batch_arm.${field}`)" :data-testid="`batch-arm-${field}`" @update:model-value="v => change(field, v)" />
+      <span data-pl-part="field-label">{{ t(`pipeline.batch_arm.${field}`) }}</span>
+      <Input
+        v-if="['skills', 'skillArgs'].includes(field)"
+        data-pl-part="input"
+        :model-value="value(field) === MIXED ? '' : field === 'skills' ? value(field).join(', ') : value(field)"
+        :placeholder="value(field) === MIXED ? t('pipeline.batch_arm.mixed') : ''"
+        :aria-label="t(`pipeline.batch_arm.${field}`)"
+        @change="change(field, $event.target.value)"
+      />
+      <Select
+        v-else block :disabled="disabled" :model-value="value(field)" :options="choices(field)"
+        data-pl-part="input" :aria-label="t(`pipeline.batch_arm.${field}`)" :data-testid="`batch-arm-${field}`"
+        @update:model-value="v => change(field, v)"
+      />
     </label>
     <label v-if="rows.some(r => r.draft.model === CUSTOM_MODEL)">
-      {{ t('pipeline.batch_arm.custom_model') }}
-      <Input :model-value="value('modelCustom') === MIXED ? '' : value('modelCustom')" :placeholder="value('modelCustom') === MIXED ? t('pipeline.batch_arm.mixed') : ''" @update:model-value="v => emit('change', 'modelCustom', v)" />
+      <span data-pl-part="field-label">{{ t('pipeline.batch_arm.custom_model') }}</span>
+      <Input
+        data-pl-part="input"
+        :model-value="value('modelCustom') === MIXED ? '' : value('modelCustom')"
+        :placeholder="value('modelCustom') === MIXED ? t('pipeline.batch_arm.mixed') : ''"
+        @update:model-value="v => emit('change', 'modelCustom', v)"
+      />
     </label>
   </div>
 </template>

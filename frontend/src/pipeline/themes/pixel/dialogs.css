@@ -382,6 +382,18 @@ html[data-pl-theme="pixel"] [data-pl-part="dialog"] [data-pl-part="skill-order"]
     color: var(--pl-action-text);
 }
 
+/* ── Batch Arm ───────────────────────────────────────────────────────── */
+html[data-pl-theme="pixel"] [data-pl-part="dialog"] [data-pl-part="batch-arm-row"] {
+    border-color: var(--pl-frame);
+    border-radius: 0;
+    background: var(--pl-paper-2);
+    box-shadow: 2px 2px 0 var(--pl-drop);
+}
+
+html[data-pl-theme="pixel"] [data-pl-part="dialog"] [data-pl-part="batch-arm-warning"] {
+    color: var(--pl-fail);
+}
+
 /* ── Secret stage ────────────────────────────────────────────────────── */
 html[data-pl-theme="pixel"] [data-pl-part="dialog"][data-pl-secret] {
     width: min(22rem, calc(100vw - 2rem));
