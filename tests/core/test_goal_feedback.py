@@ -155,6 +155,28 @@ def test_feedback_falls_back_to_cwd_without_source_repo(monkeypatch, tmp_path):
     assert lesson.source_trace_id == trace_id
 
 
+def test_feedback_unknown_project_requires_scope(monkeypatch, tmp_path, seed_lesson):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "repo_paths", [])
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    seed = seed_lesson("Check the return value.", [])
+    before = _recall_count(seed)
+    runner = CliRunner()
+    args = ["feedback", "Verify checkout", "--included", seed,
+            "--fail", "Check empty inputs.", "--json"]
+    rejected = runner.invoke(goal_app, args)
+    assert rejected.exit_code == 1
+    assert "无法识别" in rejected.stderr
+    assert _recall_count(seed) == before
+    assert {row["id"] for row in memory.get_store().list_memories()} == {seed}
+
+    written = runner.invoke(goal_app, args + ["--scope", "repo:myrepo"])
+    assert written.exit_code == 0, written.output
+    lesson_id, = json.loads(written.stdout)["new_lessons"]
+    assert memory.get(lesson_id).scope == "repo:myrepo"
+    assert _recall_count(seed) == before + 1
+
+
 def test_failure_lesson_ranks_below_a_hand_written_one(seed_lesson):
     """The tree-nav leaf orders by importance, so an auto-written failure
     lesson must not displace a hand-judged one at the same node."""
@@ -186,6 +208,15 @@ def test_recall_lessons_surfaces_a_seeded_lesson(seed_lesson):
 def test_recall_lessons_degrades_to_empty_on_no_match():
     hits = recall_lessons("zzqq nonexistent topic wwxx")
     assert isinstance(hits, list)  # never raises, always a list
+
+
+def test_recall_lessons_only_includes_global_for_unknown_project(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "repo_paths", [])
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    global_id = memory.remember("Quasar telescope calibration", kind="fact")
+    memory.remember("Quasar telescope alignment", kind="fact", scope="repo:myrepo")
+    assert [hit["id"] for hit in recall_lessons("quasar telescope")] == [global_id]
 
 
 def test_offering_a_lesson_does_not_reinforce_it(seed_lesson):

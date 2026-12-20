@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Optional
 
 import typer
@@ -90,8 +89,8 @@ def _tool_scope(scope: Optional[str]) -> Optional[str]:
     The CLI runs in the user's repo, so cwd is the signal the policy needs.
     An explicit `--scope` wins, and `--scope all` opts out entirely.
     """
-    from lib.memory.scoping import resolve_tool_scope
-    return resolve_tool_scope(scope, os.getcwd())
+    from lib.memory.scoping import current_directory, resolve_tool_scope
+    return resolve_tool_scope(scope, current_directory())
 
 
 def tree_nav_module():

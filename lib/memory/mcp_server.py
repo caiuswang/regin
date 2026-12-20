@@ -58,8 +58,8 @@ def _scope(requested: str) -> Optional[str]:
     the policy needs; a caller that wants another repo — or every repo, via
     `"all"` — says so explicitly and is passed through untouched.
     """
-    from lib.memory.scoping import resolve_tool_scope
-    return resolve_tool_scope(requested, os.getcwd())
+    from lib.memory.scoping import current_directory, resolve_tool_scope
+    return resolve_tool_scope(requested, current_directory())
 
 
 @mcp.tool()

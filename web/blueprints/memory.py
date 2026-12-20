@@ -139,9 +139,11 @@ def _recall_kwargs(payload: dict) -> dict:
     """Map the recall-probe request body onto `memory.recall` keyword args,
     applying each field's default. Kept separate so the route stays a thin
     parse → call → serialize."""
+    from lib.memory.scoping import resolve_tool_scope
+
     return {
         "top_k": min(int(payload.get("top_k") or 5), 20),
-        "scope": payload.get("scope") or None,
+        "scope": resolve_tool_scope(payload.get("scope"), None),
         "mode": payload.get("mode") or "auto",
         "include_tests": bool(payload.get("include_tests")),
         "min_overlap": int(payload.get("min_overlap") or 0),

@@ -728,8 +728,10 @@ def _memory_route_results(query: str, top_k: int,
     if not _memory.enabled():
         return []
     try:
+        from lib.memory.scoping import current_directory, resolve_tool_scope
+        scope = resolve_tool_scope(f"repo:{repo}" if repo else None, current_directory())
         hits = _memory.recall(
-            query, top_k=top_k, mode="auto", reinforce=False,
+            query, top_k=top_k, scope=scope, mode="auto", reinforce=False,
         )
     except Exception:  # noqa: BLE001 — degrade, never break routing
         _patterns_log().error("memory_route_recall_failed", exc_info=True)
@@ -738,8 +740,6 @@ def _memory_route_results(query: str, top_k: int,
     for h in hits:
         m = h.memory
         scope = m.get("scope") or "global"
-        if repo and scope not in ("global", f"repo:{repo}"):
-            continue
         repo_name = scope.split(":", 1)[1] if scope.startswith("repo:") else None
         out.append({
             "id": m.get("id"),

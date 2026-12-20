@@ -37,7 +37,7 @@ from dataclasses import dataclass, field as dc_field
 from lib.activity_log import get_activity_logger
 from lib.memory.models import DISTILL_TAG, MemoryInput
 from lib.memory.reflect import _text_similarity
-from lib.memory.scoping import session_repo_name
+from lib.memory.scoping import resolve_write_scope, session_repo_name
 
 log = get_activity_logger("memory")
 
@@ -63,12 +63,9 @@ class DistillResult:
 
 
 def _session_scope(trace_id: str) -> str:
-    """`repo:<name>` for the session's primary registered repo, or
-    'global' when the session isn't associated with one. This is what
-    lets distilled memories carry their repo category without the caller
-    having to know it."""
+    """根据来源会话确定记忆范围。"""
     name = session_repo_name(trace_id)
-    return f"repo:{name}" if name else "global"
+    return f"repo:{name}" if name else resolve_write_scope(None)
 
 
 def _session_spans(trace_id: str) -> list[dict]:
@@ -604,7 +601,8 @@ def distill_session(store, trace_id: str, *, scope: "str | None" = None,
         return result
     result.source = "llm"
     cfg = settings.agent_memory
-    resolved_scope = scope if scope is not None else _session_scope(trace_id)
+    resolved_scope = (resolve_write_scope(None, requested=scope)
+                      if scope else _session_scope(trace_id))
     for p in proposals:
         _store_proposal(store, p, resolved_scope, cfg, result,
                         importance_bonus, llm)
