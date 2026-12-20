@@ -164,6 +164,47 @@ def test_recall_excludes_retired_expired_and_scoped():
     assert other_repo not in ids  # repo:other ∉ {global, repo:regin}
 
 
+@pytest.mark.parametrize(("mode", "query", "score_kind"), [
+    pytest.param("fts", "candidate saturation", "fts", id="lexical"),
+    pytest.param("hybrid", "candidate saturation", "rrf", id="hybrid"),
+    pytest.param("hybrid", "semantic paraphrase", "rrf", id="dense-only"),
+])
+@pytest.mark.parametrize("hidden_fields", [
+    pytest.param({"scope": "repo:other"}, id="other-project"),
+    pytest.param({"status": "retired"}, id="retired"),
+    pytest.param({"status": "proposed"}, id="proposed"),
+    pytest.param({"valid_until": "2000-01-01T00:00:00"}, id="expired"),
+    pytest.param({"kind": "digest"}, id="digest"),
+    pytest.param({"is_test": True}, id="test-record"),
+])
+def test_memory_scope_before_limit(mode, query, score_kind, hidden_fields):
+    embedder = _StubEmbedder({query: [1.0, 0.0, 0.0]})
+    store = SqliteMemoryStore(embedder=embedder)
+    fields = {"scope": "repo:regin", "is_test": False, **hidden_fields}
+    valid_until = fields.pop("valid_until", None)
+    for index in range(20):
+        mid = _remember(f"candidate saturation candidate saturation "
+                        f"candidate saturation {index}", **fields)
+        if valid_until is not None:
+            store.update(mid, valid_until=valid_until)
+        store.set_embedding(mid, [1.0, 0.0, 0.0], embedder.model_id, "stored")
+
+    visible = {
+        _remember("Project notes on candidate saturation in a local repository",
+                  scope="repo:regin", is_test=False),
+        _remember("Shared notes on candidate saturation for general use", is_test=False),
+    }
+    for mid in visible:
+        store.set_embedding(mid, [0.6, 0.8, 0.0], embedder.model_id, "stored")
+
+    hits = store.recall(query, mode=mode, scope="repo:regin", top_k=2,
+                        reinforce=False)
+
+    assert len(hits) == 2
+    assert {hit.memory["id"] for hit in hits} == visible
+    assert {hit.score_kind for hit in hits} == {score_kind}
+
+
 def test_topic_lookups_scope_to_repo_plus_global():
     """A scoped tree-nav walk sees `global` memories, as `recall` does.
 
