@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import lib.memory as memory
 from lib.memory.reflect import reflect
 
@@ -96,6 +98,29 @@ def test_reflect_merges_text_duplicates_and_promotes():
     assert loser["superseded_by"] == keeper["id"]
     assert keeper["tier"] == "episodic" and keeper["consolidated_at"]
     assert rows[c]["tier"] == "episodic"
+
+
+@pytest.mark.parametrize("use_embedder", [False, True], ids=["text", "cosine"])
+def test_memory_reflect_scope_boundary(use_embedder):
+    body = "Restart the backend after changing its configuration."
+    keeper = _episodic(body, scope="repo:alpha")
+    duplicate = _remember(body, scope="repo:alpha")
+    other_repo = _remember(body, scope="repo:beta")
+    global_memory = _remember(body, scope="global")
+    embedder = StubEmbedder({body: [1.0, 0.0, 0.0]}) if use_embedder else None
+    store = memory.get_store()
+
+    result = reflect(store, embedder=embedder)
+
+    assert result.merged == 1
+    rows = {row["id"]: row for row in store.list_memories(include_tests=True)}
+    assert {mid for mid, row in rows.items() if row["status"] == "active"} == {
+        keeper, other_repo, global_memory,
+    }
+    assert {mid: row["superseded_by"] for mid, row in rows.items()
+            if row["superseded_by"]} == {duplicate: keeper}
+    assert rows[duplicate]["status"] == "retired"
+    assert rows[duplicate]["scope"] == rows[keeper]["scope"] == "repo:alpha"
 
 
 def test_reflect_dry_run_writes_nothing():

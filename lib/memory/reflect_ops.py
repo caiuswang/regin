@@ -64,8 +64,8 @@ def _cosine_matrix(embedder, texts: list[str]):
 def _pair_similarities(working: list[dict], pool: list[dict],
                        embedder) -> list[tuple[dict, dict, float]]:
     """(newcomer, candidate-keeper, similarity) for every working row
-    against every other pool row. The pool includes episodic rows so a
-    re-learned lesson folds into its consolidated ancestor."""
+    against other pool rows in the same scope. The pool includes episodic
+    rows so a re-learned lesson folds into its consolidated ancestor."""
     texts = [_doc_text(m) for m in pool]
     cos = _cosine_matrix(embedder, texts)
     index_of = {m["id"]: i for i, m in enumerate(pool)}
@@ -73,7 +73,7 @@ def _pair_similarities(working: list[dict], pool: list[dict],
     for w in working:
         wi = index_of[w["id"]]
         for other in pool:
-            if other["id"] == w["id"]:
+            if other["id"] == w["id"] or other["scope"] != w["scope"]:
                 continue
             if cos is not None:
                 sim = float(cos[wi][index_of[other["id"]]])
