@@ -11,12 +11,13 @@ from lib.orm.models import SessionSpan
 from lib.providers.codex.app_server import AppServerError
 from lib.providers.codex.daemon import DaemonServer, control_socket
 
-from .approval_scope import OBSERVED_APPROVAL_TOOLS, approval_arguments, observed_arguments_attr
+from .approval_scope import (OBSERVED_APPROVAL_TOOLS, approval_arguments,
+                             observed_arguments_attr, same_arguments)
 from .external_approvals import (ELICITATION, UNAVAILABLE, ApprovalResolution,
                                  RpcId, Target, _Connection, _Request, owner_for)
 
 _lock = Lock()
-_observers: dict[str, _Observer] = {}
+_observers: dict[tuple[str, str, str], _Observer] = {}
 
 
 @dataclass(frozen=True)
@@ -27,16 +28,20 @@ class Observation:
     server_name: str
     tool: str
     arguments: dict
+    item_id: str
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return self.trace_id, self.turn_id, self.item_id
 
 
 class _Observer(_Connection):
     server: DaemonServer
 
     def __init__(self, observation: Observation) -> None:
-        super().__init__(observation.trace_id, DaemonServer(observation.trace_id))
+        super().__init__(observation.trace_id, DaemonServer(observation.trace_id),
+                         tools={(observation.server_name, observation.tool)})
         self.observation = observation
-        self.server_name = observation.server_name
-        self.tool = observation.tool
         self._item_id: str | None = None
 
     def subscribe(self) -> None:
@@ -64,21 +69,16 @@ class _Observer(_Connection):
         raise AppServerError("Codex daemon did not resume the observed turn")
 
     def _item_event(self, method: str, turn_id: str, item: dict) -> None:
-        if not isinstance(item, dict) or turn_id != self.observation.turn_id:
-            return
-        if method == "item/started":
-            if not self._matches_tool(item):
-                return
-            if approval_arguments(self.tool, item.get("arguments")) != self.observation.arguments:
-                return
-        super()._item_event(method, turn_id, item)
+        if turn_id == self.observation.turn_id:
+            super()._item_event(method, turn_id, item)
 
     def _parse_request(self, request_id: RpcId, params: dict) -> _Request | None:
         approval = super()._parse_request(request_id, params)
-        if approval and approval.turn_id == self.observation.turn_id and approval.item_id:
-            if approval.arguments == self.observation.arguments:
-                self._item_id = approval.item_id
-                return approval
+        observation = self.observation
+        if (approval and (approval.turn_id, approval.item_id) == (observation.turn_id, observation.item_id)
+                and same_arguments(approval.arguments, observation.arguments)):
+            self._item_id = approval.item_id
+            return approval
         return None
 
     def _request_settled(self, current: _Request) -> None:
@@ -112,18 +112,19 @@ class _Observer(_Connection):
     def close(self) -> None:
         super().close()
         with _lock:
-            if _observers.get(self.thread_id) is self:
-                del _observers[self.thread_id]
+            key = self.observation.key
+            if _observers.get(key) is self:
+                del _observers[key]
 
 
 def _observe(observation: Observation) -> _Observer | None:
-    trace_id = observation.trace_id
+    key = observation.key
     with _lock:
-        current = _observers.get(trace_id)
+        current = _observers.get(key)
         if current is not None:
             return current if current.observation == observation else None
         observer = _Observer(observation)
-        _observers[trace_id] = observer
+        _observers[key] = observer
     try:
         observer.subscribe()
     except AppServerError:
@@ -132,10 +133,10 @@ def _observe(observation: Observation) -> _Observer | None:
     return observer
 
 
-def observed_approval(trace_id: str, span_id: str, attrs: dict) -> dict | None:
+def observed_approval(trace_id: str, span_id: str, attrs: dict, call_id: str | None) -> dict | None:
     tool_key = OBSERVED_APPROVAL_TOOLS.get(attrs.get("tool_name"))
     turn_id = attrs.get("approval_turn_id")
-    if tool_key is None or not isinstance(turn_id, str):
+    if tool_key is None or not isinstance(turn_id, str) or not call_id:
         return None
     server_name, tool = tool_key
     arguments = approval_arguments(tool, attrs.get(observed_arguments_attr(tool)))
@@ -145,12 +146,15 @@ def observed_approval(trace_id: str, span_id: str, attrs: dict) -> dict | None:
         return None
     if owner_for(trace_id) is not None or acp_registry.is_owned(trace_id):
         return None
-    observer = _observe(Observation(trace_id, span_id, turn_id, server_name, tool, arguments))
+    observer = _observe(Observation(trace_id, span_id, turn_id, server_name, tool, arguments, call_id))
     cards = observer.pending() if observer else []
     return cards[0][1] if len(cards) == 1 else None
 
 
 def decide_observed(trace_id: str, target: Target, decision: str) -> ApprovalResolution:
     with _lock:
-        observer = _observers.get(trace_id)
+        observer = next((o for o in _observers.values()
+                         if o.thread_id == trace_id and o.connection_id == target.connection_id), None)
+    if owner_for(trace_id) is not None or acp_registry.is_owned(trace_id):
+        return UNAVAILABLE
     return observer.decide(target, decision) if observer else UNAVAILABLE

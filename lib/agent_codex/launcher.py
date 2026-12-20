@@ -36,9 +36,10 @@ from lib.agent_acp.permissions import AcpPark
 from lib.agent_bridge import child_env
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
-from .approval_scope import APPROVAL_TOOLS
+from .approval_scope import APPROVAL_TOOL_PAIRS, APPROVAL_TOOLS
 from .approvals import CodexPermissions
 from .commands import OUTPUT_DELTA, CommandExecutions
+from .external_approvals import ELICITATION, _Connection
 
 log = get_activity_logger("agent_codex")
 
@@ -89,6 +90,7 @@ class CodexRunHandle(AcpRunHandle):
         super().__init__(thread_id, Future(), server, thread_id,
                          cwd=cwd, model=model)
         self.permissions = CodexPermissions(thread_id, server)
+        self.mcp_approvals = _Connection(thread_id, server, tools=APPROVAL_TOOL_PAIRS)
         self._commands = CommandExecutions(thread_id, self._activity)
         self._effort = effort
         self._active_turn: str | None = None
@@ -164,6 +166,7 @@ class CodexRunHandle(AcpRunHandle):
     def _on_notification(self, method: str, params: dict) -> None:
         if params.get("threadId") not in (None, self._session_id):
             return
+        self.mcp_approvals._notification(method, params)
         if method == "turn/started":
             self._turn_started((params.get("turn") or {}).get("id"))
         elif method == "turn/completed":
@@ -206,6 +209,7 @@ class CodexRunHandle(AcpRunHandle):
         """The child is gone: wake a pump waiting on a turn, and close a run
         idling on its queue, which nothing else would."""
         self.permissions.disconnect()
+        self.mcp_approvals.disconnect()
         self._commands.disconnect()
         with self._cond:
             self._server_gone = True
@@ -368,12 +372,12 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
     _record_session_start(thread_id, cwd, model)
+    approval_handlers = {method: (lambda rid, params, method=method:
+                                  handle.permissions.request(method, rid, params))
+                         for method in APPROVAL_TOOLS}
     server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
                   handlers={"item/tool/requestUserInput": handle.on_user_input},
-                  inline_handlers={
-                      method: (lambda rid, params, method=method:
-                               handle.permissions.request(method, rid, params))
-                      for method in APPROVAL_TOOLS})
+                  inline_handlers={**approval_handlers, ELICITATION: handle.mcp_approvals._request})
     items = (_launch_items(server, cwd, prompt, images, skill)
              if prompt.strip() else None)
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",

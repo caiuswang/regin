@@ -78,7 +78,7 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
     @activate="$emit('activate', $event)"
   />
   <ToolFailureCard
-    v-else-if="span.name === 'tool.failure'"
+    v-else-if="span.name === 'tool.failure' || span.attributes?.memory_approval_state"
     :span="span" :selected-span="selectedSpan"
     @activate="$emit('activate', $event)"
   />

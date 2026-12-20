@@ -1,7 +1,7 @@
 import { chromium, expect } from '@playwright/test'
 import { once } from 'node:events'
 
-const [mode, threadId, title, otherId] = process.argv.slice(2)
+const [mode, threadId, title, otherId, replacement] = process.argv.slice(2)
 const baseURL = process.env.REGIN_APPROVAL_TEST_ORIGIN
 const token = process.env.REGIN_APPROVAL_TEST_JWT
 const browser = await chromium.launch()
@@ -68,17 +68,23 @@ async function takeover(session, pending) {
   await expect(dialog.getByRole('button', { name: 'Verify original terminal' })).toBeEnabled()
 }
 
-async function decide(session, pending, decision, marker, body = `${marker}的正文`, recall = false) {
+async function decide(session, pending, decision, marker, body = `${marker}的正文`, operation) {
   await pending.locator('.blocker-banner').getByRole('button', { name: /Answer/ }).click()
   const inline = request(session.getByTestId('inline-requests'), marker)
   const popout = request(pending.getByRole('dialog'), marker)
   for (const card of [inline, popout]) {
-    if (recall) {
+    if (operation === 'recall') {
       await expect(card).toContainText(marker)
       await expect(card).toContainText('"query": "D438 审批回归"')
       await expect(card).toContainText('"reinforce": false')
+      await expect(card).toContainText('Configured memory scope')
     } else {
       await assertMessage(card, body, 'send_to_user', marker)
+      if (operation === 'lesson') {
+        await expect(card).toContainText('Replace lesson')
+        await expect(card).toContainText('Memory ID to replace')
+        await expect(card).toContainText(replacement)
+      }
     }
     await assertDecisions(card)
   }
@@ -107,7 +113,16 @@ try {
   } else if (mode === 'daemon') {
     await decide(session, pending, otherId, title, '审批传输测试正文')
   } else if (mode === 'daemon-recall') {
-    await decide(session, pending, otherId, title, undefined, true)
+    await decide(session, pending, otherId, title, undefined, 'recall')
+  } else if (mode === 'memory-lesson') {
+    await decide(session, pending, otherId, title, '审批传输测试正文', 'lesson')
+  } else if (mode === 'memory-policy-blocked') {
+    const blocked = session.locator('[data-memory-approval-state="policy_blocked"]')
+    await expect(blocked).toContainText('Blocked by approval policy')
+    await expect(blocked).toContainText('Enable on-request approvals in Codex and retry the call.')
+    await expect(blocked).toContainText(title)
+    await expect(session.getByTestId('inline-requests')).toHaveCount(0)
+    await expect(pending.locator('.blocker-banner')).toHaveCount(0)
   } else if (mode === 'daemon-native') {
     const card = request(session.getByTestId('inline-requests'))
     await assertDecisions(card)

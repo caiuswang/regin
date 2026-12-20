@@ -351,7 +351,9 @@ def _request_call_ids(trace_ids: list[str]) -> dict:
             "       json_extract(attributes,'$.approval_turn_id') AS approval_turn_id, "
             "       json_extract(attributes,'$.tool_use_id') AS tu "
             "  FROM session_spans "
-            f" WHERE trace_id IN ({traces}) AND status_code = 'PENDING' "
+            f" WHERE trace_id IN ({traces}) "
+            "   AND (status_code = 'PENDING' OR (name = 'permission.request' AND status_code = 'UNSET' "
+            "        AND json_extract(attributes,'$.approval_turn_id') IS NOT NULL)) "
             "   AND json_extract(attributes,'$.gate_key') IS NOT NULL "
             "   AND (name LIKE 'tool.%' OR name = 'permission.request') "
             " ORDER BY id ASC", tuple(trace_ids)).fetchall()
@@ -836,9 +838,9 @@ def _hook_parked(live_traces: list[str], rows: dict) -> list[dict]:
     """
     spans_by_trace = _decision_spans(live_traces)
     signals = _retire_signals(live_traces, spans_by_trace)
-    parks = (_surviving_park(trace_id, spans, signals)
-             for trace_id, spans in spans_by_trace.items())
-    return ([p for p in parks if p is not None]
+    parks = [park for trace_id, spans in spans_by_trace.items()
+             for park in _surviving_parks(trace_id, spans, signals)]
+    return (parks
             + _plan_row_parks(rows, live_traces, signals))
 
 
@@ -890,7 +892,7 @@ def _prompted_after_raise(signals: "_RetireSignals", trace_id: str,
     return (signals.prompted.get(trace_id) or '') > raised
 
 
-def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
+def _surviving_parks(trace_id: str, spans: dict, signals) -> list[dict]:
     from lib.agent_codex.approvals import CARD_KIND
 
     pending = [s for s in spans.values()
@@ -898,9 +900,23 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
                and _attributes(s).get('kind') != CARD_KIND
                and not signals.never_asked(trace_id, s)
                and not signals.retires(trace_id, s)]
-    if not pending:
-        return None
-    span = max(pending, key=lambda s: s.get('start_time') or '')
+    parks = []
+    ordinary = False
+    for span in sorted(pending, key=lambda s: s.get('start_time') or '', reverse=True):
+        park = _hook_park(trace_id, span, signals)
+        if park is None:
+            continue
+        if park.get('memory_approval'):
+            parks.append(park)
+        elif not ordinary:
+            parks.append(park)
+            ordinary = True
+    return parks
+
+
+def _hook_park(trace_id: str, span: dict, signals) -> dict | None:
+    from lib.agent_codex.daemon_approvals import observed_approval
+
     attrs = _attributes(span)
     call_id = attrs.get('tool_use_id') or signals.request_calls.get((trace_id, span['span_id']))
     attrs = _with_observed_codex_details(attrs, trace_id, call_id)
@@ -911,18 +927,14 @@ def _surviving_park(trace_id: str, spans: dict, signals) -> dict | None:
             or ('question' if _question_of(attrs) else 'tool'),
             'sdk': False}
     if 'terminal_message' in attrs:
-        _attach_message_approval(park, span)
+        approval = observed_approval(trace_id, span['span_id'], attrs, call_id)
+        is_memory = bool(attrs.pop('memory_approval', False))
+        if is_memory and not approval:
+            return None
+        if approval:
+            park.update(message_approval=approval, observed_approval=True, memory_approval=is_memory)
+            attrs.pop('terminal_message')
     return park
-
-
-def _attach_message_approval(park: dict, span: dict) -> None:
-    from lib.agent_codex.daemon_approvals import observed_approval
-
-    approval = observed_approval(park['trace_id'], span['span_id'], park['attrs'])
-    if approval:
-        park['message_approval'] = approval
-        park['attrs'].pop('terminal_message', None)
-        park['observed_approval'] = True
 
 
 def _is_observed_codex_approval(attrs: dict) -> bool:
@@ -933,17 +945,21 @@ def _is_observed_codex_approval(attrs: dict) -> bool:
 
 def _with_observed_codex_details(attrs: dict, trace_id: str, call_id: str | None) -> dict:
     from lib.agent_codex.approval_scope import (
-        OBSERVED_APPROVAL_TOOLS, approval_arguments, observed_arguments_attr, observed_details,
+        OBSERVED_APPROVAL_TOOLS, approval_arguments, memory_approval, observed_arguments_attr,
+        observed_details,
     )
 
     if not _is_observed_codex_approval(attrs):
         return attrs
     server, tool = OBSERVED_APPROVAL_TOOLS[attrs['tool_name']]
-    arguments = attrs.get(observed_arguments_attr(tool))
+    field = observed_arguments_attr(tool)
+    arguments = attrs.get(field)
     if not isinstance(arguments, dict) and call_id:
         arguments = _pending_message_input(trace_id, call_id, attrs['tool_name'])
-    details = observed_details(server, tool, approval_arguments(tool, arguments) or {})
-    return {**attrs, 'terminal_message': _terminal_message_fields(details)}
+    arguments = approval_arguments(tool, arguments)
+    details = observed_details(server, tool, arguments or {})
+    return {**attrs, field: arguments, 'terminal_message': _terminal_message_fields(details),
+            'memory_approval': memory_approval(tool, arguments or {})}
 
 
 def _terminal_message_fields(data: dict) -> dict:
@@ -979,7 +995,7 @@ def _pending_message_input(trace_id: str, call_id: str, tool: str) -> dict:
 
 def _key_for(park: dict) -> str:
     from lib.agent_messages.event_notify import PERM_KEY, PLAN_KEY
-    if 'message_approval' in park and not park.get('observed_approval'):
+    if 'message_approval' in park and (park.get('memory_approval') or not park.get('observed_approval')):
         return json.dumps(park['message_approval']['target'], sort_keys=True)
     if 'approval' in park:
         return park['approval']['target']
@@ -1142,7 +1158,8 @@ def _card_for(park: dict, rows: dict, titles: dict, claimed: set,
     """One park → its card, stamped with whether the user dismissed this very
     ask; None when they did and the caller did not ask for those."""
     from web.blueprints.trace.sessions import _bridge_reachability
-    standalone_approval = 'message_approval' in park and not park.get('observed_approval')
+    standalone_approval = 'message_approval' in park and (
+        park.get('memory_approval') or not park.get('observed_approval'))
     row = None if 'approval' in park or standalone_approval else (
         park.get('row') or rows.get((park['trace_id'], _key_for(park))))
     dismissed = False

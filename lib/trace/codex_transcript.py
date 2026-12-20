@@ -204,7 +204,8 @@ class _Step:
 
 class _Call:
     __slots__ = ('key', 'call', 'args', 'start', 'end', 'output', 'status',
-                 'exit_code', 'turn_uuid', 'turn_id', 'agent_ids', 'command_item')
+                 'exit_code', 'turn_uuid', 'turn_id', 'agent_ids', 'command_item',
+                 'memory_approval_state')
 
     def __init__(self, key: str, call: dict, args: dict | None, start: str | None,
                  turn_uuid: str | None, turn_id: str | None):
@@ -220,6 +221,7 @@ class _Call:
         self.turn_id = turn_id
         self.agent_ids: list[str] = []
         self.command_item: dict | None = None
+        self.memory_approval_state: str | None = None
 
 
 class _Scan:
@@ -433,6 +435,11 @@ class _Scan:
         c.exit_code = exit_code if type(exit_code) is int else None
         c.output = _item_output(item)
         c.agent_ids = _receiver_ids(item)
+        if item.get('type') == 'McpToolCall' and status == 'failed':
+            from lib.agent_codex.approval_scope import memory_failure
+
+            c.memory_approval_state = memory_failure(
+                item.get('server'), item.get('tool'), _mcp_input(item), item.get('error'))
         self._finish(c, status, end)
 
     def _finish(self, c: _Call, status: str, end: str | None) -> None:
@@ -673,6 +680,8 @@ def _tool_attrs(c: _Call) -> dict:
 
 def _terminal_attrs(c: _Call, attrs: dict) -> None:
     attrs['status'] = c.status
+    if c.memory_approval_state:
+        attrs['memory_approval_state'] = c.memory_approval_state
     if c.exit_code is not None:
         attrs['exitCode'] = c.exit_code
     if c.status == 'interrupted':

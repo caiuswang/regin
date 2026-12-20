@@ -6,11 +6,19 @@ from pathlib import PureWindowsPath
 COMMAND = "item/commandExecution/requestApproval"
 FILE_CHANGE = "item/fileChange/requestApproval"
 PERMISSIONS = "item/permissions/requestApproval"
+MEMORY_TOOLS = {
+    "recall": {"query"},
+    "memory_read": {"memory_id"},
+    "index_root": set(),
+    "index_expand": {"node_id"},
+    "index_fetch": {"node_id"},
+}
 OBSERVED_APPROVAL_TOOLS = {
     "mcp__regin__send_to_user": ("regin", "send_to_user"),
     "mcp__send_to_user__send_to_user": ("send-to-user", "send_to_user"),
-    "mcp__memory__recall": ("memory", "recall"),
+    **{f"mcp__memory__{tool}": ("memory", tool) for tool in MEMORY_TOOLS},
 }
+APPROVAL_TOOL_PAIRS = frozenset(OBSERVED_APPROVAL_TOOLS.values())
 OBSERVED_MESSAGE_TOOLS = tuple(
     name for name, (_, tool) in OBSERVED_APPROVAL_TOOLS.items() if tool == "send_to_user"
 )
@@ -23,33 +31,51 @@ _PROTOCOLS = ("http", "https", "socks5Tcp", "socks5Udp")
 
 
 def approval_arguments(tool: str, details) -> dict | None:
-    if tool == "recall":
-        return _recall_arguments(details)
-    if tool != "send_to_user" or not isinstance(details, dict) or not isinstance(details.get("message"), str):
+    required = {"message"} if tool == "send_to_user" else MEMORY_TOOLS.get(tool)
+    if required is None or not isinstance(details, dict):
         return None
-    return {key: details[key] for key in ("title", "message", "key", "links") if key in details}
+    return details if all(isinstance(details.get(key), str) for key in required) else None
 
 
-_RECALL_FIELDS = {"query": str, "top_k": int, "scope": str, "reinforce": bool, "brief": bool}
+def same_arguments(left, right: dict) -> bool:
+    return isinstance(left, dict) and json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
 
-def _recall_arguments(details) -> dict | None:
-    if not isinstance(details, dict) or "query" not in details:
-        return None
-    if all(type(value) is _RECALL_FIELDS.get(key) for key, value in details.items()):
-        return details
+def memory_approval(tool: str, arguments: dict) -> bool:
+    return tool in MEMORY_TOOLS or (tool == "send_to_user" and arguments.get("type") == "lesson")
+
+
+def memory_failure(server: str, tool: str, arguments: dict, error) -> str | None:
+    if (server, tool) in APPROVAL_TOOL_PAIRS and memory_approval(tool, arguments):
+        reason = error.get("message") if isinstance(error, dict) else None
+        return _MEMORY_FAILURES.get(reason) if isinstance(reason, str) else None
     return None
 
 
+_MEMORY_FAILURES = {
+    "MCP tool call requires approval, but approval policy is never": "policy_blocked",
+    "user cancelled MCP tool call": "cancelled",
+}
+
+
 def observed_arguments_attr(tool: str) -> str:
-    return "recall_arguments" if tool == "recall" else "message_arguments"
+    if tool == "recall":
+        return "recall_arguments"
+    return "message_arguments" if tool == "send_to_user" else "memory_arguments"
 
 
 def observed_details(server: str, tool: str, arguments: dict) -> dict:
-    if tool == "recall":
+    if tool in MEMORY_TOOLS:
         return {"title": f"{server}/{tool}",
-                "message": json.dumps(arguments, ensure_ascii=False, indent=2) if arguments else ""}
-    return arguments
+                "message": json.dumps(arguments, ensure_ascii=False, indent=2) if arguments else "",
+                "operation": "read", "scope": arguments.get("scope")}
+    details = {key: arguments[key] for key in ("title", "message", "key", "links") if key in arguments}
+    if not memory_approval(tool, arguments):
+        return details
+    target = arguments.get("supersedes")
+    if isinstance(target, str) and target.strip():
+        return {**details, "operation": "replace_lesson", "supersedes": target.strip()}
+    return {**details, "operation": "write_lesson"}
 
 
 def stamp_observed_approval_turn(attrs: dict, tool: str, raw: dict | None) -> None:

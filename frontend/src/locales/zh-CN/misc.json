@@ -1388,6 +1388,18 @@
     "failed_as_of": "追踪器无法应答 —— {error}。旁边的阶段保持不变，仍截至 {time}。本页其他数字均为本地数据，不受影响。",
     "claimed": "已声明交付 {time}"
   },
+  "codex_memory": {
+    "operation": "操作",
+    "read": "读取记忆",
+    "write_lesson": "记录经验",
+    "replace_lesson": "替换经验",
+    "replacement": "待替换的记忆 ID",
+    "scope": "查询范围",
+    "default_scope": "按已配置的记忆范围",
+    "policy_blocked": "审批策略已阻止",
+    "cancelled": "用户已取消",
+    "retry_on_request": "当前 Codex 审批策略为 never。允许按需审批后可重新调用。"
+  },
   "codex_approval": {
     "heading": "Codex 审批",
     "command": "命令",

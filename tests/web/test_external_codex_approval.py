@@ -71,6 +71,7 @@ class Stream(AppServer):
         method = "item/started" if status == "inProgress" else "item/completed"
         self.event(method, turnId=turn_id, item={
             "type": "mcpToolCall", "id": item_id, "server": "regin", "tool": "send_to_user",
+            "arguments": _DETAILS,
             "status": status, "error": {"message": error} if error else None,
         })
 
@@ -206,6 +207,24 @@ def _observe(thread_id, call_id):
                                    "gate_key": call_id, "approval_turn_id": "current-turn", **attrs,
                                })))
         db.commit()
+
+
+def test_memory_approval_repeated_query_keeps_its_item():
+    from lib.agent_messages.blockers import _request_call_ids
+
+    trace_id = "repeated-memory-request"
+    with SessionLocal() as db:
+        for index, status in enumerate(("UNSET", "PENDING")):
+            attrs = {"approval_turn_id": "same-turn", "gate_key": "same-query"}
+            call_id = f"item-{index}"
+            db.add(SessionSpan(trace_id=trace_id, span_id=tool_pending_id(call_id),
+                               name="tool.mcp__memory__recall", start_time=datetime.now().isoformat(),
+                               status_code="PENDING", attributes=json.dumps({**attrs, "tool_use_id": call_id})))
+            db.add(SessionSpan(trace_id=trace_id, span_id=f"request-{index}", name="permission.request",
+                               start_time=datetime.now().isoformat(), status_code=status,
+                               attributes=json.dumps(attrs)))
+        db.commit()
+    assert _request_call_ids([trace_id])[(trace_id, "request-1")] == "item-1"
 
 
 def _complete(client, thread_id, call_id, *, status="OK"):
