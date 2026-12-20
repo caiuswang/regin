@@ -36,11 +36,29 @@ def _repo_name_for(cwd: str) -> Optional[str]:
     return None
 
 
-def resolve_write_scope(cwd: Optional[str]) -> str:
-    """Scope string stamped onto a new memory captured from `cwd`."""
-    if settings.agent_memory.scope_policy == "global" or not cwd:
+def session_repo_name(trace_id: str) -> Optional[str]:
+    from sqlmodel import select
+
+    from lib.orm import SessionLocal
+    from lib.orm.models import Repo, SessionRepo
+
+    with SessionLocal() as session:
+        return session.exec(
+            select(Repo.name)
+            .join(SessionRepo, SessionRepo.repo_id == Repo.id)
+            .where(SessionRepo.trace_id == trace_id)
+            .order_by(SessionRepo.is_primary.desc(), SessionRepo.created_at)
+            .limit(1)
+        ).first()
+
+
+def resolve_write_scope(cwd: Optional[str], *, trace_id: Optional[str] = None) -> str:
+    """Apply the write policy, preferring the source session's repo over `cwd`."""
+    if settings.agent_memory.scope_policy == "global":
         return "global"
-    name = _repo_name_for(cwd)
+    name = session_repo_name(trace_id) if trace_id else None
+    if not name and cwd:
+        name = _repo_name_for(cwd)
     return f"repo:{name}" if name else "global"
 
 
@@ -76,4 +94,4 @@ def resolve_tool_scope(requested: Optional[str],
 
 
 __all__ = ["ALL_SCOPES", "resolve_write_scope", "resolve_recall_scope",
-           "resolve_tool_scope"]
+           "resolve_tool_scope", "session_repo_name"]

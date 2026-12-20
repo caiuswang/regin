@@ -71,6 +71,7 @@ def record_outcome(goal: str, *,
                    tags: list[str] | None = None,
                    topics: list[str] | None = None,
                    trace_id: str | None = None,
+                   cwd: str | None = None,
                    importance: float = 0.25,
                    is_test: bool = False) -> OutcomeResult:
     """Fold one `/goal-verified` outcome back into memory.
@@ -106,7 +107,7 @@ def record_outcome(goal: str, *,
     result.ignored = [mid for mid in offered if mid not in set(included)]
     result.new_lessons = _write_failures(
         memory, fails, tags=list(tags or []), importance=importance,
-        trace_id=trace_id, is_test=is_test)
+        trace_id=trace_id, cwd=cwd, is_test=is_test)
     (result.linked_topics, result.unresolved_topics,
      result.skipped_topics) = _link_topics(store, result.new_lessons, topics)
     return result
@@ -126,14 +127,19 @@ def _reinforce_all(store, ids: list[str]) -> tuple[list[str], list[str]]:
 
 def _write_failures(memory, fails: list[str], *, tags: list[str],
                     importance: float, trace_id: str | None,
-                    is_test: bool) -> list[str]:
+                    cwd: str | None, is_test: bool) -> list[str]:
+    if not fails:
+        return []
+    from lib.memory.scoping import resolve_write_scope
     from lib.memory.store import title_from_body
+
+    scope = resolve_write_scope(cwd, trace_id=trace_id)
     lesson_tags = _dedup(tags + [FAIL_TAG])
     # The fail is itself a one-line rule, so it makes a fitting title; titles
     # are mandatory on lesson memories (see store._require_lesson_title).
     return [
         memory.remember(fail, kind="lesson", title=title_from_body(fail),
-                        tags=lesson_tags, importance=importance,
+                        scope=scope, tags=lesson_tags, importance=importance,
                         source_trace_id=trace_id, is_test=is_test)
         for fail in fails
         if title_from_body(fail)
