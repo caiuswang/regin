@@ -12,6 +12,7 @@ import os
 import stat
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -329,6 +330,58 @@ def approval_handle(tmp_path, handles, fake_codex, spans, monkeypatch):
     handle = _launch(handles, tmp_path, permission_mode="default")
     _until(lambda: handle._active_turn == "turn-1")
     return handle
+
+
+def test_memory_approval_lesson_identity(flask_client, approval_handle, fake_codex):
+    from lib.agent_codex.external_approvals import ELICITATION
+
+    handle = approval_handle
+    turn = {"threadId": handle.trace_id, "turnId": "turn-1"}
+    base = {"message": "同一段正文", "title": "保留原始参数"}
+    inputs = {
+        1: {**base, "type": "lesson", "supersedes": "old-a"},
+        "1": {**base, "type": "lesson", "supersedes": "old-b"},
+        2: {**base, "type": "note", "supersedes": "old-a"},
+    }
+    items = {
+        rid: {"type": "mcpToolCall", "id": item_id, "server": "regin",
+              "tool": "send_to_user", "arguments": args}
+        for (rid, args), item_id in zip(inputs.items(), ("replace-a", "replace-b", "note"))
+    }
+    _emit(handle, *(_notification("item/started", **turn, item=item) for item in items.values()))
+    for rid, args in inputs.items():
+        _emit(handle, {"jsonrpc": "2.0", "id": rid, "method": ELICITATION, "params": {
+            **turn, "mode": "form", "serverName": "regin", "_meta": {
+                "codex_approval_kind": "mcp_tool_call", "tool_name": "send_to_user", "tool_params": args,
+            },
+        }})
+
+    def cards():
+        response = flask_client.get("/api/agent-messages/blockers").get_json()
+        return {card["target"]["requestId"]: card for row in response["blockers"]
+                if row["trace_id"] == handle.trace_id for card in (row["message_approval"],)}
+
+    pending = cards()
+    assert pending.keys() == inputs.keys()
+    for rid, card in pending.items():
+        assert card["args"] == inputs[rid]
+        assert card["item"] == {**turn, "itemId": items[rid]["id"]}
+    assert pending["1"]["details"]["operation"] == "replace_lesson"
+    assert pending["1"]["details"]["supersedes"] == "old-b"
+    assert "operation" not in pending[2]["details"]
+    tab = flask_client.application.test_client()
+    tab.environ_base.update(flask_client.environ_base)
+    with ThreadPoolExecutor() as pool:
+        result = pool.submit(tab.post, f"/api/sessions/{handle.trace_id}/external-codex-approval",
+                             json={"target": pending["1"]["target"], "decision": "allow_once"})
+        try:
+            _until(lambda: result.done() or _replies(handle, fake_codex))
+            assert _replies(handle, fake_codex) == [("1", {"action": "accept", "content": {}})]
+        finally:
+            _emit(handle, _notification("serverRequest/resolved", requestId="1"),
+                  _notification("item/completed", **turn, item={**items["1"], "status": "completed"}))
+        assert result.result(timeout=5).get_json()["delivered"]
+    assert cards() == {1: pending[1], 2: pending[2]}
 
 
 def test_f218_approval_roundtrip(flask_client, approval_handle, fake_codex):

@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toolDisplayName } from '../../../utils/traceFormatters.js'
 import CopyButton from './CopyButton.vue'
@@ -6,22 +7,27 @@ import CopyButton from './CopyButton.vue'
 // Tool-failure card: surface tool_name + the input that failed (Bash command
 // or file_path) + full error text inline (red tint). The error is capped at
 // 16 KB by post_tool_failure.py so it fits without blowing up the row.
-defineProps({
+const props = defineProps({
   span: { type: Object, required: true },
   selectedSpan: { type: Object, default: null },
 })
 defineEmits(['activate'])
 const { t } = useI18n()
+const memoryState = computed(() => props.span.attributes?.memory_approval_state)
+const heading = computed(() => memoryState.value
+  ? t(`misc.codex_memory.${memoryState.value}`)
+  : t('sessions.tool_failure_card.title'))
 </script>
 
 <template>
   <div
     class="group rounded-lg border bg-red-50 border-red-200 px-3 py-2.5 cursor-pointer hover:border-red-300 transition-colors"
     :class="selectedSpan && selectedSpan.span_id === span.span_id ? 'event-selected' : ''"
+    :data-memory-approval-state="memoryState"
     @click="$emit('activate', span)"
   >
     <div class="flex items-center gap-2 mb-1.5">
-      <span class="font-semibold uppercase tracking-wider text-[10px] text-red-700">{{ t('sessions.tool_failure_card.title') }}</span>
+      <span class="font-semibold uppercase tracking-wider text-[10px] text-red-700">{{ heading }}</span>
       <span class="font-mono text-[12.5px] text-slate-500">{{ toolDisplayName(span.attributes?.tool_name || 'tool') }}</span>
       <span
         v-if="span.attributes?.is_interrupt"
@@ -33,6 +39,9 @@ const { t } = useI18n()
         tint="text-red-600 hover:bg-red-200/60"
       />
     </div>
+    <p v-if="memoryState === 'policy_blocked'" class="mb-2 text-sm text-red-900">
+      {{ t('misc.codex_memory.retry_on_request') }}
+    </p>
     <!-- Both bodies scroll inside the card. 16 KB of captured error (the
          post_tool_failure.py cap) renders ~2000px tall and swallows the rest
          of the turn's spine — one failed Bash pushed every later event off

@@ -14,7 +14,8 @@ from lib.agent_bridge import child_env
 from lib.notifications import hub
 from lib.providers.codex.app_server import AppServer, AppServerError
 
-from .approval_scope import OBSERVED_MESSAGE_TOOLS, approval_arguments, observed_details
+from .approval_scope import (OBSERVED_MESSAGE_TOOLS, approval_arguments,
+                             memory_approval, observed_details, same_arguments)
 from .approvals import ApprovalResolution, RpcId
 
 ELICITATION = "mcpServer/elicitation/request"
@@ -56,19 +57,10 @@ class _Request:
     arguments: dict
     parked_at: str
     item_id: str | None
+    server_name: str
+    tool: str
     decision: str | None = None
     settlement: Future[ApprovalResolution] | None = None
-
-
-def _request_arguments(params: dict, server_name: str, tool: str) -> dict | None:
-    if (params.get("serverName"), params.get("mode")) != (server_name, "form"):
-        return None
-    meta = params.get("_meta")
-    if not isinstance(meta, dict):
-        return None
-    if (meta.get("codex_approval_kind"), meta.get("tool_name")) != ("mcp_tool_call", tool):
-        return None
-    return approval_arguments(tool, meta.get("tool_params"))
 
 
 def _changed() -> None:
@@ -84,12 +76,10 @@ def _item_confirms(item: dict, decision: str | None) -> bool:
 
 
 class _Connection:
-    server_name = MCP_SERVER
-    tool = TOOL
-
-    def __init__(self, thread_id: str, server: AppServer):
+    def __init__(self, thread_id: str, server: AppServer, *, tools=frozenset({(MCP_SERVER, TOOL)})):
         self.thread_id = thread_id
         self.server = server
+        self.tools = tools
         self.connection_id = uuid4().hex
         self.generation = uuid4().hex
         self._lock = Lock()
@@ -121,27 +111,35 @@ class _Connection:
         turn_id = params.get("turnId")
         if not isinstance(turn_id, str) or turn_id not in self._active_turns:
             return None
-        arguments = _request_arguments(params, self.server_name, self.tool)
+        meta = params.get("_meta")
+        if params.get("mode") != "form" or not isinstance(meta, dict):
+            return None
+        server_name, tool = params.get("serverName"), meta.get("tool_name")
+        if not isinstance(server_name, str) or not isinstance(tool, str):
+            return None
+        if (server_name, tool) not in self.tools or meta.get("codex_approval_kind") != "mcp_tool_call":
+            return None
+        arguments = approval_arguments(tool, meta.get("tool_params"))
         if arguments is None:
             return None
-        return _Request(request_id, turn_id, arguments, datetime.now().isoformat(),
-                        self._unique_item(turn_id))
+        item_id = self._unique_item(turn_id, server_name, tool, arguments)
+        if item_id is None and memory_approval(tool, arguments):
+            return None
+        return _Request(request_id, turn_id, arguments, datetime.now().isoformat(), item_id,
+                        server_name, tool)
 
-    def _unique_item(self, turn_id: str) -> str | None:
+    def _unique_item(self, turn_id: str, server_name: str, tool: str, arguments: dict) -> str | None:
         # 表单未携带工具项 ID。只有回合内存在唯一候选时才能确认结果。
-        items = self._items.get(turn_id, {})
-        if len(items) != 1:
+        matches = [item_id for item_id, item in self._items.get(turn_id, {}).items()
+                   if (item.get("server"), item.get("tool")) == (server_name, tool)
+                   and same_arguments(item.get("arguments"), arguments)]
+        if len(matches) != 1:
             return None
-        item_id, item = next(iter(items.items()))
-        if not self._matches_tool(item):
-            return None
+        item_id = matches[0]
         if any(req.turn_id == turn_id and req.item_id == item_id
                for req in self._requests.values()) or (turn_id, item_id) in self._awaiting_result:
             return None
         return item_id
-
-    def _matches_tool(self, item: dict) -> bool:
-        return (item.get("server"), item.get("tool")) == (self.server_name, self.tool)
 
     def _notification(self, method: str, params: dict) -> None:
         if params.get("threadId") != self.thread_id:
@@ -152,6 +150,8 @@ class _Connection:
             self._turn_event(method, params.get("turn"))
         elif method in ("item/started", "item/completed"):
             self._item_event(method, params.get("turnId"), params.get("item"))
+        elif method == "thread/closed":
+            self.disconnect()
 
     def _item_event(self, method: str, turn_id: str, item: dict) -> None:
         if not isinstance(item, dict) or item.get("type") != "mcpToolCall":
@@ -159,20 +159,34 @@ class _Connection:
         item_id = item.get("id")
         if not isinstance(turn_id, str) or not isinstance(item_id, str):
             return
+        withdrawn = None
         with self._lock:
             if turn_id not in self._active_turns:
                 return
             items = self._items.setdefault(turn_id, {})
             if method == "item/started":
-                items[item_id] = item
+                if (item.get("server"), item.get("tool")) in self.tools:
+                    items[item_id] = item
                 return
             items.pop(item_id, None)
             current = self._awaiting_result.pop((turn_id, item_id), None)
-            if current is not None:
+            withdrawn = self._pop_item_request(turn_id, item_id)
+            current = current or withdrawn
+            if current is not None and current.settlement is not None:
                 self._confirm(current, item)
+        if withdrawn:
+            self._request_settled(withdrawn)
+            _changed()
+
+    def _pop_item_request(self, turn_id: str, item_id: str) -> _Request | None:
+        request_id = next((rid for rid, req in self._requests.items()
+                           if (req.turn_id, req.item_id) == (turn_id, item_id)), None)
+        return self._requests.pop(request_id, None)
 
     def _confirm(self, current: _Request, item: dict) -> None:
-        if self._matches_tool(item) and _item_confirms(item, current.decision):
+        if ((item.get("server"), item.get("tool")) == (current.server_name, current.tool)
+                and same_arguments(item.get("arguments"), current.arguments)
+                and _item_confirms(item, current.decision)):
             result = ApprovalResolution(True, "Codex 已确认审批决定生效。", True)
         else:
             result = _UNCONFIRMED
@@ -238,14 +252,15 @@ class _Connection:
 
     def close(self) -> None:
         with self._close_lock:
-            if self._closed:
-                return
-            self._invalidate()
-            self._connection_closed()
+            self.disconnect()
             self.server.close()
             with _lock:
                 if _owners.get(self.thread_id) is self:
                     del _owners[self.thread_id]
+
+    def disconnect(self) -> None:
+        self._invalidate()
+        self._connection_closed()
 
     def _connection_closed(self) -> None:
         _changed()
@@ -283,8 +298,12 @@ class _Connection:
         return {
             "target": {"threadId": self.thread_id, "connectionId": self.connection_id,
                        "generation": self.generation, "requestId": current.request_id},
-            "tool": self.tool,
-            "details": observed_details(self.server_name, self.tool, current.arguments),
+            "item": {"threadId": self.thread_id, "turnId": current.turn_id,
+                     "itemId": current.item_id},
+            "server": current.server_name,
+            "tool": current.tool,
+            "args": current.arguments,
+            "details": observed_details(current.server_name, current.tool, current.arguments),
             "state": "sending" if sending else "pending",
             "decision_options": [] if sending else list(DECISIONS),
         }
@@ -377,6 +396,9 @@ def decide(thread_id: str, data, decision: str) -> ApprovalResolution:
         owner = _owners.get(thread_id)
     if owner:
         return owner.decide(target, decision)
+    managed = getattr(acp_registry.get(thread_id), "mcp_approvals", None)
+    if managed is not None:
+        return managed.decide(target, decision)
     from .daemon_approvals import decide_observed
 
     return decide_observed(thread_id, target, decision)
@@ -385,4 +407,6 @@ def decide(thread_id: str, data, decision: str) -> ApprovalResolution:
 def pending() -> list[tuple[str, dict]]:
     with _lock:
         owners = list(_owners.values())
+    owners.extend(handle.mcp_approvals for handle in acp_registry.handles()
+                  if getattr(handle, "mcp_approvals", None) is not None)
     return [card for owner in owners for card in owner.pending()]

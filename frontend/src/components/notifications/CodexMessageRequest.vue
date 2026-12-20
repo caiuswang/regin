@@ -27,6 +27,18 @@ const decisions = computed(() => canDecide.value
     <dl class="message-details">
       <dt>{{ t('misc.blocker_popout.message_tool') }}</dt>
       <dd><code>{{ tool }}</code></dd>
+      <template v-if="message?.operation">
+        <dt>{{ t('misc.codex_memory.operation') }}</dt>
+        <dd>{{ t(`misc.codex_memory.${message.operation}`) }}</dd>
+      </template>
+      <template v-if="message?.operation === 'read' && tool !== 'memory_read'">
+        <dt>{{ t('misc.codex_memory.scope') }}</dt>
+        <dd>{{ message.scope || t('misc.codex_memory.default_scope') }}</dd>
+      </template>
+      <template v-if="message?.operation === 'replace_lesson'">
+        <dt>{{ t('misc.codex_memory.replacement') }}</dt>
+        <dd><code>{{ message.supersedes }}</code></dd>
+      </template>
       <template v-if="message?.key">
         <dt>{{ t('misc.blocker_popout.message_key') }}</dt>
         <dd><code>{{ message.key }}</code></dd>

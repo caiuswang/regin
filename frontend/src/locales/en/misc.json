@@ -1388,6 +1388,18 @@
     "failed_as_of": "The tracker could not answer — {error}. The stage beside it is unchanged, still as of {time}. Every other figure on this page is local and unaffected.",
     "claimed": "claimed {time}"
   },
+  "codex_memory": {
+    "operation": "Operation",
+    "read": "Read memory",
+    "write_lesson": "Record lesson",
+    "replace_lesson": "Replace lesson",
+    "replacement": "Memory ID to replace",
+    "scope": "Query scope",
+    "default_scope": "Configured memory scope",
+    "policy_blocked": "Blocked by approval policy",
+    "cancelled": "Cancelled by user",
+    "retry_on_request": "The Codex approval policy is set to never. Enable on-request approvals in Codex and retry the call."
+  },
   "codex_approval": {
     "heading": "Codex approval",
     "command": "Command",

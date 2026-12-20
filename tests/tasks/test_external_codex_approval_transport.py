@@ -39,6 +39,13 @@ ARGUMENTS = {
 }
 PROMPT = "调用 send_to_user。"
 RECALL_ARGUMENTS = {"query": "D438 审批回归", "reinforce": False}
+MEMORY_ARGUMENTS = {
+    "recall": RECALL_ARGUMENTS,
+    "memory_read": {"memory_id": "abcd"},
+    "index_root": {},
+    "index_expand": {"node_id": "agent-memory", "scope": "all"},
+    "index_fetch": {"node_id": "agent-memory", "reinforce": False},
+}
 
 
 class Responses(BaseHTTPRequestHandler):
@@ -49,7 +56,7 @@ class Responses(BaseHTTPRequestHandler):
             if item.get("role") == "user":
                 turn.clear()
             turn.append(item)
-        names = {"mcp__memory"} if self.server.tool == "recall" else {"mcp__regin", "mcp__send_to_user"}
+        names = {"mcp__memory"} if self.server.tool in MEMORY_ARGUMENTS else {"mcp__regin", "mcp__send_to_user"}
         namespace = next((tool for tool in body["tools"] if tool.get("name") in names), None)
         outcomes = [item["output"] for item in turn if item["type"] == "function_call_output"]
         if namespace is None or outcomes:
@@ -58,7 +65,7 @@ class Responses(BaseHTTPRequestHandler):
             self.reply([("response.completed", {"response": {"id": "resp_done", "output": []}})])
             return
 
-        arguments = RECALL_ARGUMENTS if self.server.tool == "recall" else browser_arguments(turn)
+        arguments = self.server.arguments if self.server.arguments is not None else browser_arguments(turn)
         call_id = uuid4().hex
         call = {
             "id": f"fc_{call_id}", "type": "function_call", "call_id": f"call_{call_id}",
@@ -120,9 +127,16 @@ def codex(tmp_path, monkeypatch, responses, request):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.chdir(tmp_path)
     port = responses.server_port
-    responses.tool = getattr(request, "param", "send_to_user")
+    requested_tool = getattr(request, "param", "send_to_user")
+    responses.tool = "send_to_user" if requested_tool == "lesson" else requested_tool
+    responses.arguments = MEMORY_ARGUMENTS.get(requested_tool)
+    if requested_tool == "lesson":
+        from lib.memory import remember
+
+        previous = remember("需要替换的旧经验", title="先核对调用身份")
+        responses.arguments = {**ARGUMENTS, "type": "lesson", "supersedes": previous}
     server, script = (
-        ("memory", "lib/memory/mcp_server.py") if responses.tool == "recall"
+        ("memory", "lib/memory/mcp_server.py") if responses.tool in MEMORY_ARGUMENTS
         else ("regin", "lib/regin_mcp/server.py")
     )
     (home / "config.toml").write_text(f"""
@@ -294,9 +308,9 @@ def assert_settled(rpc, thread_id, turn_id, request_id, *, approved):
     assert completed["id"] == turn_id
 
 
-def start_turn(rpc, thread_id):
+def start_turn(rpc, thread_id, **settings):
     return rpc.call("turn/start", {
-        "threadId": thread_id, "input": [{"type": "text", "text": PROMPT}],
+        "threadId": thread_id, "input": [{"type": "text", "text": PROMPT}], **settings,
     })["turn"]["id"]
 
 
@@ -384,7 +398,7 @@ def test_external_codex_approval_transport(codex, transport):
 
 
 @pytest.fixture
-def browser_server(codex, flask_client, tmp_db, tmp_path, monkeypatch):
+def browser_server(codex, flask_client, tmp_db, tmp_memory_db, tmp_path, monkeypatch):
     from werkzeug.serving import make_server
 
     from lib.settings import settings
@@ -405,6 +419,8 @@ def browser_server(codex, flask_client, tmp_db, tmp_path, monkeypatch):
         monkeypatch.setenv("REGIN_CONFIG_DIR", str(tmp_path / "config"))
         monkeypatch.setenv("REGIN_DATA_DIR", str(tmp_path / "data"))
         monkeypatch.setenv("REGIN_TRACE_TEST", "0")
+        monkeypatch.setenv("REGIN_AGENT_MEMORY__DB_PATH", str(tmp_memory_db))
+        monkeypatch.setenv("REGIN_AGENT_MEMORY__DENSE_ENABLED", "false")
         monkeypatch.setenv("PYTHONPATH", str(ROOT))
         events = ("SessionStart", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "SessionEnd")
         hooks = {}
@@ -447,9 +463,9 @@ def resumed_turn(owner, marker):
 
 
 @contextmanager
-def chromium_approval(browser_server, mode, thread_id, marker, other_id=""):
+def chromium_approval(browser_server, mode, thread_id, marker, other_id="", replacement=""):
     script = ROOT / "frontend/tests/fixtures/f220_chromium_approval.mjs"
-    argv = ["node", str(script), mode, thread_id, marker, other_id]
+    argv = ["node", str(script), mode, thread_id, marker, other_id, replacement]
     origin, token = browser_server
     env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH")
            if key in os.environ}
@@ -489,7 +505,7 @@ def test_external_codex_approval_browser_roundtrip(codex, browser_server):
 
 
 @contextmanager
-def daemon_pending(codex, *, server_name="send-to-user", tool="send_to_user"):
+def daemon_thread(codex, *, server_name, tool):
     from websockets.sync.client import unix_connect
 
     binary, home = codex
@@ -514,10 +530,15 @@ def daemon_pending(codex, *, server_name="send-to-user", tool="send_to_user"):
                 })
                 entry, = status["data"]
                 assert tool in entry["tools"]
-                turn_id = start_turn(rpc, thread_id)
-                parked = rpc.event(ELICITATION, threadId=thread_id, turnId=turn_id,
-                                   serverName=server_name)
-                yield rpc, thread_id, turn_id, parked["id"]
+                yield rpc, thread_id
+
+
+@contextmanager
+def daemon_pending(codex, *, server_name="send-to-user", tool="send_to_user"):
+    with daemon_thread(codex, server_name=server_name, tool=tool) as (rpc, thread_id):
+        turn_id = start_turn(rpc, thread_id)
+        parked = rpc.event(ELICITATION, threadId=thread_id, turnId=turn_id, serverName=server_name)
+        yield rpc, thread_id, turn_id, parked["id"]
 
 
 @pytest.mark.parametrize("decision", ("allow_once", "cancel"))
@@ -582,6 +603,123 @@ def test_f218_shared_daemon_memory_recall_approval(codex, browser_server, respon
             assert item["status"] == "failed", item
             assert item["error"]["message"] == "user cancelled MCP tool call"
         assert responses.outcomes.get(timeout=TIMEOUT)
+
+
+@contextmanager
+def memory_connection(codex, transport, server_name, tool, cwd):
+    if transport == "daemon":
+        with daemon_pending(codex, server_name=server_name, tool=tool) as (native, thread_id, turn_id, rid):
+            yield thread_id, native, turn_id, rid
+        return
+    from lib.agent_codex.launcher import launch_run
+
+    handle = launch_run(PROMPT, cwd=str(cwd), permission_mode="default")
+    try:
+        yield handle.trace_id, None, None, None
+    finally:
+        handle.close("测试结束")
+
+
+def request_cards(client, thread_id):
+    rows = client.get("/api/agent-messages/blockers").get_json()["blockers"]
+    return [row for row in rows if row["trace_id"] == thread_id]
+
+
+def wait_for_card(client, thread_id):
+    deadline = time.monotonic() + TIMEOUT
+    while time.monotonic() < deadline:
+        rows = request_cards(client, thread_id)
+        if rows:
+            card, = rows
+            return card["message_approval"]
+        time.sleep(0.02)
+    pytest.fail(f"会话 {thread_id} 未出现审批卡")
+
+
+def exercise_memory_decision(client, browser_server, native, decision, card):
+    target, args = card["target"], card["args"]
+    thread_id = target["threadId"]
+    if decision == "original":
+        native.decide(target["requestId"], "cancel")
+    elif card["tool"] == "send_to_user" and decision == "allow_once":
+        with chromium_approval(browser_server, "memory-lesson", thread_id, args["title"], decision,
+                               args["supersedes"]):
+            pass
+    else:
+        response = client.post(f"/api/sessions/{thread_id}/external-codex-approval",
+                               json={"target": target, "decision": decision})
+        assert response.get_json() == {
+            "delivered": True, "detail": "Codex 已确认审批决定生效。", "request_closed": True,
+        }
+
+
+def assert_lesson_write(thread, previous_id, allowed):
+    from lib.agent_messages.store import list_session_messages
+    from lib.memory import get
+
+    previous = get(previous_id)
+    if allowed:
+        assert_messages(thread, title=ARGUMENTS["title"])
+        assert previous.status == "retired"
+        assert get(previous.superseded_by).source_trace_id == thread
+    else:
+        assert not list_session_messages(thread)
+        assert previous.status == "active" and previous.superseded_by is None
+
+
+@pytest.mark.parametrize("codex", (*MEMORY_ARGUMENTS, "lesson"), indirect=True)
+@pytest.mark.parametrize(("transport", "decision"), (
+    ("managed", "allow_once"), ("managed", "cancel"),
+    ("daemon", "allow_once"), ("daemon", "cancel"), ("daemon", "original"),
+))
+def test_memory_approval_roundtrip(codex, browser_server, responses, flask_client, tmp_path, transport, decision):
+    tool = responses.tool
+    message_server = "send-to-user" if transport == "daemon" else "regin"
+    server = "memory" if tool in MEMORY_ARGUMENTS else message_server
+    with memory_connection(codex, transport, server, tool, tmp_path) as (thread, native, turn, rid):
+        card = wait_for_card(flask_client, thread)
+        assert (card["server"], card["tool"], card["args"]) == (server, tool, responses.arguments)
+        assert card["item"]["threadId"] == thread and card["item"]["itemId"]
+        assert card["decision_options"] == ["allow_once", "cancel"]
+        target = card["target"]
+        if native:
+            assert target["requestId"] == rid
+        exercise_memory_decision(flask_client, browser_server, native, decision, card)
+        if native:
+            native.event("serverRequest/resolved", threadId=thread, requestId=rid)
+            item = native.event("item/completed", threadId=thread, turnId=turn, item_type="mcpToolCall")
+            assert card["item"] == {"threadId": thread, "turnId": turn, "itemId": item["params"]["item"]["id"]}
+        result = str(responses.outcomes.get(timeout=TIMEOUT))
+        allowed = decision == "allow_once"
+        assert ("user cancelled MCP tool call" in result) != allowed, result
+        assert not request_cards(flask_client, thread)
+        url = f"/api/sessions/{thread}/external-codex-approval"
+        assert flask_client.post(url, json={"target": target, "decision": "cancel"}).status_code == 409
+        if tool == "send_to_user":
+            assert_lesson_write(thread, responses.arguments["supersedes"], allowed)
+
+
+@pytest.mark.parametrize("codex", ("recall",), indirect=True)
+def test_memory_policy_blocked(codex, browser_server, flask_client, responses):
+    with daemon_thread(codex, server_name="memory", tool="recall") as (native, thread_id):
+        turn = start_turn(native, thread_id, approvalPolicy="never")
+        item = native.event("item/completed", threadId=thread_id, turnId=turn, item_type="mcpToolCall")
+        reason = "MCP tool call requires approval, but approval policy is never"
+        assert item["params"]["item"]["error"]["message"] == reason
+        assert reason in str(responses.outcomes.get(timeout=TIMEOUT))
+        native.event("turn/completed", threadId=thread_id)
+        assert not request_cards(flask_client, thread_id)
+        from lib.orm import SessionLocal
+        from lib.orm.models import SessionSpan
+        from sqlmodel import select
+
+        with SessionLocal() as db:
+            observations = db.exec(select(SessionSpan).where(
+                SessionSpan.trace_id == thread_id, SessionSpan.name == "permission.request",
+            )).all()
+        assert any(json.loads(row.attributes)["approval_turn_id"] == turn for row in observations)
+        with chromium_approval(browser_server, "memory-policy-blocked", thread_id, reason):
+            pass
 
 
 @pytest.mark.parametrize("decision", ("allow", "cancel"))
