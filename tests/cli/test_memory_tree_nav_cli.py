@@ -27,8 +27,9 @@ from lib.memory import mcp_server, tree_nav
 from lib.orm import SessionLocal
 from lib.orm.models import SessionSpan
 from lib.settings import settings
+from lib.topics.core import empty_graph, write_split_graph
 from lib.topics.graph_io import load_authoritative_graph
-from lib.topics.wiki import wiki_dir
+from lib.topics.wiki import topic_wiki_page, wiki_dir
 from lib.trace.span_gates import RECALL_ARM, span_count
 
 
@@ -96,6 +97,120 @@ def _out(*argv: str) -> str:
 
 def _exit(*argv: str) -> int:
     return runner.invoke(app, list(argv)).exit_code
+
+
+@pytest.fixture
+def navigation_projects(tmp_path, monkeypatch):
+    a, b, missing = (tmp_path / name for name in ("project-a", "project-b", "missing"))
+    for repo, label in ((a, "A"), (b, "B")):
+        graph = empty_graph(repo)
+        graph["topics"] = {
+            "shared.v2": {"label": f"{label} root", "kind": "bucket"},
+            f"{label.lower()}-leaf": {
+                "label": f"{label} project leaf", "parent_id": "shared.v2",
+                "refs": [{"path": f"{label}.py", "role": "implementation"}],
+            },
+            "unplaced": {"label": f"{label} unplaced leaf"},
+        }
+        write_split_graph(repo, graph)
+        wiki_dir(repo).mkdir(parents=True)
+        topic_wiki_page(repo, "shared.v2").write_text(f"{label} wiki")
+        mid = memory.remember(f"{label} project lesson", kind="lesson",
+                              title=f"{label} project lesson",
+                              scope=f"repo:{repo.name}")
+        memory.get_store().link_authoritative_topic(mid, "shared.v2", source="manual")
+    missing.mkdir()
+    (a / "src").mkdir()
+    monkeypatch.chdir(a / "src")
+    monkeypatch.setattr(settings, "repo_paths", [tmp_path, a, b, missing])
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    return a, b, missing
+
+
+@pytest.mark.parametrize("requested,label,other", [
+    ("", "A", "B"), ("repo:project-b", "B", "A"),
+])
+def test_memory_navigation_project_graph(navigation_projects, requested, label, other):
+    a, b, _ = navigation_projects
+    repo = {"A": a, "B": b}[label]
+    scope_args = ["--scope", requested] if requested else []
+    root = _out("memory", "index-root", *scope_args)
+    assert root == mcp_server.index_root(requested)
+    _assert_root_topics(root, label, other)
+
+    expanded = _out("memory", "index-expand", "shared.v2", *scope_args)
+    assert expanded == mcp_server.index_expand("shared.v2", requested).strip()
+    assert f"{label} project leaf" in expanded
+    assert f"{other} project leaf" not in expanded
+
+    fetched = _out("memory", "index-fetch", "shared.v2", "--no-reinforce", *scope_args)
+    assert fetched == mcp_server.index_fetch("shared.v2", scope=requested, reinforce=False)
+    assert str(wiki_dir(repo) / "shared-v2.md") in fetched
+    _assert_project_lessons(fetched, label, other)
+
+    recalled = json.loads(_out(
+        "memory", "recall-for-task", f"{label} root", "--session", "sid",
+        "--json", *scope_args))
+    assert recalled["subsystem"] == "shared.v2"
+    assert [hit["title"] for hit in recalled["hits"]] == [f"{label} project lesson"]
+
+
+def _assert_root_topics(output, label, other):
+    assert f"{label} root" in output and f"{other} root" not in output
+    assert "skills ·" in output and "preferences ·" in output
+    assert "unclassified · Unclassified (1 sub" in output
+
+
+def _assert_project_lessons(output, label, other):
+    assert f"{label} project lesson" in output
+    assert f"{other} project lesson" not in output
+
+
+def test_memory_navigation_unregistered_nested_project(navigation_projects,
+                                                       monkeypatch):
+    a, _, _ = navigation_projects
+    monkeypatch.setattr(settings, "repo_paths", [a.parent])
+    (a / ".git").mkdir()
+    store = memory.get_store()
+    for scope in (f"repo:{a.parent.name}", "global"):
+        mid = memory.remember(f"Lesson for {scope}", kind="lesson",
+                              title=f"Lesson for {scope}", scope=scope)
+        store.link_authoritative_topic(mid, "shared.v2", source="manual")
+
+    output = _out("memory", "index-fetch", "shared.v2", "--no-reinforce")
+    assert output == mcp_server.index_fetch("shared.v2", reinforce=False)
+    assert "A root" in output and "Lesson for global" in output
+    assert "Lesson for repo:" not in output and "A project lesson" not in output
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_memory_missing_project_graph(navigation_projects, monkeypatch, explicit):
+    _, _, missing = navigation_projects
+    if not explicit:
+        monkeypatch.chdir(missing)
+    requested = f"repo:{missing.name}" if explicit else ""
+    scope_args = ["--scope", requested] if explicit else []
+    root = _out("memory", "index-root", *scope_args)
+    assert root == mcp_server.index_root(requested)
+    _assert_missing_root(root)
+
+    node = _leaf_node()
+    for verb, tool in (("index-expand", mcp_server.index_expand),
+                       ("index-fetch", mcp_server.index_fetch)):
+        output = _out("memory", verb, node, *scope_args)
+        assert output == tool(node, scope=requested)
+        assert output.startswith("no topic node")
+
+    recalled = json.loads(_out(
+        "memory", "recall-for-task", "agent memory", "--subsystem", node,
+        "--session", "sid", "--json", *scope_args))
+    assert recalled == {"subsystem": None, "hit_count": 0, "hits": []}
+
+
+def _assert_missing_root(output):
+    assert "no project topic graph" in output
+    assert "skills ·" in output and "preferences ·" in output
+    assert "A root" not in output and "agent-memory ·" not in output
 
 
 # ── parity with the MCP tools (the only non-tautological comparison) ──

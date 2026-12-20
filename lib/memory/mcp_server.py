@@ -138,14 +138,15 @@ def index_root(scope: str = "") -> str:
     a long-tail topic not yet classified).
 
     Args:
-        scope: Optional repo scope filter like "repo:regin". Empty
-            applies the configured scope policy; pass "all" to count
-            memories across every scope.
+        scope: A scope like "repo:regin" selects that project's topic graph
+            and filters its memories. Otherwise the graph follows the
+            working directory. Empty applies the scope policy, while "all"
+            counts memories across every scope.
 
     Returns:
         Each root as `id · label (N sub, M mem)` with its router blurb.
     """
-    return _nav().render_index_root(_scope(scope))
+    return _nav().render_index_root(scope)
 
 
 @mcp.tool()
@@ -155,14 +156,13 @@ def index_expand(node_id: str, scope: str = "") -> str:
 
     Args:
         node_id: A topic node id from `index_root` / a prior `index_expand`.
-        scope: Optional repo scope filter like "repo:regin";
-            empty applies the scope policy, "all" opts out.
+        scope: Topic graph and memory scope, as in index_root.
 
     Returns:
         The node's blurb + subtree memory count, then each child as a card.
         A leaf node says so and points you at `index_fetch`.
     """
-    return _nav().render_index_expand(node_id, _scope(scope))
+    return _nav().render_index_expand(node_id, scope)
 
 
 @mcp.tool()
@@ -172,8 +172,8 @@ def index_fetch(node_id: str, top_k: int = 10, scope: str = "",
     **addresses, not contents**, so you spend tokens only on what you choose
     to open:
 
-    - the curated **wiki path** (`.regin/topics/wiki/<id>.md`) — Read it for
-      the topic narrative;
+    - the full path to the target project's **wiki page** — Read it for the
+      topic narrative;
     - the topic's **source-file refs** (path + role) — Read the relevant ones;
     - its **memories** as importance-ranked titles + ids — `recall` the one
       you want.
@@ -184,8 +184,7 @@ def index_fetch(node_id: str, top_k: int = 10, scope: str = "",
     Args:
         node_id: The topic node to read (its subtree's memories are listed).
         top_k: Max memory titles to list (default 10, capped at 50).
-        scope: Optional repo scope filter like "repo:regin";
-            empty applies the scope policy, "all" opts out.
+        scope: Topic graph and memory scope, as in index_root.
         reinforce: Whether this fetch counts as wiki usage. A genuine
             navigation pull (default) bumps the wiki's exposure counter;
             pass False for AUDIT / curation / eval sweeps so surveying the
@@ -194,7 +193,7 @@ def index_fetch(node_id: str, top_k: int = 10, scope: str = "",
     Returns:
         `## wiki`, `## source refs`, `## memories` sections of pointers.
     """
-    return _nav().render_index_fetch(node_id, top_k=top_k, scope=_scope(scope),
+    return _nav().render_index_fetch(node_id, top_k=top_k, scope=scope,
                                      reinforce=reinforce)
 
 

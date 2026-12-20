@@ -10,7 +10,6 @@ import typer
 from ._common import (
     _SESSION_OPT,
     _fingerprint,
-    _merged_graph,
     _print_memory_line,
     _tool_scope,
     _walk,
@@ -18,6 +17,11 @@ from ._common import (
     tree_nav_module,
 )
 
+_NAV_SCOPE_HELP = (
+    "repo:<name> selects a project's topic graph and filters its memories. "
+    "Otherwise use the working directory's project. "
+    "'all' skips memory scope filtering."
+)
 
 @memory_app.command("recall")
 def cmd_recall(
@@ -103,14 +107,13 @@ def cmd_read(
 def cmd_index_root(
     scope: Optional[str] = typer.Option(
         None, "--scope",
-        help="e.g. repo:regin; omitted applies the scope policy, 'all' opts out"),
+        help=_NAV_SCOPE_HELP),
     session: Optional[str] = _SESSION_OPT,
 ) -> None:
     """List the top-level topic buckets — step 1 of the tree walk (CLI form of
     `mcp__memory__index_root`, for harnesses without MCP)."""
-    scope = _tool_scope(scope)
-    _walk(session, "index-root",
-          tree_nav_module().render_index_root(scope or ""), scope=scope or "")
+    rendered, effective_scope = tree_nav_module().render_index_root_with_scope(scope)
+    _walk(session, "index-root", rendered, scope=effective_scope or "")
 
 
 @memory_app.command("index-expand")
@@ -118,13 +121,12 @@ def cmd_index_expand(
     node_id: str = typer.Argument(..., help="Topic node id from index-root"),
     scope: Optional[str] = typer.Option(
         None, "--scope",
-        help="e.g. repo:regin; omitted applies the scope policy, 'all' opts out"),
+        help=_NAV_SCOPE_HELP),
     session: Optional[str] = _SESSION_OPT,
 ) -> None:
     """Drill into one topic node and list its children — step 2 of the walk."""
-    scope = _tool_scope(scope)
     _walk(session, "index-expand",
-          tree_nav_module().render_index_expand(node_id, scope or ""),
+          tree_nav_module().render_index_expand(node_id, scope),
           node_id=node_id)
 
 
@@ -134,7 +136,7 @@ def cmd_index_fetch(
     top_k: int = typer.Option(10, "--top-k", help="Max memory titles (max 50)"),
     scope: Optional[str] = typer.Option(
         None, "--scope",
-        help="e.g. repo:regin; omitted applies the scope policy, 'all' opts out"),
+        help=_NAV_SCOPE_HELP),
     reinforce: bool = typer.Option(
         True, "--reinforce/--no-reinforce",
         help="Count as wiki usage; pass --no-reinforce for audit sweeps"),
@@ -142,10 +144,9 @@ def cmd_index_fetch(
 ) -> None:
     """Read a topic node's wiki path, source refs and memory titles — step 3,
     the leaf. Returns addresses, not contents."""
-    scope = _tool_scope(scope)
     _walk(session, "index-fetch",
           tree_nav_module().render_index_fetch(
-              node_id, top_k=top_k, scope=scope or "", reinforce=reinforce),
+              node_id, top_k=top_k, scope=scope, reinforce=reinforce),
           node_id=node_id, reinforce=reinforce)
 
 
@@ -156,9 +157,10 @@ def _resolve_subsystem_node(graph: dict, subsystem: Optional[str], task: str,
     when it routes nowhere)."""
     if subsystem and subsystem in (graph.get("topics") or {}):
         return subsystem
-    from lib.topics.route import match_topic
-    routed = match_topic(repo_path, task)
-    return routed.get("id") if routed else None
+    if repo_path is None:
+        return None
+    from lib.topics.route import route_explain
+    return route_explain(repo_path, task)["id"]
 
 
 def _task_subtree_memories(store, graph: dict, node_id: Optional[str],
@@ -228,7 +230,7 @@ def cmd_recall_for_task(
     top_k: int = typer.Option(3, "--top-k"),
     scope: Optional[str] = typer.Option(
         None, "--scope",
-        help="e.g. repo:regin; omitted applies the scope policy, 'all' opts out"),
+        help=_NAV_SCOPE_HELP),
     json_out: bool = typer.Option(
         False, "--json",
         help="Emit the hits as JSON (subsystem, hit_count, and a hits array of "
@@ -247,14 +249,13 @@ def cmd_recall_for_task(
     """
     import lib.memory as memory
     from lib.hook_plugin import post_span
-    from lib.settings import settings
 
     store = memory.get_store()
-    graph = _merged_graph()
-    scope = _tool_scope(scope)
-    node_id = _resolve_subsystem_node(graph, subsystem, task,
-                                      settings.project_root)
-    mems = _task_subtree_memories(store, graph, node_id, top_k, scope)
+    navigation = tree_nav_module().resolve_navigation(scope)
+    node_id = _resolve_subsystem_node(navigation.graph, subsystem, task,
+                                      navigation.project)
+    mems = _task_subtree_memories(store, navigation.graph, node_id, top_k,
+                                  navigation.scope)
     hits = _hit_summaries(mems)
 
     # Side effects fire in BOTH output modes — never gated on format.
