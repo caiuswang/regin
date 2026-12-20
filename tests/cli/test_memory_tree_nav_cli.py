@@ -213,6 +213,22 @@ def _assert_missing_root(output):
     assert "A root" not in output and "agent-memory ·" not in output
 
 
+def test_memory_navigation_without_cwd(navigation_projects, monkeypatch):
+    from lib.memory import scoping
+
+    monkeypatch.setattr(scoping, "current_directory", lambda: None)
+    assert tree_nav.resolve_navigation().scope == "global"
+    assert tree_nav.resolve_navigation("all").scope is None
+    root = _out("memory", "index-root")
+    assert root == mcp_server.index_root()
+    _assert_missing_root(root)
+
+    requested = "repo:project-b"
+    root = _out("memory", "index-root", "--scope", requested)
+    assert root == mcp_server.index_root(requested)
+    _assert_root_topics(root, "B", "A")
+
+
 # ── parity with the MCP tools (the only non-tautological comparison) ──
 
 def test_index_root_matches_the_mcp_tool(filled_node):
