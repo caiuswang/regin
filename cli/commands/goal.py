@@ -10,6 +10,7 @@ file-keyed table in CLAUDE.local.md. See `lib/goal_preflight.py` for the why.
 from __future__ import annotations
 
 import json as _json
+import os
 
 import typer
 
@@ -91,7 +92,7 @@ def cmd_goal_feedback(
 
     result = record_outcome(
         goal, included_ids=included, offered_ids=offered, failures=fail,
-        tags=tag, topics=topic, trace_id=trace_id)
+        tags=tag, topics=topic, trace_id=trace_id, cwd=os.getcwd())
     get_activity_logger("goal").write(
         "feedback_recorded", reinforced=len(result.reinforced),
         new_lessons=len(result.new_lessons),

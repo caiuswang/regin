@@ -7,11 +7,21 @@ teardown so the durable store is never polluted.
 
 from __future__ import annotations
 
+import json
+
 import pytest
+from typer.testing import CliRunner
 
 import lib.memory as memory
+from cli.commands.goal import goal_app
+from cli.commands.memory import memory_app
+from hook_manager.core import HookPayload
+from hook_manager.handlers.post_tool_trace import _record_agent_message
 from lib.goal_feedback import FAIL_TAG, OutcomeResult, record_outcome, render_summary
 from lib.goal_preflight import recall_lessons, record_offered
+from lib.orm import SessionLocal
+from lib.orm.models import Repo, SessionRepo
+from lib.settings import settings
 
 pytestmark = pytest.mark.skipif(
     not memory.enabled(), reason="memory store disabled in this environment")
@@ -71,6 +81,78 @@ def test_failures_become_new_lessons(seed_lesson):
     finally:
         for mid in result.new_lessons:
             memory.forget(mid)
+
+
+@pytest.mark.parametrize(("policy", "scope", "visible_from_b"), [
+    ("global", "global", True),
+    ("per-repo", "repo:project-a", False),
+    ("per-repo-tagged", "repo:project-a", True),
+])
+def test_memory_feedback_source_scope(monkeypatch, tmp_path, policy, scope,
+                                      visible_from_b):
+    project_a = tmp_path / "project-a"
+    project_b = tmp_path / "project-b"
+    project_a.mkdir()
+    project_b.mkdir()
+    monkeypatch.setattr(settings, "repo_paths", [project_a, project_b])
+    monkeypatch.setattr(settings, "main_worktree", tmp_path)
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", policy)
+    trace_id = "feedback-source-session"
+    with SessionLocal() as session:
+        secondary = Repo(name=project_b.name, path=str(project_b))
+        primary = Repo(name=project_a.name, path=str(project_a))
+        session.add_all([secondary, primary])
+        session.flush()
+        session.add_all([
+            SessionRepo(trace_id=trace_id, repo_id=secondary.id, is_primary=0,
+                        created_at="2026-01-01 00:00:00"),
+            SessionRepo(trace_id=trace_id, repo_id=primary.id, is_primary=1,
+                        created_at="2026-01-02 00:00:00"),
+        ])
+        session.commit()
+
+    monkeypatch.chdir(project_b)
+    runner = CliRunner()
+    written = runner.invoke(goal_app, [
+        "feedback", "Verify checkout", "--trace-id", trace_id,
+        "--fail", "Verify pagination on an empty checkout.", "--json",
+    ], catch_exceptions=False)
+    assert written.exit_code == 0, written.output
+    lesson_id, = json.loads(written.stdout)["new_lessons"]
+    lesson = memory.get(lesson_id)
+    assert lesson.scope == scope
+    assert lesson.source_trace_id == trace_id
+
+    payload = HookPayload(event="PostToolUse", session_id=trace_id, cwd=str(project_a))
+    _record_agent_message(payload, {"message": "Check empty inputs.",
+                                   "type": "lesson", "title": "Empty inputs"}, {}, None)
+    explicit_lesson, = [row for row in memory.get_store().list_memories(include_tests=True)
+                        if "send_to_user" in row["tags"]]
+    assert explicit_lesson["scope"] == lesson.scope
+
+    assert (lesson_id in _recalled_pagination_ids(runner)) == visible_from_b
+
+    monkeypatch.chdir(project_a)
+    assert _recalled_pagination_ids(runner) == [lesson_id]
+
+
+def _recalled_pagination_ids(runner):
+    recalled = runner.invoke(memory_app, ["recall", "pagination", "--json", "--fts-only"],
+                             catch_exceptions=False)
+    assert recalled.exit_code == 0, recalled.output
+    return [hit["id"] for hit in json.loads(recalled.stdout)]
+
+
+def test_feedback_falls_back_to_cwd_without_source_repo(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "repo_paths", [tmp_path])
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    trace_id = "unassociated-feedback-session"
+    result = record_outcome("Verify checkout", failures=["Check empty inputs."],
+                            trace_id=trace_id, cwd=str(tmp_path), is_test=True)
+    lesson_id, = result.new_lessons
+    lesson = memory.get(lesson_id)
+    assert lesson.scope == f"repo:{tmp_path.name}"
+    assert lesson.source_trace_id == trace_id
 
 
 def test_failure_lesson_ranks_below_a_hand_written_one(seed_lesson):

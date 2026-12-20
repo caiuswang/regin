@@ -37,6 +37,7 @@ from dataclasses import dataclass, field as dc_field
 from lib.activity_log import get_activity_logger
 from lib.memory.models import DISTILL_TAG, MemoryInput
 from lib.memory.reflect import _text_similarity
+from lib.memory.scoping import session_repo_name
 
 log = get_activity_logger("memory")
 
@@ -66,18 +67,8 @@ def _session_scope(trace_id: str) -> str:
     'global' when the session isn't associated with one. This is what
     lets distilled memories carry their repo category without the caller
     having to know it."""
-    from lib.orm.engine import get_connection
-    conn = get_connection()
-    try:
-        row = conn.execute(
-            "SELECT r.name FROM session_repos sr "
-            "JOIN repos r ON r.id = sr.repo_id "
-            "WHERE sr.trace_id = ? "
-            "ORDER BY sr.is_primary DESC, sr.created_at ASC LIMIT 1",
-            (trace_id,)).fetchone()
-    finally:
-        conn.close()
-    return f"repo:{row['name']}" if row else "global"
+    name = session_repo_name(trace_id)
+    return f"repo:{name}" if name else "global"
 
 
 def _session_spans(trace_id: str) -> list[dict]:
