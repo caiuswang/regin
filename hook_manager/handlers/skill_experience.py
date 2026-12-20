@@ -24,7 +24,8 @@ def handle(payload: HookPayload) -> HookResponse | None:
     try:
         from lib.memory.skill_experience import (
             emit_skill_experience_span, skill_experience_injection)
-        block, mems = skill_experience_injection(skill_id, payload.session_id)
+        block, mems = skill_experience_injection(
+            skill_id, payload.session_id, cwd=payload.cwd)
     except Exception:
         return None  # memory must never block a tool call
     if not block:

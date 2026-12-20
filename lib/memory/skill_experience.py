@@ -60,7 +60,7 @@ def leaf_id_for_skill(skill_id: str) -> Optional[str]:
     return f"skill-{sid}" if sid else None
 
 
-def _skill_memories(leaf_id: str, cfg) -> list[dict]:
+def _skill_memories(leaf_id: str, cfg, scope: Optional[str]) -> list[dict]:
     """Active memories filed under a skill meta-leaf, importance-ranked and
     top-k capped. [] when `leaf_id` is not a known skill node, so a skill with
     no meta-leaf injects nothing."""
@@ -70,7 +70,7 @@ def _skill_memories(leaf_id: str, cfg) -> list[dict]:
         return []
     store = memory.get_store()
     out = []
-    for mid in store.memories_for_topic_subtree([leaf_id], scope=None):
+    for mid in store.memories_for_topic_subtree([leaf_id], scope=scope):
         m = store.get_dict(mid)
         if m:
             out.append(m)
@@ -111,13 +111,15 @@ def _record_injection(session_id: str, mems: list[dict], query: str) -> None:
 
 
 def skill_experience_injection(skill_id: str, session_id: Optional[str], *,
-                               query: Optional[str] = None
+                               query: Optional[str] = None,
+                               cwd: Optional[str] = None,
                                ) -> tuple[str, list[dict]]:
     """`(block, mems)` for `skill_id`: the rendered `<skill_experience>` block
     and the memories that fed it. `('', [])` when the feature is disabled, the
     skill has no meta-leaf, or nothing is filed under it. Records the injection
     as a side effect when a block is produced — the caller emits the trace span
     (see `emit_skill_experience_span`) so the shared core stays HookPayload-free."""
+    from lib.memory.scoping import resolve_recall_scope
     from lib.settings import settings
     cfg = settings.agent_memory
     if not (cfg.enabled and cfg.auto_inject and cfg.skill_experience_inject):
@@ -126,7 +128,7 @@ def skill_experience_injection(skill_id: str, session_id: Optional[str], *,
     if not leaf_id:
         return "", []
     try:
-        mems = _skill_memories(leaf_id, cfg)
+        mems = _skill_memories(leaf_id, cfg, resolve_recall_scope(cwd))
     except Exception:
         return "", []
     if not mems:

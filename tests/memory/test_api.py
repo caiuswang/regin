@@ -103,6 +103,20 @@ def test_recall_probe(flask_client):
                              json={}).status_code == 400
 
 
+def test_recall_probe_applies_per_repo_policy_without_project(flask_client, monkeypatch):
+    from lib.settings import settings
+
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    global_id = _seed()
+    repo_id = memory.remember("Restart stale backend before Playwright runs.",
+                              kind="gotcha", scope="repo:myrepo")
+    request = {"query": "playwright backend", "mode": "fts", "include_tests": True}
+    default = flask_client.post("/api/memory/recall", json=request).get_json()
+    explicit = flask_client.post("/api/memory/recall", json={**request, "scope": "all"}).get_json()
+    assert {row["id"] for row in default["hits"]} == {global_id}
+    assert {row["id"] for row in explicit["hits"]} == {global_id, repo_id}
+
+
 def test_reflect_endpoint(flask_client):
     _seed()
     data = flask_client.post("/api/memory/reflect",

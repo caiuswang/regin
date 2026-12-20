@@ -7,6 +7,7 @@ based on `settings.agent_memory.scope_policy`:
   * `global`          — everything written and recalled in one scope.
   * `per-repo`        — writes from inside a registered repo are stamped
                         `repo:<name>`; recall narrows to that repo + global.
+                        无法识别项目时，召回只查 global，写入需要显式范围。
   * `per-repo-tagged` — repo-local writes, globally visible recall
                         (scope recorded for provenance, never filtered on).
 """
@@ -21,6 +22,23 @@ from lib.settings import settings
 # The escape hatch a caller passes to opt out of the scope policy entirely.
 # Not a stored scope: no memory is ever written with it.
 ALL_SCOPES = "all"
+
+
+class MemoryScopeError(ValueError):
+    pass
+
+
+class UnknownMemoryProject(MemoryScopeError):
+    def __init__(self):
+        super().__init__("无法识别记忆所属的项目。请在已注册的项目中重试，"
+                         "或显式指定 global 或 repo:<name>。")
+
+
+def current_directory() -> str | None:
+    try:
+        return os.getcwd()
+    except FileNotFoundError:
+        return None
 
 
 def _repo_name_for(cwd: str) -> Optional[str]:
@@ -52,22 +70,32 @@ def session_repo_name(trace_id: str) -> Optional[str]:
         ).first()
 
 
-def resolve_write_scope(cwd: Optional[str], *, trace_id: Optional[str] = None) -> str:
+def resolve_write_scope(cwd: Optional[str], *, trace_id: Optional[str] = None,
+                        requested: Optional[str] = None) -> str:
     """Apply the write policy, preferring the source session's repo over `cwd`."""
-    if settings.agent_memory.scope_policy == "global":
+    if requested:
+        if requested == ALL_SCOPES:
+            raise MemoryScopeError("all 只用于检索。写入时请指定 global 或 repo:<name>。")
+        return requested
+    policy = settings.agent_memory.scope_policy
+    if policy == "global":
         return "global"
     name = session_repo_name(trace_id) if trace_id else None
     if not name and cwd:
         name = _repo_name_for(cwd)
-    return f"repo:{name}" if name else "global"
+    if name:
+        return f"repo:{name}"
+    if policy == "per-repo":
+        raise UnknownMemoryProject()
+    return "global"
 
 
 def resolve_recall_scope(cwd: Optional[str]) -> Optional[str]:
     """Scope filter for recall from `cwd`; None means no narrowing."""
-    if settings.agent_memory.scope_policy != "per-repo" or not cwd:
+    if settings.agent_memory.scope_policy != "per-repo":
         return None
-    name = _repo_name_for(cwd)
-    return f"repo:{name}" if name else None
+    name = _repo_name_for(cwd) if cwd else None
+    return f"repo:{name}" if name else "global"
 
 
 def resolve_tool_scope(requested: Optional[str],
@@ -93,5 +121,6 @@ def resolve_tool_scope(requested: Optional[str],
     return resolve_recall_scope(cwd)
 
 
-__all__ = ["ALL_SCOPES", "resolve_write_scope", "resolve_recall_scope",
-           "resolve_tool_scope", "session_repo_name"]
+__all__ = ["ALL_SCOPES", "MemoryScopeError", "UnknownMemoryProject", "current_directory",
+           "resolve_write_scope", "resolve_recall_scope", "resolve_tool_scope",
+           "session_repo_name"]

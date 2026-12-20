@@ -70,6 +70,7 @@ def recall_lessons(goal: str, *, limit: int = _MAX_LESSONS) -> list[dict]:
     """
     try:
         import lib.memory as memory
+        from lib.memory.scoping import current_directory, resolve_recall_scope
         if not memory.enabled():
             return []
         # FTS mode keeps preflight fast and offline — no dense-model load on
@@ -80,7 +81,7 @@ def recall_lessons(goal: str, *, limit: int = _MAX_LESSONS) -> list[dict]:
         # by `goal feedback --included`); letting preflight bump it would
         # inflate the very usefulness signal we measure.
         hits = memory.recall(goal, top_k=max(limit * 2, limit), mode="fts",
-                             reinforce=False)
+                             scope=resolve_recall_scope(current_directory()), reinforce=False)
     except Exception:
         return []
 

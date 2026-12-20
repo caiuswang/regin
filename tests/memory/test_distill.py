@@ -5,8 +5,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import lib.memory as memory
 from lib.memory.distill import distill_session
+from lib.memory.scoping import UnknownMemoryProject
+from lib.settings import settings
 
 
 class StubLLM:
@@ -110,6 +114,19 @@ def test_distill_explicit_scope_overrides_session_repo():
     # proposals stay out of recall until approved
     assert memory.recall("pytest ImportError venv", mode="fts",
                          include_tests=True) == []
+
+
+def test_distill_unknown_project_requires_scope(monkeypatch):
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    _seed_session()
+    store = memory.get_store()
+    with pytest.raises(UnknownMemoryProject, match="无法识别"):
+        distill_session(store, "sess-d", llm=_llm(_PYTEST_ITEM))
+    assert store.list_memories(include_tests=True) == []
+
+    result = distill_session(store, "sess-d", scope="global", llm=_llm(_PYTEST_ITEM))
+    memory_id, = result.memory_ids
+    assert store.get(memory_id).scope == "global"
 
 
 def test_approval_makes_proposal_recallable():

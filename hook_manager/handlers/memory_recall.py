@@ -123,7 +123,7 @@ def _skill_experience(payload: HookPayload, cfg) -> str:
     from lib.memory.skill_experience import (
         emit_skill_experience_span, skill_experience_injection)
     block, mems = skill_experience_injection(
-        name.lstrip("/"), payload.session_id,
+        name.lstrip("/"), payload.session_id, cwd=payload.cwd,
         query=_recall_query(payload.prompt or ""))
     if block:
         raw = payload.raw or {}

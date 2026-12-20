@@ -84,8 +84,8 @@ def cmd_remember(
                              help="lesson | gotcha | preference | fact | "
                                   "procedure"),
     title: Optional[str] = typer.Option(None, "--title"),
-    scope: str = typer.Option("global", "--scope",
-                              help="global or repo:<name>"),
+    scope: Optional[str] = typer.Option(
+        None, "--scope", help="写入范围为 global 或 repo:<name>，默认按配置策略解析"),
     topic: Optional[str] = typer.Option(
         None, "--topic", help="Authoritative topic node id to file under — "
         "incl. the global meta-roots (skills, preferences, …)"),
@@ -102,8 +102,17 @@ def cmd_remember(
     a navigable home in the tree-nav index.
     """
     import lib.memory as memory
+    from lib.memory.scoping import MemoryScopeError, current_directory, resolve_write_scope
+    from lib.settings import settings
 
     _validate_remember_args(kind, title, topic)
+    if not scope and settings.agent_memory.scope_policy != "per-repo":
+        scope = "global"
+    try:
+        scope = resolve_write_scope(None if scope else current_directory(), requested=scope)
+    except MemoryScopeError as exc:
+        typer.echo(f"{exc} 请传入 --scope。", err=True)
+        raise typer.Exit(1) from exc
     mid = memory.remember(
         body, kind=kind, title=title, scope=scope, importance=importance,
         tags=[t.strip() for t in tags.split(",") if t.strip()]
@@ -384,8 +393,14 @@ def cmd_distill(
     import lib.memory as memory
     from lib.memory.adapters import resolve_distiller
     from lib.memory.distill import distill_session
-    result = distill_session(memory.get_store(), trace_id, scope=scope,
-                             llm=resolve_distiller(), force=force)
+    from lib.memory.scoping import MemoryScopeError
+
+    try:
+        result = distill_session(memory.get_store(), trace_id, scope=scope,
+                                 llm=resolve_distiller(), force=force)
+    except MemoryScopeError as exc:
+        typer.echo(f"{exc} 请传入 --scope。", err=True)
+        raise typer.Exit(1) from exc
     if result.skipped_already_distilled:
         print(f"{trace_id}: skipped (already distilled; use --force to re-run)")
         return

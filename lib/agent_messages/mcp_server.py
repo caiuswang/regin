@@ -31,6 +31,7 @@ def send_to_user(
     key: str = "",
     links: list[str] | None = None,
     supersedes: str = "",
+    scope: str = "",
 ) -> str:
     """Display a message directly to the user, mid-task.
 
@@ -73,6 +74,8 @@ def send_to_user(
             (status=retired, chained via superseded_by) and replace it with
             this lesson — the non-destructive way to correct or refresh a
             stale memory. Ignored if the id doesn't resolve to a memory.
+        scope: `lesson` 的可选写入范围，接受 `global` 或 `repo:<name>`。
+            省略时按当前项目和配置的范围策略解析。
 
     Returns:
         "delivered" once the call is acknowledged. Persistence is handled

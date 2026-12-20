@@ -1,11 +1,8 @@
 """Handler: PostToolUse → emit a `tool.{name}` span per call.
 
-The model already sees tool input/response in its transcript, so this
-handler does NOT return `additional_context` — that was transcript noise
-(the `fa3922e` silent-trace policy). But the *trace DB* still needs the
-data so the session-trace view can show tool activity under each prompt
-span. This handler posts one span per tool call; full raw payloads stay
-in `~/.claude/hook-payloads.jsonl` via `trace_payload`.
+This handler posts one span per tool call. Full raw payloads stay in
+`~/.claude/hook-payloads.jsonl` via `trace_payload`. Hook context is reserved
+for lesson capture errors the tool response cannot report.
 """
 
 from __future__ import annotations
@@ -51,14 +48,14 @@ def handle(payload: HookPayload) -> HookResponse | None:
     if payload.is_workflow_subagent:
         return HookResponse(suppress_output=True)
     try:
-        _emit_span(payload)
+        warning = _emit_span(payload)
     except Exception:
-        pass
-    # No additional_context — the model has the tool input/response already.
-    return HookResponse(suppress_output=True)
+        warning = None
+    return HookResponse(suppress_output=True, additional_context=warning,
+                        system_message=warning)
 
 
-def _emit_span(payload: HookPayload) -> None:
+def _emit_span(payload: HookPayload) -> str | None:
     from lib.hook_plugin import post_span  # type: ignore
     tool = payload.tool_name or 'unknown'
     tool_input = payload.tool_input or {}
@@ -97,7 +94,8 @@ def _emit_span(payload: HookPayload) -> None:
     )
 
     if is_send:
-        _record_agent_message(payload, tool_input, attrs, span_id)
+        return _record_agent_message(payload, tool_input, attrs, span_id)
+    return None
 
 
 def _call_identity_attrs(payload: HookPayload, provider, tool: str,
@@ -136,7 +134,7 @@ def _attach_origin_attrs(attrs: dict, raw: dict) -> None:
 
 
 def _record_agent_message(payload, tool_input: dict, attrs: dict,
-                          span_id: str | None) -> None:
+                          span_id: str | None) -> str | None:
     """Persist a send_to_user call into the canonical agent_messages store.
 
     Best-effort: the hook must never fail because the message store is
@@ -163,23 +161,26 @@ def _record_agent_message(payload, tool_input: dict, attrs: dict,
     except Exception:
         pass
     if tool_input.get('type') == 'lesson':
-        _remember_lesson(payload, tool_input, attrs, span_id, is_test)
+        return _remember_lesson(payload, tool_input, attrs, span_id, is_test)
+    return None
 
 
 def _remember_lesson(payload, tool_input: dict, attrs: dict,
-                     span_id: str | None, is_test: bool) -> None:
+                     span_id: str | None, is_test: bool) -> str | None:
     """`send_to_user(type=lesson)` is the explicit capture endpoint into
     the cross-session agent memory: besides landing in the inbox, the
     lesson body becomes a working-tier memory carrying the span/agent
     provenance this hook already has. Guarded separately from the message
     write so neither store's failure can block the other."""
+    from lib.memory.scoping import MemoryScopeError, resolve_write_scope
+
     try:
         import lib.memory as memory
         if not memory.enabled():
-            return
+            return None
         from lib.memory import retitle
-        from lib.memory.scoping import resolve_write_scope
         from lib.memory.store import title_from_body
+        scope = resolve_write_scope(payload.cwd, requested=tool_input.get('scope'))
         body = str(tool_input.get('message', ''))
         # A lesson's title is mandatory; if the agent didn't supply one,
         # derive a placeholder from the body so the lesson is still captured
@@ -193,7 +194,7 @@ def _remember_lesson(payload, tool_input: dict, attrs: dict,
         common = dict(
             kind='lesson',
             title=supplied_title or title_from_body(body),
-            scope=resolve_write_scope(payload.cwd),
+            scope=scope,
             tags=tags,
             source_trace_id=payload.session_id,
             source_span_id=span_id,
@@ -214,5 +215,8 @@ def _remember_lesson(payload, tool_input: dict, attrs: dict,
         from lib.memory.tree_io import export_tree_if_stale
         from lib.settings import settings as _settings
         export_tree_if_stale(str(_settings.main_worktree))
+    except MemoryScopeError as exc:
+        return f"经验未写入记忆。{exc} 请传入 scope。"
     except Exception:
         pass
+    return None

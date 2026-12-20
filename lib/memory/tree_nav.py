@@ -150,13 +150,13 @@ def _current_project(cwd: Path, registered: list[Path]) -> Path:
     return cwd
 
 
-def _target_project(cwd: Path, requested: str | None,
+def _target_project(cwd: Path | None, requested: str | None,
                     registered: list[Path]) -> Path | None:
-    current = _current_project(cwd, registered)
+    current = _current_project(cwd, registered) if cwd is not None else None
     if requested and requested.startswith("repo:"):
         name = requested.removeprefix("repo:")
-        return next((path for path in [*registered, current] if path.name == name),
-                    None)
+        return next((path for path in [*registered, current]
+                     if path is not None and path.name == name), None)
     return current
 
 
@@ -200,9 +200,11 @@ def _navigation_graph(graph: dict) -> dict:
 
 def resolve_navigation(requested: str | None = None) -> TopicNavigation:
     """Resolve the graph target from the raw scope, before applying filtering."""
+    from lib.memory.scoping import current_directory
     from lib.settings import settings
 
-    cwd = Path.cwd().resolve()
+    directory = current_directory()
+    cwd = Path(directory).resolve() if directory is not None else None
     registered = [path.resolve() for path in settings.repo_paths]
     project = _target_project(cwd, requested, registered)
     graph = _project_graph(project) if project is not None else {}

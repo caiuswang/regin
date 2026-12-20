@@ -170,6 +170,22 @@ def test_route_unified_separates_guidance_from_memories(monkeypatch):
     assert [r["slug"] for r in out["memories"]] == ["memory/x"]
 
 
+def test_route_unified_applies_memory_scope_from_unknown_project(monkeypatch, tmp_path):
+    import lib.memory as memory
+    from lib.settings import settings
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "repo_paths", [])
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    monkeypatch.setattr(settings.agent_memory, "dense_enabled", False)
+    global_id = memory.remember("Quasar telescope calibration", kind="fact")
+    repo_id = memory.remember("Quasar telescope alignment", kind="fact", scope="repo:myrepo")
+    default = pattern_router.route_unified("quasar telescope", kinds=["memory"])
+    explicit = pattern_router.route_unified("quasar telescope", kinds=["memory"], repo="myrepo")
+    assert {hit["id"] for hit in default["memories"]} == {global_id}
+    assert {hit["id"] for hit in explicit["memories"]} == {global_id, repo_id}
+
+
 def test_route_unified_kinds_select_legs(monkeypatch):
     """`kinds` decides which legs run: pattern/wiki → route(), memory →
     _memory_route_results. Neither leg is invoked for a source not requested."""

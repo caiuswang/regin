@@ -70,6 +70,23 @@ def test_handler_injects_on_auto_invoke():
     assert "Restart backend for E2E" in r.additional_context
 
 
+def test_unknown_project_skill_injection_only_includes_global(monkeypatch):
+    from hook_manager.core import HookPayload
+    from hook_manager.handlers import memory_recall, skill_experience
+    from lib.settings import settings
+
+    monkeypatch.setattr(settings.agent_memory, "scope_policy", "per-repo")
+    global_id = _seed()
+    repo_id = memory.remember("Project runbook", kind="fact", scope="repo:myrepo")
+    memory.get_store().link_authoritative_topic(repo_id, _LEAF, source="manual")
+
+    slash = HookPayload(event="UserPromptSubmit", prompt="/playwright-screenshots")
+    tool = _skill_payload("playwright-screenshots")
+    for response in (memory_recall.handle(slash), skill_experience.handle(tool)):
+        assert global_id[:8] in response.additional_context
+        assert repo_id[:8] not in response.additional_context
+
+
 def test_handler_none_for_non_skill_tool():
     from hook_manager.core import HookPayload
     from hook_manager.handlers import skill_experience

@@ -10,7 +10,6 @@ file-keyed table in CLAUDE.local.md. See `lib/goal_preflight.py` for the why.
 from __future__ import annotations
 
 import json as _json
-import os
 
 import typer
 
@@ -85,14 +84,21 @@ def cmd_goal_feedback(
              "'none' (or '-') when the tree dead-ended and no node fits — the "
              "lesson is filed unbound instead of being misrouted by keyword guess"),
     trace_id: str = typer.Option(None, "--trace-id", help="Originating session trace id"),
+    scope: str | None = typer.Option(
+        None, "--scope", help="失败经验的写入范围，可选 global 或 repo:<name>"),
     json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
 ) -> None:
     from lib.activity_log import get_activity_logger
     from lib.goal_feedback import outcome_to_dict, record_outcome, render_summary
+    from lib.memory.scoping import MemoryScopeError, current_directory
 
-    result = record_outcome(
-        goal, included_ids=included, offered_ids=offered, failures=fail,
-        tags=tag, topics=topic, trace_id=trace_id, cwd=os.getcwd())
+    try:
+        result = record_outcome(
+            goal, included_ids=included, offered_ids=offered, failures=fail,
+            tags=tag, topics=topic, trace_id=trace_id, cwd=current_directory(), scope=scope)
+    except MemoryScopeError as exc:
+        typer.echo(f"{exc} 请传入 --scope。", err=True)
+        raise typer.Exit(1) from exc
     get_activity_logger("goal").write(
         "feedback_recorded", reinforced=len(result.reinforced),
         new_lessons=len(result.new_lessons),
