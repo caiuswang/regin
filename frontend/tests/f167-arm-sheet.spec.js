@@ -181,3 +181,47 @@ test('test_codex_skill_catalog_scopes discards late arm results', async ({ page 
   await page.getByRole('option', { name: /Second project/ }).click()
   await expect(page.getByTestId('task-arm-skill-picked-review')).toBeVisible()
 })
+
+test('Codex Arm submits the same skill from the new project with its own id', async ({ page }) => {
+  const second = '/tmp/f167-ws/b'
+  const name = 'goal-verified-treenav'
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await openTaskArm(page, async () => {
+    await page.route('**/api/agent-runs/launch-options', route => route.fulfill({
+      json: launchOptions({ cwds: [REPO, second], providers: [
+        { id: 'claude', display_name: 'Claude', available: true, launch_modes: ['sdk'] },
+        { id: 'codex', display_name: 'OpenAI Codex', available: true, launch_modes: ['sdk'] },
+      ] }),
+    }))
+    await page.route('**/api/agent-runs/skill-options*', route => {
+      const query = new URL(route.request().url()).searchParams
+      const cwd = query.get('cwd')
+      const id = query.has('branch') ? 'changed-id' : cwd === REPO ? 'first-id' : 'second-id'
+      const skills = cwd ? [{ name, source: 'project', id }] : []
+      return route.fulfill({ json: { cwd, skills } })
+    })
+    await page.route('**/api/tasks/65/comments', route => route.fulfill({ json: { threads: [] } }))
+    await page.route('**/api/tasks/65/schedule', route => route.fulfill({ status: 404, json: { error: 'no schedule' } }))
+    await page.route('**/api/tasks/65/prompt-preview', route => route.fulfill({ json: { prompt: '' } }))
+    await page.route('**/api/tasks/65/arm', route => route.fulfill({ json: { ok: true } }))
+  })
+  async function choose(field, label) {
+    await page.getByTestId('task-arm-' + field).click()
+    await page.getByRole('option', { name: label, exact: true }).click()
+  }
+  await choose('provider', 'OpenAI Codex')
+  await choose('cwd', REPO)
+  await choose('skill', /goal-verified-treenav/)
+  await page.getByTestId('task-arm-skill-args').fill('review')
+  await choose('cwd', second)
+  await expect(page.getByTestId('task-arm-submit')).toBeEnabled()
+  await page.getByTestId('live-launch-worktree').click()
+  await page.getByTestId('live-launch-worktree-branch').fill('new-branch')
+  const posted = page.waitForRequest('**/api/tasks/65/arm')
+  await page.getByTestId('task-arm-submit').click()
+  expect((await posted).postDataJSON()).toMatchObject({
+    cwd: second, skill: { name, id: 'second-id', args: 'review' },
+  })
+  expect(errors).toEqual([])
+})

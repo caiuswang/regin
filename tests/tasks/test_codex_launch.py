@@ -904,8 +904,11 @@ def test_codex_skill_catalog_scopes(flask_client, fake_codex, tmp_path, handles,
     ]))
     _launch(handles, nested, prompt="")
 
-    arm = _skill_options(flask_client, nested)
+    alias = tmp_path / "alias"
+    alias.symlink_to(nested, target_is_directory=True)
+    arm = _skill_options(flask_client, alias)
     assert arm.status_code == 200, arm.get_json()
+    assert arm.get_json()["cwd"] == str(nested.resolve())
     session = _session_skills(flask_client)
     assert session.status_code == 200, session.get_json()
     assert arm.get_json()["skills"] == session.get_json()["skills"]
