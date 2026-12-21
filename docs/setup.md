@@ -215,6 +215,47 @@ Known limits:
 
 Design and the per-provider declaration: *Provider launch capabilities* in [ARCHITECTURE.md](../ARCHITECTURE.md#provider-launch-capabilities-task-runs-on-a-non-claude-agent).
 
+## Initialize project memory
+
+Choose a registered repository and save a reviewed plan as `plan.json`.
+Replace the sample `repoId` with that repository's numeric ID and check each
+`sourceRef` against its checkout. Use `"memories": []` to start with topics alone.
+
+```json
+{
+  "repoId": 2,
+  "topics": [
+    {"id": "delivery", "label": "Delivery", "parentId": null},
+    {"id": "checks", "label": "Checks", "parentId": "delivery"}
+  ],
+  "memories": [{
+    "key": "test-command",
+    "topicId": "checks",
+    "title": "Run tests with the Maven wrapper",
+    "body": "Run ./mvnw test from the service root.",
+    "sourceRef": "AGENTS.md#commands"
+  }]
+}
+```
+
+Preview the destination, conflicts and counts first. Apply only after checking
+the printed project name and path. Use the same project ID for navigation.
+
+```sh
+regin memory init-project --plan plan.json
+regin memory init-project --plan plan.json --apply
+regin memory index-root --project 2
+regin memory index-expand delivery --project 2
+regin memory index-fetch checks --project 2
+```
+
+Open **Memory → Tree** and select `repo:<name>`, or run `regin memory read <id>`
+with an ID from the last command. To attach another memory, add a new key with
+the target `topicId` and preview and apply again. Existing keys preserve saved
+edits. The command exports project memories under `.regin/memory/tree/` in the
+target checkout. It preserves existing Wiki pages. For new pages, see
+[Topic proposals](#topic-proposals).
+
 ## Topic proposals
 
 regin can generate reviewable topic graph drafts by running a configured external tool-using agent (e.g. Claude Code). Proposal runs reuse the session trace viewer for monitoring and write drafts under `.regin/topics/proposals/<run_id>/` until a user explicitly accepts or merges them.

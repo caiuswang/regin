@@ -162,9 +162,13 @@ def _load_graph(project: Optional[Repo] = None) -> dict:
 def _project_graph(project: Repo) -> dict:
     from lib.features.projects import features_for_project
     from lib.memory.scoping import feature_scope, is_feature_scope
+    from lib.topics.core import MissingTopicGraphError, empty_graph
     from lib.topics.graph_io import load_authoritative_graph
 
-    graph = load_authoritative_graph(project.path)
+    try:
+        graph = load_authoritative_graph(project.path)
+    except MissingTopicGraphError:
+        graph = empty_graph(project.path)
     features = features_for_project(project.id)
     topics = {key: node for key, node in graph["topics"].items() if not is_feature_scope(key)}
     related = {
@@ -292,14 +296,26 @@ def render_index_root(scope: str = "", *, project: Optional[Repo] = None) -> str
         lines.append(_orphan_nav_card(
             memory.ORPHAN_NODE_ID, memory.ORPHAN_LABEL, memory.ORPHAN_BLURB,
             len(orphans)))
+    if project is not None:
+        return _project_root(project, graph, lines)
     if not lines:
         return "topic graph has no nodes (run `regin topics scan`)"
-    if project is not None:
-        return (f"{project.name} · 展开或读取节点 "
-                f"(`regin memory index-expand|index-fetch <node> --project {project.id}`):\n"
-                + "\n".join(lines))
     return ("top-level topics (then expand / fetch a node — index_expand / "
             "index_fetch, or `regin memory index-expand|index-fetch`):\n"
+            + "\n".join(lines))
+
+
+def _project_root(project: Repo, graph: dict, lines: list[str]) -> str:
+    from lib.memory.scoping import is_feature_scope
+
+    if not any(not is_feature_scope(key) for key in graph["topics"]):
+        hint = (f"{project.name} 尚无项目主题。将计划中的 repoId 设为 {project.id}，"
+                "用 `regin memory init-project --plan <file>` 预览，确认后追加 `--apply`。")
+        if not lines:
+            return f"topic graph has no nodes — {hint}"
+        lines.append(hint)
+    return (f"{project.name} · 展开或读取节点 "
+            f"(`regin memory index-expand|index-fetch <node> --project {project.id}`):\n"
             + "\n".join(lines))
 
 

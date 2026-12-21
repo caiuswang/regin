@@ -70,6 +70,32 @@ def _snapshot_count():
         return len(session.exec(select(GraphSnapshot)).all())
 
 
+def test_project_tree_guides_initialization_before_first_topic(project, tmp_memory_db):
+    from lib.features.store import create
+
+    repo_id, root = project("example")
+    runner = CliRunner()
+    args = ["index-root", "--project", str(repo_id)]
+    empty = runner.invoke(memory_app, args)
+    assert empty.exit_code == 1, empty.exception
+    assert "init-project --plan" in empty.stdout and "--apply" in empty.stdout
+    assert f"repoId 设为 {repo_id}" in empty.stdout
+    assert not (root / ".regin").exists() and _snapshot_count() == 0
+
+    feature = create("First rollout", project_id=repo_id)
+    related = runner.invoke(memory_app, args)
+    assert related.exit_code == 0, related.exception
+    assert "关联需求" in related.stdout and "init-project" in related.stdout
+    detail = runner.invoke(memory_app, ["index-fetch", f"feature:{feature.id}", *args[1:]])
+    assert detail.exit_code == 0 and "First rollout" in detail.stdout
+
+    assert _run(root, _plan(repo_id, [_seed()]), apply=True).exit_code == 0
+    core.topic_split_dir(root).rename(root / "offline")
+    snapshot = runner.invoke(memory_app, args)
+    assert snapshot.exit_code == 0, snapshot.exception
+    assert "Engineering" in snapshot.stdout and "init-project" not in snapshot.stdout
+
+
 def test_memory_init_previews_and_bootstraps_project(project, tmp_memory_db):
     repo_id, root = project("example")
     plan = _plan(repo_id, [_seed()])
