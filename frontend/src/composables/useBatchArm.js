@@ -59,7 +59,7 @@ export function useBatchArm(tasks, accepted, sliceFeatureId) {
     if (!arm.launchOptions(draft.provider).some(o => o.value === draft.launch)) draft.launch = ''
     if (before !== JSON.stringify(draft)) row.notice = cleared()
     arm.adoptUnlisted(draft)
-    await arm.loadSkills(draft.cwd, draft.provider)
+    await arm.loadDraftSkills(draft)
     if (seeded.recalledFields.includes('skills')) {
       const count = draft.skills.length
       arm.pruneUnavailableSkills(draft)

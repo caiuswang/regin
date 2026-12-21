@@ -31,10 +31,13 @@ const cwdChoices = computed(() => {
 })
 const missing = computed(() => draft.skills.filter(arm.skillMissing))
 
-watch(() => [draft.cwd, draft.provider], refreshSkills, { flush: 'sync' })
+watch(() => [
+  draft.cwd, draft.provider,
+  draft.provider === 'codex' && draft.useWorktree ? draft.worktreeBranch.trim() : '',
+], refreshSkills, { flush: 'sync' })
 
 function refreshSkills() {
-  return arm.loadSkills(draft.cwd, draft.provider)
+  return arm.loadDraftSkills(draft)
 }
 
 function selectCwd(value) {
