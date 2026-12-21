@@ -185,6 +185,31 @@ const repository = (page, id) => batchRow(page, id).getByRole('combobox', { name
 const skill = (page, id) => batchRow(page, id).getByRole('textbox', { name: 'Ordered skills (comma separated)' })
 const base = (page, id) => batchRow(page, id).getByTestId('live-launch-worktree-base')
 
+test('Codex batch Arm only releases a saved skill id for a different target', async ({ page }) => {
+  const name = 'goal-verified-treenav'
+  const saved = { provider: 'codex', skill: { name, id: 'saved-id', cwd: '/repo/a' } }
+  const { posted, errors } = await setup(page, [task(71, saved), task(72, saved)], {
+    launchOptions: route => route.fulfill({ json: {
+      ...options, providers: [provider('codex', 'OpenAI Codex', 'opus')],
+    } }),
+    skills: route => {
+      const cwd = new URL(route.request().url()).searchParams.get('cwd')
+      const skills = cwd === '/repo/empty' ? [] : [{ name, id: cwd + '-id' }]
+      return route.fulfill({ json: { cwd, skills } })
+    },
+  })
+  await openBatch(page, [71, 72])
+  await directory(page, 72).fill('/repo/empty')
+  await expect(batchRow(page, 72).getByRole('alert')).toContainText(name)
+  await expect(page.getByTestId('batch-arm-submit')).toBeDisabled()
+  await directory(page, 72).fill('/repo/b')
+  await page.getByTestId('batch-arm-submit').click()
+  await expect.poll(() => posted.length).toBe(2)
+  expect(posted.find(row => row.id === 71).body.skill.id).toBe('saved-id')
+  expect(posted.find(row => row.id === 72).body.skill.id).toBe('/repo/b-id')
+  expect(errors).toEqual([])
+})
+
 async function setupSlices(page, { projects = mixedProjects, reject } = {}) {
   const slices = proposedSlices(projects)
   const statuses = new Map(slices.map(({ id }) => [id, 'idea']))

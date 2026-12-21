@@ -40,7 +40,7 @@ export function armDraft(task) {
     // Ordered: the first opens the run as its slash command, the rest are
     // named after it — so selection order is part of the value.
     skills: armedSkills(skill),
-    skillChoice: skill.id ? { name: skill.name, id: skill.id } : null,
+    skillChoice: skill.id ? { name: skill.name, id: skill.id, cwd: skill.cwd } : null,
     skillArgs: skill.args || '',
     // '' until a source names one, so the prefill can tell "unset" from a
     // pick; `prefilledArmDraft` settles it to DEFAULT_PROVIDER.
@@ -119,6 +119,7 @@ export function useTaskArm() {
   const skillsLoading = ref(false)
   const skillsError = ref('')
   let skillsAsked = 0
+  let codexCwd = ''
 
   async function loadOptions() {
     loading.value = true
@@ -177,7 +178,9 @@ export function useTaskArm() {
   // answer may describe the menu.
   // Keyed on the provider too: each CLI reads its own skill dirs, so a skill
   // claude resolves can be a dead slash command under kimi.
-  async function loadSkills(cwd, provider = '', branch = '') {
+  async function loadDraftSkills(draft) {
+    const { cwd, provider } = draft
+    const branch = draft.useWorktree ? draft.worktreeBranch.trim() : ''
     const asked = ++skillsAsked
     skillsLoaded.value = false
     skillsLoading.value = true
@@ -192,17 +195,21 @@ export function useTaskArm() {
       const res = await api.get(`/agent-runs/skill-options${query}`)
       if (asked !== skillsAsked) return
       skillCatalog.value = res?.skills || []
+      if (provider === 'codex') {
+        // A Codex id pins both the skill revision and its effective worktree.
+        const previous = draft.skillChoice?.cwd || codexCwd
+        codexCwd = res.cwd
+        if (previous && previous !== codexCwd) {
+          const selected = skillCatalog.value.find(skill => skill.name === draft.skills[0])
+          draft.skillChoice = selected ? { name: selected.name, id: selected.id, cwd: codexCwd } : null
+        }
+      }
       skillsLoaded.value = true
     } catch (error) {
       if (asked === skillsAsked) skillsError.value = error.message
     } finally {
       if (asked === skillsAsked) skillsLoading.value = false
     }
-  }
-
-  function loadDraftSkills(draft) {
-    return loadSkills(draft.cwd, draft.provider,
-      draft.useWorktree ? draft.worktreeBranch.trim() : '')
   }
 
   const skillNames = computed(() => new Set(skillCatalog.value.map(s => s.name)))

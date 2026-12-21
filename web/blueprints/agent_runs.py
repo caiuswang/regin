@@ -356,6 +356,8 @@ def api_skill_options():
                 if existing:
                     cwd = existing["path"]
         skills = skill_catalog.available_skills(cwd, provider=provider)
+        if provider == "codex":
+            cwd = str(Path(cwd).expanduser().resolve())
     except (ValueError, worktree.WorktreeRefused) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"cwd": cwd, "provider": provider, "skills": skills})
