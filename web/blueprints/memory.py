@@ -385,6 +385,18 @@ def api_memory_topic(topic_id):
     return jsonify(data)
 
 
+def _taxonomy_graph(root: str) -> dict:
+    from lib.topics.core import MissingTopicGraphError, empty_graph
+    from lib.topics.graph_io import load_authoritative_graph
+    from lib.topics.meta_roots import merge_meta_roots
+
+    try:
+        graph = load_authoritative_graph(root)
+    except MissingTopicGraphError:
+        graph = empty_graph(root)
+    return merge_meta_roots(graph)
+
+
 @memory_bp.route("/api/memory/taxonomy")
 def api_memory_taxonomy():
     """The authoritative topic taxonomy (`.regin/topics/topics/`) as a
@@ -394,18 +406,13 @@ def api_memory_taxonomy():
     node carries its label, router blurb, child/ref counts, subtree memory
     count, child ids, and whether a curated wiki page exists. Optional
     `scope` (e.g. `repo:regin`) filters the memory counts."""
-    from lib.settings import settings
-    from lib.topics.graph_io import load_authoritative_graph
-    from lib.topics.meta_roots import merge_meta_roots
-    from lib.topics.tree import build_tree, node_card, subtree_ids
+    from lib.topics.tree import build_tree, node_card
     from lib.topics.wiki import wiki_dir
     scope = request.args.get("scope") or None
     # The repo dropdown selects which repo's OWN taxonomy to load, not just a
     # count filter over the serving repo's tree.
     root = _scope_repo_root(scope)
-    graph = merge_meta_roots(load_authoritative_graph(root))
-    if not graph or not graph.get("topics"):
-        return jsonify({"roots": [], "nodes": {}})
+    graph = _taxonomy_graph(root)
     store = memory.get_store()
     tree = build_tree(graph)
     children = tree["children"]
@@ -526,9 +533,6 @@ def api_memory_taxonomy_node(node_id):
     narrative (`body`, or null when the node has no curated page), and its
     subtree memories as importance-ranked headlines. `top_k` caps the memory
     list (default 30); `scope` filters it."""
-    from lib.settings import settings
-    from lib.topics.graph_io import load_authoritative_graph
-    from lib.topics.meta_roots import merge_meta_roots
     from lib.topics.tree import subtree_ids
     from lib.topics.wiki import wiki_dir
     store = memory.get_store()
@@ -541,7 +545,7 @@ def api_memory_taxonomy_node(node_id):
         return jsonify(
             _taxonomy_detail(node_id, synthetic, ids, mems, None))
     root = _scope_repo_root(scope)
-    graph = merge_meta_roots(load_authoritative_graph(root) or {})
+    graph = _taxonomy_graph(root)
     node = graph.get("topics", {}).get(node_id)
     if node is None:
         return jsonify({"error": "not found"}), 404

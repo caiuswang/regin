@@ -5,6 +5,39 @@ from __future__ import annotations
 import lib.memory as memory
 
 
+def test_taxonomy_without_project_graph(flask_client, tmp_path, monkeypatch):
+    from lib.settings import settings
+    from lib.topics.graph_io import load_graph_from_snapshot
+    from lib.topics.snapshots import resolve_or_create_repo
+
+    root = tmp_path / "banner"
+    root.mkdir()
+    repo = resolve_or_create_repo(str(root))
+    monkeypatch.setattr(settings, "repo_paths", [root])
+    mid = memory.remember("Banner placement", kind="fact", scope="repo:banner",
+                          is_test=True)
+    memory.remember("Voucher rules", kind="fact", scope="repo:voucher", is_test=True)
+
+    def get_node(path=""):
+        return flask_client.get("/api/memory/taxonomy" + path,
+                                query_string={"scope": "repo:banner"})
+
+    response = get_node()
+    assert response.status_code == 200
+    tree = response.get_json()
+    orphan = memory.ORPHAN_NODE_ID
+    assert orphan in tree["roots"]
+    assert "skills" in tree["roots"]
+    assert all(node["meta"] for key, node in tree["nodes"].items() if key != orphan)
+    detail = get_node("/" + orphan).get_json()
+    assert tree["nodes"][orphan]["mem_count"] == detail["memory_total"] == 1
+    assert [row["id"] for row in detail["memories"]] == [mid]
+    assert get_node("/skills").status_code == 200
+    assert get_node("/unknown").status_code == 404
+    assert not (root / ".regin").exists()
+    assert load_graph_from_snapshot(repo.id) is None
+
+
 def test_mem_headline_falls_back_to_body_snippet_when_untitled():
     """The taxonomy headline must carry a body-derived `snippet` so an
     untitled memory renders readable text in the tree, not the bare kind."""

@@ -69,6 +69,10 @@ class TopicGraphError(Exception):
     """Raised for invalid topic graph operations."""
 
 
+class MissingTopicGraphError(TopicGraphError):
+    """The repository has no topic graph on disk."""
+
+
 @dataclass
 class ValidationResult:
     errors: list[str]
@@ -212,7 +216,7 @@ def load_graph(repo_path: str | Path) -> dict[str, Any]:
             "longer reads it — restore the split layout "
             "(.regin/topics/topics/) from git, or re-bootstrap"
         )
-    raise TopicGraphError(f"missing topic graph: {topic_split_dir(repo_path)}")
+    raise MissingTopicGraphError(f"missing topic graph: {topic_split_dir(repo_path)}")
 
 
 def _load_split_graph(repo_path: str | Path) -> dict[str, Any]:
