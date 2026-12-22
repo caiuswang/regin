@@ -5,6 +5,7 @@ from __future__ import annotations
 _COLLABORATION_OPERATIONS = {
     'spawn_agent', 'send_message', 'wait', 'wait_agent', 'close_agent',
     'resume_agent', 'followup_task', 'interrupt_agent', 'list_agents',
+    'agent_message',
 }
 
 
@@ -23,6 +24,8 @@ def collaboration_attrs(name: str, args: dict | None) -> dict:
         result['collaboration_sender'] = sender
     if message:
         result['collaboration_message'] = message
+    if data.get('encrypted') is True:
+        result['collaboration_message_encrypted'] = True
     return result
 
 
@@ -34,7 +37,7 @@ def _recipients(data: dict) -> list[str]:
     recipients = data.get('receiver_thread_ids', data.get('ids', []))
     if not isinstance(recipients, list):
         recipients = []
-    target = _first_string(data, ('target', 'agent_id', 'agent_thread_id', 'id'))
+    target = _first_string(data, ('target', 'task_name', 'agent_id', 'agent_thread_id', 'id'))
     if target:
         recipients = [*recipients, target]
     return [r for r in recipients if isinstance(r, str) and r]

@@ -21,7 +21,8 @@ export function useAgentLaunchMerge(getSpans, childrenOf) {
     const byStart = new Map()   // subagent.start span_id -> tool.Agent span
     const merged = new Set()    // tool.Agent span_ids folded into a subagent row
     const spans = getSpans() || []
-    const launches = spans.filter(s => s.name === 'tool.Agent')
+    const launches = spans.filter(s => s.name === 'tool.Agent'
+      || s.attributes?.collaboration_operation === 'spawn_agent')
     const starts = spans.filter(s => s.name === 'subagent.start')
     const claimed = new Set()
     function bestLaunch(start, requireParent) {
@@ -29,6 +30,7 @@ export function useAgentLaunchMerge(getSpans, childrenOf) {
       let best = null
       let bestDt = Infinity
       for (const lc of launches) {
+        if (lc.name !== 'tool.Agent') continue
         if (claimed.has(lc.span_id)) continue
         if (requireParent && (lc.parent_id || null) !== (start.parent_id || null)) continue
         if ((lc.attributes?.subagent_type || '') !== aType) continue
@@ -89,6 +91,7 @@ export function useAgentLaunchMerge(getSpans, childrenOf) {
   function agentDescription(span) {
     return readableCodexText(launchForSubagent(span)?.attributes?.description
       || span.attributes?.agent_launch_description
+      || span.attributes?.description
       || span.attributes?.label || '')
   }
   // A resumed agent's later run has its own prompt (the SendMessage turn, read
@@ -97,6 +100,7 @@ export function useAgentLaunchMerge(getSpans, childrenOf) {
   function agentPrompt(span) {
     return readableCodexText(span.attributes?.agent_segment_prompt
       || launchForSubagent(span)?.attributes?.prompt
+      || launchForSubagent(span)?.attributes?.collaboration_message
       || span.attributes?.agent_launch_prompt
       || span.attributes?.prompt || '')
   }

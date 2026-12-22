@@ -440,7 +440,8 @@ def _roster_entry_base(aid, seg_entry, activity, waiting) -> dict:
     # How long the agent took overall is a different question, and a resumed
     # one answers it from its first run — see `_roster_output_entry`.
     started_at = latest['start_time'] if latest else act.get('first_ts')
-    last_seen = act.get('last_ts') or facts['marker_seen']
+    last_seen = max(filter(None, (act.get('last_ts'), facts['marker_seen'])),
+                    key=lambda ts: _roster_ts(ts) or datetime.min, default=None)
     return {
         'agent_id': aid,
         'agent_type': _entry_agent_type(latest, stop, act),

@@ -224,10 +224,12 @@ def _rescan_foreign_format(trace_id: str, provider, main: str) -> None:
     entirely. Hanging that off the lifecycle hooks alone made it land only
     once the subagent had already finished.
     """
-    if _file_changed(main):
+    main_changed = _file_changed(main)
+    if main_changed:
         from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
         _ingest_transcript_usage(trace_id, main, None, provider)
-    if any(_file_changed(p) for p in _subagent_paths(trace_id, main)):
+    child_changed = any([_file_changed(p) for p in _subagent_paths(trace_id, main)])
+    if child_changed or (main_changed and provider.transcript_format == 'codex'):
         _reconcile_live_subagents(trace_id, provider)
     _record_rescan_gate(trace_id, main)
 

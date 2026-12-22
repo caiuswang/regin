@@ -1737,6 +1737,13 @@
     "retry_attempt_wait": "{label} — attempt {attempt}, retrying in {in}",
     "prompt": "prompt",
     "background_task": "background task",
+    "codex_cell": "Background cell {id}",
+    "codex_cell_status": {
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
     "response": "response",
     "recap": "recap",
     "recap_text": "recap: {text}",

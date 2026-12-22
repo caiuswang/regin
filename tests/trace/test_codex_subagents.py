@@ -59,7 +59,7 @@ def _post_markers() -> None:
                   attributes={"agent_id": AGENT, "agent_type": "default"})
 
 
-def _ingest_main_then_reconcile() -> None:
+def _ingest_main_then_reconcile(*, with_hooks: bool = True) -> None:
     from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
     from lib import hook_plugin
     from lib.providers.codex import CodexProvider
@@ -68,7 +68,8 @@ def _ingest_main_then_reconcile() -> None:
     hook_plugin.set_active_agent_type("codex")
     try:
         with in_process_ingest() as errors:
-            _post_markers()
+            if with_hooks:
+                _post_markers()
             _ingest_transcript_usage(SID, provider.find_session_transcript(SID), None, provider)
             provider.reconcile_subagents(SID)
     finally:
@@ -324,3 +325,40 @@ def test_subagent_string_source_with_top_level_parent_reconciles(codex_home):
     (start,) = _of(_spans(SID), 'subagent.start', AGENT)
     assert start['attributes']['description'] == 'Chandrasekhar'
     assert start['attributes']['prompt_preview'] == 'Reply with exactly the word PING.'
+
+
+def test_codex_rollout_agent_restarts_without_lifecycle_hooks(codex_home):
+    path = Path(codex_home.main)
+    meta = json.loads(path.read_text().splitlines()[0])
+
+    def event(kind, call_id, minute):
+        return {'type': 'event_msg', 'timestamp': f'2026-11-02T11:{minute}:00Z',
+                'payload': {'type': 'item_completed', 'item': {
+                    'type': 'SubAgentActivity', 'id': call_id, 'kind': kind,
+                    'agent_thread_id': AGENT, 'agent_path': '/root/reviewer'}}}
+
+    followup = {'type': 'response_item', 'payload': {'type': 'function_call',
+                'namespace': 'collaboration', 'name': 'followup_task', 'call_id': 'resume',
+                'arguments': '{"target":"/root/reviewer","message":"Review the follow-up."}'}}
+    records = [meta, event('started', 'launch', 51), event('completed', 'result', 52),
+               followup, event('interacted', 'resume', 53)]
+    path.write_text('\n'.join(map(json.dumps, records)) + '\n')
+    _ingest_main_then_reconcile(with_hooks=False)
+    spans = _spans(SID)
+    first, resumed = _of(spans, 'subagent.start', AGENT)
+    (first_stop,) = _of(spans, 'subagent.stop', AGENT)
+    assert first['attributes']['launch_tool_use_id'] == 'launch'
+    assert resumed['attributes']['agent_segment_prompt'] == 'Review the follow-up.'
+    assert first['start_time'] < first_stop['start_time'] < resumed['start_time']
+
+    with path.open('a') as stream:
+        stream.write(json.dumps(event('completed', 'resumed-result', 54)) + '\n')
+    _ingest_main_then_reconcile(with_hooks=False)
+    _ingest_main_then_reconcile(with_hooks=False)
+    spans = _spans(SID)
+    assert len(_of(spans, 'subagent.start', AGENT)) == 2
+    first_stop, last_stop = _of(spans, 'subagent.stop', AGENT)
+    from lib.trace.codex_transcript import read_usage_codex
+    assert first_stop['output_tokens'] is None
+    assert last_stop['output_tokens'] == read_usage_codex(codex_home.child).output_tokens
+    assert _of(spans, 'assistant_response', AGENT)

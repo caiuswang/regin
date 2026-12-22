@@ -290,6 +290,7 @@ export function fullLabel(span) {
   if (name === 'assistant_response') return plainText(a.text) || ft('sessions.trace_formatters.response')
   if (name === 'harness.recap') return plainText(a.content) || ft('sessions.trace_formatters.recap')
   if (name === 'harness.api_retry') return apiRetryLabel(a)
+  if (a.codex_cell_id) return ft('sessions.trace_formatters.codex_cell', { id: a.codex_cell_id })
   if (name === 'tool.failure') {
     const tool = toolDisplayLabel(a.tool_name || 'tool')
     const bits = [ft('sessions.trace_formatters.failed_tool', { tool })]
@@ -818,6 +819,10 @@ function _stripTitle(full, title) {
 export function rowParts(span) {
   const name = span?.name || ''
   const a = span?.attributes || {}
+  if (a.codex_cell_id) {
+    const status = a.status || ({ OK: 'completed', ERROR: 'failed' }[span.status_code] || 'running')
+    return { title: fullLabel(span), subject: ft(`sessions.trace_formatters.codex_cell_status.${status}`) }
+  }
   if (name === 'tool.failure') {
     const prefix = ft('sessions.trace_formatters.failed_tool', { tool: '' }).trim()
     return { title: ft('sessions.row_titles.failed'), subject: _stripTitle(fullLabel(span), prefix) }

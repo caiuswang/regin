@@ -59,6 +59,9 @@ _NOT_TOOLS = frozenset({'UserMessage', 'AgentMessage', 'Reasoning', 'Plan',
 _LEGACY_TOOL_NAMES = {'exec_command': 'Bash', 'shell': 'Bash', 'local_shell': 'Bash'}
 _SPAWN_TOOLS = frozenset({'spawn_agent', 'multi_agent_v1__spawn_agent'})
 _EXIT_CODE_RE = re.compile(r'Process exited with code (-?\d+)')
+_RUNNING_CELL = re.compile(r'^Script running with cell ID (\d+)(?:\n|$)')
+_TERMINAL_CELL = {'Script completed': 'completed', 'Script failed': 'failed',
+                  'Script terminated': 'interrupted'}
 
 
 def entry_key(thread_id: str, identity: str) -> str:
@@ -243,6 +246,9 @@ class _Scan:
         self.turn_open: bool | None = None
         self.artifacts: tuple[dict, ...] = ()
         self.artifact_image_parts: dict[str, dict] = {}
+        self.cell_calls: dict[str, tuple[str, str | None, str | None]] = {}
+        self.cells: dict[str, _Call] = {}
+        self.agent_activity: list[tuple[dict, str]] = []
 
     def _identity(self, *ids: object) -> str:
         for value in ids:
@@ -267,8 +273,68 @@ class _Scan:
             self._on_usage(payload.get('usage'), payload.get('response_id'), ts)
         elif kind == 'event_msg':
             self._on_event(sub, payload, ts)
-        elif kind == 'response_item' and not self.item_model:
-            self._on_legacy_response(sub, payload, ts)
+        elif kind == 'response_item':
+            if self.item_model:
+                self._on_item_response(sub, payload, ts)
+            else:
+                self._on_legacy_response(sub, payload, ts)
+
+    def _on_item_response(self, sub, payload, ts) -> None:
+        if sub == 'agent_message':
+            self._on_agent_message(payload, ts)
+            return
+        call_id = _str(payload.get('call_id'))
+        if not call_id:
+            return
+        name = _str(payload.get('name')) or ''
+        args = _dict(_parse_json(payload.get('arguments')))
+        if sub == 'custom_tool_call' and name == 'exec':
+            self.cell_calls[call_id] = ('exec', None, ts)
+        elif sub == 'function_call' and name == 'wait' and _str(args.get('cell_id')):
+            self.cell_calls[call_id] = ('wait', args['cell_id'], ts)
+        elif sub == 'function_call' and self._is_collaboration(payload, name):
+            call = self._call(call_id, name, args, ts)
+            call.args = {**(call.args or {}), **args}
+            call.call['name'] = name
+        elif sub in ('function_call_output', 'custom_tool_call_output'):
+            if call_id in self.cell_calls:
+                self._on_cell_output(call_id, payload.get('output'), ts)
+            elif call_id in self.calls:
+                self._legacy_output(self.calls[call_id], payload.get('output'), ts)
+
+    @staticmethod
+    def _is_collaboration(payload: dict, name: str) -> bool:
+        return (payload.get('namespace') == 'collaboration' or name.startswith('collaboration')) and bool(
+            collaboration_attrs(name, None))
+
+    def _on_agent_message(self, payload: dict, ts: str | None) -> None:
+        message_id = _str(payload.get('id'))
+        if not message_id:
+            return
+        content = payload.get('content')
+        parts = content if isinstance(content, list) else []
+        args = {'sender_thread_id': payload.get('author'), 'target': payload.get('recipient'),
+                'message': _texts(content),
+                'encrypted': any(_dict(part).get('type') == 'encrypted_content' for part in parts)}
+        call = self._call(message_id, 'agent_message', args, ts)
+        self._finish(call, 'completed', ts)
+
+    def _on_cell_output(self, call_id: str, output: object, ts: str | None) -> None:
+        operation, target, started = self.cell_calls.pop(call_id)
+        text, _ = _legacy_output_text(output)
+        if not text:
+            return
+        running = _RUNNING_CELL.match(text)
+        if operation == 'exec' and running:
+            cell_id = running[1]
+            self.cells[cell_id] = self._call(call_id, 'CodexCell', {'cell_id': cell_id}, started)
+            return
+        call = self.cells.get(target)
+        status = _TERMINAL_CELL.get(text.split('\n', 1)[0])
+        if call and status:
+            call.output = text
+            self._finish(call, status, ts)
+            del self.cells[target]
 
     # -- event_msg ---------------------------------------------------------
 
@@ -346,7 +412,8 @@ class _Scan:
         self.turn_open = False
         self.open_step = None
         for c in self.calls.values():
-            if c.status is None and (turn_id is None or c.turn_id == turn_id):
+            if (c.status is None and c.call['name'] != 'CodexCell'
+                    and (turn_id is None or c.turn_id == turn_id)):
                 c.status = 'interrupted'
                 c.end = ts
                 c.call['is_error'] = True
@@ -378,6 +445,11 @@ class _Scan:
     def _on_tool_item(self, item: dict, payload: dict, completed: bool, ts: str | None) -> None:
         start = _ms_iso(payload.get('started_at_ms')) or ts
         args = _item_tool_input(item)
+        if item.get('type') == 'SubAgentActivity':
+            if completed and ts:
+                self.agent_activity.append((item, ts))
+            if item.get('kind') == 'completed':
+                return
         command_item = item.get('type') == 'CommandExecution'
         command_turn = self._command_turn(payload) if command_item else None
         call = self._call(item['id'], _item_tool_name(item), args, start, command_turn)
@@ -385,7 +457,7 @@ class _Scan:
             call.command_item = self._command_identity(command_turn)
             call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v}}
         if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity') and args:
-            call.args = {**(call.args or {}), **args}
+            call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v is not None}}
         if completed:
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
@@ -434,7 +506,7 @@ class _Scan:
         exit_code = item.get('exit_code')
         c.exit_code = exit_code if type(exit_code) is int else None
         c.output = _item_output(item)
-        c.agent_ids = _receiver_ids(item)
+        c.agent_ids = _receiver_ids(item) or c.agent_ids
         if item.get('type') == 'McpToolCall' and status == 'failed':
             from lib.agent_codex.approval_scope import memory_failure
 
@@ -480,7 +552,8 @@ class _Scan:
         parsed = _parse_json(text)
         if c.call['name'] in _SPAWN_TOOLS and isinstance(parsed, dict):
             agent = _str(parsed.get('agent_id'))
-            c.agent_ids = [agent] if agent else []
+            if agent:
+                c.agent_ids = [agent]
         self._finish(c, 'completed', ts)
 
 
@@ -669,6 +742,8 @@ def _tool_attrs(c: _Call) -> dict:
         attrs.update(summary)
         attrs['tool_input'] = summary
     attrs.update(collaboration_attrs(c.call['name'], c.args))
+    if c.call['name'] == 'CodexCell':
+        attrs['codex_cell_id'] = c.args['cell_id']
     if c.agent_ids:
         attrs['agent_ids'] = list(c.agent_ids)
     if c.call['name'] == 'Bash' and isinstance((c.args or {}).get('command'), str):
@@ -821,3 +896,18 @@ def spawn_edges(path: str) -> list[tuple[str, str]]:
         return []
     return [(c.call['id'], agent) for cid in scan.call_order
             for c in (scan.calls[cid],) for agent in c.agent_ids]
+
+
+def subagent_activity(path: str) -> list[tuple[dict, str, dict]]:
+    try:
+        scan = _scan(path)
+    except OSError:
+        return []
+    if scan is None:
+        return []
+    return [(item, ts, _activity_details(scan.calls.get(item['id'])))
+            for item, ts in scan.agent_activity]
+
+
+def _activity_details(call: _Call | None) -> dict:
+    return collaboration_attrs(call.call['name'], call.args) if call else {}

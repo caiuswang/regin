@@ -19,6 +19,8 @@ live-rescan poll may re-run it.
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 from lib.activity_log import get_activity_logger
 
 _log = get_activity_logger("trace_ingest")
@@ -51,6 +53,81 @@ def _post_stream(trace_id: str, provider, agent_id: str, path: str, seen) -> obj
         from hook_manager.handlers.turn_trace.transcript_tool_spans import post_transcript_tool_spans
         post_transcript_tool_spans(trace_id, usage, seen or set(), capture, agent_id=agent_id)
     return usage
+
+
+def _existing_markers(trace_id: str) -> dict:
+    from lib.orm.engine import get_connection
+
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT name, agent_id, start_time FROM session_spans WHERE trace_id = ? "
+            "AND name IN ('subagent.start', 'subagent.stop') ORDER BY start_time",
+            (trace_id,)).fetchall()
+    finally:
+        conn.close()
+    markers = defaultdict(list)
+    for row in rows:
+        markers[row['agent_id'], row['name']].append(row['start_time'])
+    return markers
+
+
+def _post_activity_markers(trace_id: str, path: str) -> None:
+    from lib.hook_plugin import post_span
+    from lib.trace.codex_transcript import entry_key, subagent_activity
+    from lib.trace.subagent_trace import subagent_trace_id
+
+    activity = subagent_activity(path)
+    if not activity:
+        return
+    existing = _existing_markers(trace_id)
+    events = defaultdict(list)
+    for item, ts, details in activity:
+        agent_id = item.get('agent_thread_id')
+        if isinstance(agent_id, str) and agent_id:
+            events[agent_id].append((item, ts, details))
+    for agent_id, records in events.items():
+        launch, segments = _activity_segments(records)
+        for index, (start, stop) in enumerate(segments):
+            item, ts, details = start
+            end = segments[index + 1][0][1] if index + 1 < len(segments) else None
+            title = (item.get('agent_path') or agent_id).rsplit('/', 1)[-1]
+            attrs = {'agent_id': agent_id, 'agent_type': 'codex', 'description': title,
+                     'child_trace_id': subagent_trace_id(agent_id), 'launch_tool_use_id': launch}
+            if index and (prompt := details.get('collaboration_message')):
+                attrs['agent_segment_prompt'] = prompt
+            for kind, event in (('start', start), ('stop', stop)):
+                if event is None:
+                    continue
+                name = f'subagent.{kind}'
+                lower = '' if index == 0 and kind == 'start' else ts
+                if any(lower <= stamp and (end is None or stamp < end)
+                       for stamp in existing[agent_id, name]):
+                    continue
+                post_span(trace_id=trace_id, name=name, start_time=event[1], end_time=event[1],
+                          span_id=f'codex-{name}-{entry_key(trace_id, event[0]["id"])}',
+                          attributes=attrs)
+
+
+def _activity_segments(records: list) -> tuple[str | None, list]:
+    launch = None
+    open_run = None
+    segments = []
+    for record in records:
+        item, _, details = record
+        kind = item.get('kind')
+        if kind == 'started' and launch is None:
+            launch = item['id']
+            open_run = record
+        elif kind == 'completed' and open_run:
+            segments.append((open_run, record))
+            open_run = None
+        elif (kind == 'interacted' and launch and open_run is None
+              and details.get('collaboration_operation') in ('followup_task', 'resume_agent')):
+            open_run = record
+    if open_run:
+        segments.append((open_run, None))
+    return launch, segments
 
 
 def _identity_title(meta: dict) -> str | None:
@@ -97,9 +174,7 @@ def _stamp_identity(conn, trace_id: str, agent_id: str, path: str,
 
 def _stamp(trace_id: str, agents, usages: dict) -> int:
     from lib.orm.engine import get_connection
-    from lib.trace.claude_subagents import (
-        _agent_totals, _stamp_launch_link, _stamp_stop_marker,
-    )
+    from lib.trace.claude_subagents import _agent_totals, _stamp_launch_link
     conn = get_connection()
     try:
         linked = 0
@@ -109,11 +184,23 @@ def _stamp(trace_id: str, agents, usages: dict) -> int:
                 linked += 1
             usage = usages.get(agent_id)
             if usage is not None:
-                _stamp_stop_marker(conn, trace_id, agent_id, *_agent_totals(usage))
+                _stamp_latest_stop(conn, trace_id, agent_id, _agent_totals(usage))
         conn.commit()
         return linked
     finally:
         conn.close()
+
+
+def _stamp_latest_stop(conn, trace_id: str, agent_id: str, totals: tuple) -> None:
+    rows = conn.execute(
+        "SELECT id FROM session_spans WHERE trace_id = ? AND agent_id = ? "
+        "AND name = 'subagent.stop' ORDER BY start_time DESC, id DESC",
+        (trace_id, agent_id)).fetchall()
+    if not rows:
+        return
+    conn.executemany(
+        "UPDATE session_spans SET cost_usd = ?, input_tokens = ?, output_tokens = ? WHERE id = ?",
+        [(*totals, rows[0]['id']), *((None, None, None, row['id']) for row in rows[1:])])
 
 
 def reconcile_codex_subagents(provider, trace_id: str, *, seen=None) -> dict:
@@ -121,6 +208,8 @@ def reconcile_codex_subagents(provider, trace_id: str, *, seen=None) -> dict:
     and stamp its markers with the spawning call and its spend. ``seen`` is
     the session's posted-uuid cache; None posts everything."""
     main = provider.find_session_transcript(trace_id)
+    if main:
+        _post_activity_markers(trace_id, main)
     agents = subagent_rollouts(provider, main) if main else []
     if not agents:
         return {"subagents": 0, "linked": 0}

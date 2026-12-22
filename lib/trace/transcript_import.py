@@ -80,7 +80,8 @@ def _without_hooked_calls(usage, trace_id: str):
     from dataclasses import replace
     return replace(usage, tool_spans=tuple(
         s for s in usage.tool_spans
-        if s['attributes'].get('tool_use_id') not in hooked))
+        if (s['attributes'].get('tool_use_id') not in hooked
+            or s['attributes'].get('collaboration_operation'))))
 
 
 def import_session(provider, path: str) -> tuple[str | None, list[str]]:

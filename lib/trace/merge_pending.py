@@ -114,7 +114,7 @@ def _drop_stale_blockers(spans: list[dict], prompt_id_ceiling=None,
         return prompt_id_ceiling
 
     def stale(s: dict) -> bool:
-        if s.get('status_code') != 'PENDING' or _attrs(s).get('codex_command_live'):
+        if s.get('status_code') != 'PENDING' or _controlled_by_codex(s):
             return False
         if not _is_stale_pending_name(s.get('name') or ''):
             return False
@@ -145,12 +145,17 @@ _STALE_PENDING_OLDER_THAN_SEC = 60
 _MOVED_ON_GRACE_SEC = 90
 
 
+def _controlled_by_codex(span: dict) -> bool:
+    attrs = _attrs(span)
+    return bool(attrs.get('codex_command_live') or attrs.get('codex_cell_id'))
+
+
 def _is_demotable_pending(span: dict) -> bool:
     """A PENDING tool / permission-request / ask placeholder that could be a
     stuck blocker. Prompt placeholders are excluded from the clock rules —
     they retire via `_drop_stale_blockers` / `_absorb_slash_command_expansions`,
     plus the event-based `session.end` ceiling in `_demote_stale_pending`."""
-    if span.get('status_code') != 'PENDING' or _attrs(span).get('codex_command_live'):
+    if span.get('status_code') != 'PENDING' or _controlled_by_codex(span):
         return False
     name = span.get('name') or ''
     return name.startswith('tool.') or name == 'permission.request'

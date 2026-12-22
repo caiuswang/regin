@@ -62,6 +62,7 @@ export const SPAN_BODY_SPEC = {
   // `result` is the finished agent's whole report (median 5.6 KB); `summary`
   // is the one-line "Agent X finished" that used to be the only body here.
   'task.notification': { labelKey: 'sessions.span_body.agent_report', keys: ['result', 'summary'] },
+  'tool.CodexCell': { labelKey: 'sessions.span_body.result', keys: ['output'], verbatim: true },
   'tool.failure': { labelKey: 'sessions.span_body.failure', keys: ['error'], verbatim: true },
   // Key order is preference, and every key here is one the ingest really
   // writes — a spec key that exists on zero spans is the silent-render-nothing
@@ -137,7 +138,7 @@ export function spanBody(span) {
   if (isSendToUserSpan(span)) {
     return { label: formatter().t('sessions.span_body.message_body'), key: 'user_message', text: a.user_message || '', verbatim: false }
   }
-  if (a.collaboration_operation && typeof a.collaboration_message === 'string' && a.collaboration_message) {
+  if (a.collaboration_operation) {
     const route = [a.collaboration_sender, (a.collaboration_recipients || []).join(', ')].filter(Boolean).join(' → ')
     return { label: formatter().t('sessions.span_body.message_body'), key: 'collaboration_message', text: [route, collaborationMessage(a)].filter(Boolean).join('\n\n'), verbatim: true }
   }

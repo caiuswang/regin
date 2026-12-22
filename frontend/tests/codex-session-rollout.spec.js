@@ -68,3 +68,46 @@ with tempfile.TemporaryDirectory() as directory:
   })
 
 }
+
+test('test_codex_shows_a_background_cell_and_a_collaboration_message_in_the_session', async ({ page }) => {
+  const sid = '01a19c17-3444-7d70-afb6-220e8e4af5be'
+  execFileSync(resolve(ROOT, '.venv/bin/python'), ['-c', `
+import json, tempfile
+from pathlib import Path
+from lib.trace.transcript_import import import_session
+from lib.providers.codex import CodexProvider
+
+text = Path('tests/fixtures/codex/item_model.jsonl').read_text().replace('${SID}', '${sid}')
+records = [
+    {'type': 'response_item', 'payload': {'type': 'custom_tool_call',
+        'name': 'exec', 'call_id': 'cell-launch'}},
+    {'type': 'response_item', 'payload': {'type': 'custom_tool_call_output',
+        'call_id': 'cell-launch', 'output': 'Script running with cell ID 42\\n'}},
+    {'type': 'response_item', 'payload': {'type': 'agent_message', 'id': 'incoming',
+        'author': '/root/reviewer', 'recipient': '/root',
+        'content': [{'type': 'input_text', 'text': 'Review **literal** text.'}]}},
+]
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / 'rollout.jsonl'
+    rows = [json.dumps({'timestamp': '2026-11-02T11:49:00Z', **r}) for r in records]
+    path.write_text(text + '\\n' + '\\n'.join(rows) + '\\n')
+    result, errors = import_session(CodexProvider(), str(path))
+    assert result == '${sid}' and not errors, (result, errors)
+`], {
+    cwd: ROOT,
+    env: { ...process.env, REGIN_TURN_TRACE_STATE_DIR: resolve(process.env.REGIN_DATA_DIR, 'codex-cell-seen') },
+    encoding: 'utf8',
+  })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(`/trace/sessions/${sid}`)
+  const cell = page.getByText('Background cell 42', { exact: true })
+  await expect(cell).toBeVisible()
+  const card = page.getByTestId('collaboration-card')
+  await expect(card).toContainText('/root/reviewer')
+  await expect(card).toContainText('Review **literal** text.')
+  await page.getByRole('button', { name: 'Show span details' }).click()
+  await card.getByTitle('agent_message', { exact: true }).click()
+  await expect(page.getByTestId('collaboration-detail')).toContainText('/root/reviewer → /root')
+  expect(errors).toEqual([])
+})

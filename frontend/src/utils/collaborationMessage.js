@@ -7,5 +7,8 @@ export function readableCodexText(text) {
 }
 
 export function collaborationMessage(attributes = {}) {
-  return readableCodexText(attributes.collaboration_message)
+  const message = readableCodexText(attributes.collaboration_message)
+  if (!attributes.collaboration_message_encrypted) return message
+  const notice = formatter().t('sessions.span_body.encrypted_collaboration')
+  return [message, notice].filter(Boolean).join('\n\n')
 }

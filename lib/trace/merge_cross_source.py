@@ -30,6 +30,44 @@ _CROSS_SOURCE_MESSAGE_NAMES = frozenset({'assistant_response',
 _PENDING_PROMPT_KEY_CHARS = 512
 
 
+def _dedup_codex_collaboration(spans: list[dict]) -> list[dict]:
+    groups: dict[tuple, list[dict]] = {}
+    retired = set()
+    for span in spans:
+        attrs = _attrs(span)
+        operation = attrs.get('collaboration_operation')
+        call_id = _tool_use_id(span)
+        if not isinstance(operation, str) or not isinstance(call_id, str):
+            continue
+        if (operation == 'send_message' and attrs.get('transcript_source')
+                and not attrs.get('collaboration_message') and call_id.startswith('subagent-completed-')):
+            retired.add(id(span))
+            continue
+        agent_id = attrs.get('agent_id')
+        key = (span.get('trace_id'), agent_id if isinstance(agent_id, str) else None,
+               operation, call_id)
+        groups.setdefault(key, []).append(span)
+
+    replacements = {}
+    for rows in groups.values():
+        transcript = [s for s in rows if _attrs(s).get('transcript_source')]
+        hooks = [s for s in rows if not _attrs(s).get('transcript_source')]
+        if len(transcript) != 1 or len(hooks) != 1:
+            continue
+        recorded, hook = transcript[0], hooks[0]
+        if recorded.get('status_code') != 'PENDING' and hook.get('status_code') == 'PENDING':
+            winner, echo = recorded, hook
+        else:
+            winner, echo = hook, recorded
+        attrs = {**_attrs(echo), **_attrs(winner)}
+        for field in ('collaboration_sender', 'collaboration_recipients', 'collaboration_message'):
+            if not attrs.get(field) and _attrs(echo).get(field):
+                attrs[field] = _attrs(echo)[field]
+        replacements[id(winner)] = {**winner, 'attributes': attrs}
+        retired.add(id(echo))
+    return [replacements.get(id(s), s) for s in spans if id(s) not in retired]
+
+
 # Attribute values that carry no information, so a twin's concrete value wins.
 # `session.end` is the case that matters: the child's hook reports the generic
 # 'other' for a run the SDK ended deliberately, and only the runner knows it was

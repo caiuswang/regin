@@ -58,3 +58,76 @@ def _legacy_records(records, recipients):
 
 
 _RECORD_BUILDERS = {'item': _item_records, 'legacy': _legacy_records}
+
+
+def test_codex_collaboration_merges_activity_with_message_details(tmp_path):
+    from lib.trace.merge import merge_spans
+
+    path = tmp_path / 'rollout.jsonl'
+    records = [
+        {'type': 'session_meta', 'payload': {'id': 'sender'}},
+        {'type': 'response_item', 'payload': {'type': 'function_call', 'call_id': 'message',
+            'namespace': 'collaboration', 'name': 'send_message',
+            'arguments': '{"target":"/root/reviewer","message":"Review **literal** text."}'}},
+        {'type': 'event_msg', 'payload': {'type': 'item_completed', 'item': {
+            'type': 'SubAgentActivity', 'id': 'message', 'kind': 'interacted',
+            'agent_path': '/root/reviewer', 'agent_thread_id': 'child'}}},
+        {'type': 'response_item', 'payload': {'type': 'function_call_output',
+            'call_id': 'message', 'output': ''}},
+        {'type': 'response_item', 'payload': {'type': 'agent_message', 'id': 'incoming',
+            'author': '/root/reviewer', 'recipient': '/root', 'content': [
+                {'type': 'input_text', 'text': 'Ready for review.'},
+                {'type': 'encrypted_content', 'encrypted_content': 'opaque-token'}]}},
+    ]
+    path.write_text('\n'.join(json.dumps({'timestamp': '2026-12-22T00:00:00Z', **r}) for r in records))
+    outbound, inbound = read_usage_codex(str(path)).tool_spans
+    echo = {**outbound, 'span_id': 'hook', 'name': 'tool.collaborationsend_message',
+            'attributes': {'tool_use_id': 'message', 'collaboration_operation': 'send_message'}}
+    spans = merge_spans([echo, outbound, inbound])
+    sent, received = [s['attributes'] for s in spans]
+    assert sent['collaboration_message'] == 'Review **literal** text.'
+    assert sent['collaboration_recipients'] == ['/root/reviewer']
+    assert received['collaboration_sender'] == '/root/reviewer'
+    assert received['collaboration_recipients'] == ['/root']
+    assert received['collaboration_message'] == 'Ready for review.'
+    assert received['collaboration_message_encrypted']
+    assert 'opaque-token' not in json.dumps(received)
+
+
+def test_codex_background_cell_wait_updates_one_span(tmp_path):
+    from lib.trace.merge import merge_spans
+
+    path = tmp_path / 'rollout.jsonl'
+    records = [
+        {'type': 'session_meta', 'payload': {'id': 'main'}},
+        {'type': 'token_usage_record', 'payload': {'response_id': 'first', 'usage': {}}},
+    ]
+
+    def emit(kind, **payload):
+        records.append({'type': 'response_item', 'payload': {'type': kind, **payload}})
+
+    def tools():
+        path.write_text('\n'.join(map(json.dumps, records)))
+        return read_usage_codex(str(path)).tool_spans
+
+    emit('custom_tool_call', name='exec', call_id='launch')
+    emit('custom_tool_call_output', call_id='launch', output='Script running with cell ID 42\n')
+    emit('function_call', name='wait', call_id='other', arguments='{"cell_id":"41"}')
+    emit('function_call_output', call_id='other', output='Script completed\n')
+    emit('function_call', name='wait', call_id='wait-first', arguments='{"cell_id":"42"}')
+    emit('function_call_output', call_id='wait-first', output='Script running with cell ID 42\n')
+    (pending,) = tools()
+    assert pending['status_code'] == 'PENDING'
+    assert pending['attributes']['codex_cell_id'] == '42'
+    assert merge_spans([{**pending, 'id': 1}], prompt_id_ceiling=2)[0]['span_id'] == pending['span_id']
+
+    emit('function_call', name='wait', call_id='wait-final', arguments='{"cell_id":"42"}')
+    emit('function_call_output', call_id='wait-final', output=[
+        {'type': 'input_text', 'text': 'Script completed\nOutput:\n'},
+        {'type': 'input_text', 'text': 'checks passed'}])
+    (terminal,) = tools()
+    assert terminal['status_code'] == 'OK'
+    assert terminal['attributes']['status'] == 'completed'
+    assert 'checks passed' in terminal['attributes']['output']
+    assert terminal['attributes']['pending_span_id'] == pending['span_id']
+    assert [s['span_id'] for s in merge_spans([pending, terminal])] == [terminal['span_id']]

@@ -586,6 +586,11 @@ def _owning_start_id(starts: list[dict], span: dict) -> str | None:
     falls back to the first."""
     if not starts:
         return None
+    if any((s.get('span_id') or '').startswith('codex-subagent.start-') for s in starts):
+        ordered = sorted(starts, key=lambda s: s.get('start_time') or '')
+        ts = span.get('start_time') or ''
+        return next((s['span_id'] for s in reversed(ordered)
+                     if (s.get('start_time') or '') <= ts), ordered[0]['span_id'])
     sid = span.get('id') or 0
     owner = None
     for st in starts:

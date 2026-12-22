@@ -955,16 +955,19 @@ def repair_session_spans(trace_id: str) -> dict:
     # `agent_type` is what HookPayload.resolved_provider dispatches on; without
     # it the re-emit would parse this session's transcript with whatever the
     # globally active provider is, which for a Kimi trace is the wrong reader.
+    provider = _session_provider(trace_id)
     payload = HookPayload(
         raw={
             'transcript_path': transcript,
-            'agent_type': _session_provider(trace_id).provider_id,
+            'agent_type': provider.provider_id,
         },
         event='UserPromptSubmit',
         session_id=trace_id,
         tool_name=None,
     )
     _tt.handle(payload)
+    if provider.transcript_format == 'codex':
+        provider.reconcile_subagents(trace_id)
 
     markers = reconstruct_subagent_markers(trace_id)
 

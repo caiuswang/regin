@@ -82,6 +82,7 @@ _MAP_KEEP_ATTR_KEYS = (
     # What marks a Read as an image. The feed tiers and paints that row from
     # the map, before anything has asked for its content.
     'image_dimensions',
+    'codex_cell_id',
 )
 
 

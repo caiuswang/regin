@@ -21,7 +21,7 @@ defineEmits(['activate'])
       <span class="ml-2">{{ span.attributes.status || span.status_code }}</span>
     </div>
     <pre
-      v-if="span.attributes.collaboration_message"
+      v-if="span.attributes.collaboration_message || span.attributes.collaboration_message_encrypted"
       class="mt-2 text-[13px] text-slate-800 whitespace-pre-wrap break-words font-sans"
     >{{ collaborationMessage(span.attributes) }}</pre>
   </div>

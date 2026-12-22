@@ -179,6 +179,7 @@ export function tierOf(span) {
   // sprang an unrelated turn's fold open for a span that renders nothing.
   if (!rendersInConversation(span)) return TIER_CHROME
   if (TIER_FULL_NAMES.has(name)) return TIER_FULL
+  if (span.attributes?.collaboration_operation || span.attributes?.codex_cell_id) return TIER_FULL
   // An image is only worth anything seen, and a condensed row has nowhere to
   // paint one.
   if (isImageRead(span)) return TIER_FULL
