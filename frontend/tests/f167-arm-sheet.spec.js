@@ -182,11 +182,14 @@ test('test_codex_skill_catalog_scopes discards late arm results', async ({ page 
   await expect(page.getByTestId('task-arm-skill-picked-review')).toBeVisible()
 })
 
-test('Codex Arm submits the same skill from the new project with its own id', async ({ page }) => {
+test('Codex Arm filters typed skill names and submits the selected skill from the new project', async ({ page }) => {
   const second = '/tmp/f167-ws/b'
   const name = 'goal-verified-treenav'
+  const description = 'Verify a goal. 核对验收条件和预期结果。 '.repeat(5) + 'long-description'.repeat(12)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.addInitScript(() => localStorage.setItem('regin_pipeline_theme', 'pixel'))
   await openTaskArm(page, async () => {
     await page.route('**/api/agent-runs/launch-options', route => route.fulfill({
       json: launchOptions({ cwds: [REPO, second], providers: [
@@ -198,7 +201,10 @@ test('Codex Arm submits the same skill from the new project with its own id', as
       const query = new URL(route.request().url()).searchParams
       const cwd = query.get('cwd')
       const id = query.has('branch') ? 'changed-id' : cwd === REPO ? 'first-id' : 'second-id'
-      const skills = cwd ? [{ name, source: 'project', id }] : []
+      const skills = cwd ? [
+        { name, description, source: 'project', id },
+        { name: 'review', description: 'Review changes', source: 'user', id: 'review-id' },
+      ] : []
       return route.fulfill({ json: { cwd, skills } })
     })
     await page.route('**/api/tasks/65/comments', route => route.fulfill({ json: { threads: [] } }))
@@ -212,7 +218,29 @@ test('Codex Arm submits the same skill from the new project with its own id', as
   }
   await choose('provider', 'OpenAI Codex')
   await choose('cwd', REPO)
-  await choose('skill', /goal-verified-treenav/)
+  const skill = page.getByTestId('task-arm-skill')
+  await skill.click()
+  const list = page.getByRole('listbox')
+  await expect(list.getByRole('option', { name: /\$goal-verified-treenav/ })).toBeVisible()
+  await expect.poll(() => list.evaluate(el => {
+    const input = document.getElementById('task-arm-skill').getBoundingClientRect()
+    const bounds = el.getBoundingClientRect()
+    return bounds.top >= input.bottom && bounds.left >= input.left - 1 && bounds.right <= input.right + 1 &&
+      el.scrollWidth <= el.clientWidth && el.clientHeight <= 320
+  })).toBe(true)
+  await skill.fill('unknown')
+  await expect(page.getByText('No matching skills', { exact: true })).toBeVisible()
+  await skill.press('Enter')
+  await expect(page.getByTestId('task-arm-skill-args')).toHaveCount(0)
+  await skill.press('Escape')
+  await expect(skill).toHaveValue('')
+  await expect(page.getByTestId('task-arm-form')).toBeVisible()
+  await skill.pressSequentially('$GOAL-VER')
+  await expect(page.getByRole('option', { name: /\$goal-verified-treenav/ })).toContainText('project')
+  await expect(page.getByRole('option', { name: /Review changes/ })).toHaveCount(0)
+  await skill.press('ArrowDown')
+  await skill.press('Enter')
+  await expect(page.getByTestId(`task-arm-skill-picked-${name}`)).toBeVisible()
   await page.getByTestId('task-arm-skill-args').fill('review')
   await choose('cwd', second)
   await expect(page.getByTestId('task-arm-submit')).toBeEnabled()
