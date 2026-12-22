@@ -131,3 +131,44 @@ def test_codex_background_cell_wait_updates_one_span(tmp_path):
     assert 'checks passed' in terminal['attributes']['output']
     assert terminal['attributes']['pending_span_id'] == pending['span_id']
     assert [s['span_id'] for s in merge_spans([pending, terminal])] == [terminal['span_id']]
+
+
+def test_notice_aliases_keep_separate_threads():
+    from lib.trace.alias import ORIGIN_KEY
+    from lib.trace.merge import merge_spans
+
+    parent = {'trace_id': 'parent', 'span_id': 'parent-call', 'status_code': 'OK',
+              'start_time': '2026-12-22T00:00:00',
+              'name': 'tool.mcp__send_to_user__send_to_user', ORIGIN_KEY: 'hook',
+              'attributes': {'tool_use_id': 'notice', 'user_message': '父通知'}}
+    child = {**parent, 'span_id': 'child-call', ORIGIN_KEY: 'sdk', 'attributes': {
+        'tool_use_id': 'notice', 'user_message': '子通知', 'agent_id': 'child'}}
+    assert {s['attributes']['user_message'] for s in merge_spans([parent, child])} == {
+        '父通知', '子通知'}
+
+
+def test_cached_collaboration_keeps_public_twin():
+    from lib.trace.merge import merge_spans
+
+    cached = {'trace_id': 'parent', 'span_id': 'cached', 'status_code': 'OK',
+              'name': 'tool.spawn_agent', 'start_time': '2026-12-22T00:00:00',
+              'attributes': {'transcript_source': True, 'tool_use_id': 'spawn',
+                             'collaboration_operation': 'spawn_agent',
+                             'collaboration_message': 'gAAAA' + 'x' * 100}}
+    cached_only, = merge_spans([cached])
+    assert cached_only['attributes']['collaboration_message_encrypted']
+    assert 'collaboration_message' not in cached_only['attributes']
+    hook = {**cached, 'span_id': 'hook', 'attributes': {'tool_use_id': 'spawn',
+            'collaboration_operation': 'spawn_agent', 'collaboration_message': '检查样本'}}
+    combined, = merge_spans([cached, hook])
+    assert combined['attributes']['collaboration_message'] == '检查样本'
+    assert 'collaboration_message_encrypted' not in combined['attributes']
+
+
+def test_same_call_public_prompt_survives_opaque_message():
+    from lib.trace.codex_collaboration import collaboration_attrs
+
+    attrs = collaboration_attrs('spawn_agent', {
+        'message': 'gAAAA' + 'x' * 100, 'prompt': '公开任务'})
+    assert attrs['collaboration_message'] == '公开任务'
+    assert 'collaboration_message_encrypted' not in attrs

@@ -362,3 +362,77 @@ def test_codex_rollout_agent_restarts_without_lifecycle_hooks(codex_home):
     assert first_stop['output_tokens'] is None
     assert last_stop['output_tokens'] == read_usage_codex(codex_home.child).output_tokens
     assert _of(spans, 'assistant_response', AGENT)
+
+
+def _mail(message_id, sender, recipient):
+    return {'type': 'response_item', 'payload': {
+        'type': 'agent_message', 'id': message_id, 'author': sender, 'recipient': recipient,
+        'content': [{'type': 'input_text', 'text': '已核对。'}]}}
+
+
+def _notice(thread, body):
+    return {'type': 'event_msg', 'payload': {'type': 'item_completed', 'thread_id': thread,
+            'item': {'type': 'McpToolCall', 'id': 'notice-call', 'server': 'send-to-user',
+                     'tool': 'send_to_user', 'arguments': {'message': body, 'title': '核对进度'},
+                     'status': 'completed', 'result': {'content': [
+                         {'type': 'text', 'text': 'delivered'}]}}}}
+
+
+def _add_replay_records(path, own_mail, notice, inherited=None):
+    path = Path(path)
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if inherited:
+        rows.insert(1, inherited.copy())
+        rows[0]['payload']['subagent_history_start_ordinal'] = 2
+    rows.extend([own_mail, notice])
+    for ordinal, row in enumerate(rows):
+        row['ordinal'] = ordinal
+        row.setdefault('timestamp', '2026-11-02T11:52:18.000Z')
+    path.write_text('\n'.join(map(json.dumps, rows)) + '\n')
+
+
+def _assert_replayed_mail(spans):
+    mail = [(s['agent_id'], a['tool_use_id'], a['collaboration_sender'],
+             a['collaboration_recipients'], a['collaboration_message'])
+            for s in spans if (a := s['attributes']).get('collaboration_operation') == 'agent_message']
+    assert sorted(mail, key=lambda row: row[1]) == [
+        (AGENT, 'child-mail', '/root', ['/root/reviewer'], '已核对。'),
+        (None, 'parent-mail', '/root/reviewer', ['/root'], '已核对。')]
+
+
+def _assert_replayed_notices(spans):
+    notices = [s for s in spans if s['attributes'].get('tool_use_id') == 'notice-call']
+    assert len(notices) == 2
+    assert {(s['agent_id'], s['attributes']['user_message'],
+             s['attributes']['user_message_title']) for s in notices} == {
+        (None, '父线程进度', '核对进度'), (AGENT, '子线程进度', '核对进度')}
+    assert all('delivered' in s['attributes']['output'] and s['status_code'] == 'OK'
+               for s in notices)
+
+
+@pytest.mark.parametrize('with_hook', [False, True], ids=['transcript', 'hook-first'])
+def test_codex_message_replay_identity(codex_home, tmp_path, with_hook):
+    from lib.hook_plugin import post_span
+    from lib.providers.codex import CodexProvider
+    from lib.trace.in_process_ingest import in_process_ingest
+    from lib.trace.merge import merge_spans
+    from lib.trace.transcript_import import import_session
+
+    parent_mail = _mail('parent-mail', '/root/reviewer', '/root')
+    _add_replay_records(codex_home.main, parent_mail, _notice(SID, '父线程进度'))
+    _add_replay_records(codex_home.child, _mail('child-mail', '/root', '/root/reviewer'),
+                        _notice(AGENT, '子线程进度'), inherited=parent_mail)
+    if with_hook:
+        with in_process_ingest() as errors:
+            post_span(trace_id=SID, name='tool.mcp__send_to_user__send_to_user',
+                      span_id='hook-notice', start_time='2026-11-02T11:52:17',
+                      attributes={'tool_use_id': 'notice-call', 'user_message': '父线程进度'})
+        assert not errors
+
+    provider = CodexProvider()
+    for _ in range(2):
+        assert import_session(provider, codex_home.main) == (SID, [])
+        spans = merge_spans(_spans(SID))
+        _assert_replayed_mail(spans)
+        _assert_replayed_notices(spans)
+        shutil.rmtree(tmp_path / 'seen', ignore_errors=True)

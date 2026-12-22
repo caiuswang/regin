@@ -40,7 +40,7 @@ import json
 import re
 from datetime import datetime, timezone
 
-from lib.trace.codex_collaboration import collaboration_attrs
+from lib.trace.codex_collaboration import collaboration_attrs, user_notice_attrs
 from lib.trace.codex_artifacts import extract_artifacts, sanitized_item, sanitized_output
 from lib.trace.codex_command import input_attrs, output_attrs, terminal_status
 from lib.trace.tool_input_summary import summarize_tool_input
@@ -243,6 +243,7 @@ class _Scan:
         self.calls: dict[str | tuple, _Call] = {}
         self.call_order: list[str | tuple] = []
         self.item_ids: set[str] = set()
+        self.assistant_messages: set[tuple[str | None, str]] = set()
         self.turn_open: bool | None = None
         self.artifacts: tuple[dict, ...] = ()
         self.artifact_image_parts: dict[str, dict] = {}
@@ -280,6 +281,9 @@ class _Scan:
                 self._on_legacy_response(sub, payload, ts)
 
     def _on_item_response(self, sub, payload, ts) -> None:
+        if sub == 'message' and payload.get('role') == 'assistant' and _str(payload.get('id')):
+            self._on_agent_item(payload, ts)
+            return
         if sub == 'agent_message':
             self._on_agent_message(payload, ts)
             return
@@ -300,7 +304,12 @@ class _Scan:
             if call_id in self.cell_calls:
                 self._on_cell_output(call_id, payload.get('output'), ts)
             elif call_id in self.calls:
-                self._legacy_output(self.calls[call_id], payload.get('output'), ts)
+                call = self.calls[call_id]
+                if call.status is None:
+                    self._legacy_output(call, payload.get('output'), ts)
+                else:
+                    output, _ = _legacy_output_text(payload.get('output'))
+                    call.output = output or call.output
 
     @staticmethod
     def _is_collaboration(payload: dict, name: str) -> bool:
@@ -432,7 +441,13 @@ class _Scan:
         self._prompt(self._key(item.get('id')), _texts(item.get('content')), ts)
 
     def _on_agent_item(self, item: dict, ts: str | None) -> None:
-        self._step(ts, item.get('id')).text.append(_texts(item.get('content')))
+        message_id = _str(item.get('id'))
+        if message_id:
+            identity = (self.turn_id, message_id)
+            if identity in self.assistant_messages:
+                return
+            self.assistant_messages.add(identity)
+        self._step(ts, message_id).text.append(_texts(item.get('content')))
         self._close_on_final(item)
 
     def _on_reasoning_item(self, item: dict, ts: str | None) -> None:
@@ -456,7 +471,7 @@ class _Scan:
         if command_item and (completed or call.status is None):
             call.command_item = self._command_identity(command_turn)
             call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v}}
-        if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity') and args:
+        if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity', 'McpToolCall') and args:
             call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v is not None}}
         if completed:
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
@@ -742,6 +757,7 @@ def _tool_attrs(c: _Call) -> dict:
         attrs.update(summary)
         attrs['tool_input'] = summary
     attrs.update(collaboration_attrs(c.call['name'], c.args))
+    attrs.update(user_notice_attrs(c.call['name'], c.args))
     if c.call['name'] == 'CodexCell':
         attrs['codex_cell_id'] = c.args['cell_id']
     if c.agent_ids:

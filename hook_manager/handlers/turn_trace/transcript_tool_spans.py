@@ -24,7 +24,9 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
     landed: list[str] = []
     for spec in usage.tool_spans:
         span_id = spec['span_id']
-        if span_id in seen:
+        # 旧转录和新正文共用跨度 ID，缓存需区分已送达的投影。
+        cache_key = f'notice-body-{span_id}' if spec['attributes'].get('user_message') else span_id
+        if cache_key in seen:
             continue
         turn = turns.get(spec.get('turn_uuid'))
         parent = _resolve_server_parent_id(turn, capture_text) if turn else None
@@ -39,7 +41,7 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
             attributes=attributes, status_code=spec['status_code'],
         )
         if ok and spec['status_code'] != 'PENDING':
-            landed.append(span_id)
+            landed.append(cache_key)
     _mark_seen(trace_id, landed)
 
 

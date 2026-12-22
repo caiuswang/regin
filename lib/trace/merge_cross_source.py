@@ -3,6 +3,7 @@ transcript and SDK sources, and collapse shared span ids."""
 
 from __future__ import annotations
 
+from lib.trace.codex_collaboration import is_user_notice, public_collaboration_attrs
 from lib.trace.pending_spans import is_pending_span_id
 from lib.trace.alias import ORIGIN_KEY as _ORIGIN_KEY
 from lib.trace.merge_anchors import _attrs
@@ -30,42 +31,69 @@ _CROSS_SOURCE_MESSAGE_NAMES = frozenset({'assistant_response',
 _PENDING_PROMPT_KEY_CHARS = 512
 
 
-def _dedup_codex_collaboration(spans: list[dict]) -> list[dict]:
+def _agent_scope(span: dict) -> str | None:
+    agent = span.get('agent_id') or _attrs(span).get('agent_id')
+    return agent if isinstance(agent, str) else None
+
+
+def _dedup_codex_communications(spans: list[dict]) -> list[dict]:
+    spans = [_public_communication(span) for span in spans]
     groups: dict[tuple, list[dict]] = {}
     retired = set()
     for span in spans:
         attrs = _attrs(span)
         operation = attrs.get('collaboration_operation')
         call_id = _tool_use_id(span)
+        if is_user_notice(_tool_span_class(span.get('name') or '', attrs)):
+            operation = 'user_notice'
         if not isinstance(operation, str) or not isinstance(call_id, str):
             continue
         if (operation == 'send_message' and attrs.get('transcript_source')
                 and not attrs.get('collaboration_message') and call_id.startswith('subagent-completed-')):
             retired.add(id(span))
             continue
-        agent_id = attrs.get('agent_id')
-        key = (span.get('trace_id'), agent_id if isinstance(agent_id, str) else None,
-               operation, call_id)
+        key = (span.get('trace_id'), _agent_scope(span), operation, call_id)
         groups.setdefault(key, []).append(span)
 
     replacements = {}
     for rows in groups.values():
-        transcript = [s for s in rows if _attrs(s).get('transcript_source')]
-        hooks = [s for s in rows if not _attrs(s).get('transcript_source')]
-        if len(transcript) != 1 or len(hooks) != 1:
-            continue
-        recorded, hook = transcript[0], hooks[0]
-        if recorded.get('status_code') != 'PENDING' and hook.get('status_code') == 'PENDING':
-            winner, echo = recorded, hook
-        else:
-            winner, echo = hook, recorded
-        attrs = {**_attrs(echo), **_attrs(winner)}
-        for field in ('collaboration_sender', 'collaboration_recipients', 'collaboration_message'):
-            if not attrs.get(field) and _attrs(echo).get(field):
-                attrs[field] = _attrs(echo)[field]
-        replacements[id(winner)] = {**winner, 'attributes': attrs}
-        retired.add(id(echo))
+        pair = _communication_pair(rows)
+        if pair:
+            winner, echo = pair
+            replacements[id(winner)] = _combine_communication(winner, echo)
+            retired.add(id(echo))
     return [replacements.get(id(s), s) for s in spans if id(s) not in retired]
+
+
+def _public_communication(span: dict) -> dict:
+    attrs = _attrs(span)
+    public = public_collaboration_attrs(attrs)
+    return span if public is attrs else {**span, 'attributes': public}
+
+
+def _communication_pair(rows: list[dict]) -> tuple[dict, dict] | None:
+    transcripts = [s for s in rows if _attrs(s).get('transcript_source')]
+    hooks = [s for s in rows if not _attrs(s).get('transcript_source')]
+    if len(transcripts) != 1 or len(hooks) != 1:
+        return None
+    recorded, hook = transcripts[0], hooks[0]
+    if recorded.get('status_code') != 'PENDING' and hook.get('status_code') == 'PENDING':
+        return recorded, hook
+    return hook, recorded
+
+
+def _combine_communication(winner: dict, echo: dict) -> dict:
+    kept, other = _attrs(winner), _attrs(echo)
+    attrs = {**other, **kept}
+    for field in ('collaboration_sender', 'collaboration_recipients', 'collaboration_message',
+                  'user_message', 'user_message_title', 'output'):
+        if not attrs.get(field) and other.get(field):
+            attrs[field] = other[field]
+    if not kept.get('transcript_source'):
+        attrs.pop('transcript_source', None)
+    if attrs.get('collaboration_operation') != 'agent_message' and attrs.get('collaboration_message'):
+        attrs.pop('collaboration_message_encrypted', None)
+    return {**winner, 'attributes': attrs}
 
 
 # Attribute values that carry no information, so a twin's concrete value wins.
@@ -121,7 +149,10 @@ def _cross_source_identity(span: dict, name: str, attrs: dict):
     """
     call_id = _tool_use_id(span)
     if call_id and name.startswith('tool.') and not attrs.get('codex_command'):
-        return ('id', _tool_span_class(name, attrs), call_id)
+        tool = _tool_span_class(name, attrs)
+        if attrs.get('collaboration_operation') or is_user_notice(tool):
+            return ('id', tool, _agent_scope(span), call_id)
+        return ('id', tool, call_id)
     return None
 
 
@@ -441,7 +472,7 @@ def _reconcile_bucket(key: tuple, rows: list[dict]) -> list[dict]:
 
 def _resolved_tool_use_ids(spans: list[dict]) -> set[tuple]:
     return {
-        (s.get('trace_id'), tu) for s in spans
+        (s.get('trace_id'), _agent_scope(s), tu) for s in spans
         if (s.get('name') or '').startswith('tool.')
         and s.get('status_code') != 'PENDING'
         and not _attrs(s).get('codex_command')
@@ -542,5 +573,5 @@ def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:
             if not (_attrs(s).get('transcript_source')
                     and not _attrs(s).get('codex_command')
                     and (s.get('name') or '').startswith('tool.')
-                    and (s.get('trace_id'), _tool_use_id(s)) in
+                    and (s.get('trace_id'), _agent_scope(s), _tool_use_id(s)) in
                     (resolved if s.get('status_code') == 'PENDING' else hooked))]

@@ -63,7 +63,7 @@ def _hook_resolved_calls(trace_id: str) -> set[str]:
     try:
         rows = conn.execute(
             "SELECT DISTINCT COALESCE(tool_use_id, json_extract(attributes, '$.tool_use_id')) "
-            "FROM session_spans WHERE trace_id = ? AND name LIKE 'tool.%' "
+            "FROM session_spans WHERE trace_id = ? AND agent_id IS NULL AND name LIKE 'tool.%' "
             "AND status_code != 'PENDING' "
             "AND json_extract(attributes, '$.codex_command_live') IS NULL "
             "AND json_extract(attributes, '$.transcript_source') IS NULL",
@@ -74,6 +74,8 @@ def _hook_resolved_calls(trace_id: str) -> set[str]:
 
 
 def _without_hooked_calls(usage, trace_id: str):
+    from lib.trace.codex_collaboration import is_user_notice
+
     hooked = _hook_resolved_calls(trace_id)
     if not hooked:
         return usage
@@ -81,7 +83,8 @@ def _without_hooked_calls(usage, trace_id: str):
     return replace(usage, tool_spans=tuple(
         s for s in usage.tool_spans
         if (s['attributes'].get('tool_use_id') not in hooked
-            or s['attributes'].get('collaboration_operation'))))
+            or s['attributes'].get('collaboration_operation')
+            or is_user_notice(s['name']))))
 
 
 def import_session(provider, path: str) -> tuple[str | None, list[str]]:

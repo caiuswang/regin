@@ -89,6 +89,35 @@ def _usage_totals(trace_id: str):
                 "WHERE trace_id = ?", trace_id)
 
 
+def test_reimport_enriches_cached_codex_notice(codex_home):
+    from hook_manager.handlers.turn_trace.cache import _mark_seen
+    from lib.trace.codex_transcript import entry_key
+    from lib.trace.trace_service import ingest_session_spans
+
+    path, = codex_home.rglob(f'*{ITEM_SID}.jsonl')
+    item = {'id': 'notice', 'type': 'McpToolCall', 'server': 'send-to-user',
+            'tool': 'send_to_user', 'status': 'completed', 'result': 'delivered',
+            'arguments': {'title': '核验', 'message': '完成核对'}}
+    stamp = '2026-11-02T11:48:58.180'
+    with path.open('a') as stream:
+        stream.write(json.dumps({'timestamp': stamp, 'type': 'event_msg',
+                                 'payload': {'type': 'item_completed', 'item': item}}) + '\n')
+    name = 'tool.mcp__send-to-user__send_to_user'
+    span_id = 'trtool-' + entry_key(ITEM_SID, 'notice')
+    ingest_session_spans([({'trace_id': ITEM_SID, 'span_id': span_id, 'name': name,
+                            'start_time': stamp, 'end_time': stamp, 'status_code': 'OK'},
+                           {'transcript_source': True, 'tool_use_id': 'notice',
+                            'status': 'completed', 'output': 'delivered'})])
+    _mark_seen(ITEM_SID, [span_id])
+
+    _import(ITEM_SID)
+    notice, = _named(ITEM_SID, name)
+    assert notice['span_id'] == span_id
+    assert notice['attributes']['user_message'] == '完成核对'
+    assert notice['attributes']['user_message_title'] == '核验'
+    assert notice['attributes']['output'] == 'delivered'
+
+
 def _texts(trace_id: str, name: str) -> list[str]:
     return [t for s in _named(trace_id, name) if (t := s["attributes"].get("text"))]
 
