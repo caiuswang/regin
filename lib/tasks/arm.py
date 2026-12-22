@@ -23,7 +23,7 @@ from lib.tasks.capture import CaptureRejected
 
 ARM_FIELDS = frozenset({
     "cwd", "model", "permission_mode", "effort", "one_shot", "worktree",
-    "env", "autorun", "skill", "launch", "provider",
+    "env", "autorun", "skill", "launch", "provider", *launch_caps.TURN_OPTION_FIELDS,
 })
 
 LAUNCH_SDK, LAUNCH_TMUX = "sdk", "tmux"
@@ -226,7 +226,15 @@ def _params(payload: dict, provider: str, caps: dict,
     model, mode, effort = (_declared(payload, key, declared, dropped)
                            for key in ("model", "permission_mode", "effort"))
     _vocabulary(provider, caps, model, mode, effort)
+    turn_options = {}
+    for key in launch_caps.TURN_OPTION_FIELDS:
+        value = _declared(payload, key, declared, dropped)
+        if value:
+            if value not in caps.get("turn_options", {}).get(key, ()):
+                raise CaptureRejected(f"unknown {key} {value!r}", key)
+            turn_options[key] = value
     return {
+        **turn_options,
         "cwd": _string(payload, "cwd", _PATH_MAX),
         "model": model,
         "permission_mode": mode,

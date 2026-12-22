@@ -70,7 +70,8 @@ _STREAM_ITEMS = {"agentMessage": "agent_message_chunk",
 _TURN_OK = "completed"
 
 
-def thread_params(cwd: str, model: str, permission_mode: str) -> dict:
+def thread_params(cwd: str, model: str, permission_mode: str,
+                  service_tier: str = "") -> dict:
     """`thread/start` params for the armed tier (spec: permission_mode
     mapping). An unknown tier is refused, never widened to full access."""
     mode = permission_mode or UNATTENDED_MODE
@@ -80,7 +81,12 @@ def thread_params(cwd: str, model: str, permission_mode: str) -> dict:
     params = {"cwd": cwd, **preset}
     if model:
         params["model"] = model
+    if service_tier:
+        params["serviceTier"] = service_tier
     return params
+
+
+_TURN_OPTIONS = {"service_tier": "serviceTier", "reasoning_summary": "summary"}
 
 
 class CodexRunHandle(AcpRunHandle):
@@ -88,24 +94,38 @@ class CodexRunHandle(AcpRunHandle):
     `AppServer`, `_session_id` the thread id."""
 
     def __init__(self, thread_id: str, server: AppServer, cwd: str,
-                 model: str, effort: str = "") -> None:
+                 model: str, effort: str = "", *, service_tier: str | None = None,
+                 reasoning_summary: str = "") -> None:
         super().__init__(thread_id, Future(), server, thread_id,
                          cwd=cwd, model=model)
         self.permissions = CodexPermissions(thread_id, server)
         self.mcp_approvals = _Connection(thread_id, server, tools=APPROVAL_TOOL_PAIRS)
         self._commands = CommandExecutions(thread_id, self._activity)
         self._effort = effort
+        self._turn_options = {"service_tier": service_tier, "reasoning_summary": None}
+        self._next_turn_options = {"reasoning_summary": reasoning_summary} if reasoning_summary else {}
         self._active_turn: str | None = None
         self._finished_turns: dict[str, dict] = {}
         self._server_gone = False
 
-    # The app-server takes model and effort per thread/turn at start, and this
-    # handle has no request that changes them for a thread already open.
     LIVE_SETTINGS = frozenset()
 
     def settings_snapshot(self) -> dict:
-        return {"model": self._model or None, "effort": self._effort or None,
-                "permission_mode": None}
+        with self._cond:
+            return {"model": self._model or None, "effort": self._effort or None,
+                    "permission_mode": None, **self._turn_options}
+
+    def next_turn_settings(self) -> dict[str, str | None]:
+        with self._cond:
+            return {key: self._next_turn_options.get(key) for key in _TURN_OPTIONS}
+
+    def apply_setting(self, key: str, value: str) -> None:
+        if key not in _TURN_OPTIONS:
+            raise ValueError(f"{key} cannot change on a Codex run")
+        with self._cond:
+            if self._closed or self._ending or self._sealed or self._server_gone:
+                raise ValueError("Codex run is closing")
+            self._next_turn_options[key] = value
 
     # ── steer ────────────────────────────────────────────────────
 
@@ -154,6 +174,9 @@ class CodexRunHandle(AcpRunHandle):
         params = {"threadId": self._session_id, "input": items}
         if self._effort:
             params["effort"] = self._effort
+        with self._cond:
+            options = dict(self._next_turn_options)
+        params.update({_TURN_OPTIONS[key]: value for key, value in options.items()})
         try:
             turn = self._client.request("turn/start", params).get("turn") or {}
             if not turn.get("id"):
@@ -163,6 +186,11 @@ class CodexRunHandle(AcpRunHandle):
                 self._report_drops([entry], "Codex did not accept the queued prompt")
                 raise AppServerError("Codex did not accept the queued prompt") from None
             raise
+        with self._cond:
+            self._turn_options.update(options)
+            for key, value in options.items():
+                if self._next_turn_options.get(key) == value:
+                    del self._next_turn_options[key]
         finished = self._await_turn(turn["id"])
         status = finished.get("status") or _TURN_OK
         if status == _TURN_OK:
@@ -304,9 +332,9 @@ def _launch_items(server: AppServer, cwd: str, prompt: str,
 
 
 def _open_thread(server: AppServer, cwd: str, model: str,
-                 permission_mode: str, resume: str | None) -> tuple[str, str]:
-    """`(thread id, model)` of a fresh thread, or of `resume` taken over."""
-    params = thread_params(cwd, model, permission_mode)
+                 permission_mode: str, resume: str | None,
+                 service_tier: str = "") -> tuple[str, dict]:
+    params = thread_params(cwd, model, permission_mode, service_tier)
     try:
         if resume:
             result = server.request("thread/resume", {"threadId": resume, **params})
@@ -317,7 +345,7 @@ def _open_thread(server: AppServer, cwd: str, model: str,
     thread_id = (result.get("thread") or {}).get("id") or resume
     if not thread_id:
         raise LaunchRefused("codex app-server answered without a thread id")
-    return thread_id, result.get("model") or model
+    return thread_id, result
 
 
 def _spawn(env: dict | None, cwd: str) -> AppServer:
@@ -338,7 +366,8 @@ def launch_run(prompt: str, *, cwd: str | None = None,
                permission_mode: str = "", effort: str = "",
                one_shot: bool = False, images: list | None = None,
                resume: str | None = None, skill: str = "",
-               skill_id: str = "", skill_cwd: str = "", provider=None) -> CodexRunHandle:
+               skill_id: str = "", skill_cwd: str = "", provider=None,
+               service_tier: str = "", reasoning_summary: str = "") -> CodexRunHandle:
     """Start `codex app-server`, open the thread and schedule the launch turn
     on a worker thread; the contract of `lib.agent_acp.launcher.launch_run`."""
     cwd = str(Path(cwd or settings.project_root).expanduser().resolve())
@@ -346,11 +375,15 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     try:
         items = (_launch_items(server, cwd, prompt, images, skill, skill_id, skill_cwd, provider)
                  if prompt.strip() else None)
-        thread_id, model = _open_thread(server, cwd, model, permission_mode, resume)
+        thread_id, thread_config = _open_thread(
+            server, cwd, model, permission_mode, resume, service_tier)
     except Exception:
         server.close()
         raise
-    handle = CodexRunHandle(thread_id, server, cwd, model, effort)
+    model = thread_config.get("model") or model
+    handle = CodexRunHandle(
+        thread_id, server, cwd, model, effort,
+        service_tier=thread_config.get("serviceTier"), reasoning_summary=reasoning_summary)
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
     _record_session_start(thread_id, cwd, model)

@@ -173,3 +173,44 @@ test('test_configuration_acknowledgement_and_failure', async ({ page }) => {
   await expect(model.getByTestId('session-config-notice')).toContainText('sonnet')
   expect(posts).toEqual([{ key: 'model', value: 'sonnet' }, { key: 'model', value: 'sonnet' }])
 })
+
+for (const surface of ['trace', 'live']) {
+  test(`Codex speed remains effective until a scheduled change is used in ${surface}`, async ({ page }) => {
+    const traceId = await seed(page, { agent_kind: 'codex', sdk_owned: true })
+    const posts = []
+    let pending = null
+    await page.route(`**/api/sessions/${traceId}/config`, route => {
+      const changed = route.request().method() === 'POST'
+      if (changed) {
+        const update = route.request().postDataJSON()
+        posts.push(update)
+        pending = update.value
+      }
+      const data = {
+        ...config(traceId, true, [
+          setting('service_tier', 'priority', 'next_turn', {
+            choices: ['default', 'priority'], pending,
+          }),
+        ]),
+        provider: 'codex',
+      }
+      return route.fulfill({ json: changed ? { applied: true, config: data } : data })
+    })
+
+    if (surface === 'live') {
+      await page.goto(`/live/${traceId}`)
+      await page.getByTestId('live-config-btn').click()
+    } else {
+      await openPanel(page, traceId)
+    }
+    const speed = row(page, 'service_tier')
+    await expect(speed.getByTestId('session-config-effective')).toHaveText('Fast')
+    await pick(page, 'service_tier', 'Standard')
+    const apply = speed.getByRole('button', { name: 'Apply on next turn' })
+    await apply.click()
+    await expect(apply).toBeDisabled()
+    await expect(speed).toContainText('Standard is scheduled for the next turn.')
+    await expect(speed.getByTestId('session-config-effective')).toHaveText('Fast')
+    expect(posts).toEqual([{ key: 'service_tier', value: 'default' }])
+  })
+}

@@ -32,6 +32,24 @@ export function effortChoices(row, model) {
   return entry ? [...(entry.efforts || [])] : effortUnion(row)
 }
 
+export const TURN_OPTION_FIELDS = ['service_tier', 'reasoning_summary']
+
+export function turnOptionValues(row, field, mode = 'sdk') {
+  return declares(row, field, mode) ? row?.turn_options?.[field] || [] : []
+}
+
+export function turnOptionLabel(t, field, value) {
+  const key = `sessions.session_config.values.${field}.${value}`
+  return TURN_OPTION_FIELDS.includes(field) ? t(key, value) : value
+}
+
+export function turnOptionChoices(t, values, field) {
+  return [
+    { value: '', label: t('pipeline.use_task_arm.use_server_setting') },
+    ...values.map(value => ({ value, label: turnOptionLabel(t, field, value) })),
+  ]
+}
+
 export function permissionChoices(row) {
   return [...(row?.permission_modes || [])]
 }

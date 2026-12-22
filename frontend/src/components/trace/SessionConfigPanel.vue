@@ -15,21 +15,23 @@ function stateFor(id) {
 </script>
 
 <script setup>
-// The viewed session's model / effort / permission mode, each with the
-// capability its channel actually has (`/api/sessions/<id>/config`).
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '../../api'
 import SessionConfigRow from './SessionConfigRow.vue'
+import { turnOptionLabel } from '../../utils/launchVocabulary.js'
 import { useResumeSettingsDraft } from '../../composables/useResumeSettingsDraft.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
+  fields: { type: Array, default: null },
 })
 const { t } = useI18n()
 const { draftFor, setDraft } = useResumeSettingsDraft()
 
 const config = ref(null)
+const visibleSettings = computed(() => (config.value?.settings || [])
+  .filter(setting => !props.fields || props.fields.includes(setting.key)))
 const loadError = ref('')
 const state = computed(() => sessions[props.sessionId] || stateFor(props.sessionId))
 const applying = computed(() => state.value.applying)
@@ -71,7 +73,9 @@ function settle(id, key, value, res) {
   if (res?.config && id === props.sessionId) config.value = res.config
   if (res?.applied) {
     delete st.drafts[key]
-    st.notices[key] = res.warning || t('sessions.session_config.applied', { value })
+    if (!res.config?.settings.find(setting => setting.key === key)?.pending) {
+      st.notices[key] = res.warning || t('sessions.session_config.applied', { value: turnOptionLabel(t, key, value) })
+    }
   } else {
     st.errors[key] = res?.detail || res?.msg || t('sessions.session_config.apply_failed')
   }
@@ -103,7 +107,7 @@ async function apply(setting) {
     <p v-else-if="!config" class="cfg-loading">{{ t('sessions.session_config.loading') }}</p>
     <template v-else>
       <SessionConfigRow
-        v-for="setting in config.settings"
+        v-for="setting in visibleSettings"
         :key="`${sessionId}:${setting.key}`"
         :setting="setting"
         :draft="draftOf(setting)"

@@ -576,7 +576,7 @@
   },
   "new_session_button": {
     "title": "New agent session",
-    "description": "Starts a claude session regin owns — an SDK run, or an interactive claude in the browser terminal — optionally in a fresh git worktree.",
+    "description": "Choose an agent and its launch settings. You can also start in a new Git worktree.",
     "open": "New session"
   },
   "session_switcher": {
@@ -1853,17 +1853,35 @@
     "choose": "Choose…",
     "keep_current": "Keep current",
     "apply": "Apply to this session",
+    "schedule": "Apply on next turn",
+    "scheduled": "{value} is scheduled for the next turn.",
     "applying": "Applying…",
     "applied": "Applied to this session: {value}",
     "apply_failed": "The change was not applied.",
     "scope_live": "Scope: this session only — other sessions and defaults are unchanged.",
     "scope_resume": "Applies on resume — the running process is not changed.",
+    "values": {
+      "service_tier": {
+        "default": "Standard",
+        "priority": "Fast",
+        "fast": "Fast"
+      },
+      "reasoning_summary": {
+        "auto": "Automatic",
+        "concise": "Concise",
+        "detailed": "Detailed",
+        "none": "Off"
+      }
+    },
     "keys": {
+      "service_tier": "Speed",
+      "reasoning_summary": "Reasoning summary",
       "model": "Model",
       "effort": "Reasoning effort",
       "permission_mode": "Permission mode"
     },
     "modes": {
+      "next_turn": "Next new turn",
       "live": "Live",
       "resume": "Applies on resume",
       "readonly": "Read-only"

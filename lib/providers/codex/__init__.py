@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lib.providers.base import (AgentProvider, LaunchCapabilities, ModelOption,
                                 ProviderCapabilities, SkillCatalogLayout)
-from lib.providers.launch_caps import model_option
+from lib.providers.launch_caps import TURN_OPTION_FIELDS, model_option
 from hook_manager.core import HookPayload, HookResponse, PermissionOption, PermissionRequestInfo
 
 
@@ -182,7 +182,11 @@ class CodexProvider(AgentProvider):
         models = self._cached_models()
         return {
             "launch_modes": ["sdk"],
-            "fields": {"sdk": ["model", "permission_mode", "effort"]},
+            "fields": {"sdk": ["model", "permission_mode", "effort", *TURN_OPTION_FIELDS]},
+            "turn_options": {
+                "service_tier": ["default", "priority"],
+                "reasoning_summary": ["auto", "concise", "detailed", "none"],
+            },
             "models": models,
             "default_model": "",
             "permission_modes": list(client.PERMISSION_MODES),

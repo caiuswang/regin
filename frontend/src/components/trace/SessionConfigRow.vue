@@ -1,12 +1,9 @@
 <script setup>
-// One setting of one session: its effective value, and the one control its
-// capability allows. `live` applies through the session's own control channel
-// and shows nothing as effective until the server acknowledged it; `resume`
-// only edits a draft the Resume bar sends; `readonly` says why not.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Select from '../ui/Select.vue'
+import { turnOptionLabel } from '../../utils/launchVocabulary.js'
 
 const props = defineProps({
   setting: { type: Object, required: true },
@@ -23,13 +20,18 @@ const { t } = useI18n()
 
 const key = computed(() => props.setting.key)
 const mode = computed(() => props.setting.mode)
-const effective = computed(() => props.setting.effective || t('sessions.session_config.unknown'))
+const valueLabel = value => turnOptionLabel(t, key.value, value)
+const effective = computed(() => props.setting.effective
+  ? valueLabel(props.setting.effective)
+  : t('sessions.session_config.unknown'))
+const canEdit = computed(() => ['live', 'next_turn'].includes(mode.value))
 const options = computed(() => [
   ...(mode.value === 'resume' ? [{ value: '', label: t('sessions.session_config.keep_current') }] : []),
-  ...(props.setting.choices || []).map((c) => ({ value: c, label: c })),
+  ...(props.setting.choices || []).map((c) => ({ value: c, label: valueLabel(c) })),
 ])
 const canApply = computed(() =>
-  !!props.draft && props.draft !== props.setting.effective && !props.applying && !props.locked)
+  !!props.draft && props.draft !== (props.setting.pending ?? props.setting.effective)
+  && !props.applying && !props.locked)
 </script>
 
 <template>
@@ -44,7 +46,7 @@ const canApply = computed(() =>
     </p>
     <div v-else class="cfg-control">
       <Select
-        :model-value="draft"
+        :model-value="draft || setting.pending || ''"
         :options="options"
         :placeholder="t('sessions.session_config.choose')"
         :disabled="applying"
@@ -53,17 +55,20 @@ const canApply = computed(() =>
         @update:model-value="emit('update:draft', $event)"
       />
       <Button
-        v-if="mode === 'live'"
+        v-if="canEdit"
         size="sm"
         variant="secondary"
         :disabled="!canApply"
         data-testid="session-config-apply"
         @click="emit('apply')"
-      >{{ applying ? t('sessions.session_config.applying') : t('sessions.session_config.apply') }}</Button>
+      >{{ applying ? t('sessions.session_config.applying') : t(mode === 'next_turn' ? 'sessions.session_config.schedule' : 'sessions.session_config.apply') }}</Button>
     </div>
     <p v-if="mode === 'live'" class="cfg-note">{{ t('sessions.session_config.scope_live') }}</p>
     <p v-else-if="mode === 'resume'" class="cfg-note">{{ t('sessions.session_config.scope_resume') }}</p>
     <p v-if="error" class="cfg-error" role="alert" data-testid="session-config-error">{{ error }}</p>
+    <p v-else-if="setting.pending" class="cfg-ok" role="status">
+      {{ t('sessions.session_config.scheduled', { value: valueLabel(setting.pending) }) }}
+    </p>
     <p v-else-if="notice" class="cfg-ok" role="status" data-testid="session-config-notice">{{ notice }}</p>
   </div>
 </template>

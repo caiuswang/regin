@@ -150,6 +150,73 @@ def test_model_and_effort_reach_the_wire(tmp_db, fake_codex, tmp_path, handles):
     assert _until(lambda: _calls(fake_codex, "turn/start"))[0]["effort"] == "high"
 
 
+@pytest.mark.parametrize("resume,tier", [(None, "priority"), ("thread-fake-1", "default")])
+def test_codex_thread_options(flask_client, tmp_db, fake_codex, tmp_path, handles,
+                              monkeypatch, resume, tier):
+    monkeypatch.setattr(settings.agent_sdk, "enabled", True)
+    if resume:
+        monkeypatch.setattr("web.blueprints.agent_runs.provider_for_trace", lambda _: CodexProvider())
+    response = flask_client.post("/api/agent-runs", json={
+        "provider": "codex", "cwd": str(tmp_path), "resume": resume,
+        "service_tier": tier, "reasoning_summary": "concise",
+    })
+    assert response.status_code == 200
+    assert response.get_json()["launched"]
+    handle = acp_registry.get("thread-fake-1")
+    handles.append(handle)
+    method = "thread/resume" if resume else "thread/start"
+    assert _calls(fake_codex, method)[0]["serviceTier"] == tier
+    assert handle.enqueue("first prompt")
+    assert _until(lambda: _calls(fake_codex, "turn/start"))[0]["summary"] == "concise"
+
+
+def test_codex_options_apply_to_next_turn(flask_client, tmp_db, fake_codex, tmp_path,
+                                          handles, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_HOLD_TURN", "1")
+    handle = _launch(handles, tmp_path, service_tier="priority")
+    _until(lambda: handle._active_turn == "turn-1")
+    config_url = f"/api/sessions/{handle.trace_id}/config"
+    for key, value in [("service_tier", "default"), ("reasoning_summary", "detailed")]:
+        response = flask_client.post(config_url, json={"key": key, "value": value})
+        assert response.status_code == 200
+        result = response.get_json()
+        assert result["applied"]
+        setting = next(s for s in result["config"]["settings"] if s["key"] == key)
+        assert (setting["mode"], setting["pending"]) == ("next_turn", value)
+        assert setting["effective"] == ("priority" if key == "service_tier" else None)
+
+    assert handle.enqueue("steer current")
+    steer = _calls(fake_codex, "turn/steer")[0]
+    assert "serviceTier" not in steer and "summary" not in steer
+    _until(lambda: handle.turns and not handle.turn_in_flight)
+
+    assert handle.enqueue("start next turn")
+    second = _until(lambda: _calls(fake_codex, "turn/start")[1:])[0]
+    assert (second["serviceTier"], second["summary"]) == ("default", "detailed")
+    _until(lambda: handle._active_turn == "turn-2")
+    assert handle.enqueue("finish second turn")
+    _until(lambda: len(handle.turns) == 2)
+
+    state = {s["key"]: s for s in flask_client.get(config_url).get_json()["settings"]}
+    assert state["service_tier"]["effective"] == "default"
+    assert state["reasoning_summary"]["effective"] == "detailed"
+    assert state["service_tier"]["pending"] is None
+    assert handle.enqueue("start third turn")
+    third = _until(lambda: _calls(fake_codex, "turn/start")[2:])[0]
+    assert "serviceTier" not in third and "summary" not in third
+
+
+def test_codex_task_arm_carries_turn_options(tmp_db, native_task, fake_codex, tmp_path):
+    task_id = native_task(title="codex options", status=TASK_STATUS_ARMED)
+    armed = parse_arm({"provider": "codex", "cwd": str(tmp_path),
+                       "service_tier": "priority", "reasoning_summary": "none"})
+    runs.open_attempt(task_id, params=armed["params"])
+    view = runs.start_run(task_id)
+    assert _calls(fake_codex, "thread/start")[0]["serviceTier"] == "priority"
+    assert _until(lambda: _calls(fake_codex, "turn/start"))[0]["summary"] == "none"
+    _until(lambda: not acp_registry.is_owned(view["trace_id"]))
+
+
 def test_armed_skill_rides_as_a_skill_input_item(tmp_db, fake_codex, tmp_path, handles):
     _launch(handles, tmp_path, skill="demo", one_shot=True)
     items = _until(lambda: _calls(fake_codex, "turn/start"))[0]["input"]
@@ -410,7 +477,9 @@ def test_codex_cannot_launch_in_tmux(flask_client):
     codex = next(r for r in rows if r["id"] == "codex")
     assert codex["launch_modes"] == ["sdk"]
     assert codex["labels"] == {"sdk": "app-server"}
-    assert codex["fields"] == {"sdk": ["model", "permission_mode", "effort"]}
+    assert codex["fields"] == {"sdk": ["model", "permission_mode", "effort",
+                                      "service_tier", "reasoning_summary"]}
+    assert codex["turn_options"]["service_tier"] == ["default", "priority"]
     with pytest.raises(CaptureRejected) as err:
         parse_arm({"provider": "codex", "launch": "tmux"})
     assert err.value.field == "launch"

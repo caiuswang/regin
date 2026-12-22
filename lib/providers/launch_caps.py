@@ -15,6 +15,9 @@ from lib.activity_log import get_activity_logger
 log = get_activity_logger("agent_acp")
 
 
+TURN_OPTION_FIELDS = ("service_tier", "reasoning_summary")
+
+
 def fields_for(caps: dict, mode: str) -> list[str]:
     return list((caps.get("fields") or {}).get(mode) or [])
 

@@ -30,6 +30,7 @@ import Button from '../ui/Button.vue'
 import Icon from '../ui/Icon.vue'
 import { endedReasonLabel } from '../../utils/endedReason.js'
 import { useResumeSettingsDraft } from '../../composables/useResumeSettingsDraft.js'
+import { turnOptionLabel } from '../../utils/launchVocabulary.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -44,7 +45,7 @@ const { t } = i18n
 const endedReason = computed(() => endedReasonLabel(i18n, props.context.endedReason))
 const { draftFor, clearDraft } = useResumeSettingsDraft()
 const draft = computed(() => draftFor(props.sessionId))
-const draftSummary = computed(() => Object.values(draft.value).join(' · '))
+const draftSummary = computed(() => Object.entries(draft.value).map(([key, value]) => turnOptionLabel(t, key, value)).join(' · '))
 const busy = ref(false)
 const refusal = ref(null)
 const refusalText = computed(() => refusal.value && (refusal.value.text || t(refusal.value.key)))

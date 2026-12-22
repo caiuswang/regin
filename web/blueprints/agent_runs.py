@@ -42,7 +42,7 @@ _SYNTHETIC_PREFIX = 'sdk-'
 # D1 of #140: a launch that names no provider runs claude, whatever the
 # install's active provider is.
 _DEFAULT_PROVIDER = 'claude'
-_PROVIDER_FIELDS = ("model", "permission_mode", "effort")
+_PROVIDER_FIELDS = ("model", "permission_mode", "effort", *launch_caps.TURN_OPTION_FIELDS)
 
 
 class _BadRequest(ValueError):
@@ -206,12 +206,23 @@ def _launch_params(payload: dict, provider=None) -> dict:
         caps, model, effort))
     if refusal:
         raise _BadRequest(refusal)
+    turn_options = {}
+    for key in launch_caps.TURN_OPTION_FIELDS:
+        raw = payload.get(key)
+        if raw is not None and not isinstance(raw, str):
+            raise _BadRequest(f"{key} must be a string")
+        value = _text(payload, key, _ID_MAX)
+        if value:
+            if value not in caps.get("turn_options", {}).get(key, ()):
+                raise _BadRequest(f"unknown {key} {value!r}")
+            turn_options[key] = value
     channel = provider is not None and provider.channel_launcher() is not None
     target = _channel_resume_target if channel else _resume_target
     resume, trace_id = target(_text(payload, "resume", _ID_MAX))
     return {
         "cwd": _text(payload, "cwd", _PATH_MAX) or None,
         "model": model,
+        **turn_options,
         "effort": effort,
         "permission_mode": mode,
         "one_shot": bool(payload.get("one_shot")),
@@ -514,7 +525,8 @@ def _launch_on_channel(provider, runner, prompt: str, params: dict,
             runner, prompt[:_PROMPT_MAX], cwd=params["cwd"],
             model=params["model"], one_shot=params["one_shot"],
             permission_mode=params["permission_mode"],
-            effort=params["effort"], resume=params["resume"])
+            effort=params["effort"], resume=params["resume"],
+            **{key: params[key] for key in launch_caps.TURN_OPTION_FIELDS if key in params})
     except Exception as exc:  # noqa: BLE001 — each channel raises its own refusal
         return jsonify({"launched": False, "detail": str(exc), **made})
     return jsonify({"launched": True, "trace_id": trace_id,

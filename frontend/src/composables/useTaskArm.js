@@ -4,7 +4,9 @@ import {
   CUSTOM_MODEL, DEFAULT_PROVIDER, declares, launchDeclared, useLaunchProviders,
 } from './useLaunchProviders.js'
 import { formatter } from '../i18n/active.js'
-import { settleVocabulary, showsEffort } from '../utils/launchVocabulary.js'
+import {
+  settleVocabulary, showsEffort, TURN_OPTION_FIELDS, turnOptionChoices, turnOptionValues,
+} from '../utils/launchVocabulary.js'
 
 export { CUSTOM_MODEL, DEFAULT_PROVIDER, declares }
 
@@ -50,6 +52,7 @@ export function armDraft(task) {
     modelCustom: '',
     permission_mode: params.permission_mode || '',
     effort: params.effort || '',
+    ...Object.fromEntries(TURN_OPTION_FIELDS.map(key => [key, params[key] || ''])),
     // Auto close is the default (F167 B): only an explicit false opts out.
     one_shot: params.one_shot !== false,
     useWorktree: !!worktree.branch,
@@ -80,6 +83,9 @@ export function armBody(draft, row) {
   if (declares(row, 'model', launch)) body.model = chosenModel(draft)
   if (declares(row, 'permission_mode', launch)) body.permission_mode = draft.permission_mode
   if (showsEffort(row, chosenModel(draft), launch)) body.effort = draft.effort
+  for (const field of TURN_OPTION_FIELDS) {
+    if (turnOptionValues(row, field, launch).length) body[field] = draft[field] || undefined
+  }
   if (launchDeclared(row, launch)) body.launch = launch
   if (draft.useWorktree && draft.worktreeBranch.trim()) {
     body.worktree = {
@@ -155,7 +161,11 @@ export function useTaskArm() {
   // I6: a provider, model or launch-mode switch clears what the new choice
   // does not declare, rather than arming a value the server would refuse.
   function settleDraftVocabulary(draft) {
-    Object.assign(draft, settleVocabulary(providerRow(draft.provider), {
+    const row = providerRow(draft.provider)
+    for (const key of TURN_OPTION_FIELDS) {
+      if (row && !turnOptionValues(row, key, draft.launch || 'sdk').includes(draft[key])) draft[key] = ''
+    }
+    Object.assign(draft, settleVocabulary(row, {
       model: chosenModel(draft),
       effort: draft.effort,
       permission_mode: draft.permission_mode,
@@ -285,6 +295,11 @@ export function useTaskArm() {
     return showsEffort(providerRow(draft.provider), chosenModel(draft), draft.launch || 'sdk')
   }
 
+  function turnOptions(draft, field) {
+    const values = turnOptionValues(providerRow(draft.provider), field, draft.launch || 'sdk')
+    return values.length ? turnOptionChoices(formatter().t, values, field) : []
+  }
+
   async function arm(task, draft) {
     if (saving.value) return false
     saving.value = true
@@ -313,7 +328,7 @@ export function useTaskArm() {
     skillCatalog, skillsLoaded, skillsLoading, skillsError, loadDraftSkills, pruneUnavailableSkills, skillMissing,
     cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
     providers, providerRow, providerOptions, launchOptions,
-    effortShown, settleDraftVocabulary,
+    effortShown, settleDraftVocabulary, turnOptions,
     loadOptions, adoptUnlisted, pruneUnlisted, arm,
   }
 }

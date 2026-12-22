@@ -495,8 +495,9 @@ Collection (hooks, transcripts, skills) was provider-neutral first; the *launch*
 
 | Field | Meaning | Read by |
 |---|---|---|
-| `launch_modes` | `sdk` = the provider's structured channel (Claude: the Agent SDK; kimi, codebuddy: ACP), `tmux` = a pane. Empty = the provider cannot launch a run, and arming it is a 400 (never a silent fall-back to Claude) | `arm.py`, `runs._channel_launcher`, `tmux_runs._pane_provider`, `agent_runs._refuse_undeclared` |
-| `fields` | Per launch mode, which of `model`, `permission_mode`, `effort` the provider accepts (kimi's pane takes only `model`). An undeclared field is a 400 naming it on `POST /api/agent-runs`; arm drops it and reports it as `dropped` | `arm.py`, `agent_runs._refuse_undeclared`, `session_config`, the sheets |
+| `launch_modes` | `sdk` = the provider's structured channel (Claude uses the Agent SDK, kimi and codebuddy use ACP, and Codex uses app-server), `tmux` = a pane. Empty = the provider cannot launch a run, and arming it is a 400 (never a silent fall-back to Claude) | `arm.py`, `runs._channel_launcher`, `tmux_runs._pane_provider`, `agent_runs._refuse_undeclared` |
+| `fields` | Arguments accepted per launch mode, including any keys declared in `turn_options`. The launch API rejects undeclared arguments with a 400. Task arming reports undeclared arguments in `dropped` | `arm.py`, `agent_runs._refuse_undeclared`, `session_config`, the sheets |
+| `turn_options` | Optional additional choice lists. Codex exposes `service_tier` (Standard or Fast) and `reasoning_summary`. A connected Codex session applies edits when the next new turn starts | session settings, task arming, launch sheets |
 | `binary` | The executable `which` must find for the provider to be `available` | launch-options, `lib/doctor.py`, `tmux_runs._pane_provider` |
 | `pane_commands` | Foreground process names a pane running this provider reports (kimi is a node script, so `node`); the bridge pane guard admits them next to `settings.agent_bridge.allowed_pane_commands` | `lib/providers/registry.py`, bridge registration |
 | `labels` | UI names for each launch mode (`sdk` → "ACP" for kimi) | arm and launch sheets |

@@ -1,6 +1,4 @@
-"""`/api/sessions/<id>/config` — one session's model, effort and permission
-mode, each with the capability its channel actually has
-(`lib.agent_sdk.session_config`).
+"""Expose one session's settings and their channel capabilities.
 
 Both routes are scoped to the session in the path: a write reaches only the
 live run holding it, never `settings.agent_sdk` defaults, and never rewrites
@@ -26,8 +24,7 @@ def api_session_config(trace_id):
 @trace_bp.route('/api/sessions/<trace_id>/config', methods=['POST'])
 @require_editor
 def api_apply_session_config(trace_id):
-    """Apply one live setting. `applied` is true only after the channel
-    acknowledged it; a refusal is structured, with the unchanged config."""
+    """Apply one live setting or schedule its value for the next turn."""
     payload = request.get_json(silent=True) or {}
     key, value = payload.get("key"), payload.get("value")
     if not isinstance(key, str) or not isinstance(value, str) or not value:

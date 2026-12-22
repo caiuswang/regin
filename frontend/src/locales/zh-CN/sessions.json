@@ -576,7 +576,7 @@
   },
   "new_session_button": {
     "title": "新建智能体会话",
-    "description": "启动一个由 regin 持有的 claude 会话 — SDK 运行，或浏览器终端中的交互式 claude — 可选择在新的 git 工作树中运行。",
+    "description": "选择智能体和启动参数，也可以在新的 Git 工作树中启动。",
     "open": "新建会话"
   },
   "session_switcher": {
@@ -1853,17 +1853,35 @@
     "choose": "选择…",
     "keep_current": "保持当前",
     "apply": "应用到此会话",
+    "schedule": "在下一回合应用",
+    "scheduled": "将在下一回合使用{value}。",
     "applying": "正在应用…",
     "applied": "已应用到此会话：{value}",
     "apply_failed": "更改未被应用。",
     "scope_live": "作用范围：仅此会话 — 其他会话和默认值不变。",
     "scope_resume": "恢复时生效 — 当前运行的进程不会改变。",
+    "values": {
+      "service_tier": {
+        "default": "标准",
+        "priority": "快速（Fast）",
+        "fast": "快速（Fast）"
+      },
+      "reasoning_summary": {
+        "auto": "自动",
+        "concise": "简洁",
+        "detailed": "详细",
+        "none": "关闭"
+      }
+    },
     "keys": {
+      "service_tier": "速度",
+      "reasoning_summary": "推理摘要",
       "model": "模型",
       "effort": "推理强度",
       "permission_mode": "权限模式"
     },
     "modes": {
+      "next_turn": "下一新回合",
       "live": "实时",
       "resume": "恢复时生效",
       "readonly": "只读"

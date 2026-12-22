@@ -323,3 +323,23 @@ test('test_arm_submit_waits_for_current_options_and_skill_validation', async ({ 
   expect(posted[0].provider).toBe('claude')
   expect(errors).toEqual([])
 })
+
+test('Codex task arm saves the selected speed and reasoning summary', async ({ page }) => {
+  const codex = {
+    ...CLAUDE,
+    id: 'codex', display_name: 'OpenAI Codex', binary: 'codex',
+    launch_modes: ['sdk'],
+    fields: { sdk: [...ALL, 'service_tier', 'reasoning_summary'] },
+    turn_options: { service_tier: ['default', 'priority'], reasoning_summary: ['concise', 'none'] },
+  }
+  const { posted } = await openArmSheet(page, { providers: [CLAUDE, codex] })
+
+  await expect(page.getByTestId('task-arm-service_tier')).toHaveCount(0)
+  await pick(page, 'task-arm-provider', 'OpenAI Codex')
+  await pick(page, 'task-arm-service_tier', 'Fast')
+  await pick(page, 'task-arm-reasoning_summary', 'Concise')
+  await page.getByTestId('task-arm-submit').click()
+  await expect.poll(() => posted[0]).toMatchObject({
+    provider: 'codex', service_tier: 'priority', reasoning_summary: 'concise',
+  })
+})

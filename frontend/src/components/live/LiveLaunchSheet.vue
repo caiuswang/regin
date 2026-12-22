@@ -29,7 +29,9 @@ import {
   CUSTOM_MODEL, DEFAULT_PROVIDER, declares, useLaunchProviders,
 } from '../../composables/useLaunchProviders.js'
 import { resumeKindLabel } from '../../utils/resumeKind.js'
-import { settleVocabulary, showsEffort } from '../../utils/launchVocabulary.js'
+import {
+  settleVocabulary, showsEffort, TURN_OPTION_FIELDS, turnOptionChoices, turnOptionValues,
+} from '../../utils/launchVocabulary.js'
 import { slugifyBranch } from '../../utils/worktreeSlug.js'
 import { shortTraceId } from '../../utils/traceFormatters.js'
 
@@ -67,7 +69,7 @@ const held = ref(null)
 // picker the operator was leaving.
 const {
   kind, provider, prompt, cwd, model, modelCustom, effort, mode, oneShot, resume, beforePick,
-  useWorktree, worktreeBranch, worktreeBase, resetDraft,
+  useWorktree, worktreeBranch, worktreeBase, turnOptions, resetDraft,
 } = useLaunchDraft(props.scope || props.resumeFrom)
 const picking = ref(false)
 
@@ -82,6 +84,7 @@ const {
 const launchProvider = computed(() => (
   kind.value === 'terminal' ? DEFAULT_PROVIDER : provider.value || DEFAULT_PROVIDER))
 const providerDecl = computed(() => providerRow(launchProvider.value))
+const turnFields = computed(() => TURN_OPTION_FIELDS.filter(key => turnOptionValues(providerDecl.value, key).length))
 const chosenModel = computed(() => (
   model.value === CUSTOM_MODEL ? modelCustom.value.trim() : model.value))
 const shows = field => (field === 'effort'
@@ -96,6 +99,11 @@ function settleVocabularyPicks() {
   })
   effort.value = settled.effort
   mode.value = settled.permission_mode
+  if (providerDecl.value) {
+    for (const key of TURN_OPTION_FIELDS) {
+      if (!turnOptionValues(providerDecl.value, key).includes(turnOptions.value[key])) delete turnOptions.value[key]
+    }
+  }
 }
 watch([providerDecl, chosenModel], settleVocabularyPicks)
 
@@ -303,6 +311,7 @@ function launchBody() {
     cwd: cwd.value || undefined,
     model: declared('model', chosenModel.value),
     effort: declared('effort', effort.value),
+    ...Object.fromEntries(turnFields.value.map(key => [key, turnOptions.value[key] || undefined])),
     permission_mode: declared('permission_mode', mode.value),
     one_shot: (sdk && oneShot.value) || undefined,
     resume: resume.value?.session_id || undefined,
@@ -479,6 +488,18 @@ async function launch() {
         data-testid="live-launch-effort"
         :aria-label="t('sessions.live_launch_sheet.effort_aria')"
       />
+
+      <template v-for="field in turnFields" :key="field">
+        <label class="live-launch-lbl" :for="`live-launch-${field}`">{{ t(`sessions.session_config.keys.${field}`) }}</label>
+        <Select
+          :id="`live-launch-${field}`"
+          :model-value="turnOptions[field] || ''"
+          :options="turnOptionChoices(t, turnOptionValues(providerDecl, field), field)"
+          :data-testid="`live-launch-${field}`"
+          block
+          @update:model-value="turnOptions[field] = $event"
+        />
+      </template>
 
       <label class="live-launch-check">
         <Checkbox v-model="oneShot" :disabled="isTerminal" data-testid="live-launch-oneshot" />

@@ -27,6 +27,8 @@ import LiveTaskSheet from '../components/live/LiveTaskSheet.vue'
 import LiveTerminalSheet from '../components/live/LiveTerminalSheet.vue'
 import LiveCtxMeter from '../components/live/LiveCtxMeter.vue'
 import LiveScopeBar from '../components/live/LiveScopeBar.vue'
+import SessionConfigPanel from '../components/trace/SessionConfigPanel.vue'
+import { TURN_OPTION_FIELDS } from '../utils/launchVocabulary.js'
 import { useLiveTail } from '../composables/useLiveTail.js'
 import { useLiveAgents } from '../composables/useLiveAgents.js'
 import { useLiveScope } from '../composables/useLiveScope.js'
@@ -389,6 +391,7 @@ const sheetTitle = computed(() => {
     filter: 'sessions.live_session_view.sheet_title.filter',
     sessions: 'sessions.live_session_view.sheet_title.sessions',
     launch: 'sessions.live_session_view.sheet_title.launch',
+    config: 'sessions.session_config.title',
     agents: 'sessions.live_session_view.sheet_title.agents',
     tasks: 'sessions.live_session_view.sheet_title.tasks',
     terminal: 'sessions.live_session_view.sheet_title.terminal',
@@ -627,6 +630,17 @@ onUnmounted(() => {
             <Icon name="terminal" :size="14" />
           </Button>
           <Button
+            v-if="codexConversation && meta.sdk_owned"
+            variant="ghost"
+            size="icon"
+            class="live-hd-btn"
+            data-testid="live-config-btn"
+            :aria-label="t('sessions.session_config.title')"
+            @click="openSheet('config')"
+          >
+            <Icon name="settings" :size="14" />
+          </Button>
+          <Button
             variant="ghost"
             size="icon"
             class="live-hd-btn"
@@ -807,6 +821,12 @@ onUnmounted(() => {
                            :session-id="codexConversation ? sheetSpan?.trace_id || sessionId : ''"
                            :session-cwd="meta.cwd || ''" />
         </template>
+
+        <SessionConfigPanel
+          v-else-if="sheetKind === 'config'"
+          :session-id="sessionId"
+          :fields="TURN_OPTION_FIELDS"
+        />
 
         <template v-else-if="sheetKind === 'detail'">
           <dl v-if="detailAttrs.length" class="live-attrs">

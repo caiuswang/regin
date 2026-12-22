@@ -27,6 +27,7 @@ const blank = () => ({
   model: '',
   modelCustom: '',
   effort: '',
+  turnOptions: {},
   mode: '',
   oneShot: false,
   // "Run this in a fresh git worktree", and the branch it is cut for. Held in

@@ -1,4 +1,4 @@
-"""One session's model / effort / permission mode, and what can change them.
+"""One session's settings and when changes take effect.
 
 Each setting carries a capability that is true to the channel holding the
 session, never to the launch form:
@@ -8,6 +8,7 @@ session, never to the launch form:
 | provider does not declare the field  | readonly `not_supported`            |
 | provider lists no values to offer    | readonly `no_choices`               |
 | live run whose channel can set it    | live — applied, then acknowledged   |
+| live run accepting turn overrides    | next_turn — queued until turn start |
 | live run whose channel cannot        | resume — a draft for the next resume|
 | nothing live, resumable              | resume                              |
 | a terminal pane regin types into     | readonly `terminal_pane`            |
@@ -27,7 +28,7 @@ from lib.providers import launch_caps
 
 SETTING_KEYS = ("model", "effort", "permission_mode")
 
-Mode = Literal["live", "resume", "readonly"]
+Mode = Literal["live", "next_turn", "resume", "readonly"]
 
 
 class Setting(TypedDict, total=False):
@@ -35,6 +36,7 @@ class Setting(TypedDict, total=False):
     effective: str | None
     mode: Mode
     choices: list[str]
+    pending: str | None
     reason: str
 
 
@@ -50,7 +52,9 @@ def _choices(key: str, caps: dict) -> list[str]:
         return list(caps["permission_modes"])
     if key == "effort":
         return launch_caps.effort_union(caps)
-    return launch_caps.model_ids(caps)
+    if key == "model":
+        return launch_caps.model_ids(caps)
+    return list(caps.get("turn_options", {}).get(key, ()))
 
 
 def _recorded(trace_id: str) -> dict:
@@ -97,6 +101,10 @@ def _setting(key: str, value: str | None, caps: dict, live, offline: str
         return {**out, "mode": "readonly", "reason": "no_choices"}
     if live is not None and key in live.live:
         return {**out, "mode": "live", "choices": choices}
+    next_turn = (live.next_turn or {}) if live is not None else {}
+    if key in next_turn:
+        return {**out, "mode": "next_turn", "choices": choices,
+                "pending": next_turn[key]}
     if live is not None or not offline:
         return {**out, "mode": "resume", "choices": choices}
     return {**out, "mode": "readonly", "reason": offline}
@@ -117,7 +125,7 @@ def session_config(trace_id: str) -> SessionConfig:
         "provider": provider.provider_id,
         "live": live is not None,
         "settings": [_setting(k, values.get(k), caps, live, offline)
-                     for k in SETTING_KEYS],
+                     for k in (*SETTING_KEYS, *caps.get("turn_options", {}))],
     }
 
 
@@ -129,8 +137,7 @@ class ApplyResult(TypedDict, total=False):
 
 
 def apply(trace_id: str, key: str, value: str) -> ApplyResult:
-    """Change one setting on THIS session's live run. Refused unless the
-    setting is live-editable here and `value` is one the channel offers."""
+    """Apply a live setting or schedule its value for the next turn."""
     from lib.agent_sdk.session_restrictions import is_restricted
 
     if is_restricted(trace_id):
@@ -139,7 +146,7 @@ def apply(trace_id: str, key: str, value: str) -> ApplyResult:
     setting = next((s for s in current["settings"] if s["key"] == key), None)
     if setting is None:
         raise ValueError(f"unknown setting {key!r}")
-    if setting["mode"] != "live":
+    if setting["mode"] not in ("live", "next_turn"):
         return {"applied": False, "config": current,
                 "detail": f"{key} cannot change on this session while it runs"}
     if value not in setting["choices"]:

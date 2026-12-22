@@ -84,6 +84,7 @@ def launch_provider_rows() -> list[dict]:
             "fields": {mode: list(names)
                        for mode, names in caps["fields"].items()},
             "labels": dict(caps["labels"]),
+            **({"turn_options": caps["turn_options"]} if "turn_options" in caps else {}),
             "models": [dict(m) for m in caps["models"]],
             "default_model": caps["default_model"],
             "permission_modes": list(caps["permission_modes"]),

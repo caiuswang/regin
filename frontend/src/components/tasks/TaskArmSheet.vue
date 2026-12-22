@@ -1,4 +1,5 @@
 <script setup>
+import { TURN_OPTION_FIELDS } from '../../utils/launchVocabulary.js'
 // Arming is the privileged step: this form is the only thing in the browser
 // that may write a task's execution parameters, and its fields are exactly the
 // arm allowlist. The menus are served, not hardcoded — models, permission
@@ -37,7 +38,7 @@ const {
   options, loading, error, saving, armError,
   skillCatalog, skillsLoaded, skillsLoading, skillsError, loadDraftSkills, pruneUnavailableSkills, skillMissing,
   cwdOptions, modeOptions, modelOptions, effortOptions, worktreeBlocked,
-  providerRow, providerOptions, launchOptions, effortShown, settleDraftVocabulary,
+  providerRow, providerOptions, launchOptions, effortShown, settleDraftVocabulary, turnOptions,
   loadOptions, adoptUnlisted, pruneUnlisted, arm,
 } = useTaskArm()
 
@@ -369,6 +370,21 @@ async function submit() {
           data-testid="task-arm-effort"
           :aria-label="t('pipeline.task_arm_sheet.effort_aria')"
         />
+        <template v-for="field in TURN_OPTION_FIELDS" :key="field">
+          <template v-if="turnOptions(draft, field).length">
+            <label class="live-launch-lbl" :for="`task-arm-${field}`" data-pl-part="field-label">
+              {{ t(`sessions.session_config.keys.${field}`) }}
+            </label>
+            <Select
+              :id="`task-arm-${field}`"
+              v-model="draft[field]"
+              :options="turnOptions(draft, field)"
+              :data-testid="`task-arm-${field}`"
+              data-pl-part="input"
+              block
+            />
+          </template>
+        </template>
 
         <TaskArmSkills
           v-model:skills="draft.skills"

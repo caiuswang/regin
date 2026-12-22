@@ -59,7 +59,7 @@ async function postSession(page) {
   return traceId
 }
 
-async function openSheet(page, { providers = [CLAUDE, KIMI, OTHER], rows = [] } = {}) {
+async function openSheet(page, { providers = [CLAUDE, KIMI, OTHER], rows = [], surface = 'live' } = {}) {
   const posted = []
   await page.route('**/api/agent-runs', async (route) => {
     posted.push(route.request().postDataJSON())
@@ -69,10 +69,15 @@ async function openSheet(page, { providers = [CLAUDE, KIMI, OTHER], rows = [] } 
     route.fulfill({ json: { ...OPTIONS, providers } }))
   await page.route('**/api/agent-runs/resumable*', route =>
     route.fulfill({ json: { sessions: rows } }))
-  const traceId = await postSession(page)
-  await page.goto(`/live/${traceId}`)
-  await settle(page)
-  await page.getByTestId('live-launch-btn').click()
+  if (surface === 'sessions') {
+    await page.goto('/trace/sessions')
+    await page.getByTestId('new-session-open').click()
+  } else {
+    const traceId = await postSession(page)
+    await page.goto(`/live/${traceId}`)
+    await settle(page)
+    await page.getByTestId('live-launch-btn').click()
+  }
   await settle(page)
   return posted
 }
@@ -213,3 +218,26 @@ test('switching provider clears an effort and mode the new one does not declare'
   expect(posted[0]).not.toHaveProperty('effort')
   expect(posted[0]).not.toHaveProperty('permission_mode')
 })
+
+for (const surface of ['live', 'sessions']) {
+  test(`Codex launch from ${surface} sends the selected speed and reasoning summary`, async ({ page }) => {
+    const codex = {
+      ...CLAUDE,
+      id: 'codex', display_name: 'OpenAI Codex', binary: 'codex',
+      launch_modes: ['sdk'],
+      fields: { sdk: [...ALL, 'service_tier', 'reasoning_summary'] },
+      turn_options: { service_tier: ['default', 'priority'], reasoning_summary: ['concise', 'none'] },
+    }
+    const posted = await openSheet(page, { providers: [CLAUDE, codex], surface })
+
+    await expect(page.getByTestId('live-launch-service_tier')).toHaveCount(0)
+    await pick(page, 'live-launch-provider', 'OpenAI Codex')
+    await pick(page, 'live-launch-service_tier', 'Fast')
+    await pick(page, 'live-launch-reasoning_summary', 'Concise')
+    await page.getByTestId('live-launch-prompt').fill('check Codex options')
+    await page.getByTestId('live-launch-go').click()
+    await expect.poll(() => posted[0]).toMatchObject({
+      provider: 'codex', service_tier: 'priority', reasoning_summary: 'concise',
+    })
+  })
+}

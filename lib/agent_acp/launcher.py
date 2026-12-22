@@ -124,6 +124,9 @@ class AcpRunHandle:
         return {"model": self._model or None, "effort": self._effort or None,
                 "permission_mode": None}
 
+    def next_turn_settings(self) -> dict[str, str | None]:
+        return {}
+
     def apply_setting(self, key: str, value: str) -> None:
         if key == "model":
             _set_model(self._client, self._session_id, value)

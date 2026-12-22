@@ -57,6 +57,7 @@ from lib.orm.models.tasks import (
     TASK_KIND_SPEC,
     TASK_STATUS_RUNNING,
 )
+from lib.providers.launch_caps import TURN_OPTION_FIELDS
 from lib.settings import settings
 from lib.tasks import (deps, message_gate, run_ending, schedules, store,
                        tmux_runs)
@@ -538,6 +539,7 @@ def _start_channel(task: dict, row: dict, runner, kwargs: dict) -> dict:
                      for name in ("cwd", "env", "model", "permission_mode",
                                   "effort")}
     params = row["params"] or {}
+    launch_kwargs.update({key: params[key] for key in TURN_OPTION_FIELDS if params.get(key)})
     skill = params.get("skill") or {}
     launch_kwargs["skill"] = skill.get("name") or ""
     if params.get("provider") == "codex" and skill.get("id"):

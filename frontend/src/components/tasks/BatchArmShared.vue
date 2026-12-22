@@ -1,5 +1,7 @@
 <script setup>
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { TURN_OPTION_FIELDS } from '../../utils/launchVocabulary.js'
 const { t } = useI18n()
 import Select from '../ui/Select.vue'
 import Input from '../ui/Input.vue'
@@ -10,7 +12,14 @@ const props = defineProps({
 })
 const emit = defineEmits(['change'])
 const MIXED = '__mixed__'
-const fields = ['provider', 'model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs', 'one_shot']
+const fields = computed(() => [
+  'provider', 'model', 'effort',
+  ...TURN_OPTION_FIELDS.filter(field => props.rows.some(({ arm, draft }) => arm.turnOptions(draft, field).length)),
+  'permission_mode', 'launch', 'skills', 'skillArgs', 'one_shot',
+])
+const fieldLabel = field => TURN_OPTION_FIELDS.includes(field)
+  ? t(`sessions.session_config.keys.${field}`)
+  : t(`pipeline.batch_arm.${field}`)
 function value(field) {
   const values = props.rows.map(row => row.draft[field])
   if (field === 'model' && values.every(v => v === CUSTOM_MODEL) && value('modelCustom') === MIXED) return MIXED
@@ -21,6 +30,7 @@ function choices(field) {
     if (field === 'provider') return arm.providerOptions.value
     if (field === 'model') return arm.modelOptions(draft.provider)
     if (field === 'effort') return arm.effortOptions(draft)
+    if (TURN_OPTION_FIELDS.includes(field)) return arm.turnOptions(draft, field)
     if (field === 'permission_mode') return arm.modeOptions(draft.provider)
     if (field === 'launch') return arm.launchOptions(draft.provider)
     return [{ value: true, label: t('pipeline.batch_arm.on') }, { value: false, label: t('pipeline.batch_arm.off') }]
@@ -36,18 +46,18 @@ function change(field, next) { if (next !== MIXED) emit('change', field, field =
 <template>
   <div class="batch-shared" data-testid="batch-arm-shared">
     <label v-for="field in fields" :key="field">
-      <span data-pl-part="field-label">{{ t(`pipeline.batch_arm.${field}`) }}</span>
+      <span data-pl-part="field-label">{{ fieldLabel(field) }}</span>
       <Input
         v-if="['skills', 'skillArgs'].includes(field)"
         data-pl-part="input"
         :model-value="value(field) === MIXED ? '' : field === 'skills' ? value(field).join(', ') : value(field)"
         :placeholder="value(field) === MIXED ? t('pipeline.batch_arm.mixed') : ''"
-        :aria-label="t(`pipeline.batch_arm.${field}`)"
+        :aria-label="fieldLabel(field)"
         @change="change(field, $event.target.value)"
       />
       <Select
         v-else block :disabled="disabled" :model-value="value(field)" :options="choices(field)"
-        data-pl-part="input" :aria-label="t(`pipeline.batch_arm.${field}`)" :data-testid="`batch-arm-${field}`"
+        data-pl-part="input" :aria-label="fieldLabel(field)" :data-testid="`batch-arm-${field}`"
         @update:model-value="v => change(field, v)"
       />
     </label>

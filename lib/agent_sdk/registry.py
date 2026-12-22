@@ -1030,6 +1030,7 @@ class LiveSettings(NamedTuple):
     """What the live channel holding a session says about its settings."""
     values: dict
     live: frozenset
+    next_turn: dict[str, str | None] | None = None
 
 
 def live_settings(trace_id: str) -> LiveSettings | None:
@@ -1037,7 +1038,8 @@ def live_settings(trace_id: str) -> LiveSettings | None:
     process holds none for it."""
     handle = _acp_handle(trace_id)
     if handle is not None:
-        return LiveSettings(handle.settings_snapshot(), handle.LIVE_SETTINGS)
+        return LiveSettings(handle.settings_snapshot(), handle.LIVE_SETTINGS,
+                            handle.next_turn_settings())
     runner, _ = _live_runner(trace_id)
     if runner is None:
         return None
@@ -1051,12 +1053,14 @@ _SETTING_ACK_SEC = 60.0
 
 
 def apply_setting(trace_id: str, key: str, value: str) -> tuple[bool, str]:
-    """Change one setting on the live run holding `trace_id`. True only once
-    the channel acknowledged it; every failure is a refusal naming why."""
+    """Apply or schedule one setting on the live run holding `trace_id`."""
     handle = _acp_handle(trace_id)
     try:
         if handle is not None:
             handle.apply_setting(key, value)
+            if key in handle.next_turn_settings():
+                log.write("sdk_run_setting_scheduled", trace_id=trace_id, key=key, value=value)
+                return True, "scheduled for the next turn"
         else:
             runner, refusal = _live_runner(trace_id)
             if runner is None:

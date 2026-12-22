@@ -1,5 +1,6 @@
 import { CUSTOM_MODEL, DEFAULT_PROVIDER, armDraft } from './useTaskArm.js'
 import api from '../api'
+import { TURN_OPTION_FIELDS } from '../utils/launchVocabulary.js'
 
 // Arming is a privileged write, so the remembered draft is deliberately narrow:
 // only the fields that describe HOW an operator runs things, never which branch
@@ -110,7 +111,7 @@ export function rememberedAutoClose() {
 export function proposalAttempt(proposal) {
   if (!proposal) return null
   const params = { ...(proposal.params || {}) }
-  for (const field of ['provider', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
+  for (const field of ['provider', 'model', 'permission_mode', 'effort', ...TURN_OPTION_FIELDS, 'launch', 'one_shot']) {
     if (Object.hasOwn(proposal, field)) params[field] = proposal[field]
   }
   if (proposal.cwd != null) params.cwd = proposal.cwd
@@ -138,7 +139,7 @@ function sourceFields(attempt) {
   const params = attempt.params || {}
   const from = armDraft({ armed: attempt })
   const values = {}
-  for (const field of ['provider', 'cwd', 'model', 'permission_mode', 'effort', 'launch', 'one_shot']) {
+  for (const field of ['provider', 'cwd', 'model', 'permission_mode', 'effort', ...TURN_OPTION_FIELDS, 'launch', 'one_shot']) {
     if (Object.hasOwn(params, field)) values[field] = from[field]
   }
   if (Object.hasOwn(params, 'worktree')) {

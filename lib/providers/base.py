@@ -11,7 +11,7 @@ import glob
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypedDict
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from hook_manager.core import HookPayload, HookResponse, PermissionRequestInfo
@@ -38,7 +38,7 @@ class SkillCatalogLayout:
 
 
 LaunchMode = Literal["sdk", "tmux"]
-LaunchField = Literal["model", "permission_mode", "effort"]
+LaunchField = Literal["model", "permission_mode", "effort", "service_tier", "reasoning_summary"]
 
 
 class ModelOption(TypedDict):
@@ -69,6 +69,7 @@ class LaunchCapabilities(TypedDict):
     binary: str
     pane_commands: list[str]
     labels: dict[str, str]
+    turn_options: NotRequired[dict[str, list[str]]]
 
 
 @dataclass(frozen=True)

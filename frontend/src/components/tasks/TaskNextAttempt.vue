@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
 import Card from '../Card.vue'
 import { agentLabel, branchLabel, skillLabel } from '../../utils/runParams.js'
+import { TURN_OPTION_FIELDS, turnOptionLabel } from '../../utils/launchVocabulary.js'
 
 const props = defineProps({
   source: { type: Object, required: true },
@@ -28,6 +29,11 @@ const rows = computed(() => {
   return [
     { key: 'agent', value: agentLabel(p, k('default')) },
     { key: 'effort', value: p.effort || '' },
+    ...TURN_OPTION_FIELDS.filter(key => p[key]).map(key => ({
+      key,
+      label: t(`sessions.session_config.keys.${key}`),
+      value: turnOptionLabel(t, key, p[key]),
+    })),
     { key: 'skill', value: skillLabel(p), mono: true },
     { key: 'branch', value: branchLabel(p), mono: true },
     { key: 'permission', value: p.permission_mode || '', mono: true },
@@ -49,7 +55,7 @@ const raw = computed(() => JSON.stringify({ ...params.value, autorun: props.sour
     </div>
     <dl class="tna-rows">
       <div v-for="row in rows" :key="row.key" class="tna-row" :data-testid="`task-next-${row.key}`">
-        <dt>{{ k(row.key) }}</dt>
+        <dt>{{ row.label || k(row.key) }}</dt>
         <dd :class="{ 'tna-mono': row.mono }">{{ row.value }}</dd>
       </div>
     </dl>

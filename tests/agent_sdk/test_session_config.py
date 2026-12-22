@@ -24,12 +24,12 @@ from tests.agent_sdk.test_runner_session import (  # noqa: F401
 )
 
 # provider → its live channel's settings class → expected mode per field
-# (model, effort, permission_mode) while that channel holds the session.
+# while that channel holds the session.
 _LIVE_MATRIX = {
     "claude": (runner_mod.AgentRunner, ("live", "resume", "live")),
     "kimi": (AcpRunHandle, ("live", "resume", "resume")),
     "codebuddy": (AcpRunHandle, ("live", "resume", "resume")),
-    "codex": (CodexRunHandle, ("resume", "resume", "resume")),
+    "codex": (CodexRunHandle, ("resume", "resume", "resume", "next_turn", "next_turn")),
 }
 
 
@@ -63,7 +63,9 @@ def _check_live(session, pid):
     channel, expected = _LIVE_MATRIX[pid]
     session.update(provider=pid, live=LiveSettings(
         {"model": None, "effort": None, "permission_mode": None},
-        channel.LIVE_SETTINGS))
+        channel.LIVE_SETTINGS,
+        dict.fromkeys(_provider(pid).launch_capabilities().get("turn_options", ())),
+    ))
     cfg = session_config.session_config("t-1")
     assert (cfg["live"], cfg["provider"]) == (True, pid)
     assert _modes(cfg) == _offerable(pid, expected), pid
@@ -79,7 +81,7 @@ def _offerable(pid, expected):
     return tuple(
         "readonly" if mode != "readonly"
         and not session_config._choices(key, caps) else mode
-        for key, mode in zip(session_config.SETTING_KEYS, expected))
+        for key, mode in zip((*session_config.SETTING_KEYS, *caps.get("turn_options", {})), expected, strict=True))
 
 
 def _check_offered(cfg):

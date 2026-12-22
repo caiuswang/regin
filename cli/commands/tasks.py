@@ -364,6 +364,10 @@ def cmd_arm(
         None, "--skill", help="Slash command the run opens with."),
     permission_mode: Optional[str] = typer.Option(None, "--permission-mode"),
     effort: Optional[str] = typer.Option(None, "--effort"),
+    service_tier: Optional[str] = typer.Option(
+        None, "--service-tier", help="Codex speed. Use default for Standard or priority for Fast."),
+    reasoning_summary: Optional[str] = typer.Option(
+        None, "--reasoning-summary", help="Codex reasoning summary. Use auto, concise, detailed, or none."),
     json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON."),
 ) -> None:
     """POST to the server when it is up, so a task whose dependencies already
@@ -377,7 +381,8 @@ def cmd_arm(
     payload = {key: value for key, value in (
         ("cwd", cwd), ("provider", provider), ("model", model),
         ("launch", launch), ("permission_mode", permission_mode),
-        ("effort", effort)) if value}
+        ("effort", effort), ("service_tier", service_tier),
+        ("reasoning_summary", reasoning_summary)) if value}
     if branch:
         payload["worktree"] = {"branch": branch, "base": base or ""}
     if skill:
@@ -458,7 +463,8 @@ def _render_arm(result: dict) -> None:
     task = result["task"]
     params = (result.get("armed") or {}).get("params") or {}
     print(f"#{task['id']} {task['status']}: {task['title']}")
-    for key in ("cwd", "provider", "launch", "worktree", "skill"):
+    for key in ("cwd", "provider", "launch", "worktree", "skill",
+                "service_tier", "reasoning_summary"):
         if params.get(key):
             print(f"{key + ':':<10} {_json.dumps(params[key])}")
     if result.get("dropped"):

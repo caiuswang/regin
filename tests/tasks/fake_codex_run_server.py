@@ -73,6 +73,7 @@ class Fake:
         if method in ("thread/start", "thread/resume"):
             return {"thread": {"id": params.get("threadId") or THREAD},
                     "model": params.get("model") or "gpt-fake",
+                    "serviceTier": params.get("serviceTier"),
                     "approvalPolicy": params.get("approvalPolicy"),
                     "sandbox": params.get("sandbox"), "cwd": params.get("cwd")}
         if method == "skills/list":
