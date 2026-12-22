@@ -10,10 +10,11 @@ import { TURN_OPTION_FIELDS } from '../utils/launchVocabulary.js'
 const KEY = 'regin.tasks.arm.last'
 // `provider` leads: a remembered model is only recalled under the provider it
 // was picked for.
-const REMEMBERED = [
-  'provider', 'cwd', 'model', 'permission_mode', 'effort',
+const PROVIDER_FIELDS = [
+  'model', 'permission_mode', 'effort', ...TURN_OPTION_FIELDS,
   'skills', 'skillArgs', 'launch',
 ]
+const REMEMBERED = ['provider', 'cwd', ...PROVIDER_FIELDS]
 // Stored under its own key, not `one_shot`: older stores wrote `one_shot:
 // false` for every arm because that was the unticked default, and reading it
 // back would silently opt everyone out of the new auto-close default.
@@ -70,12 +71,12 @@ export function rememberBatchArm(drafts, allDrafts = drafts) {
     choices.every(choice => JSON.stringify(choice[key]) === JSON.stringify(value))))
   // A model, effort or permission cannot be recalled without its provider axis.
   if (!Object.hasOwn(kept, 'provider')) {
-    for (const field of ['model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs']) delete kept[field]
+    for (const field of PROVIDER_FIELDS) delete kept[field]
   }
   delete kept.cwd
   const previous = read() || {}
   if (Object.hasOwn(kept, 'provider') && (previous.provider || DEFAULT_PROVIDER) !== kept.provider) {
-    for (const field of ['model', 'effort', 'permission_mode', 'launch', 'skills', 'skillArgs']) delete previous[field]
+    for (const field of PROVIDER_FIELDS) delete previous[field]
   }
   store({ ...previous, ...kept })
 }

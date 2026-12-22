@@ -342,4 +342,11 @@ test('Codex task arm saves the selected speed and reasoning summary', async ({ p
   await expect.poll(() => posted[0]).toMatchObject({
     provider: 'codex', service_tier: 'priority', reasoning_summary: 'concise',
   })
+
+  await expect(page.getByTestId('task-arm-form')).toHaveCount(0)
+  await page.reload()
+  await page.getByTestId('task-detail-actions').getByTestId('task-menu').click()
+  await page.getByTestId('task-verb-arm').click()
+  await expect(page.getByTestId('task-arm-service_tier')).toContainText('Fast')
+  await expect(page.getByTestId('task-arm-reasoning_summary')).toContainText('Concise')
 })

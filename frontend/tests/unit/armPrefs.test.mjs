@@ -82,3 +82,28 @@ test('explicit proposal and history auto-close values beat recall', () => {
   rememberArm(draft({ one_shot: false }))
   assert.equal(prefilledArmDraft({}, { proposal: { one_shot: true }, lastRun: { params: { one_shot: false } } }).draft.one_shot, true)
 })
+
+test('Codex batch remembers shared turn options and respects task overrides', () => {
+  values.clear()
+  const codex = draft({ provider: 'codex', service_tier: 'priority', reasoning_summary: 'concise' })
+  rememberBatchArm([codex, { ...codex, model: 'another' }])
+  const next = prefilledArmDraft({}).draft
+  assert.equal(next.service_tier, 'priority')
+  assert.equal(next.reasoning_summary, 'concise')
+
+  const proposed = prefilledArmDraft({}, {
+    proposal: { provider: 'codex', service_tier: '' },
+    lastRun: { params: { provider: 'codex', reasoning_summary: 'none' } },
+  }).draft
+  assert.equal(proposed.service_tier, '')
+  assert.equal(proposed.reasoning_summary, 'none')
+
+  const defaults = draft({ service_tier: '', reasoning_summary: '' })
+  rememberBatchArm([defaults, { ...defaults, provider: 'codex' }])
+  assert.equal(prefilledArmDraft({}).draft.service_tier, 'priority')
+  assert.equal(prefilledArmDraft({}).draft.reasoning_summary, 'concise')
+
+  rememberArm({ ...codex, service_tier: '', reasoning_summary: '' })
+  assert.equal(prefilledArmDraft({}).draft.service_tier, '')
+  assert.equal(prefilledArmDraft({}).draft.reasoning_summary, '')
+})
