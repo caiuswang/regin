@@ -5,6 +5,9 @@
 // picked name that directory lacks is kept, but said out loud. One menu adds,
 // the list below it orders and removes.
 import { computed, ref } from 'vue'
+import {
+  ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxRoot,
+} from 'reka-ui'
 import Button from '../ui/Button.vue'
 import Input from '../ui/Input.vue'
 import Select from '../ui/Select.vue'
@@ -34,10 +37,6 @@ const typed = ref('')
 const sourceOf = computed(() => new Map(props.catalog.map(s => [s.name, s.source])))
 
 const menu = computed(() => {
-  if (props.codex) {
-    return props.catalog.map(s => ({ value: s.name, count: s.source,
-      label: s.description ? `$${s.name} · ${s.description}` : `$${s.name}` }))
-  }
   const offered = props.catalog
     .filter(s => !props.skills.includes(s.name))
     .map(s => ({ value: s.name, label: s.name, count: s.source }))
@@ -57,18 +56,18 @@ function add(name) {
 
 function pick(value) {
   menuKey.value++
-  if (props.codex) {
-    const selected = props.catalog.find(skill => skill.name === value)
-    if (!props.loaded || !selected) return
-    choice.value = { name: selected.name, id: selected.id }
-    emit('update:skills', [selected.name])
-    return
-  }
   if (value === BY_NAME) {
     byName.value = true
     return
   }
   add(value)
+}
+
+function pickCodex(name) {
+  const selected = props.catalog.find(skill => skill.name === name)
+  if (!props.loaded || !selected) return
+  choice.value = { name: selected.name, id: selected.id }
+  emit('update:skills', [selected.name])
 }
 
 function remove(name) {
@@ -92,14 +91,46 @@ function addTyped() {
         <template #command><code>/&lt;skill&gt;</code></template>
       </i18n-t>
     </label>
+    <ComboboxRoot
+      v-if="codex"
+      :key="loaded"
+      :model-value="null"
+      :disabled="!loaded || !catalog.length"
+      open-on-click
+      @update:model-value="pickCodex"
+    >
+      <ComboboxInput
+        id="task-arm-skill"
+        class="input"
+        :placeholder="t('pipeline.task_arm_skills.search')"
+        data-pl-part="input"
+        data-pl-field="skill-menu"
+        data-testid="task-arm-skill"
+      />
+      <ComboboxContent class="arm-skills-results" data-pl-part="listbox">
+        <ComboboxEmpty class="arm-skills-note" role="status">{{ t('pipeline.task_arm_skills.no_matches') }}</ComboboxEmpty>
+        <ComboboxItem
+          v-for="skill in catalog"
+          :key="skill.name"
+          :value="skill.name"
+          :text-value="'$' + skill.name"
+          class="ds-select-item arm-skill-result"
+          data-pl-part="listbox-item"
+        >
+          <strong>{{ '$' + skill.name }}</strong>
+          <span class="arm-skills-src">{{ skill.source }}</span>
+          <span v-if="skill.description" class="arm-skill-description">{{ skill.description }}</span>
+        </ComboboxItem>
+      </ComboboxContent>
+    </ComboboxRoot>
     <Select
+      v-else
       id="task-arm-skill"
       :key="menuKey"
       :model-value="null"
       block
       :options="menu"
-      :placeholder="skills.length && !codex ? t('pipeline.task_arm_skills.add_another') : t('pipeline.task_arm_skills.pick')"
-      :disabled="codex && (!loaded || !menu.length)"
+      :placeholder="skills.length ? t('pipeline.task_arm_skills.add_another') : t('pipeline.task_arm_skills.pick')"
       data-pl-part="input"
       data-pl-field="skill-menu"
       data-testid="task-arm-skill"
@@ -165,6 +196,37 @@ function addTyped() {
 .arm-skills-note {
     font-size: 0.8125rem;
     color: var(--color-fg-muted);
+}
+
+.arm-skills-results {
+    margin-top: 0.375rem;
+    max-height: min(20rem, 40vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--ds-shadow-lg);
+}
+
+.arm-skill-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.125rem 0.5rem;
+    padding-inline-start: 1.5rem;
+}
+
+.arm-skill-description {
+    grid-column: 1 / -1;
+    color: var(--color-fg-muted);
+}
+
+.arm-skills-results [role="status"] {
+    padding: 0.4375rem 0.5rem;
 }
 
 .arm-skills-picked {

@@ -402,6 +402,8 @@
     "label_note": "— 第一个以 {command} 开启运行，其余的随后加载",
     "add_another": "再添加一个技能…",
     "pick": "选择技能…",
+    "search": "搜索技能…",
+    "no_matches": "没有匹配的技能",
     "none_found": "在 {where} 中未找到技能——任务正文将作为普通提示词发送",
     "name_placeholder": "技能名称，例如 my-plugin:skill",
     "name_aria": "技能名称",

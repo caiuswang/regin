@@ -402,6 +402,8 @@
     "label_note": "— the first opens the run as {command}, the rest are loaded after it",
     "add_another": "add another skill…",
     "pick": "pick a skill…",
+    "search": "Search skills…",
+    "no_matches": "No matching skills",
     "none_found": "no skills found for {where} — the task body is sent as a plain prompt",
     "name_placeholder": "skill name, e.g. my-plugin:skill",
     "name_aria": "Skill name",
