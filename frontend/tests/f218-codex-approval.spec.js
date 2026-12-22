@@ -83,13 +83,13 @@ const shellCommand = "printf '%s' 'a b' | wc -c"
 const commandCards = page => page.getByTestId('codex-command-card')
 const commandStatus = card => card.getByTestId('codex-command-status')
 
-async function commandSession(page, verify) {
+async function fixtureSession(page, verify, fixture = 'command') {
   await page.goto('/trace/sessions')
   const token = await page.evaluate(() => localStorage.getItem('regin_auth_token'))
   const headers = { Authorization: `Bearer ${token}` }
   const cwd = join(SCRATCH_DIR, `f218-command-${randomUUID()}`)
   mkdirSync(cwd)
-  writeFileSync(join(cwd, '.f218-codex-fixture'), 'command')
+  writeFileSync(join(cwd, '.f218-codex-fixture'), fixture)
   const started = new Date().toISOString()
   const traceId = await launch(page, headers, 'direct', cwd)
   const errors = []
@@ -106,8 +106,40 @@ async function commandSession(page, verify) {
   }
 }
 
+async function verifyQuestion(page, live = false) {
+  await fixtureSession(page, async ({ cwd, traceId }) => {
+    if (live) {
+      await page.goto(`/live/${traceId}`)
+      await page.getByTestId('live-now-options').click()
+    }
+    const card = page.getByTestId('inline-request')
+    const submit = card.getByTestId('inline-request-submit')
+    await expect(card.getByText('Which mode?')).toBeVisible()
+    await expect(card.getByTestId('blocker-stage-free')).toHaveCount(0)
+    await card.getByRole('radio', { name: 'Thorough' }).click()
+    await card.getByTestId('blocker-next').click()
+    const input = card.getByTestId('blocker-free-input')
+    await expect(input).toHaveAttribute('type', 'password')
+    await expect(submit).toBeDisabled()
+    await input.fill('private test note')
+    await expect(card.getByTestId('blocker-summary')).not.toContainText('private test note')
+    await submit.click()
+    await expect(card).toHaveCount(0)
+    const wire = readFileSync(join(cwd, 'wire.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(wire.find(message => message.id === 'question')?.result).toEqual({
+      answers: {
+        mode: { answers: ['Thorough'] },
+        note: { answers: ['user_note: private test note'] },
+      },
+    })
+  }, 'input')
+}
+
+test('test_codex_user_input_in_session', async ({ page }) => verifyQuestion(page))
+test('test_codex_user_input_in_live', async ({ page }) => verifyQuestion(page, true))
+
 test('test_f218_command_execution_in_session', async ({ page }) => {
-  await commandSession(page, async ({ traceId, cwd, headers, started }) => {
+  await fixtureSession(page, async ({ traceId, cwd, headers, started }) => {
     const primary = commandCards(page).filter({ hasText: shellCommand })
     const other = commandCards(page).filter({ hasText: 'Command unknown' })
     await expect(commandStatus(primary)).toHaveText('Waiting for approval')
@@ -173,7 +205,7 @@ assert sid and not errors, (sid, errors)
 }
 
 test('test_f218_command_transcript_handoff', async ({ page }) => {
-  await commandSession(page, async ({ traceId, cwd, started }) => {
+  await fixtureSession(page, async ({ traceId, cwd, started }) => {
     const matches = commandCards(page).filter({ hasText: shellCommand })
     await expect(matches).toHaveCount(1)
     await expect(commandStatus(matches)).toHaveText('Waiting for approval')

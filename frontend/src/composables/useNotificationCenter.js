@@ -573,6 +573,7 @@ async function deliver(row, path, payload) {
 function answerBlocker(row, option) {
   return deliver(row, 'bridge-answer', {
     option_index: option.index, label: option.label,
+    tool_use_id: row.codex_input ? row.span_id : undefined,
   })
 }
 
@@ -581,7 +582,9 @@ function answerBlocker(row, option) {
 // presses that Submit; a client-side per-question loop that dropped a
 // round-trip would leave the form half filled and the agent still parked.
 function answerBlockerAll(row, answers) {
-  return deliver(row, 'bridge-answer', { answers })
+  return deliver(row, 'bridge-answer', {
+    answers, tool_use_id: row.codex_input ? row.span_id : undefined,
+  })
 }
 
 // The staged answers of one ask, as ONE delivery. Only a plain single pick on

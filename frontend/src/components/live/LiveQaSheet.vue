@@ -36,6 +36,8 @@ import LiveQaAnswerMulti from './LiveQaAnswerMulti.vue'
 import LiveQaDecision from './LiveQaDecision.vue'
 import LiveQaDismiss from './LiveQaDismiss.vue'
 import MarkdownContent from '../MarkdownContent.vue'
+import SessionInlineRequest from '../trace/SessionInlineRequest.vue'
+import { requestsForTrace } from '../../composables/useNotificationCenter'
 import {
   askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote,
   askModeLabel, askModeMark, askOptMark,
@@ -67,6 +69,8 @@ const permRequested = computed(() => (a.value.command_preview
   : (a.value.requested_permission || `tool.${toolDisplayName(a.value.tool_name || 'tool')}`)))
 
 const questions = computed(() => a.value.questions || [])
+const codexRequest = computed(() => pending.value && requestsForTrace(props.sessionId)
+  .find(row => row.codex_input && row.span_id === a.value.tool_use_id))
 // Answerable for any live ask (one OR many questions, single- or multi-select)
 // over a reachable bridge; the walk collects all answers then delivers them in
 // order, each guarded by a focused-question check on the backend.
@@ -120,8 +124,14 @@ function chosen(q, opt) {
 
 <template>
   <div v-if="isAsk" data-testid="live-qa-sheet">
+    <SessionInlineRequest
+      v-if="codexRequest"
+      :key="codexRequest.span_id"
+      :row="codexRequest"
+      @answered="$emit('answered')"
+    />
     <LiveQaAnswerMulti
-      v-if="canAnswer && isMulti"
+      v-else-if="canAnswer && isMulti"
       :span="span"
       :session-id="sessionId"
       @answered="$emit('answered')"

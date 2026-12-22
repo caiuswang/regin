@@ -33,13 +33,13 @@ from lib.activity_log import get_activity_logger
 from lib.agent_acp import registry as acp_registry
 from lib.agent_acp.launcher import (AcpRunHandle, LaunchRefused, RunOutcome,
                                     _QueuedPrompt, _record_run_started)
-from lib.agent_acp.permissions import AcpPark
 from lib.agent_bridge import attachments, child_env
 from lib.agent_codex import skills
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
 from .approval_scope import APPROVAL_TOOL_PAIRS, APPROVAL_TOOLS
 from .approvals import CodexPermissions
+from .user_input import METHOD as USER_INPUT_METHOD
 from .commands import OUTPUT_DELTA, CommandExecutions
 from .external_approvals import ELICITATION, _Connection
 
@@ -272,39 +272,6 @@ class CodexRunHandle(AcpRunHandle):
         self.close("stopped")
         return True, "cancelled"
 
-    # ── server requests ──────────────────────────────────────────
-
-    def on_user_input(self, params: dict) -> dict:
-        """`item/tool/requestUserInput`: each question parks in turn as an
-        AskUserQuestion. A question with no options cannot be answered from
-        the card (it takes only a listed option), so it is answered empty."""
-        answers: dict = {}
-        for question in params.get("questions") or []:
-            options = [o for o in question.get("options") or [] if o.get("label")]
-            if not options:
-                answers[question["id"]] = {"answers": []}
-                continue
-            picked = self._ask_question(params, question, options)
-            if picked is None:
-                break
-            answers[question["id"]] = {"answers": [picked]}
-        return {"answers": answers}
-
-    def _ask_question(self, params: dict, question: dict, options: list) -> str | None:
-        shown = {"question": question.get("question") or "",
-                 "header": question.get("header") or "", "multiSelect": False,
-                 "options": [{"label": o["label"],
-                              "description": o.get("description") or ""}
-                             for o in options]}
-        park = AcpPark(trace_id=self.trace_id,
-                       tool_use_id=str(params.get("itemId") or ""),
-                       tool_name="AskUserQuestion",
-                       tool_input={"questions": [shown]}, options=[],
-                       parked_at=datetime.now().isoformat(), kind="question",
-                       option_ids=[o["label"] for o in options])
-        outcome = self.permissions.ask_park(park).get("outcome") or {}
-        return outcome.get("optionId") if outcome.get("outcome") == "selected" else None
-
 
 def _text_item(text: str) -> dict:
     return {"type": "text", "text": text}
@@ -389,9 +356,8 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     _record_session_start(thread_id, cwd, model)
     approval_handlers = {method: (lambda rid, params, method=method:
                                   handle.permissions.request(method, rid, params))
-                         for method in APPROVAL_TOOLS}
+                         for method in (*APPROVAL_TOOLS, USER_INPUT_METHOD)}
     server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
-                  handlers={"item/tool/requestUserInput": handle.on_user_input},
                   inline_handlers={**approval_handlers, ELICITATION: handle.mcp_approvals._request})
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
                      args=(handle, items, one_shot)).start()

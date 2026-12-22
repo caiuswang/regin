@@ -396,26 +396,6 @@ def test_allow_answers_accept(tmp_db, fake_codex, tmp_path, handles, spans,
     assert answer["result"] == {"decision": "accept"}
 
 
-def test_user_input_request_parks_as_a_question(tmp_db, spans):
-    import threading
-
-    handle = launcher.CodexRunHandle("t1", None, "/w", "")
-    out = {}
-    worker = threading.Thread(target=lambda: out.update(handle.on_user_input({
-        "itemId": "call-q", "questions": [
-            {"id": "q1", "header": "Pick", "question": "Which?",
-             "options": [{"label": "A", "description": ""},
-                         {"label": "B", "description": ""}]},
-            {"id": "q2", "header": "Free", "question": "Why?", "options": None}]})))
-    worker.start()
-    park = _until(handle.permissions.pending)[0]
-    assert park.kind == "question"
-    assert park.tool_input["questions"][0]["question"] == "Which?"
-    assert handle.permissions.answer([{"option_index": 1}])[0]
-    worker.join(5)
-    assert out == {"answers": {"q1": {"answers": ["B"]}, "q2": {"answers": []}}}
-
-
 def test_missing_codex_refuses_launch(tmp_db, native_task, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     task_id = native_task(title="codex task", status=TASK_STATUS_ARMED)
@@ -515,6 +495,57 @@ def approval_handle(tmp_path, handles, fake_codex, spans, monkeypatch):
     handle = _launch(handles, tmp_path, permission_mode="default")
     _until(lambda: handle._active_turn == "turn-1")
     return handle
+
+
+def _user_input(request_id, *questions, turn_id="turn-1"):
+    return {"jsonrpc": "2.0", "id": request_id, "method": "item/tool/requestUserInput",
+            "params": {"threadId": "thread-fake-1", "turnId": turn_id,
+                       "itemId": "same-item", "questions": questions}}
+
+
+def test_codex_user_input_submits_all_questions(flask_client, approval_handle, fake_codex):
+    handle = approval_handle
+    choice = {"id": "q1", "question": "Which?", "options": [{"label": "A"}, {"label": "B"}]}
+    note = {"id": "q2", "question": "Why?", "options": None, "isSecret": True}
+    custom = {"id": "q3", "question": "What else?", "isOther": True, "options": [{"label": "C"}]}
+    _emit(handle, _user_input(7, choice), _user_input("7", choice, note, custom))
+    cards = flask_client.get("/api/agent-messages/blockers").get_json()["blockers"]
+    short, long = sorted(cards, key=lambda card: len(card["questions"]))
+    assert long["answerable"] == "question"
+    assert long["questions"][1]["freeText"] and long["questions"][1]["secret"]
+    assert short["msg_key"] != long["msg_key"]
+    url = f"/api/sessions/{handle.trace_id}/bridge-answer"
+
+    def submit(card, *answers):
+        return flask_client.post(url, json={"tool_use_id": card["span_id"],
+                                            "answers": answers}).get_json()["delivered"]
+
+    assert not submit(long, {"option_index": 1})
+    assert not submit(short, {"option_index": 2, "text": "unsupported"})
+    assert _replies(handle, fake_codex) == []
+    assert submit(long, {"option_index": 1, "label": "untrusted"},
+                  {"option_index": 0, "text": "private answer"},
+                  {"option_index": 1, "text": "different choice"})
+    assert _replies(handle, fake_codex) == [("7", {"answers": {
+        "q1": {"answers": ["B"]}, "q2": {"answers": ["user_note: private answer"]},
+        "q3": {"answers": ["None of the above", "user_note: different choice"]},
+    }})]
+    assert "private answer" not in str(bridge_store.list_bridge_messages(handle.trace_id))
+    assert not submit(long, {"option_index": 0})
+    assert handle.permissions.pending()[0].tool_use_id == short["span_id"]
+
+
+def test_codex_user_input_retires_with_its_rpc_or_turn(approval_handle, fake_codex):
+    handle = approval_handle
+    question = {"id": "q", "question": "Why?", "options": None}
+    _emit(handle, _user_input(7, question), _user_input("7", question, turn_id="turn-2"))
+    _emit(handle, _notification("serverRequest/resolved", requestId=7))
+    assert len(handle.permissions.pending()) == 1
+    _emit(handle, _notification("turn/completed", turn={"id": "turn-2", "status": "completed"}))
+    assert not handle.permissions.pending()
+    assert _replies(handle, fake_codex) == [("7", {"answers": {}})]
+    _emit(handle, _user_input(7, question))
+    assert not handle.permissions.pending()
 
 
 def test_memory_approval_lesson_identity(flask_client, approval_handle, fake_codex):

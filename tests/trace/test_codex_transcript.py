@@ -443,3 +443,44 @@ def test_codex_handoff_preserves_fields_and_requires_the_full_item_identity(tmp_
         "printf ok", "/work", 0, "")
     status, result = commands["b", "different"]
     assert (status, result["stdout"]) == ("OK", "")
+
+
+def test_codex_command_hook_echoes_share_one_card():
+    from datetime import datetime
+
+    from lib.agent_codex.commands import Command
+    from lib.trace.alias import ORIGIN_KEY
+    from lib.trace.merge import merge_spans
+    from lib.trace.pending_spans import tool_pending_id
+
+    now = datetime.now()
+    command = Command("turn", "exec-shared", now)
+    command.complete({"status": "failed", "exitCode": 7, "aggregatedOutput": "failed output"})
+    live, _ = command.span(ITEM_SID)
+    hook = {"trace_id": ITEM_SID, "span_id": "hook", "name": "tool.Bash",
+            "start_time": now.isoformat(), "status_code": "OK",
+            "attributes": {"tool_use_id": "exec-shared", "tool_name": "Bash"}}
+    pending = {**hook, "span_id": tool_pending_id("exec-shared"), "status_code": "PENDING"}
+    other_agent = {**hook, "span_id": "child", "attributes": {
+        **hook["attributes"], "agent_id": "other-thread"}}
+    other_turn = {**hook, "span_id": "other-turn", "attributes": {
+        **hook["attributes"], "source_prompt_id": "different-turn"}}
+
+    rows = {row["span_id"]: row for row in merge_spans(
+        [pending, hook, live, other_agent, other_turn])}
+    assert set(rows) == {live["span_id"], "child", "other-turn"}
+    result = rows[live["span_id"]]
+    assert result["status_code"] == "ERROR"
+    assert (result["attributes"]["exitCode"], result["attributes"]["stdout"]) == (7, "failed output")
+
+    another = Command("different-turn", "exec-shared", now).span(ITEM_SID)[0]
+    assert {row["span_id"] for row in merge_spans([hook, live, another])} == {
+        "hook", live["span_id"], another["span_id"],
+    }
+
+    inflight = Command("turn", "exec-shared", now).span(ITEM_SID)[0]
+    completed = merge_spans([pending, inflight, hook])
+    assert [(row["span_id"], row["status_code"]) for row in completed] == [("hook", "OK")]
+
+    sdk = {**hook, "span_id": "sdk", ORIGIN_KEY: "sdk"}
+    assert {row["span_id"] for row in merge_spans([sdk, live])} == {"sdk", live["span_id"]}

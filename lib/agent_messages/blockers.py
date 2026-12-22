@@ -563,6 +563,7 @@ def _questions_of(attrs: dict) -> list[dict]:
     return [{'question': q.get('question') or '',
              'header': q.get('header') or '',
              'multiSelect': bool(q.get('multiSelect')),
+             **{key: q[key] for key in ('freeText', 'secret') if key in q},
              'options': _options_of(q)}
             for q in raw if isinstance(q, dict)]
 
@@ -574,9 +575,9 @@ def _selectable(options: list[dict], questions: list[dict]) -> bool:
     nothing to index into, so clicking it would be a guess. A multi-question
     ask is only answerable if EVERY tab is — the walk submits them together.
     """
-    per_question = [q['options'] for q in questions] or [options]
-    return all(opts and all(o['index'] is not None for o in opts)
-               for opts in per_question)
+    return all(q.get('freeText') or (
+        q['options'] and all(o['index'] is not None for o in q['options']))
+        for q in (questions or [{'options': options}]))
 
 
 def _answerable(*, kind: str, declared_kind: str, options: list[dict],
@@ -805,7 +806,7 @@ def _external_codex_parked() -> list[dict]:
 def _acp_parked() -> list[dict]:
     """One entry per permission request a live ACP run is holding open."""
     from lib.agent_acp import registry as acp_registry
-    from lib.agent_codex.approvals import CARD_KIND
+    from lib.agent_codex.approvals import CARD_KIND, TARGET_PREFIX
     from lib.agent_sdk import policy
     out = []
     for handle in acp_registry.handles():
@@ -821,6 +822,8 @@ def _acp_parked() -> list[dict]:
             if park.kind == CARD_KIND:
                 entry['approval'] = park.tool_input
                 entry['decision_options'] = park.options
+            if park.kind == 'question' and park.tool_use_id.startswith(TARGET_PREFIX):
+                entry['codex_input'] = True
             out.append(entry)
     return out
 
@@ -999,6 +1002,8 @@ def _key_for(park: dict) -> str:
         return json.dumps(park['message_approval']['target'], sort_keys=True)
     if 'approval' in park:
         return park['approval']['target']
+    if park.get('codex_input'):
+        return park['span_id']
     return PLAN_KEY if park['kind'] == 'plan' else PERM_KEY
 
 
@@ -1044,6 +1049,8 @@ def _build(park: dict, row: dict | None, bridge: dict, titles: dict) -> dict:
         options = park['decision_options']
         card.update(approval=park['approval'], decision_options=options,
                     answerable='decision' if options else None)
+    if park.get('codex_input'):
+        card['codex_input'] = True
     if 'message_approval' in park:
         approval = park['message_approval']
         details = _terminal_message_fields(approval['details'])

@@ -85,7 +85,23 @@ class CommandFixture(ApprovalFixture):
         self.finish()
 
 
+class UserInputFixture(server.Fake):
+    def after_turn_start(self):
+        server.send({"jsonrpc": "2.0", "id": "question", "method": "item/tool/requestUserInput",
+                     "params": {"threadId": server.THREAD, "turnId": self.active,
+                                "itemId": "input-item", "questions": [
+                         {"id": "mode", "question": "Which mode?", "options": [
+                             {"label": "Fast"}, {"label": "Thorough"}]},
+                         {"id": "note", "question": "Which private note?", "options": None,
+                          "isSecret": True},
+                     ]}})
+
+    def on_response(self, msg):
+        if msg["id"] == "question":
+            self.finish()
+
+
 if __name__ == "__main__":
     fixture = Path(".f218-codex-fixture").read_text()
-    server.Fake = CommandFixture if fixture == "command" else ApprovalFixture
+    server.Fake = {"command": CommandFixture, "input": UserInputFixture}.get(fixture, ApprovalFixture)
     server.main()

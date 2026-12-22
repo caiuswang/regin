@@ -16,6 +16,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from '../ui/Button.vue'
+import Input from '../ui/Input.vue'
 import Textarea from '../ui/Textarea.vue'
 import { useNotificationCenter } from '../../composables/useNotificationCenter'
 import { askQuestions, isAnswered, answerSummary } from '../../utils/blockerAsk'
@@ -69,7 +70,8 @@ function isPicked(option) {
   }
   return picked.value === option.index
 }
-const typing = computed(() => answer.value?.kind === 'free')
+const textOnly = computed(() => question.value.freeText === true && !options.value.length)
+const typing = computed(() => textOnly.value || answer.value?.kind === 'free')
 const draft = computed({
   get: () => answer.value?.text || '',
   set: (text) => stage({ kind: 'free', text }),
@@ -136,12 +138,13 @@ function moveChoice(delta) {
 
     <div class="blocker-popout-question">{{ question.question }}</div>
     <p v-if="question.header" class="blocker-popout-context">{{ question.header }}</p>
-    <div class="blocker-mode" :class="{ 'blocker-mode-multi': multiSelect }" data-testid="blocker-mode">
+    <div v-if="!textOnly" class="blocker-mode" :class="{ 'blocker-mode-multi': multiSelect }" data-testid="blocker-mode">
       <span aria-hidden="true">{{ askModeMark(multiSelect) }}</span>
       {{ askModeLabel(multiSelect) }}
     </div>
 
     <div
+      v-if="!textOnly"
       ref="groupEl"
       class="blocker-popout-options"
       :role="multiSelect ? 'group' : 'radiogroup'"
@@ -194,6 +197,7 @@ function moveChoice(delta) {
            listed options — an ask whose right answer is none of them is
            otherwise only answerable by walking to the terminal. -->
       <Button
+        v-if="question.freeText !== false"
         variant="ghost"
         size="sm"
         role="radio"
@@ -215,8 +219,17 @@ function moveChoice(delta) {
       </Button>
     </div>
 
+    <Input
+      v-if="typing && question.secret"
+      v-model="draft"
+      type="password"
+      autocomplete="off"
+      :aria-label="t('misc.blocker_answer.free_aria')"
+      :disabled="disabled"
+      data-testid="blocker-free-input"
+    />
     <Textarea
-      v-if="typing"
+      v-else-if="typing"
       v-model="draft"
       :rows="2"
       :placeholder="t('misc.blocker_answer.free_placeholder')"
@@ -241,7 +254,8 @@ function moveChoice(delta) {
         >
           <span class="blocker-summary-n">{{ index + 1 }}</span>
           <span class="blocker-summary-txt">
-            {{ answerSummary(each, blockerAnswers[index]) || t('misc.blocker_answer.not_answered') }}
+            {{ each.secret && isAnswered(blockerAnswers[index]) ? '••••' :
+              answerSummary(each, blockerAnswers[index]) || t('misc.blocker_answer.not_answered') }}
           </span>
         </Button>
       </div>

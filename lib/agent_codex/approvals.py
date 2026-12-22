@@ -15,6 +15,7 @@ from lib.notifications import hub
 from lib.providers.codex.app_server import AppServerError
 
 from .approval_scope import APPROVAL_TOOLS, DECISIONS, ITEM_TYPES, approval_view, item_details, reply
+from . import user_input
 
 log = get_activity_logger("agent_codex")
 TARGET_PREFIX = "codex-approval:"
@@ -37,6 +38,10 @@ class Approval:
     @property
     def item_key(self) -> tuple:
         return self.turn_id, self.params["itemId"], ITEM_TYPES.get(self.method)
+
+    @property
+    def tool(self) -> str:
+        return user_input.TOOL if self.method == user_input.METHOD else APPROVAL_TOOLS[self.method]
 
 
 @dataclass(frozen=True)
@@ -73,7 +78,10 @@ class CodexPermissions(PermissionParks):
                 return
             self._seen_requests.add(target)
             if not self._owns_request(params) or self._stopped or params["turnId"] in self._turns_ended:
-                self._send(request_id, reply(method, "cancel", {}))
+                self._send(request_id, self._cancel_reply(method))
+                return
+            if method == user_input.METHOD and not params.get("questions"):
+                self._send(request_id, user_input.CANCELLED)
                 return
             approval = Approval(request_id, target, method, params, datetime.now().isoformat())
             self._approvals[target] = approval
@@ -105,6 +113,10 @@ class CodexPermissions(PermissionParks):
             self._notify_changed()
 
     def _card(self, approval: Approval) -> AcpPark:
+        if approval.method == user_input.METHOD:
+            return AcpPark(self._trace_id, approval.target, approval.tool,
+                           {"questions": user_input.questions_of(approval.params)},
+                           [], approval.parked_at, kind="question")
         scope, options, blocked = self._view(approval)
         data = {"target": approval.target, "requestId": approval.request_id,
                 "item": {"threadId": self._trace_id, "turnId": approval.turn_id,
@@ -130,7 +142,7 @@ class CodexPermissions(PermissionParks):
     def resolve_approval(self, target: str, behavior: str | None) -> ApprovalResolution:
         with self._approval_lock:
             approval = self._approvals.get(target)
-            if approval is None:
+            if approval is None or approval.method == user_input.METHOD:
                 return ApprovalResolution(False, "该审批请求已失效或不属于此会话。", True)
             scope, options, blocked = self._view(approval)
             if behavior not in options:
@@ -143,6 +155,21 @@ class CodexPermissions(PermissionParks):
             self._record_resolution(approval, behavior if delivered else "cancelled", detail)
         self._notify_changed()
         return ApprovalResolution(delivered, detail, True)
+
+    def answer(self, answers: list, tool_use_id: str = "") -> tuple[bool, str]:
+        with self._approval_lock:
+            request = self._approvals.get(tool_use_id)
+            if request is None or request.method != user_input.METHOD:
+                return False, "no pending Codex question for this request"
+            result = user_input.response(user_input.questions_of(request.params), answers)
+            if result is None:
+                return False, "a valid answer is required for each question"
+            del self._approvals[tool_use_id]
+            delivered = self._send(request.request_id, result)
+            detail = "answer delivered" if delivered else "Codex connection write failed"
+            self._record_resolution(request, "allow" if delivered else "cancelled", detail)
+        self._notify_changed()
+        return delivered, detail
 
     def withdraw(self, request_id: RpcId) -> None:
         if type(request_id) not in (str, int):
@@ -179,7 +206,7 @@ class CodexPermissions(PermissionParks):
             closed = self._take_approvals(turn_id)
             for approval in closed:
                 if send:
-                    self._send(approval.request_id, reply(approval.method, "cancel", {}))
+                    self._send(approval.request_id, self._cancel_reply(approval.method))
                 self._record_resolution(approval, "cancelled", "所属回合或连接已结束。")
             if self._stopped and self._trace_worker is not None:
                 self._trace_events.put(None)
@@ -188,6 +215,10 @@ class CodexPermissions(PermissionParks):
 
     def _notify_changed(self) -> None:
         hub.broadcast_event(hub.CODEX_APPROVALS_EVENT, {}, topic=hub.CODEX_APPROVALS_TOPIC)
+
+    @staticmethod
+    def _cancel_reply(method: str) -> dict:
+        return user_input.CANCELLED if method == user_input.METHOD else reply(method, "cancel", {})
 
     def _take_approvals(self, turn_id: str | None) -> list[Approval]:
         def matches(candidate: str) -> bool:
@@ -210,7 +241,7 @@ class CodexPermissions(PermissionParks):
     def _record_resolution(self, approval: Approval, behavior: str, detail: str) -> None:
         self._trace(PermissionResolved(
             trace_id=self._trace_id, tool_use_id=approval.target,
-            tool_name=APPROVAL_TOOLS[approval.method], behavior=behavior, detail=detail))
+            tool_name=approval.tool, behavior=behavior, detail=detail))
 
     def _trace(self, event: PermissionRequested | PermissionResolved) -> None:
         # Ingest retries cannot hold up the next app-server message.

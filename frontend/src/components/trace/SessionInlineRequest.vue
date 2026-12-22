@@ -21,6 +21,7 @@ const props = defineProps({
   row: { type: Object, required: true },
 })
 
+const emit = defineEmits(['answered'])
 const { t } = useI18n()
 const router = useRouter()
 const { answersFor, answerBlockerStaged } = useNotificationCenter()
@@ -76,7 +77,10 @@ async function submit() {
   phase.value = 'sending'
   detail.value = ''
   const res = await answerBlockerStaged(props.row, staged.value)
-  if (res.delivered) return
+  if (res.delivered) {
+    emit('answered')
+    return
+  }
   phase.value = 'failed'
   detail.value = res.detail || t('misc.blocker_actions.send_failed')
 }

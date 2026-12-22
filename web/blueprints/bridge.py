@@ -540,10 +540,12 @@ def _sdk_answer(trace_id: str, payload: dict, sender: str | None):
     answers = _payload_answers(payload)
     if answers is None:
         return jsonify({"error": "option_index required"}), 400
-    row_id = store.record_bridge_message(trace_id, _answers_body(answers),
-                                         sender, kind="answer")
-    delivered, detail = agent_sdk.resolve_ask(trace_id, answers,
-                                              **_target(payload))
+    target = _target(payload)
+    codex = (target.get("tool_use_id", "").startswith(TARGET_PREFIX)
+             or isinstance(getattr(acp_registry.get(trace_id), "permissions", None), CodexPermissions))
+    body = "Codex question response" if codex else _answers_body(answers)
+    row_id = store.record_bridge_message(trace_id, body, sender, kind="answer")
+    delivered, detail = agent_sdk.resolve_ask(trace_id, answers, **target)
     store.mark_delivered(row_id, delivered, detail)
     return jsonify({"delivered": delivered, "detail": detail, "id": row_id})
 
@@ -571,7 +573,8 @@ def api_session_bridge_answer(trace_id):
     payload = request.get_json(silent=True) or {}
     user = get_current_user()
     sender = _clip_sender(f"web:{user['username']}" if user else "web")
-    if agent_sdk.is_sdk_owned(trace_id):
+    if (agent_sdk.is_sdk_owned(trace_id)
+            or _target(payload).get("tool_use_id", "").startswith(TARGET_PREFIX)):
         return _sdk_answer(trace_id, payload, sender)
     if not settings.agent_bridge.enabled:
         return jsonify({"delivered": False, "detail": "bridge disabled"})

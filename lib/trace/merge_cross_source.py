@@ -457,6 +457,40 @@ def _handoff_codex_commands(spans: list[dict]) -> list[dict]:
     return [linked.get(span['span_id'], span) for span in spans if span['span_id'] not in dropped]
 
 
+def _drop_codex_command_hook_echoes(spans: list[dict]) -> list[dict]:
+    commands: dict[tuple, dict[str, dict]] = {}
+    for span in spans:
+        if identity := _codex_command_identity(span):
+            thread, turn, item = identity
+            commands.setdefault((span.get('trace_id'), thread, item), {})[turn] = span
+
+    echoes: set[int] = set()
+    completed_hooks: dict[int, dict] = {}
+    for span in spans:
+        command = _codex_command_for_hook(span, commands)
+        if command is None:
+            continue
+        echoes.add(id(span))
+        if command.get('status_code') == 'PENDING' and span.get('status_code') != 'PENDING':
+            completed_hooks[id(command)] = span
+    return [completed_hooks.get(id(span), span) for span in spans if id(span) not in echoes]
+
+
+def _codex_command_for_hook(span: dict, commands: dict[tuple, dict[str, dict]]) -> dict | None:
+    attrs = _attrs(span)
+    if (span.get(_ORIGIN_KEY) == 'sdk' or attrs.get('codex_command') or attrs.get('transcript_source')
+            or _tool_span_class(span.get('name') or '', attrs) != 'tool.Bash'):
+        return None
+    trace = span.get('trace_id')
+    thread = attrs.get('agent_id') or trace
+    turns = commands.get((trace, thread, _tool_use_id(span)), {})
+    turn = attrs.get('source_prompt_id')
+    # The hook can omit the turn id. A repeated item id then leaves no unique match.
+    if isinstance(turn, str) and turn:
+        return turns.get(turn)
+    return next(iter(turns.values())) if len(turns) == 1 else None
+
+
 def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:
     """Retire transcript tool twins by session and call id: any terminal row
     resolves a transcript pending, and a hook result outranks its transcript
