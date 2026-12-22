@@ -411,7 +411,7 @@ def _assert_replayed_notices(spans):
 
 
 @pytest.mark.parametrize('with_hook', [False, True], ids=['transcript', 'hook-first'])
-def test_codex_message_replay_identity(codex_home, tmp_path, with_hook):
+def test_codex_message_replay_identity(codex_home, tmp_path, with_hook, flask_client):
     from lib.hook_plugin import post_span
     from lib.providers.codex import CodexProvider
     from lib.trace.in_process_ingest import in_process_ingest
@@ -435,4 +435,7 @@ def test_codex_message_replay_identity(codex_home, tmp_path, with_hook):
         spans = merge_spans(_spans(SID))
         _assert_replayed_mail(spans)
         _assert_replayed_notices(spans)
+        feed = flask_client.get(f'/api/sessions/{SID}/agent-messages').get_json()['messages']
+        assert sorted((m['body'], m['title']) for m in feed) == [
+            ('子线程进度', '核对进度'), ('父线程进度', '核对进度')]
         shutil.rmtree(tmp_path / 'seen', ignore_errors=True)

@@ -52,7 +52,8 @@ def _dedup_codex_communications(spans: list[dict]) -> list[dict]:
                 and not attrs.get('collaboration_message') and call_id.startswith('subagent-completed-')):
             retired.add(id(span))
             continue
-        key = (span.get('trace_id'), _agent_scope(span), operation, call_id)
+        event = operation if operation in ('agent_message', 'user_notice') else 'collaboration_call'
+        key = (span.get('trace_id'), _agent_scope(span), event, call_id)
         groups.setdefault(key, []).append(span)
 
     replacements = {}
@@ -82,13 +83,23 @@ def _communication_pair(rows: list[dict]) -> tuple[dict, dict] | None:
     return hook, recorded
 
 
-def _combine_communication(winner: dict, echo: dict) -> dict:
-    kept, other = _attrs(winner), _attrs(echo)
+def _communication_attrs(kept: dict, other: dict) -> dict:
     attrs = {**other, **kept}
     for field in ('collaboration_sender', 'collaboration_recipients', 'collaboration_message',
                   'user_message', 'user_message_title', 'output'):
         if not attrs.get(field) and other.get(field):
             attrs[field] = other[field]
+    return attrs
+
+
+def _combine_communication(winner: dict, echo: dict) -> dict:
+    kept, other = _attrs(winner), _attrs(echo)
+    attrs = _communication_attrs(kept, other)
+    if winner.get('status_code') != echo.get('status_code') and not kept.get('status'):
+        attrs.pop('status', None)
+    if kept.get('collaboration_operation') == 'agent_activity' and other.get('collaboration_operation'):
+        attrs['collaboration_operation'] = other['collaboration_operation']
+        winner = {**winner, 'name': echo['name']}
     if not kept.get('transcript_source'):
         attrs.pop('transcript_source', None)
     if attrs.get('collaboration_operation') != 'agent_message' and attrs.get('collaboration_message'):
@@ -150,7 +161,9 @@ def _cross_source_identity(span: dict, name: str, attrs: dict):
     call_id = _tool_use_id(span)
     if call_id and name.startswith('tool.') and not attrs.get('codex_command'):
         tool = _tool_span_class(name, attrs)
-        if attrs.get('collaboration_operation') or is_user_notice(tool):
+        if is_user_notice(tool):
+            return ('id', 'user_notice', _agent_scope(span), call_id)
+        if attrs.get('collaboration_operation'):
             return ('id', tool, _agent_scope(span), call_id)
         return ('id', tool, call_id)
     return None

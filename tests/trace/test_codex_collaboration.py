@@ -141,6 +141,13 @@ def test_notice_aliases_keep_separate_threads():
               'start_time': '2026-12-22T00:00:00',
               'name': 'tool.mcp__send_to_user__send_to_user', ORIGIN_KEY: 'hook',
               'attributes': {'tool_use_id': 'notice', 'user_message': '父通知'}}
+    echo = {**parent, 'trace_id': 'sdk-alias', 'span_id': 'sdk-call', ORIGIN_KEY: 'sdk',
+            'name': 'tool.mcp__regin__send_to_user', 'attributes': {
+                'tool_use_id': 'notice', 'user_message_title': '通知标题', 'output': 'delivered'}}
+    combined, = merge_spans([parent, echo])
+    assert combined['attributes']['user_message_title'] == '通知标题'
+    assert combined['attributes']['user_message'] == '父通知'
+    assert combined['attributes']['output'] == 'delivered'
     child = {**parent, 'span_id': 'child-call', ORIGIN_KEY: 'sdk', 'attributes': {
         'tool_use_id': 'notice', 'user_message': '子通知', 'agent_id': 'child'}}
     assert {s['attributes']['user_message'] for s in merge_spans([parent, child])} == {
@@ -172,3 +179,24 @@ def test_same_call_public_prompt_survives_opaque_message():
         'message': 'gAAAA' + 'x' * 100, 'prompt': '公开任务'})
     assert attrs['collaboration_message'] == '公开任务'
     assert 'collaboration_message_encrypted' not in attrs
+
+
+def test_mail_capture_caps_public_text_across_blocks(tmp_path):
+    path = tmp_path / 'rollout.jsonl'
+    opaque = 'gAAAA' + 'A' * 100
+    records = [
+        {'type': 'session_meta', 'payload': {'id': 'sender'}},
+        {'type': 'response_item', 'payload': {'type': 'agent_message', 'id': 'incoming',
+            'author': '/root/child', 'recipient': '/root', 'content': [
+                {'type': 'input_text', 'text': '甲' + opaque},
+                {'type': 'input_text', 'text': '乙丙'},
+                {'type': 'encrypted_content', 'encrypted_content': opaque},
+                {'type': 'input_text', 'text': '未捕获'},
+            ]}},
+    ]
+    path.write_text('\n'.join(map(json.dumps, records)))
+    span, = read_usage_codex(str(path), max_text_bytes=6).tool_spans
+    parts = span['attributes']['collaboration_parts']
+    assert parts == [{'kind': 'text', 'text': '甲'}, {'kind': 'unavailable'},
+                     {'kind': 'text', 'text': '乙\n\n…[truncated]'}, {'kind': 'unavailable'}]
+    assert opaque not in json.dumps(span)

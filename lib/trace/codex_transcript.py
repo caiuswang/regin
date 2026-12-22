@@ -40,7 +40,9 @@ import json
 import re
 from datetime import datetime, timezone
 
-from lib.trace.codex_collaboration import collaboration_attrs, user_notice_attrs
+from lib.trace.codex_collaboration import (
+    collaboration_attrs, mail_body_parts, merge_collaboration_args, user_notice_attrs,
+)
 from lib.trace.codex_artifacts import extract_artifacts, sanitized_item, sanitized_output
 from lib.trace.codex_command import input_attrs, output_attrs, terminal_status
 from lib.trace.tool_input_summary import summarize_tool_input
@@ -214,7 +216,7 @@ class _Call:
                  turn_uuid: str | None, turn_id: str | None):
         self.key = key
         self.call = call
-        self.args = args
+        self.args = dict(args or {})
         self.start = start
         self.end: str | None = None
         self.output: str | None = None
@@ -228,7 +230,8 @@ class _Call:
 
 
 class _Scan:
-    def __init__(self, tid: str, item_model: bool):
+    def __init__(self, tid: str, item_model: bool, text_cap: int):
+        self.text_cap = text_cap
         self.thread_id = tid
         self.item_model = item_model
         self.turn_id: str | None = None
@@ -275,7 +278,9 @@ class _Scan:
         elif kind == 'event_msg':
             self._on_event(sub, payload, ts)
         elif kind == 'response_item':
-            if self.item_model:
+            if sub == 'agent_message':
+                self._on_agent_message(payload, ts)
+            elif self.item_model:
                 self._on_item_response(sub, payload, ts)
             else:
                 self._on_legacy_response(sub, payload, ts)
@@ -283,9 +288,6 @@ class _Scan:
     def _on_item_response(self, sub, payload, ts) -> None:
         if sub == 'message' and payload.get('role') == 'assistant' and _str(payload.get('id')):
             self._on_agent_item(payload, ts)
-            return
-        if sub == 'agent_message':
-            self._on_agent_message(payload, ts)
             return
         call_id = _str(payload.get('call_id'))
         if not call_id:
@@ -298,7 +300,7 @@ class _Scan:
             self.cell_calls[call_id] = ('wait', args['cell_id'], ts)
         elif sub == 'function_call' and self._is_collaboration(payload, name):
             call = self._call(call_id, name, args, ts)
-            call.args = {**(call.args or {}), **args}
+            call.args = merge_collaboration_args(call.args, args)
             call.call['name'] = name
         elif sub in ('function_call_output', 'custom_tool_call_output'):
             if call_id in self.cell_calls:
@@ -320,11 +322,11 @@ class _Scan:
         message_id = _str(payload.get('id'))
         if not message_id:
             return
-        content = payload.get('content')
-        parts = content if isinstance(content, list) else []
+        parts = mail_body_parts(payload.get('content'), self.text_cap)
         args = {'sender_thread_id': payload.get('author'), 'target': payload.get('recipient'),
-                'message': _texts(content),
-                'encrypted': any(_dict(part).get('type') == 'encrypted_content' for part in parts)}
+                'mail_parts': parts,
+                'message': '\n\n'.join(p['text'] for p in parts if p['kind'] == 'text'),
+                'encrypted': any(p['kind'] == 'unavailable' for p in parts)}
         call = self._call(message_id, 'agent_message', args, ts)
         self._finish(call, 'completed', ts)
 
@@ -468,14 +470,27 @@ class _Scan:
         command_item = item.get('type') == 'CommandExecution'
         command_turn = self._command_turn(payload) if command_item else None
         call = self._call(item['id'], _item_tool_name(item), args, start, command_turn)
-        if command_item and (completed or call.status is None):
-            call.command_item = self._command_identity(command_turn)
-            call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v}}
-        if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity', 'McpToolCall') and args:
-            call.args = {**(call.args or {}), **{k: v for k, v in args.items() if v is not None}}
-        if completed:
+        self._merge_item_input(call, item, args, command_turn, completed)
+        if completed and (item.get('type') != 'SubAgentActivity' or call.status is None):
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
+
+    def _merge_item_input(self, call: _Call, item: dict, args: dict | None,
+                          command_turn: str | None, completed: bool) -> None:
+        if item.get('type') == 'CommandExecution' and (completed or call.status is None):
+            call.command_item = self._command_identity(command_turn)
+            call.args.update({k: v for k, v in args.items() if v})
+        if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity'):
+            self._merge_collaboration_item(call, item, args)
+        elif item.get('type') == 'McpToolCall':
+            call.args.update({k: v for k, v in args.items() if v is not None})
+
+    @staticmethod
+    def _merge_collaboration_item(call: _Call, item: dict, args: dict | None) -> None:
+        if item['type'] == 'CollabAgentToolCall' and call.call['name'] == 'agent_activity':
+            call.call['name'] = _item_tool_name(item)
+        if args:
+            call.args = merge_collaboration_args(call.args, args)
 
     def _command_turn(self, payload: dict) -> str | None:
         if payload.get('thread_id') == self.thread_id:
@@ -590,7 +605,7 @@ _ITEM_TOOL_NAMES = {
     'McpToolCall': _mcp_name,
     'CollabAgentToolCall': lambda item: _str(item.get('tool')) or 'CollabAgentToolCall',
     'WebSearch': lambda item: 'web_search',
-    'SubAgentActivity': lambda item: 'spawn_agent' if item.get('kind') == 'started' else 'send_message',
+    'SubAgentActivity': lambda item: 'spawn_agent' if item.get('kind') == 'started' else 'agent_activity',
 }
 
 
@@ -636,7 +651,7 @@ _ITEM_TOOL_INPUTS = {
         k: item[k] for k in ('prompt', 'message', 'model', 'sender_thread_id', 'receiver_thread_ids', 'receiver_agents') if k in item},
     'WebSearch': lambda item: {'query': item['query']} if item.get('query') else {},
     'SubAgentActivity': lambda item: {
-        k: item[k] for k in ('agent_thread_id', 'agent_path', 'model', 'reasoning_effort', 'message', 'prompt') if k in item},
+        k: item[k] for k in ('agent_thread_id', 'agent_path', 'kind', 'model', 'reasoning_effort', 'message', 'prompt') if k in item},
 }
 
 
@@ -757,6 +772,8 @@ def _tool_attrs(c: _Call) -> dict:
         attrs.update(summary)
         attrs['tool_input'] = summary
     attrs.update(collaboration_attrs(c.call['name'], c.args))
+    if c.call['name'] == 'agent_message' and 'mail_parts' in (c.args or {}):
+        attrs['collaboration_parts'] = c.args['mail_parts']
     attrs.update(user_notice_attrs(c.call['name'], c.args))
     if c.call['name'] == 'CodexCell':
         attrs['codex_cell_id'] = c.args['cell_id']
@@ -789,11 +806,13 @@ def _terminal_attrs(c: _Call, attrs: dict) -> None:
         attrs['error'] = c.output[:2000] if c.output else c.status
 
 
-def _tool_span(c: _Call) -> dict:
+def _tool_span(c: _Call, thread_id: str) -> dict:
     """``tool.<name>``: PENDING under the reserved prefix while no result has
     been written, otherwise terminal and naming the PENDING row it
     supersedes (the serve-time merge drops the pending)."""
     attrs = _tool_attrs(c)
+    if attrs.get('collaboration_operation') not in (None, 'agent_message'):
+        attrs.setdefault('collaboration_sender', thread_id)
     name = f"tool.{c.call['name']}"
     pending_id = f'{TOOL_PENDING_PREFIX}{c.key}'
     if c.status is None:
@@ -818,7 +837,7 @@ def _duration_ms(start: str | None, end: str | None) -> int:
     return max(0, int((b - a).total_seconds() * 1000))
 
 
-def _scan(path: str) -> _Scan | None:
+def _scan(path: str, text_cap: int = _DEFAULT_TEXT_CAP) -> _Scan | None:
     records = list(_iter_records(path))
     meta = next((_dict(r.get('payload')) for r in records if r.get('type') == 'session_meta'), {})
     tid = _str(meta.get('id'))
@@ -827,7 +846,7 @@ def _scan(path: str) -> _Scan | None:
     boundary = meta.get('subagent_history_start_ordinal')
     if parent_thread_id(meta) and isinstance(boundary, int):
         records = [r for r in records if r.get('ordinal', -1) >= boundary]
-    scan = _Scan(tid, _is_item_model(records))
+    scan = _Scan(tid, _is_item_model(records), text_cap)
     scan.artifacts, scan.artifact_image_parts = extract_artifacts(records, tid)
     for rec in records:
         scan.feed(rec)
@@ -839,7 +858,7 @@ def read_usage_codex(path: str, *, max_text_bytes: int | None = None) -> Transcr
     or one with neither a prompt nor an inference."""
     cap = _DEFAULT_TEXT_CAP if max_text_bytes is None else max_text_bytes
     try:
-        scan = _scan(path)
+        scan = _scan(path, cap)
     except OSError:
         return None
     if scan is None or (not scan.steps and not scan.prompts and not scan.artifacts):
@@ -881,7 +900,7 @@ def _build_usage(scan: _Scan, turns: list[TurnUsage]) -> TranscriptUsage:
         prompt_timestamps=stamps,
         prompt_ids=ids,
         tool_use_to_turn_uuid={c.call['id']: c.turn_uuid for c in calls if c.turn_uuid},
-        tool_spans=tuple(_tool_span(c) for c in calls),
+        tool_spans=tuple(_tool_span(c, scan.thread_id) for c in calls),
         artifacts=scan.artifacts,
         artifact_image_parts=scan.artifact_image_parts,
         main_turn_open=scan.turn_open,

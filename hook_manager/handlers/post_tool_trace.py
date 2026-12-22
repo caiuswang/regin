@@ -102,8 +102,9 @@ def _call_identity_attrs(payload: HookPayload, provider, tool: str,
                          tool_input: dict, raw: dict) -> dict:
     attrs: dict = {'tool_name': tool}
     if provider.provider_id == 'codex':
-        from lib.trace.codex_collaboration import collaboration_attrs
+        from lib.trace.codex_collaboration import collaboration_attrs, user_notice_attrs
         attrs.update(collaboration_attrs(tool, tool_input))
+        attrs.update(user_notice_attrs(tool, tool_input))
     # `tool_use_id` is the `toolu_…` Anthropic assigns to this call.
     # Without it the tool-attribution backfill can't match the span to
     # the transcript's tool_use block when it later assigns token costs.

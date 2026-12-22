@@ -6,6 +6,7 @@ import { fmtModel, fmtTokens, fmtCost, fullLabel, subagentSegment, agentRosterEn
 import { AGENT_PROMPT_PREVIEW_CHARS } from '../../../composables/useAgentLaunchMerge.js'
 import { useAgentElapsed } from '../../../composables/useAgentElapsed.js'
 import { agentStatusLabel, humanMain } from '../../../utils/liveRows.js'
+import CollaborationCard from './CollaborationCard.vue'
 import AgentResultCard from './AgentResultCard.vue'
 import Button from '../../ui/Button.vue'
 
@@ -25,6 +26,7 @@ const emit = defineEmits(['activate', 'enter-scope'])
 const { t } = useI18n()
 
 const prompt = computed(() => props.agentMerge.agentPrompt(props.span))
+const launch = computed(() => props.agentMerge.launchForSubagent(props.span))
 const promptOwnerId = computed(() => props.agentMerge.agentPromptOwnerId(props.span))
 
 // A workflow-run projection emits its own synthetic workflow.agent_result
@@ -239,9 +241,14 @@ const metrics = computed(() => {
         :title="progress.step"
       >{{ t('sessions.subagent_card.progress_step', { step: progress.step }) }}<span v-if="progress.stepLive" class="text-slate-400"> {{ t('sessions.subagent_card.in_progress') }}</span></span>
     </div>
+    <CollaborationCard
+      v-if="launch?.attributes?.collaboration_operation"
+      class="ml-2.5 mt-1" :span="launch" :selected-span="selectedSpan"
+      @activate="emit('activate', $event)"
+    />
     <!-- Task prompt card (collapsed by default) -->
     <div
-      v-if="prompt"
+      v-if="prompt && prompt !== launch?.attributes?.collaboration_message"
       class="ml-2.5 mt-1 mb-1 rounded-lg border border-violet-200 bg-violet-50/40 px-3 py-2 cursor-pointer hover:border-violet-300"
       :class="selectedSpan && selectedSpan.span_id === promptOwnerId ? 'event-selected' : ''"
       @click="selectAgentPrompt"

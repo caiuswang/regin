@@ -14,6 +14,7 @@ import { plainText } from '../utils/plainText.js'
 import { visibleAttributeKeys as resolveAttributeKeys, isSendToUserSpan, mcpCallFor } from '../utils/spanAttributes.js'
 import { isAskSpan } from '../utils/liveRows.js'
 import { spanBody } from '../utils/spanBody.js'
+import UserNoticeBody from './UserNoticeBody.vue'
 import ReadImagePreview from './files/ReadImagePreview.vue'
 import { isImageRead } from './files/source.js'
 import Card from './Card.vue'
@@ -43,7 +44,7 @@ const isSendToUser = computed(() => isSendToUserSpan(props.selectedSpan))
 const mcpCall = computed(() => mcpCallFor(props.selectedSpan))
 const collaborationBody = computed(() => props.selectedSpan?.attributes?.collaboration_operation
   ? spanBody(props.selectedSpan) : null)
-const visibleAttributeKeys = computed(() => resolveAttributeKeys(props.selectedSpan)
+const visibleAttributeKeys = computed(() => resolveAttributeKeys(props.selectedSpan, isSendToUser.value ? ['user_message_title'] : [])
   .filter(key => !collaborationBody.value || !key.startsWith('collaboration_')))
 const imageRead = computed(() => isImageRead(props.selectedSpan))
 
@@ -403,6 +404,7 @@ function annotationNote(q) {
     <!-- send_to_user: jump to the rendered message in the Messages tab. -->
     <div v-if="isSendToUser" class="mb-4">
       <div class="text-xs text-gray-400 mb-1.5">{{ t('misc.span_detail_panel.agent_message') }}</div>
+      <UserNoticeBody v-if="selectedSpan.attributes?.user_message || selectedSpan.attributes?.user_message_title" :attributes="selectedSpan.attributes" class="mb-2" />
       <Button
         variant="ghost"
         class="gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100 hover:text-blue-700"

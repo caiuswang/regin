@@ -5,6 +5,8 @@ import { fmtDuration } from '../../../utils/time.js'
 import { denyBadgeLabel, mcpParts, rowParts, toolRowTextClass, taskRowStatus, taskRowIcon, taskRowIconClass } from '../../../utils/traceFormatters.js'
 import Button from '../../ui/Button.vue'
 import { openFilePreview } from '../../../composables/useFilePreview.js'
+import UserNoticeBody from '../../UserNoticeBody.vue'
+import { isSendToUserSpan } from '../../../utils/spanAttributes.js'
 import ReadImagePreview from '../../files/ReadImagePreview.vue'
 import { isImageRead, readSpanSource } from '../../files/source.js'
 
@@ -98,6 +100,10 @@ const imageRead = computed(() => isImageRead(props.span))
         class="font-mono text-[10.5px] text-slate-400 shrink-0"
       >{{ fmtDuration(span.duration_ms) }}</span>
     </div>
+    <UserNoticeBody
+      v-if="isSendToUserSpan(span) && (span.attributes?.user_message || span.attributes?.user_message_title)"
+      :attributes="span.attributes" class="ml-2.5 mb-2"
+    />
     <ReadImagePreview v-if="imageRead" :span="span" class="mt-1 mb-1 ml-2.5" />
   </div>
 </template>

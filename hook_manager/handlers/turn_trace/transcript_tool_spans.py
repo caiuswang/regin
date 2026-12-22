@@ -6,8 +6,20 @@ reach this; for Claude and Kimi both are empty and nothing is posted.
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 from .cache import _load_ai_title, _mark_seen, _save_ai_title
 from .span_posters import _resolve_server_parent_id
+
+
+def _cache_key(spec: dict) -> str:
+    attrs = spec['attributes']
+    if attrs.get('collaboration_operation') or attrs.get('user_message'):
+        # 同一调用可先出现活动、后补正文或结果；重读应更新原跨度。
+        projection = json.dumps(spec, sort_keys=True).encode()
+        return f"{spec['span_id']}:{hashlib.sha256(projection).hexdigest()}"
+    return spec['span_id']
 
 
 def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
@@ -24,8 +36,7 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
     landed: list[str] = []
     for spec in usage.tool_spans:
         span_id = spec['span_id']
-        # 旧转录和新正文共用跨度 ID，缓存需区分已送达的投影。
-        cache_key = f'notice-body-{span_id}' if spec['attributes'].get('user_message') else span_id
+        cache_key = _cache_key(spec)
         if cache_key in seen:
             continue
         turn = turns.get(spec.get('turn_uuid'))

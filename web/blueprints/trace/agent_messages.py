@@ -13,6 +13,8 @@ still render their progress feed.
 
 from __future__ import annotations
 
+import json
+
 from flask import request, jsonify
 
 from lib.agent_messages import store
@@ -48,28 +50,33 @@ def _legacy_span_messages(session_id: str) -> list[dict]:
     """Span-derived feed for pre-`agent_messages` sessions, mapped into the
     same shape the store emits so the UI renders one way."""
     from lib.orm.engine import get_connection
+    from lib.trace.alias import ORIGIN_KEY, sql_in, trace_group
+    from lib.trace.merge import merge_spans
+
     conn = get_connection()
     try:
-        rows = conn.execute("""
-            SELECT span_id,
-                   MAX(json_extract(attributes, '$.user_message')) as message,
-                   MIN(start_time) as ts
+        group = trace_group(conn, session_id)
+        where, ids = sql_in(group)
+        rows = conn.execute(f"""
+            SELECT trace_id, span_id, name, start_time, status_code, agent_id, tool_use_id, attributes
             FROM session_spans
-            WHERE trace_id = ?
+            WHERE trace_id IN {where}
               AND status_code != 'PENDING'
-              AND json_extract(attributes, '$.tool_name') LIKE 'mcp__%send_to_user%'
-              AND json_extract(attributes, '$.user_message') IS NOT NULL
-            GROUP BY span_id
-            ORDER BY ts ASC
-        """, (session_id,)).fetchall()
-        return [{
-            'id': None, 'span_id': r['span_id'], 'msg_type': 'progress',
-            'title': None, 'body': r['message'], 'links': None,
-            'created_at': r['ts'], 'pinned': False, 'version': 1,
-            'read_at': None, 'webhook_status': None,
-        } for r in rows]
+              AND (name LIKE 'tool.mcp__%send_to_user%'
+                   OR json_extract(attributes, '$.tool_name') LIKE 'mcp__%send_to_user%')
+            ORDER BY start_time, id
+        """, ids).fetchall()
     finally:
         conn.close()
+    spans = merge_spans([{**dict(row), 'trace_id': group[0],
+                          ORIGIN_KEY: 'hook' if row['trace_id'] == group[0] else 'sdk',
+                          'attributes': json.loads(row['attributes'])} for row in rows])
+    return [{
+        'id': None, 'span_id': span['span_id'], 'msg_type': 'progress',
+        'title': span['attributes'].get('user_message_title'), 'body': body, 'links': None,
+        'created_at': span['start_time'], 'pinned': False, 'version': 1,
+        'read_at': None, 'webhook_status': None,
+    } for span in spans if (body := span['attributes'].get('user_message'))]
 
 
 @trace_bp.route('/api/sessions/<session_id>/agent-messages')

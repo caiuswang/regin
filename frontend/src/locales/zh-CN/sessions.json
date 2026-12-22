@@ -900,6 +900,8 @@
     "git_status": "Git 状态",
     "arguments": "参数",
     "output": "输出",
+    "encrypted_mail_part": "此段内容已加密",
+    "mail_body_missing": "来源未提供正文",
     "encrypted_collaboration": "Message unavailable: Codex recorded encrypted text; regin has no decryption key.",
     "message_body": "消息正文",
     "result": "结果"

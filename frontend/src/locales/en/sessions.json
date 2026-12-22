@@ -900,6 +900,8 @@
     "git_status": "Git status",
     "arguments": "Arguments",
     "output": "Output",
+    "encrypted_mail_part": "This part is encrypted.",
+    "mail_body_missing": "The source provided no message body.",
     "encrypted_collaboration": "Message unavailable: Codex recorded encrypted text; regin has no decryption key.",
     "message_body": "Message body",
     "result": "Result"

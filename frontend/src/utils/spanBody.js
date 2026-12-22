@@ -140,7 +140,7 @@ export function spanBody(span) {
   }
   if (a.collaboration_operation) {
     const route = [a.collaboration_sender, (a.collaboration_recipients || []).join(', ')].filter(Boolean).join(' → ')
-    return { label: formatter().t('sessions.span_body.message_body'), key: 'collaboration_message', text: [route, collaborationMessage(a)].filter(Boolean).join('\n\n'), verbatim: true }
+    return { label: formatter().t('sessions.span_body.message_body'), key: 'collaboration_message', text: [route, a.collaboration_activity, collaborationMessage(a)].filter(Boolean).join('\n\n'), verbatim: true }
   }
   if (span?.name?.startsWith('tool.') && a.tool_output != null) {
     const text = toolOutputText(a.tool_output)
