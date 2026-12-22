@@ -35,6 +35,7 @@ from lib.agent_acp.launcher import (AcpRunHandle, LaunchRefused, RunOutcome,
                                     _QueuedPrompt, _record_run_started)
 from lib.agent_bridge import attachments, child_env
 from lib.agent_codex import skills
+from lib.notifications import hub
 from lib.providers.codex.app_server import AppServer, AppServerError
 from lib.settings import settings
 from .approval_scope import APPROVAL_TOOL_PAIRS, APPROVAL_TOOLS
@@ -95,13 +96,14 @@ class CodexRunHandle(AcpRunHandle):
 
     def __init__(self, thread_id: str, server: AppServer, cwd: str,
                  model: str, effort: str = "", *, service_tier: str | None = None,
-                 reasoning_summary: str = "") -> None:
+                 reasoning_summary: str = "", one_shot: bool = False) -> None:
         super().__init__(thread_id, Future(), server, thread_id,
                          cwd=cwd, model=model)
         self.permissions = CodexPermissions(thread_id, server)
         self.mcp_approvals = _Connection(thread_id, server, tools=APPROVAL_TOOL_PAIRS)
         self._commands = CommandExecutions(thread_id, self._activity)
         self._effort = effort
+        self.one_shot = one_shot
         self._turn_options = {"service_tier": service_tier, "reasoning_summary": None}
         self._next_turn_options = {"reasoning_summary": reasoning_summary} if reasoning_summary else {}
         self._active_turn: str | None = None
@@ -111,15 +113,18 @@ class CodexRunHandle(AcpRunHandle):
     LIVE_SETTINGS = frozenset()
 
     def settings_snapshot(self) -> dict:
-        with self._cond:
-            return {"model": self._model or None, "effort": self._effort or None,
-                    "permission_mode": None, **self._turn_options}
+        return self.settings_with_pending()[0]
 
-    def next_turn_settings(self) -> dict[str, str | None]:
+    def settings_with_pending(self) -> tuple[dict, dict[str, str | None]]:
         with self._cond:
-            return {key: self._next_turn_options.get(key) for key in _TURN_OPTIONS}
+            values = {**super().settings_snapshot(), **self._turn_options}
+            pending = {} if self.one_shot else {
+                key: self._next_turn_options.get(key) for key in _TURN_OPTIONS}
+            return values, pending
 
     def apply_setting(self, key: str, value: str) -> None:
+        if self.one_shot:
+            raise ValueError("one-shot Codex runs do not accept next-turn settings")
         if key not in _TURN_OPTIONS:
             raise ValueError(f"{key} cannot change on a Codex run")
         with self._cond:
@@ -191,6 +196,9 @@ class CodexRunHandle(AcpRunHandle):
             for key, value in options.items():
                 if self._next_turn_options.get(key) == value:
                     del self._next_turn_options[key]
+        if options:
+            hub.broadcast_event("session_config_changed", {"trace_id": self.trace_id},
+                                topic=f"trace:{self.trace_id}")
         finished = self._await_turn(turn["id"])
         status = finished.get("status") or _TURN_OK
         if status == _TURN_OK:
@@ -383,7 +391,8 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     model = thread_config.get("model") or model
     handle = CodexRunHandle(
         thread_id, server, cwd, model, effort,
-        service_tier=thread_config.get("serviceTier"), reasoning_summary=reasoning_summary)
+        service_tier=thread_config.get("serviceTier"), reasoning_summary=reasoning_summary,
+        one_shot=one_shot)
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model, getattr(provider, "provider_id", None) or "codex")
     _record_session_start(thread_id, cwd, model)
@@ -393,7 +402,7 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     server.listen(on_notification=handle._on_notification, on_exit=handle._on_server_exit,
                   inline_handlers={**approval_handlers, ELICITATION: handle.mcp_approvals._request})
     threading.Thread(target=_pump, daemon=True, name=f"codex-run-{thread_id}",
-                     args=(handle, items, one_shot)).start()
+                     args=(handle, items)).start()
     return handle
 
 
@@ -408,7 +417,7 @@ def _record_session_start(trace_id: str, cwd: str, model: str) -> None:
     ingest_session_spans([(span, attrs)])
 
 
-def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> None:
+def _pump(handle: CodexRunHandle, launch: list[dict] | None) -> None:
     """The launch turn, then each queued prompt as its own turn, serially.
     A turn whose wire died closes the run; a turn that ended interrupted or
     failed settles the handle `failed` but keeps the thread steerable."""
@@ -417,9 +426,9 @@ def _pump(handle: CodexRunHandle, launch: list[dict] | None, one_shot: bool) -> 
         if launch is not None:
             items, launch = launch, None
         else:
-            entry = handle._take(block=not one_shot)
+            entry = handle._take(block=not handle.one_shot)
             if entry is None:
-                handle.close("one-shot turn ended" if one_shot else "ended after the turn")
+                handle.close("one-shot turn ended" if handle.one_shot else "ended after the turn")
                 return
             try:
                 skill = (skills.lookup(name=entry.skill.skill.name, selection_id=entry.skill.id,

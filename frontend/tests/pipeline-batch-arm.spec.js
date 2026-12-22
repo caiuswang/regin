@@ -79,6 +79,8 @@ test('test_feature_batch_arm_uses_one_configuration_and_preserves_targets', asyn
   await expect(page.getByTestId('batch-arm-row-71')).toBeVisible()
   await expect(page.getByTestId('batch-arm-row-72')).toBeVisible()
   await expect(page.getByTestId('batch-arm-effort')).toContainText('Mixed')
+  await expect(page.getByTestId('batch-arm-service_tier')).toHaveCount(0)
+  await expect(page.getByTestId('batch-arm-reasoning_summary')).toHaveCount(0)
   await pick(page, 'batch-arm-provider', 'Kimi Code')
   await pick(page, 'batch-arm-model', 'k3')
   await pick(page, 'batch-arm-effort', 'medium')
@@ -90,6 +92,40 @@ test('test_feature_batch_arm_uses_one_configuration_and_preserves_targets', asyn
   expect(posted.find(p => p.id === 72).body).toMatchObject({ cwd: '/repo/b', worktree: { branch: 'feature/second', base: 'second-base' } })
   await expect(page.getByTestId('batch-arm')).toHaveCount(0)
   await expect(page.getByTestId('task-arm')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('test_batch_turn_options_compare_capable_rows', async ({ page }) => {
+  const turn_options = { service_tier: ['default', 'priority'], reasoning_summary: ['none', 'concise'] }
+  const codex = {
+    ...provider('codex', 'Codex', 'opus'),
+    fields: { sdk: [...fields, ...Object.keys(turn_options)] }, turn_options,
+  }
+  const tasks = [
+    task(71, { provider: 'codex', service_tier: 'default', reasoning_summary: 'none' }),
+    task(72, { provider: 'codex', service_tier: 'priority', reasoning_summary: 'concise' }),
+    task(73),
+  ]
+  const { posted, errors } = await setup(page, tasks, {
+    launchOptions: route => route.fulfill({ json: { ...options, providers: [...options.providers, codex] } }),
+  })
+  await openBatch(page, [71, 72, 73])
+  for (const [field, label] of [['service_tier', 'Fast'], ['reasoning_summary', 'Concise']]) {
+    const control = page.getByTestId(`batch-arm-${field}`)
+    await expect(control).toContainText('Mixed')
+    await pick(page, `batch-arm-${field}`, label)
+    await expect(control).toHaveText(label)
+  }
+  await page.getByTestId('batch-arm-submit').click()
+  await expect.poll(() => posted.length).toBe(3)
+  for (const { id, body } of posted) {
+    if (id === 73) {
+      expect(body).not.toHaveProperty('service_tier')
+      expect(body).not.toHaveProperty('reasoning_summary')
+    } else {
+      expect(body).toMatchObject({ service_tier: 'priority', reasoning_summary: 'concise' })
+    }
+  }
   expect(errors).toEqual([])
 })
 

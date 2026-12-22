@@ -177,7 +177,16 @@ test('test_configuration_acknowledgement_and_failure', async ({ page }) => {
 for (const surface of ['trace', 'live']) {
   test(`Codex speed remains effective until a scheduled change is used in ${surface}`, async ({ page }) => {
     const traceId = await seed(page, { agent_kind: 'codex', sdk_owned: true })
+    await page.addInitScript(() => {
+      window.EventSource = class extends window.EventSource {
+        constructor(url, opts) {
+          super(url, opts)
+          window.sessionConfigStream = this
+        }
+      }
+    })
     const posts = []
+    let effective = 'priority'
     let pending = null
     await page.route(`**/api/sessions/${traceId}/config`, route => {
       const changed = route.request().method() === 'POST'
@@ -188,7 +197,7 @@ for (const surface of ['trace', 'live']) {
       }
       const data = {
         ...config(traceId, true, [
-          setting('service_tier', 'priority', 'next_turn', {
+          setting('service_tier', effective, 'next_turn', {
             choices: ['default', 'priority'], pending,
           }),
         ]),
@@ -211,6 +220,15 @@ for (const surface of ['trace', 'live']) {
     await expect(apply).toBeDisabled()
     await expect(speed).toContainText('Standard is scheduled for the next turn.')
     await expect(speed.getByTestId('session-config-effective')).toHaveText('Fast')
+    await pick(page, 'service_tier', 'Fast')
+    effective = pending
+    pending = null
+    await page.evaluate(id => window.sessionConfigStream.dispatchEvent(new MessageEvent(
+      'session_config_changed', { data: JSON.stringify({ trace_id: id }) },
+    )), traceId)
+    await expect(speed.getByTestId('session-config-effective')).toHaveText('Standard')
+    await expect(speed.getByRole('status')).toHaveCount(0)
+    await expect(speed.getByTestId('session-config-select')).toContainText('Fast')
     expect(posts).toEqual([{ key: 'service_tier', value: 'default' }])
   })
 }

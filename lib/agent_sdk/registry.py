@@ -1038,8 +1038,8 @@ def live_settings(trace_id: str) -> LiveSettings | None:
     process holds none for it."""
     handle = _acp_handle(trace_id)
     if handle is not None:
-        return LiveSettings(handle.settings_snapshot(), handle.LIVE_SETTINGS,
-                            handle.next_turn_settings())
+        values, pending = handle.settings_with_pending()
+        return LiveSettings(values, handle.LIVE_SETTINGS, pending)
     runner, _ = _live_runner(trace_id)
     if runner is None:
         return None
@@ -1058,7 +1058,7 @@ def apply_setting(trace_id: str, key: str, value: str) -> tuple[bool, str]:
     try:
         if handle is not None:
             handle.apply_setting(key, value)
-            if key in handle.next_turn_settings():
+            if key not in handle.LIVE_SETTINGS:
                 log.write("sdk_run_setting_scheduled", trace_id=trace_id, key=key, value=value)
                 return True, "scheduled for the next turn"
         else:

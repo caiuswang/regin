@@ -124,8 +124,8 @@ class AcpRunHandle:
         return {"model": self._model or None, "effort": self._effort or None,
                 "permission_mode": None}
 
-    def next_turn_settings(self) -> dict[str, str | None]:
-        return {}
+    def settings_with_pending(self) -> tuple[dict, dict[str, str | None]]:
+        return self.settings_snapshot(), {}
 
     def apply_setting(self, key: str, value: str) -> None:
         if key == "model":

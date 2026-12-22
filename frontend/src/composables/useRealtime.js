@@ -30,7 +30,7 @@ const STREAM_ID = randomId()
 // reuses that label so leader and follower speak one vocabulary.
 const COUNTS = 'message'
 const NAMED_EVENTS = [
-  'notification', 'resolved', 'trace_spans', 'session_successor', 'pipeline', 'codex_approvals_changed',
+  'notification', 'resolved', 'trace_spans', 'session_config_changed', 'session_successor', 'pipeline', 'codex_approvals_changed',
 ]
 
 const subscribers = new Map()

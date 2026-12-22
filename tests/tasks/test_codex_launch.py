@@ -15,7 +15,9 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -204,6 +206,59 @@ def test_codex_options_apply_to_next_turn(flask_client, tmp_db, fake_codex, tmp_
     assert handle.enqueue("start third turn")
     third = _until(lambda: _calls(fake_codex, "turn/start")[2:])[0]
     assert "serviceTier" not in third and "summary" not in third
+
+
+def test_codex_one_shot_refuses_next_turn_settings(flask_client, tmp_db, fake_codex,
+                                                  tmp_path, handles, monkeypatch):
+    monkeypatch.setenv("FAKE_CODEX_HOLD_TURN", "1")
+    handle = _launch(handles, tmp_path, service_tier="priority",
+                     reasoning_summary="concise", one_shot=True)
+    _until(lambda: handle._active_turn == "turn-1")
+    assert _calls(fake_codex, "thread/start")[0]["serviceTier"] == "priority"
+    assert _calls(fake_codex, "turn/start")[0]["summary"] == "concise"
+    url = f"/api/sessions/{handle.trace_id}/config"
+    state = {s["key"]: s for s in flask_client.get(url).get_json()["settings"]}
+    for key, value in [("service_tier", "default"), ("reasoning_summary", "none")]:
+        assert state[key]["mode"] == "resume"
+        assert not flask_client.post(url, json={"key": key, "value": value}).get_json()["applied"]
+        with pytest.raises(ValueError, match="one-shot"):
+            handle.apply_setting(key, value)
+    assert handle.enqueue("finish")
+    _until(lambda: not acp_registry.is_owned(handle.trace_id))
+    assert len(_calls(fake_codex, "turn/start")) == 1
+
+
+def test_codex_settings_snapshot_across_turn_ack(tmp_path, monkeypatch):
+    server = Mock()
+    server.request.return_value = {"turn": {"id": "turn-1"}}
+    handle = launcher.CodexRunHandle("trace", server, str(tmp_path), "", service_tier="priority")
+    monkeypatch.setattr(sdk_registry, "_acp_handle", lambda _: handle)
+    monkeypatch.setattr(handle, "_await_turn", lambda _: {"status": "completed"})
+    handle.apply_setting("service_tier", "default")
+    confirmations = []
+
+    def record_confirmation(name, payload, *, topic=None):
+        if name == "session_config_changed":
+            snapshot = sdk_registry.live_settings(payload["trace_id"])
+            confirmations.append((topic, snapshot.values["service_tier"],
+                                  snapshot.next_turn["service_tier"]))
+
+    monkeypatch.setattr("lib.notifications.hub.broadcast_event", record_confirmation)
+    condition = handle._cond
+
+    @contextmanager
+    def start_turn_after_read():
+        with condition:
+            yield
+        monkeypatch.setattr(handle, "_cond", condition)
+        handle.run_turn([{"type": "text", "text": "next"}])
+
+    monkeypatch.setattr(handle, "_cond", start_turn_after_read())
+    before = sdk_registry.live_settings(handle.trace_id)
+    after = sdk_registry.live_settings(handle.trace_id)
+    assert confirmations == [(f"trace:{handle.trace_id}", "default", None)]
+    assert (before.values["service_tier"], before.next_turn["service_tier"]) == ("priority", "default")
+    assert (after.values["service_tier"], after.next_turn["service_tier"]) == ("default", None)
 
 
 def test_codex_task_arm_carries_turn_options(tmp_db, native_task, fake_codex, tmp_path):

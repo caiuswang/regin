@@ -12,16 +12,21 @@ const props = defineProps({
 })
 const emit = defineEmits(['change'])
 const MIXED = '__mixed__'
+function rowsFor(field) {
+  return TURN_OPTION_FIELDS.includes(field)
+    ? props.rows.filter(({ arm, draft }) => arm.turnOptions(draft, field).length)
+    : props.rows
+}
 const fields = computed(() => [
   'provider', 'model', 'effort',
-  ...TURN_OPTION_FIELDS.filter(field => props.rows.some(({ arm, draft }) => arm.turnOptions(draft, field).length)),
+  ...TURN_OPTION_FIELDS.filter(field => rowsFor(field).length),
   'permission_mode', 'launch', 'skills', 'skillArgs', 'one_shot',
 ])
 const fieldLabel = field => TURN_OPTION_FIELDS.includes(field)
   ? t(`sessions.session_config.keys.${field}`)
   : t(`pipeline.batch_arm.${field}`)
 function value(field) {
-  const values = props.rows.map(row => row.draft[field])
+  const values = rowsFor(field).map(row => row.draft[field])
   if (field === 'model' && values.every(v => v === CUSTOM_MODEL) && value('modelCustom') === MIXED) return MIXED
   return values.length && values.every(v => JSON.stringify(v) === JSON.stringify(values[0])) ? values[0] : MIXED
 }
