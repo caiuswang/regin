@@ -1,0 +1,74 @@
+{
+  "aliases": [
+    "pipeline tab counts",
+    "project status progress",
+    "project panel",
+    "project scope filter"
+  ],
+  "blurb": "Changing /api/pipeline counts, project list/panel rollups, or how the ?project= scope applies to defects.",
+  "commands": [
+    ".venv/bin/python -m pytest -q tests/pipeline"
+  ],
+  "edges": [],
+  "exclude_globs": [],
+  "include_globs": [
+    "lib/pipeline/**",
+    "tests/pipeline/**",
+    "web/blueprints/pipeline.py"
+  ],
+  "intent": "How the /pipeline shell scopes tasks/features/defects by project and derives per-project status and progress from feature stages without storing anything.",
+  "label": "Pipeline shell & project rollups",
+  "parent_id": "feature-pipeline",
+  "refs": [
+    {
+      "path": "ARCHITECTURE.md",
+      "role": "architecture",
+      "tier": "reference"
+    },
+    {
+      "path": "web/blueprints/pipeline.py",
+      "role": "api"
+    },
+    {
+      "path": "frontend/src/views/PipelineView.vue",
+      "role": "implementation",
+      "tier": "reference"
+    },
+    {
+      "path": "lib/pipeline/counts.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/pipeline/projects.py",
+      "role": "implementation"
+    },
+    {
+      "path": "tests/pipeline/test_projects.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/pipeline/test_shared_surface.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/pipeline/test_shell_counts.py",
+      "role": "test"
+    },
+    {
+      "path": "lib/pipeline/overview.py"
+    },
+    {
+      "path": "tests/pipeline/test_f140_integration.py"
+    },
+    {
+      "path": "tests/pipeline/test_list_envelope.py"
+    },
+    {
+      "path": "tests/pipeline/test_overview.py"
+    },
+    {
+      "path": "tests/pipeline/test_overview_loose_tasks.py"
+    }
+  ],
+  "status": "active"
+}

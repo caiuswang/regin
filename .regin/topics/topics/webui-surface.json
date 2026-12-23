@@ -49,21 +49,32 @@
       "path": "frontend/src/views/AuditView.vue"
     },
     {
-      "path": "frontend/src/views/ExperimentDetailView.vue",
+      "path": "frontend/src/views/DashboardView.vue",
       "tier": "reference"
     },
     {
-      "path": "frontend/src/views/ExperimentsView.vue",
-      "tier": "reference"
+      "path": "frontend/src/views/DefectDetailView.vue"
     },
     {
-      "path": "frontend/src/views/GradesView.vue"
+      "path": "frontend/src/views/DefectsView.vue"
+    },
+    {
+      "path": "frontend/src/views/DiscussionsView.vue"
+    },
+    {
+      "path": "frontend/src/views/FeatureLedgerView.vue"
+    },
+    {
+      "path": "frontend/src/views/FeaturesView.vue"
     },
     {
       "path": "frontend/src/views/InboxView.vue"
     },
     {
       "path": "frontend/src/views/IngestErrorsView.vue"
+    },
+    {
+      "path": "frontend/src/views/LibraryView.vue"
     },
     {
       "path": "frontend/src/views/LiveSessionView.vue",
@@ -84,6 +95,9 @@
       "path": "frontend/src/views/NotFoundView.vue"
     },
     {
+      "path": "frontend/src/views/OverviewView.vue"
+    },
+    {
       "path": "frontend/src/views/PatternDetailView.vue"
     },
     {
@@ -93,10 +107,16 @@
       "path": "frontend/src/views/PayloadLogView.vue"
     },
     {
+      "path": "frontend/src/views/PipelineView.vue"
+    },
+    {
       "path": "frontend/src/views/PlanDetailView.vue"
     },
     {
       "path": "frontend/src/views/PlansView.vue"
+    },
+    {
+      "path": "frontend/src/views/ProjectStagesView.vue"
     },
     {
       "path": "frontend/src/views/PromptTemplatesView.vue"
@@ -139,6 +159,15 @@
     },
     {
       "path": "frontend/src/views/SkillsView.vue"
+    },
+    {
+      "path": "frontend/src/views/TaskDetailView.vue"
+    },
+    {
+      "path": "frontend/src/views/TasksView.vue"
+    },
+    {
+      "path": "frontend/src/views/TerminalPageView.vue"
     },
     {
       "path": "frontend/src/views/TraceView.vue"

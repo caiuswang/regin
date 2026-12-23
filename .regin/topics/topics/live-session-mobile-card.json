@@ -138,6 +138,66 @@
     {
       "path": "frontend/tests/live-picker.spec.js",
       "role": "test"
+    },
+    {
+      "path": "frontend/src/components/live/LaunchKindField.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LaunchWorktreeFields.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveCancelControl.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveLaunchSheet.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveQaDecision.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveQaDismiss.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveQueuedItem.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveResumePicker.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveScreenStatus.vue"
+    },
+    {
+      "path": "frontend/src/components/live/LiveStopControl.vue"
+    },
+    {
+      "path": "frontend/src/components/live/NewSessionButton.vue"
+    },
+    {
+      "path": "frontend/tests/live-approve-permission.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-launch-provider.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-launch-run.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-launch-terminal.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-mentions.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-screen-status.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-shutdown-dialog.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-shutdown-undetermined.spec.js"
+    },
+    {
+      "path": "frontend/tests/live-stop-and-queue.spec.js"
     }
   ],
   "status": "active"

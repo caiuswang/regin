@@ -1,0 +1,47 @@
+{
+  "aliases": [
+    "why the trace view renders blank or duplicated rows",
+    "span bodies re-sent on every poll",
+    "incremental delta protocol for the per-session view",
+    "watermark and change-epoch continuity check",
+    "live poll suspends and never wakes",
+    "hydrateNodes dropped tree nodes warning"
+  ],
+  "blurb": "Drill in when the trace detail view renders blank/stale/duplicated spans, or when an open session tab is re-fetching megabytes it already holds.",
+  "commands": [],
+  "edges": [],
+  "exclude_globs": [],
+  "include_globs": [
+    "frontend/src/composables/useTraceData.js",
+    "frontend/src/composables/useSpanContentCache.js",
+    "frontend/src/composables/useTraceSpanEvents.js",
+    "frontend/src/composables/useTraceScroll.js",
+    "frontend/src/composables/useTurns.js"
+  ],
+  "intent": "Understand exactly what crosses the wire between the per-trace Vue view and the Flask trace API on first open and on every 4s reconcile \u2014 the fingerprint gate, the structure/content split, per-root watermarks and digests, the versioned retired-span list, the change epoch that licenses withholding bytes, and the poll suspend/wake loop \u2014 plus the failure modes that make the view render blank, stale, duplicated, or hole-punched.",
+  "label": "Trace detail view wire protocol (incremental /map + /subtrees, structure/content split, epoch continuity, poll suspend)",
+  "parent_id": "session-trace",
+  "refs": [
+    {
+      "path": "frontend/src/composables/useSpanContentCache.js",
+      "role": "implementation"
+    },
+    {
+      "path": "frontend/src/composables/useTraceData.js",
+      "role": "implementation"
+    },
+    {
+      "path": "frontend/src/composables/useTraceScroll.js",
+      "role": "implementation"
+    },
+    {
+      "path": "frontend/src/composables/useTraceSpanEvents.js",
+      "role": "implementation"
+    },
+    {
+      "path": "frontend/src/composables/useTurns.js",
+      "role": "implementation"
+    }
+  ],
+  "status": "active"
+}

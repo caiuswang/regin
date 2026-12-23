@@ -44,6 +44,9 @@
     {
       "path": "hook_manager/handlers/turn_trace/timestamps.py",
       "tier": "reference"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/transcript_tool_spans.py"
     }
   ],
   "status": "active"

@@ -31,18 +31,6 @@
       "role": "schema"
     },
     {
-      "path": "frontend/src/components/PatternExperimentCreator.vue",
-      "role": "implementation"
-    },
-    {
-      "path": "frontend/src/views/ExperimentDetailView.vue",
-      "role": "implementation"
-    },
-    {
-      "path": "frontend/src/views/ExperimentsView.vue",
-      "role": "implementation"
-    },
-    {
       "path": "lib/experiments.py",
       "role": "implementation"
     },

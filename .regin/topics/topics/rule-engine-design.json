@@ -264,6 +264,9 @@
       "tier": "reference"
     },
     {
+      "path": "lib/rule_engines/bundle_trust.py"
+    },
+    {
       "path": "lib/rules/__init__.py"
     },
     {

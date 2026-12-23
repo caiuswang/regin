@@ -1,0 +1,144 @@
+{
+  "aliases": [
+    "defect blame pointer",
+    "escaped defects",
+    "missing check on close",
+    "bug report against feature",
+    "defect triage queue"
+  ],
+  "blurb": "Filing, deduping, attributing, merging, closing or triaging a defect, or changing how escapes / missing checks are counted.",
+  "commands": [
+    ".venv/bin/python -m pytest -q tests/defects"
+  ],
+  "edges": [],
+  "exclude_globs": [],
+  "include_globs": [
+    "lib/defects/**",
+    "tests/defects/**"
+  ],
+  "intent": "How declared defects are recorded against the feature that caused them, triaged, merged and closed; how escapes are counted by a blame pointer; and why closing demands the check that would have caught the bug.",
+  "label": "Defects, escapes & missing checks",
+  "parent_id": "feature-pipeline",
+  "refs": [
+    {
+      "path": "ARCHITECTURE.md",
+      "role": "architecture",
+      "tier": "reference"
+    },
+    {
+      "path": "cli/commands/defects.py",
+      "role": "entrypoint",
+      "tier": "reference"
+    },
+    {
+      "path": "web/blueprints/defects.py",
+      "role": "api"
+    },
+    {
+      "path": "lib/orm/models/defects.py",
+      "role": "schema"
+    },
+    {
+      "path": "lib/defects/escapes.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/defects/fix_items.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/defects/attachments.py",
+      "role": "implementation",
+      "tier": "reference"
+    },
+    {
+      "path": "lib/defects/query.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/defects/store.py",
+      "role": "implementation"
+    },
+    {
+      "path": "tests/defects/test_blame_pointer.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/defects/test_dedup.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/defects/test_escapes.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/defects/test_rounds_retired.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/defects/test_web_triage.py",
+      "role": "test"
+    },
+    {
+      "path": "alembic/versions/0022_defects.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "alembic/versions/0034_a_defect_carries_a_triage_verdict.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "docs/defect-task-feature.md",
+      "role": "docs",
+      "tier": "reference"
+    },
+    {
+      "path": "lib/defects/__init__.py"
+    },
+    {
+      "path": "lib/defects/auto_attribute.py"
+    },
+    {
+      "path": "lib/defects/view.py"
+    },
+    {
+      "path": "tests/defects/test_auto_attribute.py"
+    },
+    {
+      "path": "tests/defects/test_defect_attachments.py"
+    },
+    {
+      "path": "tests/defects/test_defects_schema_parity.py"
+    },
+    {
+      "path": "tests/defects/test_edit_and_merge_many.py"
+    },
+    {
+      "path": "tests/defects/test_fix_item.py"
+    },
+    {
+      "path": "tests/defects/test_fix_task_finish.py"
+    },
+    {
+      "path": "tests/defects/test_fix_task_schema.py"
+    },
+    {
+      "path": "tests/defects/test_multi_defect_fix_task.py"
+    },
+    {
+      "path": "tests/defects/test_no_prose_matching.py"
+    },
+    {
+      "path": "tests/defects/test_web_fix_item.py"
+    },
+    {
+      "path": "tests/defects/test_web_ledger.py"
+    },
+    {
+      "path": "tests/defects/test_web_list_query.py"
+    }
+  ],
+  "status": "active"
+}

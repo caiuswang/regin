@@ -69,6 +69,21 @@
     {
       "path": "lib/providers/registry.py",
       "role": "implementation"
+    },
+    {
+      "path": "lib/providers/codebuddy/__init__.py"
+    },
+    {
+      "path": "lib/providers/codex/app_server.py"
+    },
+    {
+      "path": "lib/providers/codex/daemon.py"
+    },
+    {
+      "path": "lib/providers/launch_caps.py"
+    },
+    {
+      "path": "lib/providers/mcp_registration.py"
     }
   ],
   "status": "active"

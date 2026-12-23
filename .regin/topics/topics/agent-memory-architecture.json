@@ -108,7 +108,7 @@
       "path": "lib/memory/skill_experience.py"
     },
     {
-      "path": "lib/memory/store/",
+      "path": "lib/memory/store.py",
       "tier": "reference"
     },
     {
@@ -123,6 +123,9 @@
     },
     {
       "path": "lib/memory/tree_io.py"
+    },
+    {
+      "path": "lib/memory/tree_nav.py"
     },
     {
       "path": "lib/memory/wiki_reads.py"

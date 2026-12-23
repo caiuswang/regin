@@ -68,7 +68,16 @@
       "path": "cli/commands/__init__.py"
     },
     {
+      "path": "cli/commands/bridge.py"
+    },
+    {
+      "path": "cli/commands/defects.py"
+    },
+    {
       "path": "cli/commands/events.py"
+    },
+    {
+      "path": "cli/commands/feature.py"
     },
     {
       "path": "cli/commands/gate.py"
@@ -81,11 +90,17 @@
       "path": "cli/commands/grader.py"
     },
     {
+      "path": "cli/commands/hooks.py"
+    },
+    {
       "path": "cli/commands/logs.py",
       "tier": "reference"
     },
     {
-      "path": "cli/commands/memory/__init__.py",
+      "path": "cli/commands/mcp.py"
+    },
+    {
+      "path": "cli/commands/memory.py",
       "tier": "reference"
     },
     {
@@ -116,7 +131,16 @@
       "path": "cli/commands/skills.py"
     },
     {
-      "path": "cli/commands/topics/__init__.py"
+      "path": "cli/commands/stats.py"
+    },
+    {
+      "path": "cli/commands/task_schedule.py"
+    },
+    {
+      "path": "cli/commands/tasks.py"
+    },
+    {
+      "path": "cli/commands/topics.py"
     },
     {
       "path": "cli/commands/trace.py"

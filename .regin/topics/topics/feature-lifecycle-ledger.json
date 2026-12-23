@@ -1,0 +1,169 @@
+{
+  "aliases": [
+    "rounds to done",
+    "feature events log",
+    "feature stage",
+    "feature attribution",
+    "feature cost upper bound"
+  ],
+  "blurb": "Changing how a feature's stage/rounds/cost/attribution is computed, or adding a feature_events writer (ship, abandon, run start, tracker sync).",
+  "commands": [
+    ".venv/bin/python -m pytest -q tests/features"
+  ],
+  "edges": [],
+  "exclude_globs": [],
+  "include_globs": [
+    "lib/features/**",
+    "tests/features/**"
+  ],
+  "intent": "How a feature row's stage, rounds-to-done, attribution and cost are derived as queries over the append-only feature_events log \u2014 never stored counters.",
+  "label": "Feature lifecycle & ledger",
+  "parent_id": "feature-pipeline",
+  "refs": [
+    {
+      "path": "ARCHITECTURE.md",
+      "role": "architecture",
+      "tier": "reference"
+    },
+    {
+      "path": "cli/commands/feature.py",
+      "role": "entrypoint",
+      "tier": "reference"
+    },
+    {
+      "path": "web/blueprints/features.py",
+      "role": "api"
+    },
+    {
+      "path": "lib/orm/models/features.py",
+      "role": "schema"
+    },
+    {
+      "path": "lib/features/attribution.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/cost.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/events.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/index.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/ledger.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/steps.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/store.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/features/sync.py",
+      "role": "implementation"
+    },
+    {
+      "path": "tests/features/test_attribution.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/features/test_cost.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/features/test_feature_events.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/features/test_ledger.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/features/test_stage.py",
+      "role": "test"
+    },
+    {
+      "path": "alembic/versions/0023_feature_ledger.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "alembic/versions/0027_feature_is_a_row.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "alembic/versions/0029_a_feature_declares_its_project.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "docs/feature-ledger-redesign.md",
+      "role": "docs",
+      "tier": "reference"
+    },
+    {
+      "path": "lib/features/archive.py"
+    },
+    {
+      "path": "lib/features/attachments.py"
+    },
+    {
+      "path": "lib/features/next_step.py"
+    },
+    {
+      "path": "lib/features/session_display.py"
+    },
+    {
+      "path": "tests/features/test_cli_new.py"
+    },
+    {
+      "path": "tests/features/test_cli_spec.py"
+    },
+    {
+      "path": "tests/features/test_f180_migrate.py"
+    },
+    {
+      "path": "tests/features/test_f181_migrate.py"
+    },
+    {
+      "path": "tests/features/test_f195_attachments.py"
+    },
+    {
+      "path": "tests/features/test_feature_archive.py"
+    },
+    {
+      "path": "tests/features/test_feature_attachments.py"
+    },
+    {
+      "path": "tests/features/test_index.py"
+    },
+    {
+      "path": "tests/features/test_index_paging.py"
+    },
+    {
+      "path": "tests/features/test_ledger_render.py"
+    },
+    {
+      "path": "tests/features/test_ledger_task_sessions.py"
+    },
+    {
+      "path": "tests/features/test_lifecycle_verbs.py"
+    },
+    {
+      "path": "tests/features/test_project_carry.py"
+    },
+    {
+      "path": "tests/features/test_task_kinds.py"
+    }
+  ],
+  "status": "active"
+}

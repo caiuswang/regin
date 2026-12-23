@@ -77,6 +77,9 @@
       "path": "hook_manager/handlers/turn_trace/timestamps.py"
     },
     {
+      "path": "hook_manager/handlers/turn_trace/transcript_tool_spans.py"
+    },
+    {
       "path": "lib/trace/payload_drift_store.py",
       "tier": "reference"
     }

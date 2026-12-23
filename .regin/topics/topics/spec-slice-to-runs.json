@@ -1,0 +1,128 @@
+{
+  "aliases": [
+    "slice table",
+    "task transcribe",
+    "task dag dependencies",
+    "verify_cmd settle",
+    "chain tail integrate migrate verify",
+    "regin commands json"
+  ],
+  "blurb": "Changing slice-check/tail/transcribe, task dependency firing, arming, or how a run settles via verify_cmd.",
+  "commands": [
+    ".venv/bin/python -m pytest -q tests/tasks"
+  ],
+  "edges": [],
+  "exclude_globs": [
+    "lib/tasks/integrations/**",
+    "lib/tasks/capture.py"
+  ],
+  "include_globs": [
+    "lib/tasks/slic*.py",
+    "lib/tasks/tail.py",
+    "lib/tasks/transcribe.py",
+    "lib/tasks/deps.py",
+    "lib/tasks/runs.py",
+    "lib/tasks/verify.py",
+    "lib/tasks/arm.py",
+    "lib/tasks/commands.py"
+  ],
+  "intent": "How a feature spec's slice table is checked, extended with the integrate/migrate/verify tail, transcribed into agent_tasks + a dependency DAG, armed, run event-driven, and settled by verify_cmd.",
+  "label": "Spec \u2192 slices \u2192 task runs",
+  "parent_id": "feature-pipeline",
+  "refs": [
+    {
+      "path": "lib/tasks/slicing.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/slice_table.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/tail.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/commands.py",
+      "role": "config"
+    },
+    {
+      "path": "lib/tasks/transcribe.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/deps.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/arm.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/runs.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/tasks/verify.py",
+      "role": "implementation"
+    },
+    {
+      "path": ".regin/commands.json",
+      "role": "config"
+    },
+    {
+      "path": "lib/orm/models/tasks.py",
+      "role": "schema",
+      "tier": "reference"
+    },
+    {
+      "path": "web/blueprints/tasks.py",
+      "role": "api",
+      "tier": "reference"
+    },
+    {
+      "path": "alembic/versions/0030_task_run_settled_by.py",
+      "role": "migration",
+      "tier": "reference"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "role": "architecture",
+      "tier": "reference"
+    },
+    {
+      "path": "tests/tasks/test_slicing.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_slice_table.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_tail_slices.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_transcribe.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_dep_kinds.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_verify_cmd.py",
+      "role": "test"
+    },
+    {
+      "path": "tests/tasks/test_project_commands.py",
+      "role": "test"
+    },
+    {
+      "path": "cli/commands/tasks.py",
+      "role": "entrypoint",
+      "tier": "reference"
+    }
+  ],
+  "status": "active"
+}

@@ -22,7 +22,7 @@
     "frontend/src/views/SessionsView.vue",
     "frontend/src/components/SessionConversationView.vue"
   ],
-  "intent": "Explain how Claude Code sessions are captured as OpenTelemetry-style spans by hook handlers, persisted through the trace_service ingest layer into session_spans plus a denormalized sessions row, reconciled at read time by the serve-time merge, and rendered by the Vue SessionsView list and the two SessionTraceView render paths (timeline tree + append-only conversation cards) via the /api/sessions/* read endpoints.",
+  "intent": "Explain how coding-agent sessions are captured as OpenTelemetry-style spans by hook handlers, persisted through the trace_service ingest layer into session_spans plus a denormalized sessions row, reconciled at read time by the serve-time merge, and rendered by the Vue SessionsView list and the two SessionTraceView render paths (timeline spine + append-only conversation feed) via the /api/sessions/* read endpoints.",
   "label": "Session trace design (OTel-style spans, ingest pipeline, aggregates, dashboard read paths)",
   "parent_id": "session-trace",
   "refs": [
@@ -32,7 +32,8 @@
     },
     {
       "path": "web/blueprints/trace/__init__.py",
-      "role": "api"
+      "role": "api",
+      "tier": "reference"
     },
     {
       "path": "web/blueprints/trace/ingest_errors.py",
@@ -40,23 +41,8 @@
       "tier": "reference"
     },
     {
-      "path": "web/blueprints/trace/mcp_calls.py",
-      "role": "api",
-      "tier": "reference"
-    },
-    {
-      "path": "web/blueprints/trace/prompt_images.py",
-      "role": "api",
-      "tier": "reference"
-    },
-    {
-      "path": "web/blueprints/trace/sessions/",
+      "path": "web/blueprints/trace/sessions.py",
       "role": "api"
-    },
-    {
-      "path": "web/blueprints/trace/skill_reads.py",
-      "role": "api",
-      "tier": "reference"
     },
     {
       "path": "web/blueprints/trace/spans_ingest.py",
@@ -64,16 +50,12 @@
     },
     {
       "path": "web/blueprints/trace/turn_usage.py",
-      "role": "api"
+      "role": "api",
+      "tier": "reference"
     },
     {
       "path": "lib/orm/models/trace.py",
       "role": "schema"
-    },
-    {
-      "path": "lib/trace/payload_schemas/",
-      "role": "schema",
-      "tier": "reference"
     },
     {
       "path": "frontend/src/components/SessionConversationView.vue",
@@ -88,51 +70,11 @@
       "role": "implementation"
     },
     {
-      "path": "hook_manager/handlers/post_tool_trace.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "hook_manager/handlers/pre_tool_trace.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "hook_manager/handlers/prompt_trace.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
       "path": "hook_manager/handlers/session_lifecycle.py",
       "role": "implementation"
     },
     {
-      "path": "hook_manager/handlers/trace_payload.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "hook_manager/handlers/turn_trace/deny_detection.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "hook_manager/handlers/turn_trace/entry.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "hook_manager/handlers/turn_trace/span_posters.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
       "path": "lib/trace/merge.py",
-      "role": "implementation",
-      "tier": "reference"
-    },
-    {
-      "path": "lib/trace/payload_validation.py",
       "role": "implementation",
       "tier": "reference"
     },
@@ -154,33 +96,53 @@
       "role": "implementation"
     },
     {
-      "path": "lib/trace/transcript_parsers.py",
-      "role": "implementation",
+      "path": "hook_manager/handlers/plan_trace.py"
+    },
+    {
+      "path": "hook_manager/handlers/post_tool_trace.py",
       "tier": "reference"
     },
     {
-      "path": "lib/trace/transcript_usage.py",
-      "role": "implementation",
+      "path": "hook_manager/handlers/pre_tool_trace.py",
       "tier": "reference"
     },
     {
-      "path": "hook_manager/handlers/plan_trace.py",
+      "path": "hook_manager/handlers/prompt_trace.py",
       "tier": "reference"
+    },
+    {
+      "path": "hook_manager/handlers/trace_payload.py"
     },
     {
       "path": "hook_manager/handlers/turn_trace/__init__.py",
       "tier": "reference"
     },
     {
-      "path": "hook_manager/handlers/turn_trace/cache.py",
-      "tier": "reference"
+      "path": "hook_manager/handlers/turn_trace/cache.py"
     },
     {
-      "path": "hook_manager/handlers/turn_trace/timestamps.py",
-      "tier": "reference"
+      "path": "hook_manager/handlers/turn_trace/deny_detection.py"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/entry.py"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/span_posters.py"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/timestamps.py"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/transcript_tool_spans.py"
     },
     {
       "path": "lib/trace/__init__.py"
+    },
+    {
+      "path": "lib/trace/alias.py"
+    },
+    {
+      "path": "lib/trace/background_shells.py"
     },
     {
       "path": "lib/trace/claude_subagents.py"
@@ -189,10 +151,28 @@
       "path": "lib/trace/claude_version.py"
     },
     {
+      "path": "lib/trace/codebuddy_subagents.py"
+    },
+    {
+      "path": "lib/trace/codebuddy_transcript.py"
+    },
+    {
+      "path": "lib/trace/codex_collaboration.py"
+    },
+    {
+      "path": "lib/trace/codex_subagents.py"
+    },
+    {
+      "path": "lib/trace/codex_transcript.py"
+    },
+    {
       "path": "lib/trace/file_history.py"
     },
     {
       "path": "lib/trace/is_test.py"
+    },
+    {
+      "path": "lib/trace/kimi_queued_prompts.py"
     },
     {
       "path": "lib/trace/kimi_subagents.py"
@@ -204,7 +184,250 @@
       "path": "lib/trace/live_rescan.py"
     },
     {
+      "path": "lib/trace/merge_cross_source.py"
+    },
+    {
+      "path": "lib/trace/merge_gates.py"
+    },
+    {
+      "path": "lib/trace/merge_pending.py"
+    },
+    {
+      "path": "lib/trace/pasted_content.py"
+    },
+    {
       "path": "lib/trace/payload_drift_store.py"
+    },
+    {
+      "path": "lib/trace/payload_schemas/README.md"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Agent.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Artifact.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/AskUserQuestion.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Bash.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/CronCreate.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/CronDelete.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/CronList.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/DesignSync.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Edit.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/EnterPlanMode.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/EnterWorktree.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ExitPlanMode.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ExitWorktree.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Glob.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Grep.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ListAgents.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Monitor.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/MultiEdit.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Read.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ReportFindings.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ScheduleWakeup.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/SendMessage.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/SendUserFile.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Skill.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/StructuredOutput.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/TaskCreate.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/TaskList.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/TaskOutput.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/TaskStop.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/TaskUpdate.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/ToolSearch.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/WebFetch.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/WebSearch.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Workflow.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/Write.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/ConfigChange.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/CwdChanged.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/InstructionsLoaded.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/Notification.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PermissionDenied.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PermissionRequest.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PostCompact.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PostToolUseFailure.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PreCompact.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/PreToolUse.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/SessionEnd.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/SessionStart.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/Stop.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/StopFailure.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/SubagentStart.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/SubagentStop.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/TaskCompleted.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/TaskCreated.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/UserPromptExpansion.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/UserPromptSubmit.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_hooks/WorktreeCreate.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/claude/_mcp_wildcard.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/Agent.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/AgentSwarm.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/Bash.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/Edit.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/FetchURL.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/Read.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/ReadMediaFile.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/TaskOutput.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/TodoList.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/Write.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/Notification.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/PostCompact.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/PostToolUseFailure.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/PreCompact.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/SubagentStart.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/SubagentStop.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_schemas/kimi/_hooks/UserPromptSubmit.schema.json"
+    },
+    {
+      "path": "lib/trace/payload_validation.py"
+    },
+    {
+      "path": "lib/trace/peer_message.py"
     },
     {
       "path": "lib/trace/pending_spans.py",
@@ -215,6 +438,9 @@
     },
     {
       "path": "lib/trace/plans.py"
+    },
+    {
+      "path": "lib/trace/projection_fetch.py"
     },
     {
       "path": "lib/trace/prompt_images_resolve.py"
@@ -232,20 +458,50 @@
       "path": "lib/trace/rewind_detect.py"
     },
     {
-      "path": "lib/trace/session_tags.py"
+      "path": "lib/trace/session_quota.py"
+    },
+    {
+      "path": "lib/trace/session_quota_detect.py"
+    },
+    {
+      "path": "lib/trace/session_quota_retry.py"
+    },
+    {
+      "path": "lib/trace/session_stats.py"
+    },
+    {
+      "path": "lib/trace/session_tags.py",
+      "tier": "reference"
     },
     {
       "path": "lib/trace/span_gates.py"
     },
     {
+      "path": "lib/trace/subagent_trace.py"
+    },
+    {
+      "path": "lib/trace/task_notification.py"
+    },
+    {
       "path": "lib/trace/tool_input_summary.py"
     },
     {
-      "path": "lib/trace/trace_context.py",
-      "tier": "reference"
+      "path": "lib/trace/trace_context.py"
+    },
+    {
+      "path": "lib/trace/trace_service/projection_cache.py"
     },
     {
       "path": "lib/trace/transcript_models.py"
+    },
+    {
+      "path": "lib/trace/transcript_parsers.py"
+    },
+    {
+      "path": "lib/trace/transcript_scan_helpers.py"
+    },
+    {
+      "path": "lib/trace/transcript_usage.py"
     },
     {
       "path": "lib/trace/wakeup_links.py"
@@ -258,6 +514,45 @@
     },
     {
       "path": "web/blueprints/trace/agent_messages.py"
+    },
+    {
+      "path": "web/blueprints/trace/mcp_calls.py"
+    },
+    {
+      "path": "web/blueprints/trace/prompt_images.py"
+    },
+    {
+      "path": "web/blueprints/trace/quota.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/__init__.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/admin.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/config.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/listing.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/map_view.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/phase.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/roster.py"
+    },
+    {
+      "path": "web/blueprints/trace/sessions/turn_state.py"
+    },
+    {
+      "path": "web/blueprints/trace/skill_reads.py"
+    },
+    {
+      "path": "web/blueprints/trace/switcher.py"
     }
   ],
   "status": "active"
