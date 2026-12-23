@@ -45,7 +45,8 @@ const row = id => ({ id, path: id + '.js', op: 'modify' })
 const list = (scope = 'workspace') => ({
   scope, partial: false, entries: scope === 'workspace'
     ? [{ ...row('other'), op: 'untracked' }, row('second')]
-    : [{ ...row('old'), op: 'move', to: 'committed.js', event: { turn_id: 'turn42' } }],
+    : [{ ...row('saved'), event: { turn_id: 'turn43', commit: '342c00d098816099f8588e7cb107efb6557ef101' } },
+      { ...row('old'), op: 'move', to: 'committed.js', event: { turn_id: 'turn42' } }],
 })
 const body = (scope, id) => ({
   scope, id, state: 'text', added: 1, removed: 0, diff: '@@ -0,0 +1 @@\n+' + id + 'x'.repeat(500),
@@ -80,7 +81,7 @@ for (const embedded of [false, true]) {
     await expect(page.getByTestId('diff-panel')).toHaveCount(0)
     if (embedded) await input.press('Control+Enter')
     else await page.getByTestId('followup-send').click()
-    await expect(page.locator('.diff-block')).toContainText('other')
+    await expect(page.locator('.diff-block')).toContainText('saved')
     await page.keyboard.press('Escape')
     await expect(input).toHaveValue('')
     expect(sent).toEqual([])
@@ -127,6 +128,10 @@ for (const width of [1280, 390]) {
     await button.click()
     const top = Number(await button.getAttribute('data-before-open'))
     if (width === 1280) expect(top).toBeGreaterThan(0)
+    await expect(panel.locator('section')).toContainText('Commit 342c00d0')
+    await expect(panel.locator('.diff-block')).toContainText('saved')
+    await expect(panel).not.toContainText('other.js')
+    await page.getByTestId('diff-workspace').click()
     await expect(panel).toContainText('HEAD')
     await expect(panel).toContainText('Files · 2')
     const code = panel.locator('.diff-block')
@@ -139,16 +144,43 @@ for (const width of [1280, 390]) {
     await page.getByTestId('diff-refresh').click()
     await expect(code).toContainText('second')
     await page.getByTestId('diff-session').click()
+    if (width === 390) await page.getByTestId('diff-back').click()
+    await page.getByTestId('diff-entry').last().click()
     await expect(code).toContainText('old')
     await expect(panel).toContainText('old.js → committed.js')
     await expect(panel).toContainText('turn42')
-    await expect(panel).toContainText('File patches · 1')
+    await expect(panel).toContainText('File patches · 2')
     await expect(panel).not.toContainText('other.js')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     expect(await scroll()).toBe(top)
   })
 }
+
+test('test_codex_diff_session_default', async ({ page }) => {
+  const id = await seed(page)
+  const scopes = []
+  await page.route(changes, route => {
+    const scope = new URL(route.request().url()).searchParams.get('scope')
+    scopes.push(scope)
+    if (scope === 'workspace') return respond(route)
+    return route.fulfill({ json: { ...list(scope), entries: [] } })
+  })
+  const empty = page.getByText('No successful patches or verified commits in this session')
+  await page.getByTestId('review-changes').click()
+  await expect(empty).toBeVisible()
+  await page.getByTestId('diff-refresh').click()
+  await expect(empty).toBeVisible()
+  await page.goto('/trace/sessions/' + id + '/changes')
+  await expect(empty).toBeVisible()
+  expect(scopes).toEqual(['session', 'session', 'session'])
+  await page.goto('/trace/sessions/' + id + '/changes?scope=workspace&entry=second')
+  await expect(page.locator('.diff-block')).toContainText('second')
+  await page.evaluate(next => document.querySelector('#app').__vue_app__.config.globalProperties.$router
+    .push('/trace/sessions/' + next + '/changes'), randomUUID())
+  await expect(empty).toBeVisible()
+  expect(scopes.slice(3)).toEqual(['workspace', 'workspace', 'session'])
+})
 
 test('test_codex_diff_request_identity', async ({ page }) => {
   const pending = []
@@ -163,7 +195,7 @@ test('test_codex_diff_request_identity', async ({ page }) => {
   await page.getByTestId('review-changes').click()
   const stale = await take()
   await expect(panel).toContainText('Loading')
-  await refresh.click()
+  await page.getByTestId('diff-workspace').click()
   await (await take()).fulfill({ json: { reason: 'not_git' } })
   await expect(panel).toContainText('Not a Git')
   await page.getByTestId('diff-session').click()
@@ -176,7 +208,7 @@ test('test_codex_diff_request_identity', async ({ page }) => {
   await respond(await take())
   await respond(first)
   await respond(history)
-  await stale.fulfill({ json: { ...list(), entries: [] } })
+  await stale.fulfill({ json: { ...list('session'), entries: [] } })
   await expect(panel.locator('.diff-block')).toContainText('second')
   await refresh.click()
   await (await take()).fulfill({ json: { reason: 'unreadable' } })
@@ -235,9 +267,9 @@ test('test_codex_diff_request_identity session switch', async ({ page }) => {
     .push('/trace/sessions/' + id + '?view=conversation'), b)
   await expect(page.getByTestId('diff-panel')).toHaveCount(0)
   await page.getByTestId('review-changes').click()
-  await expect(page.locator('.diff-block')).toContainText('other')
+  await expect(page.locator('.diff-block')).toContainText('saved')
   await request.fulfill({ json: { reason: 'no_cwd' } })
-  await expect(page.locator('.diff-block')).toContainText('other')
+  await expect(page.locator('.diff-block')).toContainText('saved')
 })
 
 test('test_codex_diff_review_panel partial and file states', async ({ page }) => {
@@ -253,6 +285,8 @@ test('test_codex_diff_review_panel partial and file states', async ({ page }) =>
   await seed(page)
   await page.getByTestId('review-changes').click()
   const panel = page.getByTestId('diff-panel')
+  await expect(panel).toContainText('Incomplete record')
+  await page.getByTestId('diff-workspace').click()
   await expect(panel).toContainText('Incomplete record')
   await expect(panel).not.toContainText('No workspace changes')
   await page.getByTestId('diff-session').click()
@@ -274,7 +308,7 @@ test('test_codex_diff_local_command selected skill', async ({ page }) => {
   await input.fill('/dif')
   await page.getByTestId('live-command-item').click()
   await expect(input).toHaveValue('/diff ')
-  await input.pressSequentially('$rev')
+  await input.fill('/diff $rev')
   await expect(page.getByRole('listbox', { name: '$ skill', exact: true }).getByRole('option')).toContainText('review')
   await input.press('Tab')
   await page.route('**/bridge-send', route => route.fulfill({ json: { delivered: true } }))
@@ -305,7 +339,7 @@ test('test_codex_diff_request_identity detail errors', async ({ page }) => {
   await expect(panel).toContainText('Entry expired')
   await expect(page.getByTestId('diff-entry')).toHaveCount(2)
   await page.getByTestId('diff-refresh').click()
-  await expect(panel.locator('.diff-block')).toContainText('second')
+  await expect(panel.locator('.diff-block')).toContainText('old')
 })
 
 for (const width of [1280, 390]) {
@@ -327,7 +361,6 @@ for (const width of [1280, 390]) {
     })
     const trace = await seed(page)
     await page.getByTestId('review-changes').click()
-    await page.getByTestId('diff-session').click()
     if (width === 390) await page.getByTestId('diff-back').click()
     await page.getByTestId('diff-entry').last().click()
     const panel = page.getByTestId('diff-panel')
@@ -473,12 +506,14 @@ for (const width of [1250, 390]) {
     const lines = Array.from({ length: 73 }, (_, i) => '+第 ' + i + ' 行 ' + 'Markdown 文件中查看改动，保留增删底色。'.repeat(i % 3 ? 1 : 16))
     await page.route(changes, route => {
       const query = new URL(route.request().url()).searchParams
+      if (query.get('scope') !== 'workspace') return respond(route)
       return route.fulfill({ json: query.has('id')
         ? { ...body('workspace', entry.id), added: lines.length, diff: ['@@ -0,0 +1,73 @@', ...lines].join('\n') }
         : { ...list(), entries: [entry] } })
     })
     await seed(page)
     await page.getByTestId('review-changes').click()
+    await page.getByTestId('diff-workspace').click()
     const panel = page.getByTestId('diff-panel')
     const code = panel.locator('.diff-block')
     await expect(code).toContainText('第 72 行')

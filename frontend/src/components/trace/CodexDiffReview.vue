@@ -85,7 +85,7 @@ const status = computed(() => {
 
 <template>
   <div class="flex flex-wrap items-center gap-2 mb-3">
-    <Button v-for="key in ['workspace', 'session']" :key="key" size="sm"
+    <Button v-for="key in ['session', 'workspace']" :key="key" size="sm"
       :variant="scope === key ? 'secondary' : 'ghost'" :aria-pressed="scope === key"
       :data-testid="'diff-' + key" @click="scope = key">{{ label(key) }}</Button>
     <span v-if="listing?.entries && status !== 'partial'">
@@ -112,6 +112,7 @@ const status = computed(() => {
         </Button>
         <div data-testid="diff-path" class="shrink-0 [overflow-wrap:anywhere] overflow-auto max-h-1/3">
           {{ label(selected.op) }} · {{ path(selected) }}
+          <span v-if="selected.event?.commit" :title="selected.event.commit"> · {{ label('commit', { id: selected.event.commit.slice(0, 8) }) }}</span>
           <span v-if="selected.event"> · {{ label('turn', { id: selected.event.turn_id }) }}</span>
         </div>
         <p v-if="empty" class="text-fg-muted" role="status">{{ label('empty_file') }} · +0 / −0</p>

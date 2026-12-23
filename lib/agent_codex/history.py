@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from lib.agent_codex.change_detail import content_detail, text_detail
+from lib.agent_codex.commit_changes import commit_changes, commit_detail, receipts
 from lib.providers import build_provider
 from lib.trace.codex_transcript import _is_item_model, parent_thread_id
 
@@ -46,23 +47,48 @@ def _entry(event, path, change):
     return entry
 
 
+def _collect_commits(summaries, event, ordinal, patches, selected):
+    complete = True
+    for prefix, subject in summaries:
+        try:
+            sha, changes = commit_changes(event["thread_id"], prefix, subject)
+        except (OSError, ValueError):
+            complete = False
+            continue
+        if changes:
+            complete &= _merge(changes, {**event, "commit": sha}, ordinal, patches, selected)
+    return complete
+
+
 def _collect(payload, thread, ordinal, patches, selected):
     item = payload.get("item")
-    if not isinstance(item, dict) or item.get("type") != "FileChange" or item.get("status") != "completed":
+    if not isinstance(item, dict) or item.get("status") != "completed":
+        return True
+    if item.get("type") not in ("CommandExecution", "FileChange"):
         return True
     event = {"thread_id": payload.get("thread_id"), "turn_id": payload.get("turn_id"),
              "item_id": item.get("id")}
     if _valid(event["thread_id"]) and event["thread_id"] != thread:
         return True
+    return _collect_item(item, event, ordinal, patches, selected)
+
+
+def _collect_item(item, event, ordinal, patches, selected):
+    if item["type"] == "CommandExecution":
+        summaries = receipts(item)
+        if summaries == []:
+            return True
+        if not summaries or not all(map(_valid, event.values())):
+            return False
+        return _collect_commits(summaries, event, ordinal, patches, selected)
     if not all(map(_valid, event.values())):
         return False
-    changes = item.get("changes")
-    if not isinstance(changes, dict) or not changes:
-        return False
-    return _merge(changes, event, ordinal, patches, selected)
+    return _merge(item.get("changes"), event, ordinal, patches, selected)
 
 
 def _merge(changes, event, ordinal, patches, selected):
+    if not isinstance(changes, dict) or not changes:
+        return False
     complete = True
     for path, change in changes.items():
         entry = _entry(event, path, change)
@@ -135,7 +161,9 @@ def _result(patches, selected, partial):
         return {"scope": "session", "entries": [row[1] for row in ordered], "partial": partial}
     if selected in patches:
         _, entry, change = patches[selected]
-        return {"scope": "session", "id": selected, **_detail(entry["op"], change)}
+        detail = (commit_detail(*change["blobs"]) if "commit" in entry["event"]
+                  else _detail(entry["op"], change))
+        return {"scope": "session", "id": selected, **detail}
 
 
 def session_changes(thread: str, selected: str | None) -> dict | None:

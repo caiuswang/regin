@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from '../components/ui/Button.vue'
@@ -8,7 +8,10 @@ import CodexDiffReview from '../components/trace/CodexDiffReview.vue'
 
 const route = useRoute()
 const { t } = useI18n()
-const scope = ref(route.query.scope === 'session' ? 'session' : 'workspace')
+const scope = ref()
+watch(() => route.params.id, () => {
+  scope.value = route.query.scope === 'workspace' ? 'workspace' : 'session'
+}, { immediate: true })
 </script>
 
 <template>

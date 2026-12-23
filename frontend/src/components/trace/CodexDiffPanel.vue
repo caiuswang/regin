@@ -17,7 +17,7 @@ function close() {
 
 const { t } = useI18n()
 const label = (key, params) => t(`sessions.changes.${key}`, params)
-const scope = ref('workspace')
+const scope = ref('session')
 </script>
 
 <template>

@@ -139,12 +139,16 @@ def _changes(root, trace_id, selected):
         return {"scope": "workspace", "entries": entries, "partial": False}
 
 
+def session_root(trace_id):
+    root = session_dir(trace_id)
+    if root and root.is_absolute() and not any(p.is_symlink() for p in (root, *root.parents)):
+        return root
+
+
 def workspace_changes(trace_id: str, selected: str | None) -> dict | None:
     try:
-        root = session_dir(trace_id)
-        if not root or not root.is_absolute():
-            return {"reason": "no_cwd"}
-        if any(p.is_symlink() for p in (root, *root.parents)):
+        root = session_root(trace_id)
+        if not root:
             return {"reason": "no_cwd"}
         probe = _git(root, "rev-parse", "--is-inside-work-tree")
         if probe is None:

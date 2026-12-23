@@ -94,7 +94,8 @@ const rows = computed(() => {
         <span class="sr-only">{{ label(entry.op) }}</span>
         <span class="min-w-0">
           <span class="block whitespace-normal [overflow-wrap:anywhere]">{{ name }}<template v-if="entry.to"> → {{ entry.to }}</template></span>
-          <span v-if="entry.event" class="block truncate text-fg-muted">{{ t('sessions.changes.turn', { id: entry.event.turn_id }) }}</span>
+          <span v-if="entry.event?.commit" class="block truncate text-fg-muted">{{ t('sessions.changes.commit', { id: entry.event.commit.slice(0, 8) }) }}</span>
+          <span v-else-if="entry.event" class="block truncate text-fg-muted">{{ t('sessions.changes.turn', { id: entry.event.turn_id }) }}</span>
         </span>
       </Button>
     </div>

@@ -204,6 +204,87 @@ def write_records(path, *records):
     path.write_text("".join(json.dumps(record) + "\n" for record in records))
 
 
+def committed(output, command="git add . && git commit -m save", **kwargs):
+    record = completed("commit", **kwargs)
+    record["payload"]["item"].update(type="CommandExecution", command=["/bin/zsh", "-lc", command],
+                                     exit_code=0, aggregated_output=output)
+    return record
+
+
+def test_codex_diff_session_commit(history, repo):
+    path, fetch = history
+    _, root = repo
+    (root / "f.py").write_text("mine\n")
+    (root / "a b").write_bytes(b"\x00")
+    git(root, "add", ".")
+    output = git(root, "commit", "-m", "save")
+    sha = git(root, "rev-parse", "HEAD").strip()
+    event = committed("warning\n" + output, 'set -e\nPATH="bin:$PATH" git commit -m save\ngit status')
+    write_records(path, META, event, event)
+    listing = fetch(scope="session").json
+    assert not listing["partial"]
+    binary, edit = listing["entries"]
+    assert [(e["path"], e["op"]) for e in (binary, edit)] == [("a b", "add"), ("f.py", "modify")]
+    assert edit["event"]["commit"] == sha
+    (root / "f.py").write_text("another session\n")
+    (root / "other").touch()
+    git(root, "add", ".")
+    other = git(root, "commit", "-m", "other")
+    (root / "other").write_text("dirty")
+    write_records(path, META, event, committed(other, thread="foreign"))
+    assert fetch(scope="session").json == listing
+    diff = fetch(scope="session", id=edit["id"]).json["diff"]
+    assert "+mine" in diff and "another" not in diff
+    assert fetch(scope="session", id=binary["id"]).json["state"] == "binary"
+    write_records(path, META, committed(output, "echo 'git commit'"), committed(output, status="failed"),
+                  committed(output, "git commit --dry-run"), committed(output + other),
+                  committed(output, "cat <<EOF\ngit commit\nEOF"), dict(event, type="response_item"))
+    assert fetch(scope="session").json["entries"] == []
+    assert fetch(scope="session", id=edit["id"]).status_code == 404
+
+
+def test_codex_diff_commit_receipt(history, repo):
+    path, fetch = history
+    _, root = repo
+    (root / "added").touch()
+    git(root, "add", ".")
+    output = git(root, "commit", "-m", "save")
+    skipped = "false && git commit -m save; git log -1 --format='[main %h] %s'"
+    for event in [committed(output, skipped), committed(output, "false && git commit -m save && true; git log"),
+                  committed(output, "if false; then\ngit commit -m save\nfi\ngit log --shortstat"),
+                  committed(output, "if false; then git commit -m save; fi; git log --shortstat"),
+                  committed(output, "git commit --porcelain; git log --shortstat"),
+                  committed(output, "git commit -q; git log --shortstat"),
+                  committed(output, "cat <<EOF\na\nEOF\ngit commit"),
+                  committed("", "git commit -qm save"),
+                  committed(output, "git commit -m unrelated")]:
+        write_records(path, META, event)
+        assert fetch(scope="session").json == {"scope": "session", "entries": [], "partial": True}
+    write_records(path, META, committed(output, "git commit -m \"$(cat <<'EOF'\nsave\nEOF\n)\""))
+    assert [e["path"] for e in fetch(scope="session").json["entries"]] == ["added"]
+
+
+def test_codex_diff_commit_boundary(changes, repo, tmp_path, monkeypatch):
+    _, root = repo
+    sub = root / "sub"
+    sub.mkdir()
+    (sub / "file").write_text("inside")
+    (sub / "link").symlink_to("../f.py")
+    (root / "f.py").unlink()
+    git(root, "add", ".")
+    output = git(root, "commit", "-m", "save")
+    monkeypatch.setattr(CodexProvider, "transcript_projects_dir", lambda self: tmp_path)
+    path = tmp_path / f"rollout-test-{THREAD}.jsonl"
+    fetch = changes(sub, THREAD)
+    write_records(path, META, completed("native"), committed(output))
+    listing = fetch(scope="session").json
+    assert [e["path"] for e in listing["entries"]] == ["file", "a"]
+    for stale in ("[main deadbeef] save", output.replace("save", "wrong")):
+        write_records(path, META, completed("native"), committed(stale))
+        result = fetch(scope="session").json
+        assert result["partial"] and result["entries"] == listing["entries"][1:]
+
+
 def write_child_rollout(path):
     meta = {"type": "session_meta", "payload": {"id": THREAD, "parent_thread_id": "parent",
                                                "subagent_history_start_ordinal": 2}}
