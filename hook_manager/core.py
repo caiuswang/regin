@@ -184,14 +184,17 @@ def _content_blocks_to_text(blocks: list) -> str:
 
 def _extract_prompt(data: dict) -> str:
     """Prompt text can appear in several fields. Pick the first populated one."""
+    tool_input = data.get('tool_input')
+    if not isinstance(tool_input, dict):
+        tool_input = {}
     candidates = [
         data.get('prompt'),
         data.get('text'),
         data.get('message'),
-        (data.get('tool_input') or {}).get('text'),
-        (data.get('tool_input') or {}).get('message'),
-        (data.get('tool_input') or {}).get('prompt'),
-        (data.get('tool_input') or {}).get('description'),
+        tool_input.get('text'),
+        tool_input.get('message'),
+        tool_input.get('prompt'),
+        tool_input.get('description'),
         data.get('input'),
     ]
     for c in candidates:

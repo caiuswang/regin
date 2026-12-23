@@ -19,15 +19,21 @@ import os
 import re
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from lib import languages
 from lib import rule_engines
 from lib import repo_config
+from lib.activity_log import get_activity_logger
 from lib.patterns import pattern_scope
+from lib.providers.codex.patch import patch_targets
 from lib.rule_engines.repo_scope import repo_for_path
 from lib.rule_engines.base import RuleEngine
 from ..core import HookPayload, HookResponse
+
+
+log = get_activity_logger('hooks')
 
 
 _FALLBACK_EXTENSIONS = {
@@ -294,6 +300,8 @@ def _root_for_engine(engine: RuleEngine, effective_root: str) -> str:
     out to the project's own toolchain (tsc, eslint) run in the wrong place.
     An engine that came from a repo always gets that repo.
     """
+    if isinstance(engine, rule_engines.GritEngine):
+        return os.path.dirname(engine.grit_dir)
     return getattr(engine, 'origin_repo_path', None) or effective_root
 
 
@@ -340,17 +348,24 @@ def _run_applicable_rules(
     return trigger_events, violations
 
 
-def _build_response_body(
-    violations: list[str], rel: str, applicable_count: int, total_rules: int,
-) -> str:
-    if violations:
+@dataclass(frozen=True)
+class _CheckResult:
+    root: str
+    violations: list[str]
+    applicable_count: int
+    total_rules: int
+
+    def feedback(self, path: str) -> str:
+        if not self.applicable_count:
+            return f'rule-check: {os.path.basename(path)} — no applicable rules'
+        if not self.violations:
+            return f'rule-check: OK — `{path}` passes {self.applicable_count} applicable rule(s).'
         return (
-            f'rule-check: {len(violations)} rule violation(s) in `{rel}` '
-            f'(checked {applicable_count} applicable of {total_rules} total):\n'
-            + '\n'.join(violations)
+            f'rule-check: {len(self.violations)} rule violation(s) in `{path}` '
+            f'(checked {self.applicable_count} applicable of {self.total_rules} total):\n'
+            + '\n'.join(self.violations)
             + '\n\nFix these before claiming the edit is complete.'
         )
-    return f'rule-check: OK — `{rel}` passes {applicable_count} applicable rule(s).'
 
 
 def _emit_no_applicable(
@@ -360,10 +375,7 @@ def _emit_no_applicable(
     engine_tags: list[dict],
     total_rules: int,
     skipped_by_scope: list[dict],
-) -> HookResponse:
-    """Emit the rule.check span and agent response for the case where every
-    engine had an evaluable pool but no rule survived (out-of-scope or none
-    applicable)."""
+) -> None:
     status = 'all_rules_out_of_scope' if skipped_by_scope else 'no_applicable_rules'
     _emit_rule_check_span(
         payload.session_id,
@@ -375,10 +387,6 @@ def _emit_no_applicable(
         status=status,
         raw=payload.raw,
         skipped_by_scope=skipped_by_scope,
-    )
-    return HookResponse(
-        suppress_output=True,
-        additional_context=f'rule-check: {os.path.basename(file_path)} — no applicable rules',
     )
 
 
@@ -396,16 +404,8 @@ def _applicable_rule_summaries(trigger_events: list[dict]) -> list[dict]:
     ]
 
 
-def _prepare_check(payload: HookPayload):
-    """Run the guard prologue: validate the tool/file, resolve the repo, pick
-    engines, and read the content. Returns a 4-tuple
-    `(file_path, registered_repo, configured_engines, content)` when the
-    check should proceed, else None."""
-    if payload.tool_name not in ('Edit', 'Write', 'MultiEdit'):
-        return None
-
-    file_path = _extract_file_path(payload)
-    if not file_path or not os.path.isfile(file_path):
+def _prepare_check(file_path: str):
+    if not os.path.isfile(file_path):
         return None
 
     # Resolve the file's repo once: it gates engine selection (a repo-local
@@ -423,14 +423,46 @@ def _prepare_check(payload: HookPayload):
     except (OSError, UnicodeDecodeError):
         return None
 
-    return file_path, registered_repo, configured_engines, content
+    return registered_repo, configured_engines, content
 
 
 def handle(payload: HookPayload) -> HookResponse | None:
-    prepared = _prepare_check(payload)
+    if payload.tool_name == 'apply_patch':
+        return _handle_patch(payload)
+    if payload.tool_name not in ('Edit', 'Write', 'MultiEdit'):
+        return None
+    file_path = _extract_file_path(payload)
+    if not file_path:
+        return None
+    result = _check_file(payload, file_path)
+    if result is None:
+        return None
+    body = result.feedback(os.path.relpath(file_path, result.root))
+    if result.violations and _feedback_is_deferred(payload):
+        _enqueue_pending(payload.session_id, body)
+    return HookResponse(suppress_output=True, additional_context=body)
+
+
+def _handle_patch(payload: HookPayload) -> HookResponse | None:
+    findings = []
+    for file_path in patch_targets(payload):
+        try:
+            result = _check_file(payload, file_path)
+            if result and result.violations:
+                findings.append(result.feedback(file_path))
+        except Exception as exc:
+            log.error('codex_patch_check_failed', file_path=file_path, error_type=type(exc).__name__)
+            findings.append(f'rule-check: `{file_path}` 检查未完成。')
+    if not findings:
+        return None
+    return HookResponse(additional_context='\n\n'.join(findings))
+
+
+def _check_file(payload: HookPayload, file_path: str) -> _CheckResult | None:
+    prepared = _prepare_check(file_path)
     if prepared is None:
         return None
-    file_path, registered_repo, configured_engines, content = prepared
+    registered_repo, configured_engines, content = prepared
 
     # Refresh the per-pattern deployment cache: a deployment toggled
     # between hook invocations should take effect on the very next
@@ -452,26 +484,23 @@ def handle(payload: HookPayload) -> HookResponse | None:
     ]
     effective_root = repo_root or os.path.dirname(file_path)
     if not applicable:
-        return _emit_no_applicable(
+        _emit_no_applicable(
             payload, file_path, effective_root, engine_tags,
             total_rules, skipped_by_scope,
         )
+        return _CheckResult(effective_root, [], 0, total_rules)
 
     repo_label = registered_repo_name or os.path.basename(effective_root)
     trigger_events, violations = _run_applicable_rules(
         applicable, file_path, effective_root, repo_label, payload.session_id,
     )
 
-    rel = os.path.relpath(file_path, effective_root)
     _emit_span_and_post_triggers(
         payload, file_path, effective_root, engine_tags,
         total_rules, skipped_by_scope, trigger_events, bool(violations),
     )
 
-    body = _build_response_body(violations, rel, len(applicable), total_rules)
-    if violations and _feedback_is_deferred(payload):
-        _enqueue_pending(payload.session_id, body)
-    return HookResponse(suppress_output=True, additional_context=body)
+    return _CheckResult(effective_root, violations, len(applicable), total_rules)
 
 
 def _emit_span_and_post_triggers(

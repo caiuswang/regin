@@ -262,7 +262,7 @@ REGISTRY: list[Handler] = [
         name='rule_check',
         label='Rule Check',
         summary='Runs applicable rule-engine checks on edited files.',
-        match_hint='Edit, Write, or MultiEdit on supported source files',
+        match_hint='支持的源文件上的 Edit、Write、MultiEdit 或 Codex apply_patch',
         events=['PostToolUse'],
         kind='enrich',
         # Runs AFTER post_tool_trace (priority 110) so the rule.check
