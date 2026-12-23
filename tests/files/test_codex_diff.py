@@ -1,8 +1,11 @@
+import json
 import os
+from pathlib import Path
 
 import pytest
 
 from lib.orm import SessionLocal
+from lib.providers.codex import CodexProvider
 from lib.orm.models.trace import Session
 from tests.files.conftest import ADMIN, EDITOR, VIEWER, git
 
@@ -174,3 +177,119 @@ def test_codex_diff_parent_replaced(changes, repo, tmp_path, monkeypatch):
 
     monkeypatch.setattr(workspace, "_open_file", replace_parent)
     assert fetch(id=key).json == {"scope": "workspace", "id": key, "state": "missing"}
+
+
+SAMPLE = Path(__file__).parents[1] / "fixtures/codex/item_model.jsonl"
+THREAD = "01a19c17-3444-7d70-afb6-220e8e4af5ba"
+META = {"type": "session_meta", "payload": {"id": THREAD}}
+
+
+@pytest.fixture
+def history(changes, repo, tmp_path, monkeypatch):
+    source = tmp_path / "sessions"
+    source.mkdir()
+    monkeypatch.setattr(CodexProvider, "transcript_projects_dir", lambda self: source)
+    fetch = changes(repo[1], THREAD)
+    return source / f"rollout-test-{THREAD}.jsonl", fetch
+
+
+def completed(turn, content="new", *, thread=THREAD, status="completed", changes=None):
+    item = {"type": "FileChange", "status": status, "id": "tool",
+            "changes": changes if changes is not None else {"a": {"type": "add", "content": content}}}
+    return {"type": "event_msg", "payload": {"type": "item_completed", "thread_id": thread,
+                                            "turn_id": turn, "item": item}}
+
+
+def write_records(path, *records):
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+
+def write_child_rollout(path):
+    meta = {"type": "session_meta", "payload": {"id": THREAD, "parent_thread_id": "parent",
+                                               "subagent_history_start_ordinal": 2}}
+    start = completed("started")
+    start["payload"]["type"] = "item_started"
+    events = [completed("inherited"), start, completed("first", "old"),
+              dict(completed("mirror"), type="response_item"), completed("other", thread="x"),
+              *(completed(s, status=s) for s in ("failed", "declined", "inProgress", "interrupted")),
+              completed("first", "corrected"), completed("second")]
+    write_records(path, meta, *(dict(e, ordinal=i) for i, e in enumerate(events, 1)))
+
+
+def test_codex_diff_completed_only(history, repo):
+    path, fetch = history
+    write_child_rollout(path)
+    listing = fetch(scope="session").json
+    assert listing["partial"] is False
+    latest, first = listing["entries"]
+    assert [e["event"] for e in (latest, first)] == [
+        {"thread_id": THREAD, "turn_id": turn, "item_id": "tool"} for turn in ("second", "first")]
+    assert first["id"] != latest["id"]
+    root = repo[1]
+    (root / "a").write_text("new")
+    git(root, "add", "a")
+    git(root, "commit", "-qm", "save")
+    assert fetch(scope="session").json == listing
+    assert fetch(id=first["id"]).status_code == 404
+    for entry, body in [(first, "corrected"), (latest, "new")]:
+        detail = fetch(scope="session", id=entry["id"]).json
+        assert (detail["id"], detail["scope"]) == (entry["id"], "session")
+        assert "+" + body in detail["diff"]
+
+
+def test_codex_diff_patch_kinds(history):
+    path, fetch = history
+    diff = "@@ -1 +1 @@\n-old\n+new\n"
+    patch = completed("more", changes={
+        "z": {"type": "update", "move_path": "target", "unified_diff": diff},
+        "d": {"type": "delete", "content": "gone\n"},
+        "m": {"type": "update", "move_path": "dest", "unified_diff": ""},
+        "u": {"type": "update", "unified_diff": "--- a\n+++ b\n" + diff},
+        "x": {"type": "add"}, "y": {"type": "add", "content": "a\0b"},
+        "w": {"type": "update", "unified_diff": diff + "+" * 262144}})
+    path.write_text(SAMPLE.read_text() + "\n" + json.dumps(patch))
+    entries = fetch(scope="session").json["entries"]
+    assert [(e["path"], e["op"], e.get("to")) for e in entries] == [
+        ("d", "delete", None), ("m", "move", "dest"), ("u", "modify", None),
+        ("w", "modify", None), ("x", "add", None), ("y", "add", None),
+        ("z", "move", "target"), ("/work/demo/b.txt", "add", None)]
+    assert all(set(e) <= {"id", "path", "op", "event", "to"} for e in entries)
+    items = {e["path"]: fetch(scope="session", id=e["id"]).json for e in entries}
+    assert items["/work/demo/b.txt"]["diff"].endswith("+bye\n")
+    assert items["d"]["diff"].endswith("-gone\n")
+    for name in ("u", "z"):
+        item = items[name]
+        assert item["diff"] == diff and item["added"] == item["removed"] == 1
+    for name, state in zip("mwxy", ("move_only", "too_large", "missing", "binary")):
+        assert items[name]["state"] == state and "added" not in items[name]
+
+
+def test_codex_diff_history_gaps(history, tmp_path):
+    path, fetch = history
+    unavailable = {"reason": "no_record"}
+    assert fetch(scope="session").json == unavailable
+    outside = tmp_path / "outside"
+    write_records(outside, META, completed("other"))
+    path.symlink_to(outside)
+    assert fetch(scope="session").json == unavailable
+    path.unlink()
+    write_records(path, {"type": "session_meta", "payload": {"id": "other"}}, completed("a"))
+    assert fetch(scope="session").json == unavailable
+    write_records(path, META, {"type": "response_item", "payload": {"type": "function_call"}})
+    assert fetch(scope="session").json == unavailable
+    write_records(path, META, completed("a", status="failed"))
+    assert fetch(scope="session").json == {"scope": "session", "entries": [], "partial": False}
+    write_records(path, META, completed("a"), completed(""), completed("b", changes={"": {}}))
+    broken = fetch(scope="session").json
+    assert broken["partial"] and len(broken["entries"]) == 1
+    write_records(path, META, completed("a"))
+    tail = json.dumps(completed("b"))
+    with path.open("a") as stream:
+        stream.write(tail[:42])
+    assert fetch(scope="session").json == broken
+    with path.open("a") as stream:
+        stream.write(tail[42:])
+    refreshed = fetch(scope="session").json
+    assert not refreshed["partial"] and len(refreshed["entries"]) == 2
+    write_records(path, META, completed("b"))
+    assert fetch(scope="session", id=broken["entries"][0]["id"]).status_code == 404

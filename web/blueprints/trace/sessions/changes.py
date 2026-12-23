@@ -1,6 +1,7 @@
 from flask import request
 from sqlmodel import select
 
+from lib.agent_codex.history import session_changes
 from lib.agent_codex.workspace import workspace_changes
 from lib.orm import SessionLocal
 from lib.orm.models.trace import Session
@@ -30,11 +31,10 @@ def api_session_changes(trace_id):
     if any(k not in {"scope", "id"} or len(v) != 1 for k, v in args.lists()):
         return {"error": "bad_request"}, 400
     scope = args.get("scope")
-    if scope == "session":
-        return {"reason": "no_record"}
-    if scope != "workspace":
+    reader = {"workspace": workspace_changes, "session": session_changes}.get(scope)
+    if reader is None:
         return {"error": "bad_scope"}, 400
-    result = workspace_changes(session_id, args.get("id"))
+    result = reader(session_id, args.get("id"))
     if result is None:
         return {"error": "refresh_required"}, 404
     return result
