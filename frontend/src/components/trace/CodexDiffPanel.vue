@@ -112,7 +112,7 @@ const status = computed(() => {
           <template v-if="detail?.state === 'text'">
             <div class="font-mono tabular-nums">+{{ detail.added }} / −{{ detail.removed }}</div>
             <DiffBlock :diff="detail.diff" :file-path="selected.to || selected.path" flush
-              class="bg-slate-900 rounded-md min-h-0" />
+              class="code-surface bg-slate-900 rounded-md min-h-0" />
           </template>
           <p v-else role="status">{{ label(detail?.reason || detail?.state || 'loading') }}</p>
         </section>

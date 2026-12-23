@@ -93,6 +93,15 @@ for (const embedded of [false, true]) {
   })
 }
 
+test('test_codex_diff_review_panel 深色主题下差异正文使用代码底色', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('regin_theme', 'dark'))
+  await page.route(changes, respond)
+  await seed(page)
+  await page.getByTestId('review-changes').click()
+  const code = page.getByTestId('diff-panel').locator('.diff-block')
+  await expect(code).toHaveCSS('background-color', 'rgb(13, 17, 23)')
+})
+
 for (const width of [1280, 390]) {
   test('test_codex_diff_review_panel ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
