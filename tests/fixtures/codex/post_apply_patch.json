@@ -1,0 +1,10 @@
+{
+  "agent_type": "codex",
+  "hook_event_name": "PostToolUse",
+  "cwd": "/work/demo",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: a.py\n+pass\n*** End Patch"
+  },
+  "tool_response": "{\"output\":\"Success. Updated the following files:\\nA a.py\\n\",\"metadata\":{\"exit_code\":0,\"duration_seconds\":0.1}}"
+}
