@@ -49,6 +49,7 @@ import SpanDetailPanel from '../components/SpanDetailPanel.vue'
 import { findNodeBySpanId, findNodePath, findNodeKey } from '../utils/spanTree.js'
 import SessionTurnsSidebar from '../components/SessionTurnsSidebar.vue'
 import SessionTimelineSpine from '../components/SessionTimelineSpine.vue'
+import CodexDiffPanel from '../components/trace/CodexDiffPanel.vue'
 import SpanPresentReader from '../components/present/SpanPresentReader.vue'
 import { usePresentReader } from '../composables/usePresentReader.js'
 import { useSpanTree } from '../composables/useSpanTree.js'
@@ -66,6 +67,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = ref(null)
+const diffOpen = ref(false)
+const reviewChanges = computed(() =>
+  route.path.startsWith('/trace/sessions/') && session.value?.agent_kind === 'codex'
+    ? () => { diffOpen.value = true }
+    : null)
+provide('reviewChanges', reviewChanges)
 provide('codexConversation', computed(() => session.value?.agent_kind === 'codex'))
 const loading = ref(true)
 // Queued / steer prompts (server-authoritative), plus the edit/remove round
@@ -768,6 +775,7 @@ function movePresent(delta) { present.movePresent(delta) }
 // stands forever, since a non-placeholder id resolves no heir — and the fold
 // sets accumulated ids for the tab's lifetime.
 watch(() => route.params.id, () => {
+  diffOpen.value = false
   headerFold.snap()
   headerCollapsed.value = false
   headerScroll.reset()
@@ -1590,6 +1598,9 @@ watch(turnsSidebarShown, (shown) => {
       @toggle-collapse="toggleHeaderDetails"
     >
       <template #actions>
+        <Button v-if="reviewChanges" size="sm" variant="secondary" data-testid="review-changes" @click="reviewChanges()">
+          {{ t('sessions.changes.title') }}
+        </Button>
         <!-- Seeded with this session's own cwd: the page already knows which
              repo the operator is looking at, and a menu of every registered
              repo would make them answer that again. -->
@@ -1959,6 +1970,8 @@ watch(turnsSidebarShown, (shown) => {
         </div>
       </div>
     </Teleport>
+    <CodexDiffPanel v-if="diffOpen && reviewChanges" :key="route.params.id"
+      :trace-id="route.params.id" @close="diffOpen = false" />
     <SpanPresentReader
       v-bind="presentProps"
       @close="present.closePresent()"

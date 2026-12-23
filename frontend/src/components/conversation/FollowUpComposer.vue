@@ -77,7 +77,10 @@ let confirmTimer = null
 
 // Autocomplete: `/` commands+skills and `@` file mentions. An `@` mention
 // outranks `/` (a draft can hold both, and the mention is where the caret is).
-const cmds = useSlashCommands()
+const reviewChanges = inject('reviewChanges', null)
+const cmds = useSlashCommands(() => reviewChanges?.value
+  ? { name: 'diff', description: t('sessions.changes.title') }
+  : null)
 const codexConversation = inject('codexConversation', null)
 const codexFiles = computed(() => codexConversation?.value ?? props.context.codex)
 const files = useFileMentions(() => codexFiles.value)
@@ -187,10 +190,20 @@ watch(open, async (v) => {
   }
 }, { immediate: true })
 
+function consumeDiff(text) {
+  if (!reviewChanges?.value || text !== '/diff' || stagedImages.value.length || skills.selection()) return false
+  closeMenus()
+  draft.value = ''
+  phase.value = 'ready'
+  reviewChanges.value()
+  return true
+}
+
 async function send() {
   if (!canSend.value) return
   const text = draft.value.trim()
   clearConfirmTimer()
+  if (consumeDiff(text)) return
   phase.value = 'delivering'
   let res = null
   try {

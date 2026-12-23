@@ -61,7 +61,7 @@ function leadToken(text) {
   return { offset: text.length - lead.length, name: m ? m[1] : '' }
 }
 
-export function useSlashCommands() {
+export function useSlashCommands(localCommand = () => null) {
   const catalog = ref([])
   const open = ref(false)
   const query = ref('')
@@ -76,10 +76,12 @@ export function useSlashCommands() {
   const filtered = computed(() => {
     if (!open.value) return []
     const q = query.value.toLowerCase()
-    if (!q) return catalog.value
+    const local = localCommand()
+    const rows = local ? [local, ...catalog.value.filter(row => row.name !== local.name)] : catalog.value
+    if (!q) return rows
     const starts = []
     const contains = []
-    for (const c of catalog.value) {
+    for (const c of rows) {
       const r = rank(c, q)
       if (r === 0) starts.push(c)
       else if (r === 1) contains.push(c)
