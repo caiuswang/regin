@@ -383,6 +383,7 @@ PUBLIC_API_ENDPOINTS = frozenset({
 ADMIN_API_ENDPOINTS = frozenset({
     "trace.api_sessions",
     "trace.api_session_detail",
+    "trace.api_session_changes",
     "trace.api_session_span_children",
     "trace.api_session_subtrees",
     "trace.api_session_map",
