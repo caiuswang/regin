@@ -50,7 +50,7 @@ const list = (scope = 'workspace') => ({
 const body = (scope, id) => ({
   scope, id, state: 'text', added: 1, removed: 0, diff: '@@ -0,0 +1 @@\n+' + id + 'x'.repeat(500),
 })
-const changes = '**/sessions/*/changes?*'
+const changes = '**/api/sessions/*/changes?*'
 function respond(route) {
   const query = new URL(route.request().url()).searchParams
   const scope = query.get('scope')
@@ -307,3 +307,200 @@ test('test_codex_diff_request_identity detail errors', async ({ page }) => {
   await page.getByTestId('diff-refresh').click()
   await expect(panel.locator('.diff-block')).toContainText('second')
 })
+
+for (const width of [1280, 390]) {
+  test('test_codex_diff_layouts ' + width, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const reads = []
+    await context.route(changes, route => {
+      const query = new URL(route.request().url()).searchParams
+      const id = query.get('id')
+      reads.push(id)
+      if (query.get('scope') !== 'session') return respond(route)
+      const diff = [
+        '@@ -3,3 +3,2 @@', ' same', '-const old = 1', '-gone', '+const fresh = 1',
+        '@@ -12 +11,2 @@', ' next', '+<img src=x>' + 'x'.repeat(500),
+      ].join('\n')
+      return route.fulfill({ json: id
+        ? { scope: 'session', id, state: 'text', added: 2, removed: 2, diff }
+        : { ...list('session'), entries: [row('first'), row('second')] } })
+    })
+    const trace = await seed(page)
+    await page.getByTestId('review-changes').click()
+    await page.getByTestId('diff-session').click()
+    if (width === 390) await page.getByTestId('diff-back').click()
+    await page.getByTestId('diff-entry').last().click()
+    const panel = page.getByTestId('diff-panel')
+    const code = panel.locator('.diff-block')
+    await expect(code).toContainText('fresh')
+    const count = reads.length
+    await page.getByTestId('diff-inline').click()
+    await expect(code.locator('del')).toHaveText(['old', 'gone'])
+    await expect(code.locator('ins').first()).toHaveText('fresh')
+    await expect(code.locator('img')).toHaveCount(0)
+    await expect(code).toContainText('<img src=x>')
+    await expect(panel).toContainText('+2 / −2')
+    const overflows = el => el.scrollWidth > el.clientWidth
+    expect(await code.evaluate(overflows)).toBe(true)
+    await page.getByTestId('diff-wrap').click()
+    for (const mode of ['inline', 'unified', 'split']) {
+      await page.getByTestId('diff-' + mode).click()
+      await expect(page.getByTestId('diff-' + mode)).toHaveAttribute('aria-pressed', 'true')
+      expect(await code.evaluate(overflows)).toBe(false)
+      expect(await panel.evaluate(overflows)).toBe(false)
+    }
+    const left = await code.getByText('− const old = 1', { exact: true }).boundingBox()
+    const right = await code.getByText('+ const fresh = 1', { exact: true }).boundingBox()
+    expect(left.y).toBe(right.y)
+    expect(left.x).toBeLessThan(right.x)
+    expect(reads).toHaveLength(count)
+
+    const popupErrors = []
+    context.on('page', tab => {
+      tab.on('pageerror', error => popupErrors.push(error.message))
+      tab.on('console', msg => { if (msg.type() === 'error') popupErrors.push(msg.text()) })
+    })
+    const opened = page.waitForEvent('popup')
+    await page.getByTestId('diff-open-page').click()
+    const tab = await opened
+    await tab.setViewportSize({ width, height: 844 })
+    const review = tab.getByTestId('diff-page')
+    await expect(review.locator('.diff-block')).toContainText('fresh')
+    await expect(tab.getByRole('dialog')).toHaveCount(0)
+    await expect(tab.getByTestId('diff-session')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tab.getByTestId('diff-split')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tab.getByTestId('diff-wrap')).toHaveAttribute('aria-pressed', 'true')
+    await expect(review.locator('section')).toContainText('second.js')
+    expect(await review.evaluate(overflows)).toBe(false)
+    await tab.getByTestId('diff-workspace').click()
+    await expect(review.locator('section')).toContainText('other.js')
+    await tab.getByTestId('diff-refresh').click()
+    await expect(review.locator('.diff-block')).toContainText('other')
+    await tab.reload()
+    await expect(review.locator('.diff-block')).toContainText('other')
+    await tab.getByRole('link', { name: 'Back to session' }).click()
+    await expect(tab).toHaveURL('/trace/sessions/' + trace)
+    expect(popupErrors).toEqual([])
+    await tab.close()
+    await expect(panel.locator('section')).toContainText('second.js')
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+  })
+}
+
+test('test_codex_diff_files 目录、状态、语法颜色与新增文件宽度', async ({ page }) => {
+  const entries = [
+    { ...row('a'), path: 'src/lib/demo.js', event: { turn_id: 'new' } },
+    { ...row('b'), path: 'src/lib/demo.js', event: { turn_id: 'old' } },
+    { ...row('c'), path: 'src/c.js', op: 'add' },
+    { ...row('d'), op: 'untracked' },
+    { ...row('e'), op: 'delete' },
+    { ...row('f'), op: 'move', to: 'new/f.js' },
+    { ...row('empty'), op: 'add' },
+  ]
+  await page.route(changes, route => {
+    const query = new URL(route.request().url()).searchParams
+    const scope = query.get('scope')
+    const id = query.get('id')
+    if (!id) return route.fulfill({ json: { scope, partial: false, entries } })
+    const file = entries.find(item => item.id === id)
+    if (id === 'empty') return route.fulfill({ json: { scope, id, state: 'text', diff: '', added: 0, removed: 0 } })
+    const removed = ['modify', 'delete'].includes(file.op) ? 1 : 0
+    const added = file.op === 'delete' ? 0 : 1
+    const diff = ['@@ -1,' + removed + ' +1,' + added + ' @@']
+    if (removed) diff.push('-const msg = "hello before" // note')
+    if (added) diff.push('+const msg = "hello ' + id + '" // note')
+    return route.fulfill({ json: { scope, id, state: 'text', diff: diff.join('\n'), added, removed } })
+  })
+  await seed(page)
+  await page.getByTestId('review-changes').click()
+  const files = page.getByTestId('diff-entry')
+  const code = page.getByTestId('diff-panel').locator('.diff-block')
+  await expect(files).toHaveCount(7)
+  await expect(files.locator('span.font-mono')).toHaveText(['M', 'M', 'A', '??', 'D', 'R', 'A'])
+  const folder = page.getByTestId('diff-folder').filter({ hasText: 'lib' })
+  await folder.click()
+  await expect(files).toHaveCount(5)
+  await expect(code).toContainText('hello a')
+  await folder.press('Enter')
+  await expect(files).toHaveCount(7)
+  await files.nth(1).click()
+  await expect(code).toContainText('hello b')
+  await folder.click()
+  await page.getByTestId('diff-list').click()
+  await expect(page.getByTestId('diff-folder')).toHaveCount(0)
+  await expect(files.nth(1)).toContainText('src/lib/demo.js')
+  await expect(files.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('diff-tree').click()
+  await expect(folder).toHaveAttribute('aria-expanded', 'true')
+  for (const mode of ['unified', 'inline', 'split']) {
+    await page.getByTestId('diff-' + mode).click()
+    await expect(code.locator('.hljs-keyword').first()).toHaveText('const')
+    const colors = await code.evaluate(el => ['keyword', 'string', 'comment']
+      .map(kind => getComputedStyle(el.querySelector('.hljs-' + kind)).color))
+    expect(new Set(colors).size).toBe(3)
+    if (mode === 'inline') {
+      await expect(code.locator('del .hljs-string')).toHaveText('before')
+      await expect(code.locator('ins .hljs-string')).toHaveText('b')
+    }
+  }
+  for (const i of [2, 3, 4]) {
+    await files.nth(i).click()
+    await expect(code).toContainText('hello ' + (i === 4 ? 'before' : entries[i].id))
+    await expect(code.locator('.hljs-keyword')).toHaveCount(1)
+    const ratio = await code.evaluate(el => {
+      let line = el.querySelector('.hljs-keyword')
+      while (getComputedStyle(line).display === 'inline') line = line.parentElement
+      return line.clientWidth / el.clientWidth
+    })
+    expect(ratio).toBeGreaterThan(0.95)
+    await expect(page.getByTestId('diff-split')).toHaveAttribute('aria-pressed', 'true')
+  }
+  await files.first().click()
+  await expect(code.locator('.hljs-keyword')).toHaveCount(2)
+  const columns = await code.locator('.hljs-keyword').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().x))
+  expect(columns[1]).toBeGreaterThan(columns[0])
+  await files.last().click()
+  await expect(page.getByTestId('diff-panel')).toContainText('Empty file · +0 / −0')
+  await expect(code).toHaveCount(0)
+  await expect(page.getByTestId('diff-wrap')).toHaveCount(0)
+})
+
+for (const width of [1250, 390]) {
+  test('test_codex_diff_long_file ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    const entry = { id: 'doc', path: 'docs/research/codex-rich-content-rendering.md', op: 'untracked' }
+    const lines = Array.from({ length: 73 }, (_, i) => '+第 ' + i + ' 行 ' + 'Markdown 文件中查看改动，保留增删底色。'.repeat(i % 3 ? 1 : 16))
+    await page.route(changes, route => {
+      const query = new URL(route.request().url()).searchParams
+      return route.fulfill({ json: query.has('id')
+        ? { ...body('workspace', entry.id), added: lines.length, diff: ['@@ -0,0 +1,73 @@', ...lines].join('\n') }
+        : { ...list(), entries: [entry] } })
+    })
+    await seed(page)
+    await page.getByTestId('review-changes').click()
+    const panel = page.getByTestId('diff-panel')
+    const code = panel.locator('.diff-block')
+    await expect(code).toContainText('第 72 行')
+    const path = panel.getByTestId('diff-path')
+    for (const wrap of [false, true]) {
+      if (wrap) await page.getByTestId('diff-wrap').click()
+      const dims = await code.evaluate(el => {
+        el.scrollTop = el.scrollHeight
+        el.scrollLeft = el.scrollWidth
+        const row = el.children[1]
+        return {
+          top: el.scrollTop, left: el.scrollLeft, width: el.scrollWidth,
+          rowWidth: row.clientWidth, background: getComputedStyle(row).backgroundColor,
+        }
+      })
+      expect(dims.top).toBeGreaterThan(0)
+      expect(dims.left > 0).toBe(!wrap)
+      expect(dims.background).not.toBe('rgba(0, 0, 0, 0)')
+      expect(dims.rowWidth).toBeGreaterThanOrEqual(dims.width - 1)
+      expect(await path.evaluate(el => el.clientHeight >= el.scrollHeight)).toBe(true)
+      await expect(panel.getByText('+73 / −0')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('diff-wrap')).toBeInViewport({ ratio: 1 })
+    }
+  })
+}

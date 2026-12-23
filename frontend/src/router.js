@@ -138,6 +138,8 @@ const routes = [
   },
   { path: '/skill-reads', redirect: '/trace/skill-reads' },
   { path: '/mcp-calls', redirect: '/trace/mcp-calls' },
+  { path: '/trace/sessions/:id/changes', name: 'codex-changes',
+    component: () => import('./views/CodexChangesView.vue'), meta: { chromeless: true } },
   // Chromeless (rendered outside AppLayout): a terminal competing with a
   // sidebar for width and keyboard is not a terminal. Still authenticated —
   // `public` is what skips the guard, and this is not that.

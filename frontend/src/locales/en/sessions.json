@@ -1,6 +1,17 @@
 {
   "changes": {
     "title": "Review changes",
+    "new_tab": "Open in new tab",
+    "back_session": "Back to session",
+    "layout": "Diff layout",
+    "unified": "Unified",
+    "inline": "Inline",
+    "split": "Side by side",
+    "wrap": "Wrap lines",
+    "navigation": "File navigation",
+    "tree": "Tree",
+    "list": "List",
+    "empty_file": "Empty file",
     "workspace": "Workspace",
     "session": "Session patches",
     "workspace_hint": "Workspace · Compared with HEAD, may include changes by others",

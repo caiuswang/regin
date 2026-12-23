@@ -1,6 +1,17 @@
 {
   "changes": {
     "title": "查看改动",
+    "new_tab": "在新标签页打开",
+    "back_session": "返回会话",
+    "layout": "差异布局",
+    "unified": "统一",
+    "inline": "行内",
+    "split": "并排",
+    "wrap": "自动换行",
+    "navigation": "文件导航",
+    "tree": "目录树",
+    "list": "列表",
+    "empty_file": "空文件",
     "workspace": "工作区",
     "session": "本会话补丁",
     "workspace_hint": "工作区 · 相对 HEAD，可能包含其他人的改动",

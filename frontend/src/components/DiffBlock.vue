@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { diffLanguage } from '../utils/diffLanguage'
 import hljs from 'highlight.js/lib/common'
 // Side-effect import: hljs CSS classes (.hljs-keyword, .hljs-string, …)
 // gain colors. Loaded globally so the diff renders against the dark
@@ -16,65 +17,7 @@ const props = defineProps({
   flush: { type: Boolean, default: false },
 })
 
-// Map common file extensions to hljs language ids. Anything not in the
-// map (or whose hljs registration isn't loaded) falls through to
-// auto-detection, which handles most languages well enough for short
-// diff hunks.
-const EXT_TO_LANG = {
-  js: 'javascript', cjs: 'javascript', mjs: 'javascript', jsx: 'javascript',
-  ts: 'typescript', tsx: 'typescript',
-  py: 'python', pyi: 'python',
-  rb: 'ruby', go: 'go', rs: 'rust',
-  java: 'java', kt: 'kotlin', scala: 'scala', swift: 'swift',
-  c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp',
-  cs: 'csharp', php: 'php',
-  sh: 'bash', bash: 'bash', zsh: 'bash', fish: 'bash',
-  yaml: 'yaml', yml: 'yaml',
-  json: 'json', json5: 'json',
-  toml: 'ini', ini: 'ini',
-  html: 'xml', htm: 'xml', xml: 'xml', svg: 'xml',
-  // .vue / .svelte / .astro mix template + script + style — let
-  // auto-detection pick the dominant language per-diff so a
-  // script-only hunk gets JS highlighting instead of XML's "no
-  // matches because there are no tags" silence.
-  css: 'css', scss: 'scss', less: 'less',
-  md: 'markdown', markdown: 'markdown',
-  sql: 'sql',
-  dockerfile: 'dockerfile',
-  makefile: 'makefile', mk: 'makefile',
-}
-
-// Strip diff metadata (hunk headers, `\` no-newline markers) so the
-// language detector sees just code. Used as the auto-detection sample
-// and is small enough to recompute cheaply on every render.
-const codeSample = computed(() => {
-  return (props.diff || '')
-    .split('\n')
-    .filter(l => l && (l[0] === '+' || l[0] === '-' || l[0] === ' '))
-    .map(l => l.slice(1))
-    .join('\n')
-})
-
-const language = computed(() => {
-  const fp = props.filePath || ''
-  const base = fp.split('/').pop() || ''
-  const lower = base.toLowerCase()
-  const dot = lower.lastIndexOf('.')
-  const ext = dot >= 0 ? lower.slice(dot + 1) : lower
-  const id = EXT_TO_LANG[ext]
-  if (id && hljs.getLanguage(id)) return id
-  // Unknown / mixed-language file — ask hljs to guess from the actual
-  // diff content. Cheap because hljs.highlightAuto runs on the small
-  // sample we computed above, not the rendered diff each time.
-  const sample = codeSample.value
-  if (sample.length < 5) return null
-  try {
-    const result = hljs.highlightAuto(sample)
-    return result.language || null
-  } catch {
-    return null
-  }
-})
+const language = computed(() => diffLanguage(props.filePath || '', props.diff || ''))
 
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, m => ({
