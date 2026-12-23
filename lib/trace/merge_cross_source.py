@@ -507,7 +507,7 @@ def _combine_codex_command(wire: dict, rollout: dict) -> tuple[dict, dict]:
     winner, other = (wire, rollout) if live_result or rollout['status_code'] == 'PENDING' \
         else (rollout, wire)
     attrs, fallback = dict(_attrs(winner)), _attrs(other)
-    for field in ('cwd', 'exitCode'):
+    for field in ('cwd', 'exitCode', 'codex_input_span_id'):
         if attrs.get(field) is None and fallback.get(field) is not None:
             attrs[field] = fallback[field]
     for field, related in (
@@ -516,8 +516,10 @@ def _combine_codex_command(wire: dict, rollout: dict) -> tuple[dict, dict]:
     ):
         if field not in attrs and field in fallback:
             attrs.update({key: fallback[key] for key in (field, *related) if key in fallback})
-    return ({**winner, 'attributes': attrs, 'turn_uuid': rollout.get('turn_uuid'),
-             'parent_id': rollout.get('parent_id')}, other)
+    from lib.trace.codex_projection import issue_row
+
+    return ({**winner, 'codex_issue_row': issue_row(wire), 'attributes': attrs, 'turn_uuid': rollout.get('turn_uuid'),
+             'parent_id': winner.get('parent_id') or other.get('parent_id')}, other)
 
 
 def _handoff_codex_commands(spans: list[dict]) -> list[dict]:

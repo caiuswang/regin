@@ -1,3 +1,4 @@
+import { compareTraceInputOrder } from '../utils/traceInputOrder.js'
 import { computed, unref } from 'vue'
 import { partitionScope } from '../utils/liveRows.js'
 import { formatter } from '../i18n/active.js'
@@ -50,7 +51,7 @@ function bucketTurnsByPrompt(turnList, groups) {
     }
   })
   const promptStarts = groups.map((e) =>
-    e.prompt.start_time ? new Date(e.prompt.start_time).getTime() : NaN,
+    Date.parse(e.prompt.prompt_start_time || e.prompt.start_time),
   )
   for (const turn of turnList) {
     const idx = promptIdxByTurnUuid.get(turn.turn_uuid)
@@ -188,11 +189,13 @@ export function useSpanTree(spansInput, turnsInput = null, scopeInput = null) {
 
   const rootSpans = computed(() => {
     const roots = spans().filter((s) => {
-      if (!CONVERSATIONAL_ROOT_NAMES.has(s.name) && !s.attributes?.codex_command) return false
+      if (!CONVERSATIONAL_ROOT_NAMES.has(s.name) && !s.attributes?.codex_command
+          && !s.codex_unassigned && !s.codex_offpage) return false
       if (!s.parent_id) return true
       return !spanById.value.has(s.parent_id)
     })
     return roots.sort((a, b) => {
+      if (a.prompt_start_time || b.prompt_start_time) return compareTraceInputOrder(a, b)
       const at = a.start_time ? new Date(a.start_time).getTime() : 0
       const bt = b.start_time ? new Date(b.start_time).getTime() : 0
       return at - bt

@@ -33,6 +33,10 @@ def _inherit_turn_linkage(survivor: dict, placeholder: dict) -> dict:
     parent a prior materialize may have baked onto the survivor is still
     overridden here. Returns a copy when it changes anything (merge stays
     pure)."""
+    from lib.trace.codex_projection import issue_row
+
+    if order := issue_row(placeholder):
+        survivor = {**survivor, 'codex_issue_row': order}
     if survivor.get('turn_uuid') or not placeholder.get('turn_uuid'):
         return survivor
     out = dict(survivor)
@@ -86,6 +90,9 @@ def _record_supersession(
     drop the same key. A non-matching placeholder still drops normally."""
     if ph is not None and _is_expansion_anchor(s, ph, _attrs(ph).get('text') or ''):
         protect.add(key)
+        return
+    if (ph and ph['name'] == 'prompt' and 'codex_submit_id' in s
+            and s.get('codex_pending_id') != ph['span_id']):
         return
     if _foreign_prompt_placeholder(s, ph):
         return

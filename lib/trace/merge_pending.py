@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from lib.trace.codex_projection import input_order
 from lib.trace.pending_spans import (
     INACTIVE_THRESHOLD_SEC,
     is_agent_scoped_prompt,
@@ -105,6 +106,13 @@ def _drop_stale_blockers(spans: list[dict], prompt_id_ceiling=None,
     if not window_max and prompt_id_ceiling is None:
         return spans
 
+    codex_latest = {}
+    for span in spans:
+        if span.get('prompt_start_time'):
+            order = input_order(span)
+            tid = span['trace_id']
+            codex_latest[tid] = max(order, codex_latest.get(tid, order))
+
     def cutoff_for(tid) -> int | None:
         # The ceiling is the session-wide newest birth, so it bounds every
         # window's own max; a window can only exceed it by holding a turn's
@@ -118,6 +126,8 @@ def _drop_stale_blockers(spans: list[dict], prompt_id_ceiling=None,
             return False
         if not _is_stale_pending_name(s.get('name') or ''):
             return False
+        if s.get('prompt_start_time'):
+            return input_order(s) < codex_latest[s['trace_id']]
         sid = s.get('id')
         cutoff = cutoff_for(s.get('trace_id'))
         return sid is not None and cutoff is not None and sid < cutoff

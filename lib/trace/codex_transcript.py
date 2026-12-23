@@ -469,7 +469,8 @@ class _Scan:
                 return
         command_item = item.get('type') == 'CommandExecution'
         command_turn = self._command_turn(payload) if command_item else None
-        call = self._call(item['id'], _item_tool_name(item), args, start, command_turn)
+        call = self._call(item['id'], _item_tool_name(item), args, start, command_turn,
+                          issued=not completed)
         self._merge_item_input(call, item, args, command_turn, completed)
         if completed and (item.get('type') != 'SubAgentActivity' or call.status is None):
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
@@ -502,14 +503,12 @@ class _Scan:
                 'codex_command_turn_id': turn_id} if turn_id else {}
 
     def _call(self, call_id: str, name: str, args: dict | None, start: str | None,
-              command_turn: str | None = None) -> _Call:
+              command_turn: str | None = None, *, issued: bool = True) -> _Call:
         identity = (command_turn, call_id) if command_turn else call_id
         existing = self.calls.get(identity)
         if existing is not None:
             return existing
-        owner = self._owner_step()
-        if owner is None or owner.prompt_uuid != self.current_prompt:
-            owner = self._step(start, call_id)
+        owner = self._tool_owner(start, call_id, issued)
         call = {
             'id': call_id,
             'name': name,
@@ -518,6 +517,8 @@ class _Scan:
             'input_token_estimate': None,
             'image_token_estimate': None,
             'source_prompt_id': self.turn_id,
+            'codex_input_span_id': f'prompt-{owner.prompt_uuid[:13]}'
+            if issued and owner and owner.prompt_uuid else None,
         }
         if owner is not None:
             owner.tool_calls.append(call)
@@ -528,6 +529,17 @@ class _Scan:
         self.calls[identity] = c
         self.call_order.append(identity)
         return c
+
+    def _tool_owner(self, start: str | None, call_id: str, issued: bool) -> _Step | None:
+        if self.turn_id and self.prompts:
+            if self.prompts[-1][3] != self.turn_id:
+                return None
+            if not issued and sum(p[3] == self.turn_id for p in self.prompts) > 1:
+                return None
+        owner = self._owner_step()
+        if owner is None or owner.prompt_uuid != self.current_prompt:
+            owner = self._step(start, call_id)
+        return owner
 
     def _complete_item(self, c: _Call, item: dict, end: str | None) -> None:
         status = _str(item.get('status')) or 'completed'
@@ -758,6 +770,8 @@ def _tool_attrs(c: _Call) -> dict:
         'turn_uuid': c.turn_uuid,
         'transcript_source': True,
     }
+    if c.call.get('codex_input_span_id'):
+        attrs['codex_input_span_id'] = c.call['codex_input_span_id']
     if c.call.get('source_prompt_id'):
         attrs['source_prompt_id'] = c.call['source_prompt_id']
     if c.command_item is not None:

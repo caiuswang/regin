@@ -67,3 +67,22 @@ export function withNodeChildren(nodes, spanId, children) {
   })
   return changed ? next : nodes
 }
+
+export function dropReattachedRoots(nodes) {
+  if (!nodes.some(node => node.data?.codex_offpage || node.data?.codex_unassigned)) return nodes
+  const descendants = new Set()
+  const collect = children => {
+    for (const child of children) {
+      descendants.add(child.data?.span_id)
+      if (child.children?.length) collect(child.children)
+    }
+  }
+  for (const node of nodes) {
+    if (node.children?.length) collect(node.children)
+  }
+  return nodes.filter(node => !descendants.has(node.data?.span_id))
+}
+
+export function withReattachedChildren(nodes, spanId, children) {
+  return dropReattachedRoots(withNodeChildren(nodes, spanId, children))
+}

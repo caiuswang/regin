@@ -1,10 +1,11 @@
+import { compareTraceInputOrder } from '../utils/traceInputOrder.js'
 import { ref, watch, nextTick } from 'vue'
 import api from '../api'
 import {
   dropRetiredSpans, dropStalePendingSpans, isPendingPlaceholderId,
 } from '../utils/traceFormatters.js'
 import { isSyntheticSpanId } from './useSpanTree.js'
-import { findNodeBySpanId, withNodeChildren } from '../utils/spanTree.js'
+import { dropReattachedRoots, findNodeBySpanId, withReattachedChildren } from '../utils/spanTree.js'
 import { scrollSpanRowIntoView } from '../utils/scrollSpanRow.js'
 import { getTraceScroller } from '../utils/traceScroller.js'
 
@@ -513,7 +514,9 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
   async function refreshRecentRootSubtrees(roots) {
     if (!roots.length) return
     const sorted = [...roots].sort((a, b) =>
-      new Date(a.data.start_time) - new Date(b.data.start_time)
+      a.data.prompt_start_time || b.data.prompt_start_time
+        ? compareTraceInputOrder(a.data, b.data)
+        : new Date(a.data.start_time) - new Date(b.data.start_time)
     )
     // Don't trust the cached `leaf` flag here. It's a snapshot from the
     // initial shallow load — a prompt that was childless then may have
@@ -577,7 +580,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
         // the per-root endpoint this replaced returned `[]` for that case,
         // and skipping it leaves a stale subtree expanded in the timeline.
         const children = data.subtrees?.[spanId] || []
-        treeNodes.value = withNodeChildren(
+        treeNodes.value = withReattachedChildren(
           treeNodes.value, spanId, hydrateNodes(children, byId))
         // Whole now, either way: a root we sent no watermark for was answered
         // in full, and one we did was answered with everything that moved. So
@@ -671,7 +674,12 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
     const retired = new Set(data.retired_span_ids || [])
     const isStalePlaceholder = n => n.data?.status_code === 'PENDING'
       && isPendingPlaceholderId(n.data?.span_id)
-    const older = treeNodes.value.filter(n => (n.data?.id ?? Infinity) < minFreshId
+    const firstInput = freshTail.find(n => n.data?.prompt_start_time)?.data
+    const freshSpanIds = new Set(freshTail.map(n => n.data?.span_id))
+    const older = treeNodes.value.filter(n => !freshSpanIds.has(n.data?.span_id)
+      && (firstInput && n.data?.prompt_start_time
+        ? compareTraceInputOrder(n.data, firstInput) < 0
+        : (n.data?.id ?? Infinity) < minFreshId)
       && !retired.has(n.data?.span_id)
       && !isStalePlaceholder(n))
 
@@ -686,7 +694,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
       return fresh
     })
 
-    treeNodes.value = [...older, ...reconciled]
+    treeNodes.value = dropReattachedRoots([...older, ...reconciled])
     if (data.newest_loaded_id != null) newestLoadedId.value = data.newest_loaded_id
     if (older.length === 0) {
       // No older-than-page history is loaded, so the fresh page's cursors are
@@ -779,7 +787,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
     try {
       const data = await api.get(`/sessions/${route.params.id}/spans/${spanId}/children`)
       mergeLoadedSpans(data.spans || [])
-      treeNodes.value = withNodeChildren(
+      treeNodes.value = withReattachedChildren(
         treeNodes.value, spanId, hydrateNodes(data.children, spanIndex(data)))
     } finally {
       loadingChildren.value.delete(spanId)
@@ -801,7 +809,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
         `/sessions/${route.params.id}/spans/${rootSpanId}/children?deep=1`,
       )
       mergeLoadedSpans(data.spans || [])
-      treeNodes.value = withNodeChildren(
+      treeNodes.value = withReattachedChildren(
         treeNodes.value, rootSpanId, hydrateNodes(data.children, spanIndex(data)))
       subtreeLoaded.value.add(rootSpanId)
     } finally {
@@ -848,7 +856,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
         // root (retired, reparented) — clear its children rather than keep
         // whatever the shallow map left there.
         const children = data.subtrees?.[id] || []
-        treeNodes.value = withNodeChildren(
+        treeNodes.value = withReattachedChildren(
           treeNodes.value, id, hydrateNodes(children, byId))
         subtreeLoaded.value.add(id)
         const digest = data.digests?.[id]
