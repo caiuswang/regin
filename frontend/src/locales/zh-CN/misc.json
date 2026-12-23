@@ -1157,6 +1157,10 @@
     "paths_placeholder": "frontend/src/views/…",
     "images": "附件",
     "optional": "(可选)",
+    "partial": "缺陷 #{id} 已保存。未上传：{files}。原因：{reason}",
+    "abandon": "完成并放弃未上传的附件",
+    "retry": "重试",
+    "reference_failed": "缺陷 #{id} 已保存。无法更新图片引用：{reason}",
     "report": "报告"
   },
   "feature_follows_chips": {

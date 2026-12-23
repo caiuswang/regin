@@ -1157,6 +1157,10 @@
     "paths_placeholder": "frontend/src/views/…",
     "images": "Attachments",
     "optional": "(optional)",
+    "partial": "Defect #{id} was saved. Still to upload: {files}. {reason}",
+    "abandon": "Finish without remaining attachments",
+    "retry": "Retry",
+    "reference_failed": "Defect #{id} was saved. Could not update image references: {reason}",
     "report": "Report"
   },
   "feature_follows_chips": {

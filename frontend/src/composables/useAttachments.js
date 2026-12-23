@@ -182,6 +182,7 @@ export function useAttachments(resource = 'tasks') {
   async function flush(id) {
     ownerId = id
     const held = items.value.filter(i => i.pending)
+    error.value = ''
     if (!held.length) return true
     busy.value = true
     try {
@@ -191,7 +192,7 @@ export function useAttachments(resource = 'tasks') {
         // this composer just created, and when they do not the reference in
         // the prose is stale — which `resolveAttachmentRefs` renders as
         // visible text rather than as a broken picture.
-        Object.assign(item, { idx: att.idx, kind: att.kind || item.kind, path: pathOf(att.idx),
+        Object.assign(item, { draftIdx: item.idx, idx: att.idx, kind: att.kind || item.kind, path: pathOf(att.idx),
                               filename: att.filename || item.filename, pending: false, file: null })
       }
       return true

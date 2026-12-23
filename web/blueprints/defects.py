@@ -37,7 +37,7 @@ from lib.workspaces import scope as ws_scope
 
 defects_bp = Blueprint("defects", __name__)
 
-_FIELDS = {"symptom", "feature_id", "suspect_paths"}
+_FIELDS = {"symptom", "feature_id", "suspect_paths", "draft_image_indices"}
 
 SCOPE_ALL = defect_query.SCOPE_ALL
 SCOPE_UNATTRIBUTED = defect_query.SCOPE_UNATTRIBUTED
@@ -46,6 +46,16 @@ SCOPE_FEATURE = defect_query.SCOPE_FEATURE
 SCOPE_FIX_ITEM = defect_query.SCOPE_FIX_ITEM
 
 _TRUE = {"1", "true", "yes", "on"}
+
+
+def _draft_images_problem(payload: dict):
+    if "expected_symptom" in payload and not isinstance(payload["expected_symptom"], str):
+        return "expected_symptom must be a string"
+    indices = payload.get("draft_image_indices", [])
+    if not isinstance(indices, list) or any(
+            type(idx) is not int or not 1 <= idx < 2**53 for idx in indices):
+        return "draft_image_indices must be a list of positive integers"
+    return None
 
 
 def _bad_request(payload: dict):
@@ -58,7 +68,7 @@ def _bad_request(payload: dict):
     paths = payload.get("suspect_paths", [])
     if not isinstance(paths, list) or any(not isinstance(p, str) for p in paths):
         return "suspect_paths must be a list of strings"
-    return None
+    return _draft_images_problem(payload)
 
 
 @defects_bp.route("/api/defects", methods=["GET"])
@@ -137,10 +147,11 @@ def api_read_defect(defect_id: int):
 
 
 def _edit_problem(payload: dict):
-    unknown = sorted(set(payload) - {"symptom", "suspect_paths"})
+    unknown = sorted(set(payload) - {"symptom", "suspect_paths", "draft_image_indices",
+                                     "expected_symptom"})
     if unknown:
         return f"unknown field(s): {', '.join(unknown)}"
-    if not payload:
+    if not {"symptom", "suspect_paths"} & payload.keys():
         return "send symptom, suspect_paths, or both"
     if "symptom" in payload and (not isinstance(payload["symptom"], str)
                                  or not payload["symptom"].strip()):
@@ -148,7 +159,7 @@ def _edit_problem(payload: dict):
     paths = payload.get("suspect_paths", [])
     if not isinstance(paths, list) or any(not isinstance(p, str) for p in paths):
         return "suspect_paths must be a list of strings"
-    return None
+    return _draft_images_problem(payload)
 
 
 @defects_bp.route("/api/defects/<int:defect_id>", methods=["PATCH"])
@@ -162,7 +173,9 @@ def api_edit_defect(defect_id: int):
         return jsonify({"error": problem}), 400
     return _write(defect_id, lambda: store.edit(
         defect_id, symptom=payload.get("symptom"),
-        suspect_paths=payload.get("suspect_paths")))
+        suspect_paths=payload.get("suspect_paths"),
+        expected_symptom=payload.get("expected_symptom"),
+        draft_image_indices=payload.get("draft_image_indices", ())))
 
 
 @defects_bp.route("/api/defects", methods=["POST"])
@@ -176,7 +189,8 @@ def api_open_defect():
     try:
         recorded = store.record_reporting(
             payload["symptom"], feature_id=feature_id,
-            suspect_paths=payload.get("suspect_paths", []))
+            suspect_paths=payload.get("suspect_paths", []),
+            draft_image_indices=payload.get("draft_image_indices", ()))
     except store.DefectError as exc:
         return _refused(exc)
     return jsonify({"outcome": recorded.outcome,

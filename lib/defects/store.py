@@ -42,6 +42,7 @@ from lib.workspaces import scope as ws_scope
 log = get_activity_logger("defects")
 
 _WHITESPACE = re.compile(r"\s+")
+_DRAFT_IMAGE = re.compile(r"\n*!\[[^\]]*\]\(image:(\d+)\)\n*")
 
 #: What `record` did, so a caller can say so. An agent that retries a failed
 #: command must not read a silent no-op as a successful open.
@@ -75,6 +76,13 @@ def symptom_key(symptom: str) -> str:
     """The dedup axis: case- and whitespace-insensitive, so the same complaint
     typed twice matches while the reporter's own wording is stored verbatim."""
     return _WHITESPACE.sub(" ", symptom).strip().lower()
+
+
+def _report_key(symptom: str, draft_image_indices: Iterable[int]) -> str:
+    indices = {str(idx) for idx in draft_image_indices}
+    text = _DRAFT_IMAGE.sub(
+        lambda match: "" if match[1] in indices else match[0], symptom)
+    return symptom_key(text) or symptom_key(symptom)
 
 
 def _check_symptom(symptom: str) -> None:
@@ -196,7 +204,8 @@ class Recorded:
 
 def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
                      session_id: Optional[str] = None,
-                     suspect_paths: Iterable[str] = (), session=None) -> Recorded:
+                     suspect_paths: Iterable[str] = (), session=None,
+                     draft_image_indices: Iterable[int] = ()) -> Recorded:
     """Open a defect, or report the one already tracking this symptom.
 
     Dedup runs on whichever axis the row has: `(feature_id, symptom_key)` when
@@ -212,7 +221,7 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
         raise DefectError("a defect needs a symptom")
     _check_symptom(symptom)
     _require_feature(feature_id)
-    key = symptom_key(symptom)
+    key = _report_key(symptom, draft_image_indices)
     paths = list(suspect_paths)
     own_session = session is None
     with SessionLocal() if own_session else nullcontext(session) as session:
@@ -220,6 +229,8 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
         found = None
         if feature_id is not None:
             found = _existing(session, feature_id, key)
+            if found is None and key != symptom_key(symptom):
+                found = _existing(session, feature_id, symptom_key(symptom))
         elif session_id:
             found = _existing_in_session(session, session_id, key)
         if found is not None:
@@ -511,7 +522,9 @@ def clean_paths(paths: Iterable[str]) -> list[str]:
 
 
 def edit(defect_id: int, *, symptom: Optional[str] = None,
-         suspect_paths: Optional[Iterable[str]] = None) -> Defect:
+         suspect_paths: Optional[Iterable[str]] = None,
+         expected_symptom: Optional[str] = None,
+         draft_image_indices: Iterable[int] = ()) -> Defect:
     """Rewrite a defect's wording and/or its suspect paths, open or closed.
 
     The dedup key moves with the wording, so a rewrite that lands on another
@@ -525,8 +538,14 @@ def edit(defect_id: int, *, symptom: Optional[str] = None,
     with SessionLocal() as session:
         _require_live_defect(session, defect_id)
         row = _get(session, defect_id)
+        if expected_symptom is not None and row.symptom != expected_symptom:
+            raise DefectError("the symptom changed while its attachments were uploading")
         if symptom is not None:
-            _reword(session, row, symptom)
+            _reword(session, row, symptom, draft_image_indices)
+            if expected_symptom is not None:
+                # A later attachment must not take over a missing reference.
+                row.attachment_high_water = max(
+                    row.attachment_high_water, max(draft_image_indices, default=0))
         if suspect_paths is not None:
             paths = clean_paths(suspect_paths)
             row.suspect_paths_json = json.dumps(paths) if paths else None
@@ -539,11 +558,12 @@ def edit(defect_id: int, *, symptom: Optional[str] = None,
         return row
 
 
-def _reword(session, row: Defect, symptom: str) -> None:
+def _reword(session, row: Defect, symptom: str,
+            draft_image_indices: Iterable[int] = ()) -> None:
     if not symptom.strip():
         raise DefectError("a defect needs a symptom")
     _check_symptom(symptom)
-    key = symptom_key(symptom)
+    key = _report_key(symptom, draft_image_indices)
     clash = None
     if row.feature_id is not None:
         clash = _existing(session, row.feature_id, key)

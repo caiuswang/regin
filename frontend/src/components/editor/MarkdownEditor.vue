@@ -59,6 +59,7 @@ const props = defineProps({
   // Declared so a host's uploader never falls through onto the textarea as
   // an attribute; the host's own paste/drop handlers call it.
   attach: { type: Function, default: null },
+  attachmentLines: { type: Boolean, default: false },
   previewTestid: { type: String, default: null },
   verbatim: { type: Boolean, default: false },
   // The focus layout's title line: what is being edited.
@@ -181,7 +182,7 @@ onBeforeUnmount(() => sizes?.disconnect())
 function insertImages(idxs, event = null) {
   if (!idxs?.length) return
   if (mode.value === 'rich') {
-    rich.value?.insertImages(idxs, event)
+    rich.value?.insertImages(idxs, event, props.attachmentLines)
     return
   }
   emit('update:modelValue', withCaretInsert(caretTarget(event, textarea.value), props.modelValue, attachmentRefBlock(idxs)))

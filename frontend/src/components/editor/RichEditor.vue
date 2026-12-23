@@ -379,7 +379,7 @@ function attachmentNode(schema, item) {
   return schema.nodes.image.create({ idx: item.idx, alt: '', src: null, title: null }).toJSON()
 }
 
-function insertImages(taken, event = null) {
+function insertImages(taken, event = null, asLines = false) {
   const ed = editor.value
   if (!ed || !taken?.length) return
   const box = event?.target
@@ -387,9 +387,13 @@ function insertImages(taken, event = null) {
     insertIntoBox(box, attachmentRefBlock(taken))
     return
   }
-  const nodes = taken.map((item) => attachmentNode(ed.schema, item))
+  const nodes = taken.map((item) => {
+    const image = attachmentNode(ed.schema, item)
+    return asLines ? { type: 'paragraph', content: [image] } : image
+  })
   const { selection } = ed.state
-  const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to }
+  const preserveSelection = asLines || selection instanceof NodeSelection
+  const at = preserveSelection ? selection.to : { from: selection.from, to: selection.to }
   ed.chain().focus().newUndoStep().insertContentAt(at, nodes).run()
 }
 
