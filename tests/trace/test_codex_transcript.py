@@ -696,3 +696,19 @@ def test_failed_hook_completes_pending_patch_with_recorded_path(codex_home, flas
     attrs = flask_client.get(api + '/spans/' + patch['span_id'] + '/content').json['attributes']
     assert attrs['file_changes'] == [{'path': '旧文件', 'op': 'delete'}]
     assert (attrs['status'], attrs['error']) == ('failed', '操作未执行')
+
+
+def test_image_view_completed_after_steer_keeps_issuing_input(tmp_path):
+    from lib.trace.codex_transcript import entry_key, read_usage_codex
+
+    records = [json.loads(line) for line in (FIXTURES / 'artifacts_real.jsonl').read_text().splitlines()]
+    meta, prompt, _, image = records[:4]
+    trace = meta['payload']['id']
+    steer = {**prompt, 'timestamp': image['timestamp'], 'payload': {
+        **prompt['payload'], 'item': {**prompt['payload']['item'], 'id': 'steer'},
+    }}
+    before_steer = {**image['payload'], 'started_at_ms': image['payload']['started_at_ms'] - 1}
+    path = tmp_path / 'rollout.jsonl'
+    path.write_text('\n'.join(map(json.dumps, [meta, prompt, steer, {**image, 'payload': before_steer}])))
+    call, = read_usage_codex(str(path)).tool_spans
+    assert call['attributes']['codex_input_span_id'] == 'prompt-' + entry_key(trace, prompt['payload']['item']['id'])

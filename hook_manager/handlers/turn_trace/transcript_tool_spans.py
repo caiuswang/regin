@@ -17,7 +17,7 @@ def _cache_key(spec: dict) -> str:
     attrs = spec['attributes']
     if attrs.get('status') == 'unknown':
         return f"{spec['span_id']}:unknown"
-    if attrs.get('codex_command') or attrs.get('collaboration_operation') or attrs.get('user_message') or spec['name'] == 'tool.apply_patch':
+    if attrs.get('codex_command') or attrs.get('collaboration_operation') or attrs.get('user_message') or spec['name'] in ('tool.apply_patch', 'tool.view_image'):
         # 同一调用可先出现活动、后补正文或结果；重读应更新原跨度。
         projection = json.dumps(spec, sort_keys=True).encode()
         return f"{spec['span_id']}:{hashlib.sha256(projection).hexdigest()}"

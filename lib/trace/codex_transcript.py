@@ -479,10 +479,29 @@ class _Scan:
         command_turn = self._command_turn(payload) if command_item else None
         call = self._call(item['id'], _item_tool_name(item), args, start, command_turn,
                           issued=not completed)
+        if item.get('type') == 'ImageView' and not call.call.get('codex_input_span_id'):
+            owner = self._image_input_at_start(payload)
+            if owner:
+                call.call['codex_input_span_id'] = owner
         self._merge_item_input(call, item, args, command_turn, completed)
         if completed and (item.get('type') != 'SubAgentActivity' or call.status is None):
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
+
+    def _image_input_at_start(self, payload: dict) -> str | None:
+        turn = self._command_turn(payload)
+        started = _ms_iso(payload.get('started_at_ms'))
+        if not turn or not started:
+            return None
+        inputs = [(stamp, key) for key, _, stamp, turn_id in self.prompts if turn_id == turn]
+        if any(not stamp or stamp == started for stamp, _ in inputs):
+            return None
+        eligible = [(stamp, key) for stamp, key in inputs if stamp < started]
+        if eligible:
+            latest = max(stamp for stamp, _ in eligible)
+            owners = {key for stamp, key in eligible if stamp == latest}
+            if len(owners) == 1:
+                return 'prompt-' + owners.pop()
 
     def _merge_command_input(self, call: _Call, args: dict, turn: str | None, completed: bool) -> None:
         call.command_item = self._command_identity(turn)
@@ -632,6 +651,7 @@ def _mcp_name(item: dict) -> str:
 _ITEM_TOOL_NAMES = {
     'CommandExecution': lambda item: 'Bash',
     'FileChange': lambda item: 'apply_patch',
+    'ImageView': lambda item: 'view_image',
     'McpToolCall': _mcp_name,
     'CollabAgentToolCall': lambda item: _str(item.get('tool')) or 'CollabAgentToolCall',
     'WebSearch': lambda item: 'web_search',
@@ -670,6 +690,7 @@ def _mcp_input(item: dict) -> dict:
 
 _ITEM_TOOL_INPUTS = {
     'CommandExecution': _command_input,
+    'ImageView': lambda item: {'file_path': item.get('path')},
     'FileChange': structured_changes,
     'McpToolCall': _mcp_input,
     'CollabAgentToolCall': lambda item: {

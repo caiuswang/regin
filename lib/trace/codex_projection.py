@@ -118,7 +118,27 @@ def prepare_codex_spans(spans: list[dict], scopes: set[str]) -> list[dict]:
                 updated['codex_pending_id'] = pending_id
                 break
     inputs = [prepared.get((s.get('trace_id'), s['span_id']), s) for s in spans]
-    return _attach_hook_issues(inputs, scopes)
+    return _attach_hook_issues(_attach_image_owners(inputs, scopes), scopes)
+
+
+def _attach_image_owners(spans: list[dict], scopes: set[str]) -> list[dict]:
+    owners = defaultdict(set)
+    for span in spans:
+        attrs = span['attributes']
+        if (span.get('trace_id') in scopes and span['name'] == 'tool.view_image'
+                and attrs.get('transcript_source') and (owner := attrs.get('codex_input_span_id'))
+                and (key := issue_key(span))):
+            owners[key].add(owner)
+    if not owners:
+        return spans
+    result = []
+    for span in spans:
+        candidates = owners.get(issue_key(span))
+        if candidates and len(candidates) == 1 and not span['attributes'].get('transcript_source'):
+            attrs = {**span['attributes'], 'codex_input_span_id': next(iter(candidates))}
+            span = {**span, 'attributes': attrs}
+        result.append(span)
+    return result
 
 
 def _attach_hook_issues(spans: list[dict], scopes: set[str]) -> list[dict]:

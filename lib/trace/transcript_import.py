@@ -84,7 +84,7 @@ def _without_hooked_calls(usage, trace_id: str):
         s for s in usage.tool_spans
         if (s['attributes'].get('tool_use_id') not in hooked
             or s['attributes'].get('collaboration_operation')
-            or s['name'] == 'tool.apply_patch'
+            or s['name'] in ('tool.apply_patch', 'tool.view_image')
             or is_user_notice(s['name']))))
 
 
