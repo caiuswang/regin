@@ -130,3 +130,11 @@ def test_a_dedup_hit_on_a_closed_row_refuses_and_points_at_reopen():
     assert again.exit_code != 0
     assert f"reopen {row.id}" in again.output
     assert store.get(row.id).round == 1
+
+
+def test_draft_image_preserves_original_paragraph_boundary(feature_row):
+    feature = feature_row()
+    prior = store.record("one\n\ntwo", feature_id=feature.id)
+    result = store.record_reporting(
+        "one\n\n![](image:1)\n\ntwo", feature_id=feature.id, draft_image_indices=[1])
+    assert result.defect.id == prior.id

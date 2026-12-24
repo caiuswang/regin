@@ -96,7 +96,7 @@ test('test_defect_image_placeholders', async ({ page }) => {
   await expect(previews).toHaveCount(2)
   const { defect } = await submit(page)
   await expect(form).toBeHidden()
-  await expectDetail(page, defect.id, [1, 7], ['one.png', 'three.png'])
+  await expectDetail(page, defect.id, [4, 7], ['one.png', 'three.png'])
 })
 
 test('test_defect_image_partial_retry', async ({ page }) => {
@@ -127,7 +127,7 @@ test('test_defect_image_partial_retry', async ({ page }) => {
   await expect(form).toBeHidden()
   expect(creates).toBe(1)
   expect(attempts).toEqual([1, 2, 2])
-  await expectDetail(page, defect.id, [2, 4], ['one.png', 'two.png'])
+  await expectDetail(page, defect.id, [3, 4], ['one.png', 'two.png'])
 })
 
 test('test_defect_image_dedup', async ({ page }) => {
@@ -163,7 +163,14 @@ test('test_abandoned_defect_image_keeps_missing_reference', async ({ page }) => 
     const body = route.request().postDataJSON()
     if (body.idx === 2) {
       const path = new URL(route.request().url()).pathname.slice('/api'.length)
-      await post(path, { idx: 2, filename: 'elsewhere.png', data_b64: png.toString('base64') })
+      const extra = await post(path, { idx: 2, filename: 'elsewhere.png', data_b64: png.toString('base64') })
+      const reader = await page.context().newPage()
+      await reader.goto(path.replace('/attachments', ''))
+      await expect(reader.getByTestId('defect-images').getByRole('img', { name: 'elsewhere.png' })).toBeVisible()
+      await expect(reader.locator('.dst-missing')).toHaveCount(2)
+      await expect(reader.getByTestId('defect-symptom-image')).toHaveCount(0)
+      await reader.close()
+      expect(extra.attachment.idx).toBe(4)
       return route.fulfill({ status: 400, json: { error: 'refused' } })
     }
     return route.continue()
@@ -173,7 +180,7 @@ test('test_abandoned_defect_image_keeps_missing_reference', async ({ page }) => 
   await page.getByRole('button', { name: 'Finish without remaining attachments' }).click()
   await expect(form).toBeHidden()
   const extra = await post(`/defects/${defect.id}/attachments`, { filename: 'later.png', data_b64: png.toString('base64') })
-  expect(extra.attachment.idx).toBe(4)
-  await expectDetail(page, defect.id, [1], ['one.png'])
+  expect(extra.attachment.idx).toBe(5)
+  await expectDetail(page, defect.id, [3], ['one.png'])
   await expect(page.locator('.dst-missing')).toHaveCount(1)
 })

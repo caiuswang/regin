@@ -42,7 +42,7 @@ from lib.workspaces import scope as ws_scope
 log = get_activity_logger("defects")
 
 _WHITESPACE = re.compile(r"\s+")
-_DRAFT_IMAGE = re.compile(r"\n*!\[[^\]]*\]\(image:(\d+)\)\n*")
+_DRAFT_IMAGE = re.compile(r"\n?!\[[^\]]*\]\(image:(\d+)\)\n?")
 
 #: What `record` did, so a caller can say so. An agent that retries a failed
 #: command must not read a silent no-op as a successful open.
@@ -221,6 +221,7 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
         raise DefectError("a defect needs a symptom")
     _check_symptom(symptom)
     _require_feature(feature_id)
+    draft_image_indices = tuple(draft_image_indices)
     key = _report_key(symptom, draft_image_indices)
     paths = list(suspect_paths)
     own_session = session is None
@@ -237,6 +238,7 @@ def record_reporting(symptom: str, *, feature_id: Optional[int] = None,
             return Recorded(_dedup_hit(session, found, paths, commit=own_session), DEDUPED)
         row = Defect(
             feature_id=feature_id, symptom=symptom.strip(), symptom_key=key,
+            attachment_high_water=max(draft_image_indices, default=0),
             reported_by_trace=session_id, opened_at=_now(), updated_at=_now(),
             suspect_paths_json=json.dumps(paths) if paths else None)
         _bind_blame(row)
