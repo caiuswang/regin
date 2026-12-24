@@ -269,6 +269,8 @@ def api_session_span_children(trace_id, span_id):
     tree nodes. Pass `?deep=1` to get the full subtree with inline
     children — used by the Trace view's reload path to refresh the
     active prompt's subtree without re-fetching the whole session.
+    With `include_parent=1`, a deep response also includes the parent in
+    `spans` so a deep link can render a prompt outside the loaded page.
     """
     deep = request.args.get('deep', '').lower() in ('1', 'true')
     widened, tree = trace_service.fetch_session_projection(
@@ -279,6 +281,8 @@ def api_session_span_children(trace_id, span_id):
     if deep:
         descendant_ids: set[str] = set()
         _collect_descendant_ids(children, descendant_ids)
+        if request.args.get('include_parent') == '1':
+            descendant_ids.add(span_id)
         return jsonify({
             'trace_id': trace_id,
             'parent_span_id': span_id,

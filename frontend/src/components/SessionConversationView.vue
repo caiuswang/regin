@@ -551,7 +551,7 @@ async function unfoldFor(spanId, owner) {
 // for a selection this instance hasn't landed on yet.
 let lastUnfoldedSpanId = null
 let lastRevealedSpanId = null
-watch([() => props.selectedSpan?.span_id, () => props.spans.length], async ([id]) => {
+async function revealSelection(id) {
   if (!id) return
   const owner = promptOwnerOf(id)
   const follow = props.followSelection
@@ -571,7 +571,13 @@ watch([() => props.selectedSpan?.span_id, () => props.spans.length], async ([id]
   if (!target) return
   lastRevealedSpanId = id
   revealRow(target)
-}, { flush: 'post' })
+}
+
+watch([() => props.selectedSpan?.span_id, () => props.spans.length],
+  ([id]) => revealSelection(id), { flush: 'post' })
+onMounted(() => {
+  if (props.selectedSpan?.name === 'rule.check') return revealSelection(props.selectedSpan.span_id)
+})
 
 // ── On-demand content fetching ────────────────────────────────
 function needsContentFetch(span) {

@@ -481,7 +481,8 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
         }
         const rootId = a?.root_span_id
         if (rootId) {
-          await ensureSpanSubtreeLoaded(rootId)
+          const includeParent = !findNodeBySpanId(treeNodes.value, rootId)
+          await ensureSpanSubtreeLoaded(rootId, { includeParent })
           hit = allSpans.value.find(s => s.span_id === target)
         }
       } catch (e) {
@@ -786,7 +787,7 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
     }
   }
 
-  async function ensureSpanSubtreeLoaded(rootSpanId, { force = false } = {}) {
+  async function ensureSpanSubtreeLoaded(rootSpanId, { force = false, includeParent = false } = {}) {
     // Synthesized scoped-task prompt ids exist only client-side — 404 upstream.
     if (!rootSpanId || isSyntheticSpanId(rootSpanId)) return
     if (!force && subtreeLoaded.value.has(rootSpanId)) return
@@ -797,8 +798,9 @@ export function useTraceData(route, { session, allSpans, selectedSpan, router })
     // renders lazily via expandedKeys, so grafting the full subtree is cheap.
     loadingChildren.value.add(rootSpanId)
     try {
+      const query = includeParent ? 'deep=1&include_parent=1' : 'deep=1'
       const data = await api.get(
-        `/sessions/${route.params.id}/spans/${rootSpanId}/children?deep=1`,
+        `/sessions/${route.params.id}/spans/${encodeURIComponent(rootSpanId)}/children?${query}`,
       )
       mergeLoadedSpans(data.spans || [])
       treeNodes.value = withNodeChildren(

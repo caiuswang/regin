@@ -59,6 +59,22 @@ async function seedFixture(page) {
           total_rules: 1,
         },
       },
+      ...Array.from({ length: 51 }, (_, index) => ({
+        trace_id: traceId,
+        span_id: `recent-${traceId}-${index}`,
+        parent_id: null,
+        name: 'prompt',
+        start_time: new Date(now.getTime() - 1800_000 + index * 1000).toISOString(),
+        attributes: { text: `Later prompt ${index}`, is_test: true },
+      })),
+      {
+        trace_id: traceId,
+        span_id: `end-${traceId}`,
+        parent_id: null,
+        name: 'session.end',
+        start_time: new Date(now.getTime() - 1700_000).toISOString(),
+        attributes: { is_test: true },
+      },
     ],
   })
   expect(spanRes.ok()).toBeTruthy()
@@ -116,20 +132,15 @@ test('drawer event row deep-links to span in session trace', async ({ page }) =>
   const convoTab = page.locator('button', { hasText: 'Conversation' }).first()
   await expect(convoTab).toBeVisible({ timeout: 10000 })
 
-  // Selection actually applied — rule.check spans nest under their
-  // owning prompt and aren't in the initial shallow paginated load, so
-  // the deep-link path falls back to the full-map fetch before
-  // resolving. The rule.check row only renders inside the conversation
-  // view when (a) the parent prompt is expanded and (b) the span is in
-  // allSpans, so its "rule" label + `bg-blue-50` selection background
-  // are jointly load-bearing.
-  const selectedCheckRow = page.locator(
-    'div.event-selected:has-text("rule")'
-  ).first()
-  await expect(selectedCheckRow).toBeVisible({ timeout: 10000 })
-  // The detail panel reflects the rule.check span's file_path
-  // attribute because selectedSpan binds the aside content.
-  await expect(page.locator('body')).toContainText('Example.java', { timeout: 10000 })
+  const selectedCheckRow = page.locator('.event-selected').filter({ hasText: 'Example.java' })
+  const detail = page.locator('.trace-detail-rail')
+  const assertSelection = async () => {
+    await expect(selectedCheckRow).toBeVisible({ timeout: 10000 })
+    await expect(detail.getByText('Example.java', { exact: false }).first()).toBeVisible()
+  }
+  await assertSelection()
+  await page.reload()
+  await assertSelection()
 })
 
 function runCodexChecks(dir, sessionId) {
