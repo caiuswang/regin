@@ -89,7 +89,7 @@ const status = computed(() => {
       :variant="scope === key ? 'secondary' : 'ghost'" :aria-pressed="scope === key"
       :data-testid="'diff-' + key" @click="scope = key">{{ label(key) }}</Button>
     <span v-if="listing?.entries && status !== 'partial'">
-      {{ label(scope === 'workspace' ? 'files' : 'patches', { n: listing.entries.length }) }}
+      {{ label('files', { n: listing.entries.length }) }}
     </span>
     <Button v-if="!pageQuery" :as="RouterLink" :to="pageLink" target="_blank" rel="noopener" :aria-label="label('new_tab')"
       size="sm" variant="ghost" class="ml-auto" data-testid="diff-open-page">
@@ -113,7 +113,6 @@ const status = computed(() => {
         <div data-testid="diff-path" class="shrink-0 [overflow-wrap:anywhere] overflow-auto max-h-1/3">
           {{ label(selected.op) }} · {{ path(selected) }}
           <span v-if="selected.event?.commit" :title="selected.event.commit"> · {{ label('commit', { id: selected.event.commit.slice(0, 8) }) }}</span>
-          <span v-if="selected.event"> · {{ label('turn', { id: selected.event.turn_id }) }}</span>
         </div>
         <p v-if="empty" class="text-fg-muted" role="status">{{ label('empty_file') }} · +0 / −0</p>
         <template v-else-if="detail?.state === 'text'">

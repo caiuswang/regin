@@ -159,11 +159,12 @@ def commit_changes(thread, prefix, subject):
     return sha, changes
 
 
-def commit_detail(root, before, after):
-    def read(oid):
-        return _run(root, "cat-file", "blob", oid.decode()) if oid.strip(b"0") else b""
+def read_blob(root, oid):
+    return _run(root, "cat-file", "blob", oid.decode()) if oid.strip(b"0") else b""
 
+
+def commit_detail(root, before, after):
     try:
-        return content_detail(read(before), read(after))
+        return content_detail(read_blob(root, before), read_blob(root, after))
     except OSError:
         return {"state": "missing"}

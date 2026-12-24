@@ -15,15 +15,14 @@
     "workspace": "Workspace",
     "session": "Session patches",
     "workspace_hint": "Workspace · Compared with HEAD, may include changes by others",
-    "session_hint": "Successful patches and verified Git commits from this thread are listed separately. See Workspace for uncommitted script edits.",
+    "session_hint": "Net changes per file from this thread’s patches and verified Git commits. See Workspace for uncommitted script edits.",
     "commit": "Commit {id}",
     "files": "Files · {n}",
-    "patches": "File patches · {n}",
     "refresh": "Refresh",
     "back": "Back to list",
     "loading": "Loading…",
     "clean": "No workspace changes",
-    "empty": "No successful patches or verified commits in this session",
+    "empty": "No net file changes recorded for this session",
     "partial": "Incomplete record. Some patches may be missing.",
     "no_cwd": "Session directory unavailable",
     "not_git": "Not a Git repository",
@@ -38,8 +37,7 @@
     "modify": "Modified",
     "delete": "Deleted",
     "move": "Moved",
-    "untracked": "Untracked",
-    "turn": "Turn {id}"
+    "untracked": "Untracked"
   },
   "background_shells_block": {
     "title": "Background shells",

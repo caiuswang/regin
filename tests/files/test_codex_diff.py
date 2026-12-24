@@ -293,7 +293,9 @@ def write_child_rollout(path):
     events = [completed("inherited"), start, completed("first", "old"),
               dict(completed("mirror"), type="response_item"), completed("other", thread="x"),
               *(completed(s, status=s) for s in ("failed", "declined", "inProgress", "interrupted")),
-              completed("first", "corrected"), completed("second")]
+              completed("first", "corrected"),
+              completed("second", changes={"a": {"type": "update",
+                        "unified_diff": "@@ -1 +1 @@\n-corrected\n\\ No newline at end of file\n+new\n"}})]
     write_records(path, meta, *(dict(e, ordinal=i) for i, e in enumerate(events, 1)))
 
 
@@ -302,20 +304,17 @@ def test_codex_diff_completed_only(history, repo):
     write_child_rollout(path)
     listing = fetch(scope="session").json
     assert listing["partial"] is False
-    latest, first = listing["entries"]
-    assert [e["event"] for e in (latest, first)] == [
-        {"thread_id": THREAD, "turn_id": turn, "item_id": "tool"} for turn in ("second", "first")]
-    assert first["id"] != latest["id"]
+    entry, = listing["entries"]
+    assert entry["op"] == "add" and "event" not in entry
     root = repo[1]
-    (root / "a").write_text("new")
+    (root / "a").write_text("other")
     git(root, "add", "a")
     git(root, "commit", "-qm", "save")
     assert fetch(scope="session").json == listing
-    assert fetch(id=first["id"]).status_code == 404
-    for entry, body in [(first, "corrected"), (latest, "new")]:
-        detail = fetch(scope="session", id=entry["id"]).json
-        assert (detail["id"], detail["scope"]) == (entry["id"], "session")
-        assert "+" + body in detail["diff"]
+    assert fetch(id=entry["id"]).status_code == 404
+    detail = fetch(scope="session", id=entry["id"]).json
+    assert detail["id"] == entry["id"] and detail["scope"] == "session"
+    assert detail["diff"] == "@@ -0,0 +1 @@\n+new\n"
 
 
 def test_codex_diff_patch_kinds(history):
@@ -333,10 +332,10 @@ def test_codex_diff_patch_kinds(history):
     assert [(e["path"], e["op"], e.get("to")) for e in entries] == [
         ("d", "delete", None), ("m", "move", "dest"), ("u", "modify", None),
         ("w", "modify", None), ("x", "add", None), ("y", "add", None),
-        ("z", "move", "target"), ("/work/demo/b.txt", "add", None)]
+        ("z", "move", "target"), ("b.txt", "add", None)]
     assert all(set(e) <= {"id", "path", "op", "event", "to"} for e in entries)
     items = {e["path"]: fetch(scope="session", id=e["id"]).json for e in entries}
-    assert items["/work/demo/b.txt"]["diff"].endswith("+bye\n")
+    assert items["b.txt"]["diff"].endswith("+bye\n")
     assert items["d"]["diff"].endswith("-gone\n")
     for name in ("u", "z"):
         item = items[name]
@@ -364,7 +363,7 @@ def test_codex_diff_history_gaps(history, tmp_path):
     broken = fetch(scope="session").json
     assert broken["partial"] and len(broken["entries"]) == 1
     write_records(path, META, completed("a"))
-    tail = json.dumps(completed("b"))
+    tail = json.dumps(completed("b", changes={"b": {"type": "add", "content": "second"}}))
     with path.open("a") as stream:
         stream.write(tail[:42])
     assert fetch(scope="session").json == broken
@@ -374,3 +373,115 @@ def test_codex_diff_history_gaps(history, tmp_path):
     assert not refreshed["partial"] and len(refreshed["entries"]) == 2
     write_records(path, META, completed("b"))
     assert fetch(scope="session", id=broken["entries"][0]["id"]).status_code == 404
+
+
+def update(turn, name, old, new, to=None):
+    change = {"type": "update", "unified_diff": f"@@ -1 +1 @@\n-{old}\n+{new}\n"}
+    if to:
+        change["move_path"] = to
+    return completed(turn, changes={name: change})
+
+
+def test_codex_diff_session_net(history):
+    path, fetch = history
+    meta = {"type": "session_meta", "payload": {"id": THREAD, "cwd": "/old/tree"}}
+    first = update("one", "/old/tree/src/f", "A", "B")
+    second = update("two", "src/f", "B", "C")
+    write_records(path, meta, first, second, first)
+    entry, = fetch(scope="session").json["entries"]
+    assert entry["path"] == "src/f" and "event" not in entry
+    assert fetch(scope="session", id=entry["id"]).json["diff"] == "@@ -1 +1 @@\n-A\n+C\n"
+    write_records(path, meta, first, second, update("three", "src/f", "C", "A"))
+    assert fetch(scope="session").json["entries"] == []
+    assert fetch(scope="session", id=entry["id"]).status_code == 404
+    write_records(path, meta, first, update("two", "src/f", "other", "C"))
+    assert fetch(scope="session", id=entry["id"]).json["state"] == "missing"
+    write_records(path, meta, first, update("two", "src/f", "B", "C", "src/g"),
+                  update("three", "/old/tree/src/g", "C", "D"))
+    moved, = fetch(scope="session").json["entries"]
+    assert (moved["op"], moved["path"], moved["to"]) == ("move", "src/f", "src/g")
+    assert fetch(scope="session", id=moved["id"]).json["diff"] == "@@ -1 +1 @@\n-A\n+D\n"
+
+
+def test_codex_diff_commit_net(history, repo):
+    path, fetch = history
+    _, root = repo
+    file = root / "f.py"
+    initial = file.read_text()
+    file.write_text("next\n")
+    git(root, "add", ".")
+    first = committed(git(root, "commit", "-m", "save"))
+    file.write_text("final\n")
+    git(root, "add", ".")
+    second = committed(git(root, "commit", "-m", "save"))
+    native = update("edit", "f.py", "next", "final")
+    write_records(path, META, first, native, second, update("tail", "f.py", "final", "last"))
+    entry, = fetch(scope="session").json["entries"]
+    detail = fetch(scope="session", id=entry["id"]).json
+    assert "-" + initial in detail["diff"] and "+last" in detail["diff"]
+    assert "next" not in detail["diff"] and "final" not in detail["diff"]
+    write_records(path, META, first, update("wrong", "f.py", "next", "uncommitted"), second)
+    assert fetch(scope="session", id=entry["id"]).json["state"] == "missing"
+
+
+def test_codex_diff_move_into_deleted(history):
+    path, fetch = history
+    write_records(path, META, completed("one", changes={"b": {"type": "delete", "content": "old target"}}),
+                  update("two", "a", "before", "after", "b"))
+    moved, deleted = fetch(scope="session").json["entries"]
+    assert (moved["path"], moved["to"], moved["op"]) == ("a", "b", "move")
+    assert (deleted["path"], deleted["op"]) == ("b", "delete")
+    assert "-old target" in fetch(scope="session", id=deleted["id"]).json["diff"]
+    assert "+after" in fetch(scope="session", id=moved["id"]).json["diff"]
+
+
+def test_codex_diff_undo_commit(history, repo):
+    path, fetch = history
+    _, root = repo
+    file = root / "f.py"
+    initial = file.read_text().strip()
+    file.write_text("next\n")
+    git(root, "add", ".")
+    first = committed(git(root, "commit", "-m", "save"))
+    write_records(path, META, first)
+    entry, = fetch(scope="session").json["entries"]
+    write_records(path, META, first, update("undo", "f.py", "next", initial))
+    assert fetch(scope="session").json["entries"] == []
+    assert fetch(scope="session", id=entry["id"]).status_code == 404
+
+
+def test_codex_diff_empty_update(history):
+    path, fetch = history
+    write_records(path, META, update("edit", "a", "first", "second"))
+    entry, = fetch(scope="session").json["entries"]
+    write_records(path, META, completed("edit", changes={"a": {"type": "update", "unified_diff": ""}}))
+    assert fetch(scope="session").json["entries"] == []
+    assert fetch(scope="session", id=entry["id"]).status_code == 404
+
+
+@pytest.mark.parametrize("with_edit", [False, True])
+def test_codex_diff_committed_move(history, repo, with_edit):
+    path, fetch = history
+    _, root = repo
+    initial = (root / "f.py").read_text().strip()
+    (root / "f.py").rename(root / "moved.py")
+    moves = [completed("first", changes={"f.py": {
+        "type": "update", "move_path": "moved.py", "unified_diff": "",
+    }})]
+    destination = "moved.py"
+    if with_edit:
+        destination = "final.py"
+        (root / "moved.py").rename(root / destination)
+        (root / destination).write_text("edited\n")
+        moves.append(update("second", "moved.py", initial, "edited", destination))
+    git(root, "add", ".")
+    commit = committed(git(root, "commit", "-m", "save"))
+    write_records(path, META, *moves, commit)
+    entry, = fetch(scope="session").json["entries"]
+    assert (entry["op"], entry["path"], entry["to"]) == ("move", "f.py", destination)
+    assert entry["event"]["commit"] == git(root, "rev-parse", "HEAD").strip()
+    detail = fetch(scope="session", id=entry["id"]).json
+    if with_edit:
+        assert detail["diff"] == f"@@ -1 +1 @@\n-{initial}\n+edited\n"
+    else:
+        assert detail["state"] == "move_only"
