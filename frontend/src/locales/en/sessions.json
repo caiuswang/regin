@@ -726,6 +726,15 @@
     "inference": "inference {duration}",
     "inference_turn": "inference {duration}, whole turn {turn}"
   },
+  "codex_patch": {
+    "add": "Add",
+    "update": "Update",
+    "delete": "Delete",
+    "move": "Move",
+    "unknown": "Unknown operation",
+    "failed": "Operation failed",
+    "unavailable": "Diff unavailable"
+  },
   "codex_command": {
     "command_unknown": "Command unknown",
     "waiting": "Waiting for approval",

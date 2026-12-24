@@ -513,3 +513,149 @@ def test_codex_command_hook_echoes_share_one_card():
 
     sdk = {**hook, "span_id": "sdk", ORIGIN_KEY: "sdk"}
     assert {row["span_id"] for row in merge_spans([sdk, live])} == {"sdk", live["span_id"]}
+
+
+@pytest.mark.parametrize('session', [ITEM_SID, LEGACY_SID])
+def test_codex_file_changes_reach_trace(codex_home, flask_client, session):
+    from lib.trace.trace_service import ingest_session_spans
+
+    from lib.trace.codex_transcript import entry_key
+
+    stamp = '2026-11-02T11:49:00'
+    changes = {
+        'new': {'type': 'add', 'content': '<literal>\n'},
+        'edited': {'type': 'update', 'unified_diff': '@@\n context\n\n-before\n+after\n'},
+        'removed': {'type': 'delete'},
+        'previous': {'type': 'update', 'move_path': 'next', 'unified_diff': '@@\n-x\n+y\n'},
+    }
+    expected = [
+        {'op': 'add', 'path': 'new', 'diff': '+<literal>\n'},
+        {'op': 'update', 'path': 'edited', 'diff': '@@\n context\n\n-before\n+after\n'},
+        {'op': 'delete', 'path': 'removed'},
+        {'op': 'move', 'path': 'previous', 'to': 'next', 'diff': '@@\n-x\n+y\n'},
+    ]
+    call_id = 'patch-all'
+    if session == ITEM_SID:
+        item = {'id': call_id, 'type': 'FileChange'}
+        records = [_item('turn', {**item, 'changes': {}}, stamp, 'item_started'),
+                   _item('turn', {**item, 'changes': changes, 'status': 'completed'}, stamp)]
+    else:
+        patch = ('*** Begin Patch\n*** Add File: new\n+<literal>\n*** Update File: edited\n'
+                 '@@\n context\n\n-before\n+after\n*** Delete File: removed\n*** Update File: previous\n'
+                 '*** Move to: next\n@@\n-x\n+y\n*** End Patch')
+        records = [{'timestamp': stamp, 'type': 'response_item', 'payload': payload} for payload in (
+            {'type': 'custom_tool_call', 'name': 'apply_patch', 'call_id': call_id, 'input': patch},
+            {'type': 'custom_tool_call_output', 'call_id': call_id,
+             'output': {'output': 'done', 'metadata': {'exit_code': 0}}})]
+    path, = codex_home.rglob(f'*{session}.jsonl')
+    with path.open('a') as stream:
+        stream.writelines(json.dumps(record) + '\n' for record in records)
+    ingest_session_spans([({'trace_id': session, 'span_id': 'hookpatch', 'name': 'tool.apply_patch',
+                            'start_time': stamp, 'status_code': 'OK'}, {'tool_use_id': call_id})])
+    from lib.providers.codex import CodexProvider
+    from lib.trace.transcript_import import import_session
+    trace_id, errors = import_session(CodexProvider(), str(path))
+    assert not errors, errors
+    assert trace_id == session
+
+    spans = flask_client.get(f'/api/sessions/{session}/map').json['spans']
+    patch_id = 'trtool-' + entry_key(session, call_id)
+    assert 'hookpatch' not in {s['span_id'] for s in spans}
+    span, = [s for s in spans if s['span_id'] == patch_id]
+    content = flask_client.get(f"/api/sessions/{session}/spans/{span['span_id']}/content")
+    assert content.status_code == 200
+    attrs = content.json['attributes']
+    assert attrs['file_changes'] == expected
+    assert (attrs['tool_use_id'], attrs['status']) == (call_id, 'completed')
+
+
+def test_patch_failure_diagnostic_survives_import(codex_home, flask_client):
+    from lib.trace.trace_service import ingest_session_spans
+
+    stamp = '2026-11-02T11:49:00'
+    path, = codex_home.rglob(f'*{ITEM_SID}.jsonl')
+    payload = _item('turn', {'id': 'no-detail', 'type': 'FileChange', 'status': 'failed',
+                             'changes': {'known': {}}}, stamp)
+    with path.open('a') as stream:
+        stream.write(json.dumps(payload) + '\n')
+    ingest_session_spans([({'trace_id': ITEM_SID, 'span_id': 'failedhook', 'name': 'tool.failure',
+                            'start_time': stamp, 'status_code': 'ERROR'}, {
+                                'tool_use_id': 'no-detail', 'tool_name': 'apply_patch',
+                                'error': '文件不存在'})])
+    _import(ITEM_SID)
+    spans = flask_client.get(f'/api/sessions/{ITEM_SID}/map').json['spans']
+    assert 'failedhook' not in {s['span_id'] for s in spans}
+    failed, = [s for s in spans if s['name'] == 'tool.apply_patch' and s['status_code'] == 'ERROR']
+    assert failed['status_message'] == '文件不存在'
+    content = flask_client.get(f"/api/sessions/{ITEM_SID}/spans/{failed['span_id']}/content")
+    assert content.json['attributes']['file_changes'] == [{'op': 'unknown', 'path': 'known'}]
+
+    path, = codex_home.rglob(f'*{LEGACY_SID}.jsonl')
+    diagnostic = 'Exit code: 1\nWall time: 0 seconds\nOutput:\n找不到上下文'
+    with path.open('a') as stream:
+        for payload in (
+            {'type': 'custom_tool_call', 'call_id': 'failed', 'name': 'apply_patch',
+             'input': '*** Begin Patch\n*** Update File: old\n@@\n-x\n+y\n*** End Patch'},
+            {'type': 'custom_tool_call_output', 'call_id': 'failed', 'output': diagnostic},
+        ):
+            stream.write(json.dumps({'type': 'response_item', 'timestamp': stamp, 'payload': payload}) + '\n')
+    _import(LEGACY_SID)
+    failed, = _named(LEGACY_SID, 'tool.apply_patch')
+    assert failed['status_code'] == 'ERROR'
+    assert failed['attributes']['output'] == diagnostic
+    assert failed['attributes']['exitCode'] == 1
+
+
+def test_unparsed_patch_keeps_both_sources_on_trace_reads(codex_home, flask_client):
+    from lib.trace.trace_service import ingest_session_spans
+
+    stamp = '2026-05-01T21:00:00'
+    path, = codex_home.rglob(f'*{LEGACY_SID}.jsonl')
+    with path.open('a') as stream:
+        for payload in (
+            {'type': 'custom_tool_call', 'call_id': 'unparsed', 'name': 'apply_patch', 'input': '???'},
+            {'type': 'custom_tool_call_output', 'call_id': 'unparsed', 'output': 'Invalid patch: 缺少头部'},
+        ):
+            stream.write(json.dumps({'type': 'response_item', 'timestamp': stamp, 'payload': payload}) + '\n')
+    ingest_session_spans([({'trace_id': LEGACY_SID, 'span_id': 'echo', 'name': 'tool.failure',
+                            'start_time': stamp, 'status_code': 'ERROR'},
+                           {'tool_use_id': 'unparsed', 'tool_name': 'apply_patch',
+                            'file_path': '文件甲', 'error': '执行失败'})])
+    _import(LEGACY_SID)
+
+    api = f'/api/sessions/{LEGACY_SID}'
+    spans = flask_client.get(api + '/map').json['spans']
+    patch, = [s for s in spans if s['name'] in ('tool.failure', 'tool.apply_patch')]
+    assert (patch['status_code'], patch['status_message']) == ('ERROR', '执行失败')
+    shallow = flask_client.get(api + '/map?shallow=1').json
+    roots = ','.join(s['span_id'] for s in shallow['spans'])
+    expanded = flask_client.get(api + '/subtrees?ids=' + roots).json
+    body, = [s for s in shallow['spans'] + expanded['spans'] if s['span_id'] == patch['span_id']]
+    content = flask_client.get(api + '/spans/' + patch['span_id'] + '/content').json
+    for attrs in (body['attributes'], content['attributes']):
+        assert attrs['file_path'] == '文件甲'
+        assert attrs['error'] == '执行失败'
+        assert attrs['output'] == 'Invalid patch: 缺少头部'
+        assert not attrs.get('file_changes')
+
+
+def test_failed_hook_completes_pending_patch_with_recorded_path(codex_home, flask_client):
+    from lib.trace.trace_service import ingest_session_spans
+
+    stamp = '2026-05-01T21:00:00'
+    path, = codex_home.rglob(f'*{LEGACY_SID}.jsonl')
+    with path.open('a') as stream:
+        stream.write(json.dumps({'type': 'response_item', 'timestamp': stamp, 'payload': {
+            'type': 'custom_tool_call', 'call_id': 'waiting', 'name': 'apply_patch',
+            'input': '*** Begin Patch\n*** Delete File: 旧文件\n*** End Patch'}}) + '\n')
+    ingest_session_spans([({'trace_id': LEGACY_SID, 'span_id': 'failedhook', 'name': 'tool.failure',
+                            'start_time': stamp, 'status_code': 'ERROR'},
+                           {'tool_use_id': 'waiting', 'tool_name': 'apply_patch', 'error': '操作未执行'})])
+    _import(LEGACY_SID)
+    api = f'/api/sessions/{LEGACY_SID}'
+    spans = flask_client.get(api + '/map').json['spans']
+    patch, = [s for s in spans if s['name'] in ('tool.failure', 'tool.apply_patch')]
+    assert (patch['span_id'], patch['status_code']) == ('failedhook', 'ERROR')
+    attrs = flask_client.get(api + '/spans/' + patch['span_id'] + '/content').json['attributes']
+    assert attrs['file_changes'] == [{'path': '旧文件', 'op': 'delete'}]
+    assert (attrs['status'], attrs['error']) == ('failed', '操作未执行')

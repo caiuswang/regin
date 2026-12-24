@@ -726,6 +726,15 @@
     "inference": "推理 {duration}",
     "inference_turn": "推理 {duration}，整轮 {turn}"
   },
+  "codex_patch": {
+    "add": "新增",
+    "update": "修改",
+    "delete": "删除",
+    "move": "移动",
+    "unknown": "未知操作",
+    "failed": "操作失败",
+    "unavailable": "差异不可用"
+  },
   "codex_command": {
     "command_unknown": "命令未知",
     "waiting": "等待审批",

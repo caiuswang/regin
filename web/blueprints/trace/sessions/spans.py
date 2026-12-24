@@ -57,6 +57,27 @@ def _absorbed_prompt_attrs(trace_id: str, span_id: str, raw: dict) -> dict:
     return raw
 
 
+def _recorded_patch_attrs(trace_id: str, span_id: str, attrs: dict) -> dict:
+    from sqlalchemy import func
+    from sqlmodel import select
+    from lib.trace.merge_cross_source import _prefer_recorded_patches
+
+    scope = _subagent_scope(trace_id)
+    stmt = select(SessionSpan.trace_id, SessionSpan.span_id, SessionSpan.name, SessionSpan.status_code,
+                  SessionSpan.status_message, SessionSpan.attributes, SessionSpan.agent_id, SessionSpan.tool_use_id)
+    call_id = func.coalesce(SessionSpan.tool_use_id, func.json_extract(SessionSpan.attributes, '$.tool_use_id'))
+    with SessionLocal() as session:
+        rows = session.execute(_scoped_span_query(stmt, trace_id, scope).where(
+            SessionSpan.name.in_(('tool.apply_patch', 'tool.failure')),
+            call_id == attrs['tool_use_id'],
+        ).order_by(SessionSpan.id)).mappings().all()
+    candidates = [_map_row_to_span(row, trace_id) for row in rows]
+    for patch in _prefer_recorded_patches(candidates):
+        if patch['span_id'] == span_id:
+            return patch['attributes']
+    return attrs
+
+
 @trace_bp.route('/api/sessions/<trace_id>/spans/<span_id>/content')
 def api_span_content(trace_id, span_id):
     """Return the content (attributes) for a single span.
@@ -81,6 +102,9 @@ def api_span_content(trace_id, span_id):
     attributes = json.loads(row[0] or '{}')
     if row[1] == 'prompt':
         attributes = _absorbed_prompt_attrs(trace_id, span_id, attributes)
+    elif attributes.get('tool_use_id') and (row[1] == 'tool.apply_patch' or (
+            row[1] == 'tool.failure' and attributes.get('tool_name') == 'apply_patch')):
+        attributes = _recorded_patch_attrs(trace_id, span_id, attributes)
     return jsonify({
         'trace_id': trace_id,
         'span_id': span_id,
