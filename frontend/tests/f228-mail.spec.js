@@ -72,3 +72,25 @@ test('test_codex_mail_part_fallback', async ({ page }) => {
     await expect(surface).toContainText('The source provided no message body.')
   }
 })
+
+test('test_codex_mail_envelope_in_presentation', async ({ page }) => {
+  const header = 'Message Type: MESSAGE\nTask name: /root\nSender: /root/worker\nPayload:\n'
+  const cipher = 'gAAAA' + 'B'.repeat(90)
+  await openLetters(page, { '/root/worker': { collaboration_parts: [
+    { kind: 'text', text: header + '- 正文' }, { kind: 'unavailable', text: cipher },
+  ] } })
+  async function check(surface) {
+    await expect(surface.getByText('MESSAGE', { exact: true })).toHaveCount(1)
+    await expect(surface.getByRole('listitem', { includeHidden: true })).toContainText('正文')
+    await expect(surface).toContainText('This part is encrypted.')
+    await expect(surface).toContainText('/root/worker → /root')
+    await expect(surface).toContainText('completed')
+    await expect(surface).not.toContainText('Payload:')
+    await expect(surface).not.toContainText(cipher)
+  }
+  for (const surface of await surfaces(page, '/root/worker')) await check(surface)
+  await page.keyboard.press('p')
+  const reader = page.getByTestId('span-present-reader')
+  await expect(reader).toBeVisible()
+  await check(reader)
+})

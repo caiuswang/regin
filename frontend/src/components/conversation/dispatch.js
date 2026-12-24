@@ -21,10 +21,9 @@ import { spanBody } from '../../utils/spanBody.js'
 import { formatter } from '../../i18n/active.js'
 import { isImageRead } from '../files/source.js'
 
-export function isCodexPatch(span) {
-  return span.name === 'tool.apply_patch'
-    || (span.name === 'tool.failure' && span.attributes?.tool_name === 'apply_patch')
-}
+import { isCodexPatch } from '../../utils/codexPatch.js'
+
+export { isCodexPatch }
 
 export function needsContentFetch(span) {
   if (!span) return false

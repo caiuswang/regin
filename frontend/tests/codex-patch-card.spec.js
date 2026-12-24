@@ -71,3 +71,42 @@ test('test_codex_patch_missing_or_failed', async ({ page }) => {
   await expect(cards.last()).toContainText(diagnostic)
   await expect(cards.last()).not.toContainText('+unapplied')
 })
+
+test('test_codex_patch_presentation', async ({ page }) => {
+  const calls = [
+    { status: 'completed', file_changes: [
+      { op: 'add', path: 'one.py', diff: '+<b>literal</b>' },
+      { op: 'move', path: 'two.py', to: 'three.py', diff: '-old\n+new' },
+    ] },
+    { status: 'failed', error: '文件不匹配', diff: '+unapplied-aggregate', file_changes: [
+      { op: 'update', path: 'bad.py', diff: '+unapplied' },
+    ] },
+  ]
+  const cards = await openPatchCalls(page, calls)
+  await cards.first().locator('summary').click()
+  await page.keyboard.press('p')
+  const reader = page.getByTestId('span-present-reader')
+  const patch = reader.getByTestId('present-codex-patch')
+  await expect(patch.locator('section')).toHaveCount(2)
+  await expect(patch.locator('section').first()).toContainText('+<b>literal</b>')
+  await expect(patch.locator('section').last()).toContainText('two.py → three.py')
+  await expect(patch.locator('section').last()).toContainText('-old\n+new')
+  await expect(reader.locator('.present-attrs')).not.toContainText('file_changes')
+  await page.keyboard.press('ArrowDown')
+  for (const text of ['bad.py', '操作失败', '文件不匹配', '差异不可用']) {
+    await expect(patch).toContainText(text)
+  }
+  await expect(reader).not.toContainText('+unapplied')
+})
+
+test('test_codex_patch_aggregate_diff', async ({ page }) => {
+  const diff = '+aggregate-only'
+  const card = await openPatchCalls(page, [{ status: 'completed', diff }])
+  await card.locator('summary').click()
+  await expect(card.locator('pre', { hasText: diff })).toHaveCount(1)
+  await expect(card).not.toContainText('差异不可用')
+  await page.keyboard.press('p')
+  const reader = page.getByTestId('span-present-reader')
+  await expect(reader.locator('pre', { hasText: diff })).toHaveCount(1)
+  await expect(reader).not.toContainText('差异不可用')
+})
