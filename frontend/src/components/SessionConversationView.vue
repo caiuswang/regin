@@ -1,4 +1,5 @@
 <script setup>
+import CodexPatchCard from './conversation/cards/CodexPatchCard.vue'
 import { ref, computed, nextTick, watch, provide, toRef, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConversationToc from './conversation/ConversationToc.vue'
@@ -17,7 +18,7 @@ import FoldStrip from './conversation/cards/FoldStrip.vue'
 import CodexCommandCard from './conversation/cards/CodexCommandCard.vue'
 import CarriedSpan from './conversation/CarriedSpan.vue'
 import SpineFoldToggle from './conversation/SpineFoldToggle.vue'
-import { rendersInConversation, foreignAgentIds, tierOf, keepsOwnCard, chipSpans, TIER_CONDENSED, TIER_FOLDED } from './conversation/dispatch.js'
+import { isCodexPatch, needsContentFetch, rendersInConversation, foreignAgentIds, tierOf, keepsOwnCard, chipSpans, TIER_CONDENSED, TIER_FOLDED } from './conversation/dispatch.js'
 import { taskSnapshotsBySpan } from '../utils/taskSnapshots.js'
 import { useSpanTree } from '../composables/useSpanTree.js'
 import { useConversationPins } from '../composables/useConversationPins.js'
@@ -580,21 +581,6 @@ onMounted(() => {
 })
 
 // ── On-demand content fetching ────────────────────────────────
-function needsContentFetch(span) {
-  if (!span) return false
-  const a = span.attributes || {}
-  return (
-    (span.name === 'prompt' && !a.text) ||
-    (span.name === 'assistant_response' && !a.text) ||
-    // memory.recall carries the injected block lazily — fetch it so the
-    // MemoryRecallRow `block` toggle and the detail panel can show it.
-    (span.name === 'memory.recall' && !a.block) ||
-    // Server-side tools (e.g. advisor) carry their textual response in
-    // `response_text` rather than producing a tool_result.
-    (a.server_side && !a.response_text) ||
-    (span.name === 'tool.advisor' && !a.response_text)
-  )
-}
 function maybeFetchContent(span) {
   if (!needsContentFetch(span)) return
   if (requestedContent.value.has(span.span_id)) return
@@ -971,6 +957,11 @@ function revealFolds(entry) {
               />
             </div>
 
+            <CodexPatchCard
+              v-else-if="isCodexPatch(entry.span)"
+              :span="entry.span"
+              @activate="onActivate"
+            />
             <CodexCommandCard
               v-else-if="entry.span.attributes?.codex_command"
               :key="entry.span.span_id"

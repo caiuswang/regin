@@ -164,7 +164,7 @@ def _cross_source_identity(span: dict, name: str, attrs: dict):
         tool = _tool_span_class(name, attrs)
         if is_user_notice(tool):
             return ('id', 'user_notice', _agent_scope(span), call_id)
-        if attrs.get('collaboration_operation'):
+        if attrs.get('collaboration_operation') or tool == 'tool.apply_patch':
             return ('id', tool, _agent_scope(span), call_id)
         return ('id', tool, call_id)
     return None
@@ -574,6 +574,61 @@ def _codex_command_for_hook(span: dict, commands: dict[tuple, dict[str, dict]]) 
     if isinstance(turn, str) and turn:
         return turns.get(turn)
     return next(iter(turns.values())) if len(turns) == 1 else None
+
+
+def _patch_identity(span: dict) -> tuple | None:
+    attrs = _attrs(span)
+    if _tool_span_class(span.get('name') or '', attrs) == 'tool.apply_patch':
+        if call_id := _tool_use_id(span):
+            return (span.get('trace_id'), _agent_scope(span), call_id)
+    return None
+
+
+def _combine_patch(patch: dict, echo: dict) -> dict:
+    attrs = {**_attrs(echo), **_attrs(patch)}
+    merged = {**patch, 'attributes': attrs}
+    if echo.get('status_code') == 'ERROR':
+        diagnostic = _attrs(echo).get('error') or echo.get('status_message')
+        merged.update(status_code='ERROR', status_message=diagnostic or patch.get('status_message'))
+        if diagnostic:
+            attrs['error'] = diagnostic
+        if attrs.get('status') == 'completed':
+            attrs['status'] = 'failed'
+    return merged
+
+
+def _merged_patch_group(rows: list[dict]) -> tuple[dict, dict] | None:
+    recorded = [s for s in rows if _attrs(s).get('transcript_source')]
+    hooks = [s for s in rows if not _attrs(s).get('transcript_source')]
+    if not recorded or not hooks:
+        return None
+    patch = next((s for s in recorded if s.get('status_code') != 'PENDING'), recorded[0])
+    winner = patch
+    if patch.get('status_code') == 'PENDING':
+        winner = next((s for s in hooks if s.get('status_code') != 'PENDING'), patch)
+    merged = patch
+    for hook in hooks:
+        merged = _combine_patch(merged, hook)
+    if winner is not patch:
+        merged = {**winner, 'name': patch['name'], 'attributes': merged['attributes'],
+                  'status_message': merged.get('status_message') or winner.get('status_message')}
+        merged['attributes']['status'] = 'failed' if winner.get('status_code') == 'ERROR' else 'completed'
+    return winner, merged
+
+
+def _prefer_recorded_patches(spans: list[dict]) -> list[dict]:
+    groups = {}
+    for span in spans:
+        if key := _patch_identity(span):
+            groups.setdefault(key, []).append(span)
+    replacements = {}
+    echoes = set()
+    for rows in groups.values():
+        if pair := _merged_patch_group(rows):
+            winner, merged = pair
+            replacements[id(winner)] = merged
+            echoes.update(id(s) for s in rows if s is not winner)
+    return [replacements.get(id(s), s) for s in spans if id(s) not in echoes]
 
 
 def _drop_resolved_transcript_pendings(spans: list[dict]) -> list[dict]:

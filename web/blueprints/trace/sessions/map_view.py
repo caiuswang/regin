@@ -234,6 +234,8 @@ def _structural_map_spans(trace_id: str) -> list[dict]:
         attrs = s.get('attributes')
         kept = (_kept_live_tool_attrs(attrs) if _is_live_tool_row(s)
                 else _kept_map_attrs(attrs))
+        if s['name'] == 'tool.failure' and (attrs or {}).get('tool_name') == 'apply_patch':
+            kept['tool_name'] = 'apply_patch'
         s.pop('attributes', None)
         s.pop('turn_uuid', None)
         if kept:

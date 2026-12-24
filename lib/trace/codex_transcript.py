@@ -44,6 +44,7 @@ from lib.trace.codex_collaboration import (
     collaboration_attrs, mail_body_parts, merge_collaboration_args, user_notice_attrs,
 )
 from lib.trace.codex_artifacts import extract_artifacts, sanitized_item, sanitized_output
+from lib.trace.codex_file_changes import patch_input, patch_result, structured_changes
 from lib.trace.codex_command import input_attrs, output_attrs, terminal_status
 from lib.trace.tool_input_summary import summarize_tool_input
 from lib.trace.transcript_models import TranscriptUsage, TurnUsage
@@ -483,7 +484,7 @@ class _Scan:
             call.args.update({k: v for k, v in args.items() if v})
         if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity'):
             self._merge_collaboration_item(call, item, args)
-        elif item.get('type') == 'McpToolCall':
+        elif item.get('type') in ('McpToolCall', 'FileChange'):
             call.args.update({k: v for k, v in args.items() if v is not None})
 
     @staticmethod
@@ -584,7 +585,7 @@ class _Scan:
             return
         raw = payload.get('arguments') if sub == 'function_call' else payload.get('input')
         self._step(ts, call_id)
-        self._call(call_id, _LEGACY_TOOL_NAMES.get(name, name), _legacy_args(raw), ts)
+        self._call(call_id, _LEGACY_TOOL_NAMES.get(name, name), _legacy_args(raw, name), ts)
         self.turn_open = True
 
     def _legacy_output(self, c: _Call, output: object, ts: str | None) -> None:
@@ -596,7 +597,10 @@ class _Scan:
             agent = _str(parsed.get('agent_id'))
             if agent:
                 c.agent_ids = [agent]
-        self._finish(c, 'completed', ts)
+        status = 'completed'
+        if c.call['name'] == 'apply_patch':
+            status, c.exit_code = patch_result(text, c.exit_code)
+        self._finish(c, status, ts)
 
 
 _ITEM_HANDLERS = {
@@ -645,11 +649,6 @@ def _command_input(item: dict) -> dict:
     return out
 
 
-def _file_change_input(item: dict) -> dict:
-    paths = list(_dict(item.get('changes')))
-    return {'file_path': paths[0], 'paths': paths} if paths else {}
-
-
 def _mcp_input(item: dict) -> dict:
     args = _parse_json(item.get('arguments'))
     return args if isinstance(args, dict) else {}
@@ -657,7 +656,7 @@ def _mcp_input(item: dict) -> dict:
 
 _ITEM_TOOL_INPUTS = {
     'CommandExecution': _command_input,
-    'FileChange': _file_change_input,
+    'FileChange': structured_changes,
     'McpToolCall': _mcp_input,
     'CollabAgentToolCall': lambda item: {
         k: item[k] for k in ('prompt', 'message', 'model', 'sender_thread_id', 'receiver_thread_ids', 'receiver_agents') if k in item},
@@ -700,10 +699,11 @@ def _receiver_ids(item: dict) -> list[str]:
     return [i for i in ids if _str(i)] if isinstance(ids, list) else []
 
 
-_PATCH_FILE_RE = re.compile(r'^\*\*\* (?:Add|Update|Delete) File: (.+)$', re.MULTILINE)
-
-
-def _legacy_args(raw: object) -> dict | None:
+def _legacy_args(raw: object, name: str) -> dict | None:
+    if name == 'apply_patch' and isinstance(raw, str):
+        patch = patch_input(raw)
+        if patch:
+            return patch
     parsed = _parse_json(raw)
     if isinstance(parsed, dict):
         args = dict(parsed)
@@ -712,9 +712,7 @@ def _legacy_args(raw: object) -> dict | None:
             args['command'] = command
         return args
     if isinstance(raw, str) and raw:
-        # A custom tool's input is raw text; for apply_patch, the patch.
-        paths = _PATCH_FILE_RE.findall(raw)
-        return {'input': raw, 'file_path': paths[0], 'paths': paths} if paths else {'input': raw}
+        return {'input': raw}
     return None
 
 
@@ -785,6 +783,8 @@ def _tool_attrs(c: _Call) -> dict:
     if summary:
         attrs.update(summary)
         attrs['tool_input'] = summary
+    if c.call['name'] == 'apply_patch' and 'file_changes' in c.args:
+        attrs['file_changes'] = c.args['file_changes']
     attrs.update(collaboration_attrs(c.call['name'], c.args))
     if c.call['name'] == 'agent_message' and 'mail_parts' in (c.args or {}):
         attrs['collaboration_parts'] = c.args['mail_parts']

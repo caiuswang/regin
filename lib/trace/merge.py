@@ -53,6 +53,7 @@ from lib.trace.merge_cross_source import (
     QUEUED_STATUS_MESSAGE,
     _collapse_shared_span_ids,
     _dedup_codex_communications,
+    _prefer_recorded_patches,
     _dedup_cross_source,
     _drop_codex_command_hook_echoes,
     _drop_resolved_transcript_pendings,
@@ -242,6 +243,7 @@ def merge_spans(
     # reads from and leaves a slash expansion stranded on the SDK row.
     spans = _handoff_codex_commands(spans)
     spans = _drop_codex_command_hook_echoes(spans)
+    spans = _prefer_recorded_patches(spans)
     spans = _dedup_codex_communications(spans)
     spans = _dedup_cross_source(spans)
     spans = _drop_resolved_transcript_pendings(spans)

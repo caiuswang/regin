@@ -1,4 +1,6 @@
 <script setup>
+import { isCodexPatch } from './dispatch.js'
+import CodexPatchCard from './cards/CodexPatchCard.vue'
 import { inject, ref } from 'vue'
 import TaskNotificationCard from './cards/TaskNotificationCard.vue'
 import ThinkingCard from './cards/ThinkingCard.vue'
@@ -75,6 +77,11 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
   <AskUserQuestionCard
     v-else-if="isAskSpan(span) && span.attributes?.questions"
     :span="span" :selected-span="selectedSpan"
+    @activate="$emit('activate', $event)"
+  />
+  <CodexPatchCard
+    v-else-if="isCodexPatch(span)"
+    :span="span"
     @activate="$emit('activate', $event)"
   />
   <ToolFailureCard

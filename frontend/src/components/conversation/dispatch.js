@@ -21,6 +21,28 @@ import { spanBody } from '../../utils/spanBody.js'
 import { formatter } from '../../i18n/active.js'
 import { isImageRead } from '../files/source.js'
 
+export function isCodexPatch(span) {
+  return span.name === 'tool.apply_patch'
+    || (span.name === 'tool.failure' && span.attributes?.tool_name === 'apply_patch')
+}
+
+export function needsContentFetch(span) {
+  if (!span) return false
+  const a = span.attributes || {}
+  return (
+    (span.name === 'prompt' && !a.text) ||
+    (isCodexPatch(span) && !a.file_changes && !a.file_path && !a.error && !a.output) ||
+    (span.name === 'assistant_response' && !a.text) ||
+    // memory.recall carries the injected block lazily — fetch it so the
+    // MemoryRecallRow `block` toggle and the detail panel can show it.
+    (span.name === 'memory.recall' && !a.block) ||
+    // Server-side tools (e.g. advisor) carry their textual response in
+    // `response_text` rather than producing a tool_result.
+    (a.server_side && !a.response_text) ||
+    (span.name === 'tool.advisor' && !a.response_text)
+  )
+}
+
 const EXACT_NAMES = new Set([
   'task.notification',
   'assistant.thinking',
