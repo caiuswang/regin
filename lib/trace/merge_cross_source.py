@@ -3,6 +3,7 @@ transcript and SDK sources, and collapse shared span ids."""
 
 from __future__ import annotations
 
+from lib.trace.codex_projection import source_turn
 from lib.trace.codex_collaboration import is_user_notice, public_collaboration_attrs
 from lib.trace.pending_spans import is_pending_span_id
 from lib.trace.alias import ORIGIN_KEY as _ORIGIN_KEY
@@ -507,7 +508,7 @@ def _combine_codex_command(wire: dict, rollout: dict) -> tuple[dict, dict]:
     winner, other = (wire, rollout) if live_result or rollout['status_code'] == 'PENDING' \
         else (rollout, wire)
     attrs, fallback = dict(_attrs(winner)), _attrs(other)
-    for field in ('cwd', 'exitCode'):
+    for field in ('cwd', 'exitCode', 'codex_input_span_id'):
         if attrs.get(field) is None and fallback.get(field) is not None:
             attrs[field] = fallback[field]
     for field, related in (
@@ -516,8 +517,10 @@ def _combine_codex_command(wire: dict, rollout: dict) -> tuple[dict, dict]:
     ):
         if field not in attrs and field in fallback:
             attrs.update({key: fallback[key] for key in (field, *related) if key in fallback})
-    return ({**winner, 'attributes': attrs, 'turn_uuid': rollout.get('turn_uuid'),
-             'parent_id': rollout.get('parent_id')}, other)
+    from lib.trace.codex_projection import issue_row
+
+    return ({**winner, 'codex_issue_row': issue_row(wire), 'attributes': attrs, 'turn_uuid': rollout.get('turn_uuid'),
+             'parent_id': winner.get('parent_id') or other.get('parent_id')}, other)
 
 
 def _handoff_codex_commands(spans: list[dict]) -> list[dict]:
@@ -566,7 +569,7 @@ def _codex_command_for_hook(span: dict, commands: dict[tuple, dict[str, dict]]) 
     trace = span.get('trace_id')
     thread = attrs.get('agent_id') or trace
     turns = commands.get((trace, thread, _tool_use_id(span)), {})
-    turn = attrs.get('source_prompt_id')
+    turn = source_turn(span)
     # The hook can omit the turn id. A repeated item id then leaves no unique match.
     if isinstance(turn, str) and turn:
         return turns.get(turn)

@@ -27,6 +27,7 @@ class Command:
     status: str = "inProgress"
     ended: datetime | None = None
     result_received: bool = False
+    issued: bool = False
 
     def update_input(self, item: dict) -> None:
         if isinstance(item.get("command"), str) and item["command"]:
@@ -66,7 +67,7 @@ class Command:
                  "tool_name": "Bash", "tool_use_id": self.item_id,
                  "codex_command_thread_id": thread_id, "codex_command_turn_id": self.turn_id,
                  "source_prompt_id": self.turn_id,
-                 "codex_command_live": True, "codex_command_result": self.result_received,
+                 "codex_command_live": True, "codex_command_started": self.issued, "codex_command_result": self.result_received,
                  "status": self.status, "exitCode": self.exit_code}
         code = "OK" if self.status == "completed" else "ERROR"
         return ({"trace_id": thread_id, "span_id": f"codex-command-{key}", "name": "tool.Bash",
@@ -96,6 +97,7 @@ class CommandExecutions:
         if completed:
             command.complete(item)
         else:
+            command.issued = True
             command.update_input(item)
         self._publish(command)
 

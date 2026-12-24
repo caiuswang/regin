@@ -35,6 +35,7 @@ property the read path relies on.
 
 from __future__ import annotations
 
+from lib.trace.codex_projection import codex_scopes, prepare_codex_spans
 from lib.trace.agent_spawn import AGENT_SPAWN_SPAN
 from lib.trace.pending_spans import parse_naive_ts as _merge_ts
 from lib.trace.projection import _graft_orphans
@@ -225,6 +226,8 @@ def merge_spans(
     the same-agent-moved-on path fires."""
     if not raw:
         return raw
+    scopes = codex_scopes(raw, session_activity)
+    raw = prepare_codex_spans(raw, scopes)
     births = prompt_births(raw)
     spans = _drop_superseded_placeholders(raw)
     spans = _drop_resolved_permission_requests(spans)
@@ -251,4 +254,9 @@ def merge_spans(
     spans = stamp_tool_decisions(spans)
     # Lineage for claude_subagents' parent_agent_id stamp, not a tree node.
     spans = [s for s in spans if s.get('name') != AGENT_SPAWN_SPAN]
-    return _graft_orphans(spans)
+    merged = _graft_orphans(spans, codex=scopes)
+    if scopes:
+        for span in merged:
+            for field in ('codex_submit_id', 'codex_submit_time', 'codex_pending_id', 'codex_issue_row', 'codex_issue_turn', 'codex_ambiguous_call'):
+                span.pop(field, None)
+    return merged

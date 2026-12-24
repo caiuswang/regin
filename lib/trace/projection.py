@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from lib.trace.codex_projection import input_order
 from lib.trace.projection_agents import (
     AGENT_ROOT_KEY,
     _AGENT_RESULT_MAX_BYTES,
@@ -195,8 +196,8 @@ def _build_span_tree(spans: list[dict]) -> list[dict]:
             roots.append(span)
 
     for pid in children_map:
-        children_map[pid].sort(key=lambda s: (s['start_time'], s['id']))
-    roots.sort(key=lambda s: (s['start_time'], s['id']))
+        children_map[pid].sort(key=input_order)
+    roots.sort(key=input_order)
 
     def _to_nodes(spans_list):
         nodes = []

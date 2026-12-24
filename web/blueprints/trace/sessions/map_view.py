@@ -148,7 +148,7 @@ def _kept_live_tool_attrs(attrs) -> dict:
 _MAP_SPAN_KEYS = (
     'id', 'trace_id', 'span_id', 'parent_id', 'name', 'kind',
     'start_time', 'end_time', 'duration_ms', 'status_code', 'status_message',
-    'attributes', 'turn_uuid', 'tool_use_id', 'source',
+    'attributes', 'turn_uuid', 'tool_use_id', 'source_prompt_id', 'source',
 )
 
 
@@ -177,7 +177,7 @@ def _map_session_activity(stored: list[str]) -> dict | None:
     from sqlmodel import select as _select
     with SessionLocal() as session:
         act_row = session.exec(
-            _select(SessionModel.status, SessionModel.last_seen)
+            _select(SessionModel.status, SessionModel.last_seen, SessionModel.agent_type)
             .where(SessionModel.trace_id.in_(stored))
             .order_by(SessionModel.last_seen.desc())
         ).first()
@@ -192,7 +192,7 @@ def _map_session_activity(stored: list[str]) -> dict | None:
         conn.close()
     from lib.agent_acp.registry import open_tool_use_ids
     return {'status': act_row[0], 'last_seen': act_row[1],
-            'never_ran': never_ran, 'open_tool_ids': open_tool_use_ids(stored)}
+            'agent_type': act_row[2], 'never_ran': never_ran, 'open_tool_ids': open_tool_use_ids(stored)}
 
 
 def _structural_map_spans(trace_id: str) -> list[dict]:
@@ -218,7 +218,7 @@ def _structural_map_spans(trace_id: str) -> list[dict]:
     # `tool_use_id` is fetched only so the cross-source reconcile can join on
     # it; this endpoint's span dict never carried it, and a guard test pins
     # that shape. Dropped with the origin marker rather than widened here.
-    grafted = [{k: v for k, v in s.items() if k != 'tool_use_id'}
+    grafted = [{k: v for k, v in s.items() if k not in ('tool_use_id', 'source_prompt_id')}
                for s in strip_origin(
                    merge_spans(spans, session_activity=session_activity))]
     _attach_prompt_expansions(stored[0], grafted)
@@ -596,6 +596,8 @@ def _shallow_structural_half(trace_id, limit, before_id, after_id) -> dict:
     root_ids = {n['data']['span_id'] for n in tree}
     # Cursors use DB `id`: stable, monotonic, unambiguous on ties.
     ids = [n['data']['id'] for n in tree if 'id' in n.get('data', {})]
+    prompt_ids = [s['id'] for s in sorted(widened, key=lambda s: (s.get('prompt_start_time') or '', s['id']))
+                  if s.get('prompt_start_time')]
     with SessionLocal() as session:
         # span_count_total excludes PENDING placeholders (append-only keeps them).
         span_count_total = _total_span_count(session, trace_id, len(widened))
@@ -609,7 +611,7 @@ def _shallow_structural_half(trace_id, limit, before_id, after_id) -> dict:
         # trace serves. Absent when nothing was delegated.
         **_delegated_count_field(trace_id),
         'has_more_older': has_more_older,
-        'oldest_loaded_id': min(ids) if ids else None,
+        'oldest_loaded_id': prompt_ids[0] if prompt_ids else (min(ids) if ids else None),
         'newest_loaded_id': max(ids) if ids else None,
         'retired_span_ids': retired_span_ids,
         'retired_digest': _retired_digest(retired_span_ids),

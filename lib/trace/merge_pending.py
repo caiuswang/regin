@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from lib.trace.codex_projection import input_order, source_turn
 from lib.trace.pending_spans import (
     INACTIVE_THRESHOLD_SEC,
     is_agent_scoped_prompt,
@@ -105,6 +106,16 @@ def _drop_stale_blockers(spans: list[dict], prompt_id_ceiling=None,
     if not window_max and prompt_id_ceiling is None:
         return spans
 
+    codex_latest = {}
+    confirmed = {}
+    for span in spans:
+        if span.get('prompt_start_time'):
+            order = input_order(span)
+            tid = span['trace_id']
+            codex_latest[tid] = max(order, codex_latest.get(tid, order))
+            if span['span_id'].startswith('prompt-') and (tid not in confirmed or order > confirmed[tid][0]):
+                confirmed[tid] = order, _attrs(span).get('prompt_id')
+
     def cutoff_for(tid) -> int | None:
         # The ceiling is the session-wide newest birth, so it bounds every
         # window's own max; a window can only exceed it by holding a turn's
@@ -117,6 +128,10 @@ def _drop_stale_blockers(spans: list[dict], prompt_id_ceiling=None,
         if s.get('status_code') != 'PENDING' or _controlled_by_codex(s):
             return False
         if not _is_stale_pending_name(s.get('name') or ''):
+            return False
+        if s.get('prompt_start_time'):
+            return input_order(s) < codex_latest[s['trace_id']]
+        if s.get('codex_issue_row') and source_turn(s) == confirmed.get(s['trace_id'], (None, None))[1]:
             return False
         sid = s.get('id')
         cutoff = cutoff_for(s.get('trace_id'))
@@ -313,7 +328,7 @@ def _demote_stale_pending(
     open_tools = (session_activity or {}).get('open_tool_ids') or set()
 
     def demote(s: dict) -> bool:
-        if _tool_use_id(s) in open_tools:
+        if _tool_use_id(s) in open_tools or (s.get('codex_issue_row') and not inactive):
             return False
         if _moved_on_past_grace(s, move_on_ts):
             return True

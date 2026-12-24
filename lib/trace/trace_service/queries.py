@@ -558,7 +558,7 @@ def _session_activity(conn, trace_id):
     # freshest one is the session's real activity — taking the canonical row
     # alone would call a live run idle whenever the child's row lags.
     row = conn.execute(
-        f"SELECT status, last_seen FROM sessions WHERE trace_id IN {placeholders} "
+        f"SELECT status, last_seen, agent_type FROM sessions WHERE trace_id IN {placeholders} "
         "ORDER BY last_seen DESC LIMIT 1",
         params,
     ).fetchone()
@@ -567,6 +567,7 @@ def _session_activity(conn, trace_id):
     from lib.agent_acp.registry import open_tool_use_ids
     from lib.trace.pending_spans import never_ran_pending_agents
     return {'status': row['status'], 'last_seen': row['last_seen'],
+            'agent_type': row['agent_type'],
             'never_ran': never_ran_pending_agents(conn, params),
             'open_tool_ids': open_tool_use_ids(params)}
 
@@ -579,6 +580,62 @@ def _compute_retired_ids(raw, grafted):
     it's robust to id ordering (a retired row can sort below survivors)."""
     grafted_ids = {s['span_id'] for s in grafted}
     return [s['span_id'] for s in raw if s['span_id'] not in grafted_ids]
+
+
+def _is_codex_page(conn, group, stored, activity) -> bool:
+    from lib.trace.alias import sql_in
+
+    if group[0] != stored[0]:
+        return False
+    if agent_type := (activity or {}).get('agent_type'):
+        return agent_type == 'codex'
+    placeholders, params = sql_in(group)
+    evidence = conn.execute(
+        f"""SELECT 1 FROM session_spans WHERE trace_id IN {placeholders}
+            AND (json_extract(attributes, '$.codex_command_thread_id') IS NOT NULL
+              OR (name = 'session.start' AND json_extract(attributes, '$.agent_type') = 'codex'))
+            LIMIT 1""", params,
+    ).fetchone()
+    return evidence is not None
+
+
+def _codex_page(spans, *, limit, cursor, after_id):
+    from lib.trace.codex_projection import codex_page_bounds, input_order, is_main_input
+
+    start, end, has_more, empty = codex_page_bounds(
+        spans, limit, cursor, after_id, _AFTER_ID_ANCHOR_NAMES,
+    )
+    if empty:
+        return [], False
+
+    by_id = {s['span_id']: s for s in spans}
+
+    def in_page(span):
+        order = input_order(span)
+        return (start is None or order >= start) and (end is None or order < end)
+
+    owners = {}
+
+    def page_anchor(span):
+        path = []
+        while span['span_id'] not in owners:
+            path.append(span['span_id'])
+            parent = by_id.get(span.get('parent_id'))
+            if is_main_input(span) or parent is None or parent['span_id'] in path:
+                break
+            span = parent
+        anchor = owners.get(span['span_id'], span)
+        owners.update(dict.fromkeys(path, anchor))
+        return anchor
+
+    visible = []
+    for span in spans:
+        anchor = page_anchor(span)
+        if in_page(anchor):
+            visible.append(span)
+        elif anchor is not span and is_main_input(anchor) and in_page(span):
+            visible.append({**span, 'codex_offpage': True})
+    return visible, has_more
 
 
 def fetch_session_paginated(
@@ -636,62 +693,76 @@ def fetch_session_paginated(
         trace_id = group[0]
         stored = stored_group(conn, trace_id)
 
-        # Step 1: page the turn anchors.
-        anchors = _page_anchors(
-            conn, group,
-            limit=limit, before_id=before_id, after_id=after_id,
-        )
-        if not anchors and (before_id is not None or after_id is not None):
-            return [], [], False, []
-
-        if anchors:
-            # Step 2: window = [earliest_anchor_in_page, upper_bound).
-            window_start = min(a['start_time'] for a in anchors)
-            window_end = _window_end_for(conn, group, before_id)
-
-            # Step 3: do we have any older anchors?
-            has_more_older = _compute_has_more_older(
-                conn, group, after_id, window_start,
+        activity = _session_activity(conn, stored)
+        if _is_codex_page(conn, group, stored, activity):
+            raw = _fetch_window_rows(conn, group, None, None)
+            merged = strip_origin(merge_spans(raw, session_activity=activity))
+            retired_ids = _compute_retired_ids(raw, merged)
+            cursor = next((s for s in raw if s['id'] == before_id), None)
+            grafted, has_more_older = _codex_page(
+                merged, limit=limit, cursor=cursor, after_id=after_id,
             )
         else:
-            # Initial mount of a session with no turn anchor yet (opened
-            # before its first prompt): serve every span unwindowed, or the
-            # pre-prompt roots (session.start, environment.*, …) are
-            # invisible until a prompt lands.
-            window_start = window_end = None
-            has_more_older = False
-
-        # Step 4: fetch every span in the window.
-        raw = _fetch_window_rows(conn, group, window_start, window_end)
-
-        # Step 5: standard projection on the windowed subset. merge_spans
-        # dedups coexisting placeholder/pending rows (append-only store) then
-        # runs the deterministic reparent ladder.
-        grafted = strip_origin(merge_spans(
-            raw, prompt_id_ceiling=_prompt_ceiling(conn, group),
-            session_activity=_session_activity(conn, stored),
-        ))
-        # Before the delegated rows leave: the client prunes this list from
-        # its cards, and a row served by a child trace has not been superseded
-        # by anything the client holds.
-        retired_ids = _compute_retired_ids(raw, grafted)
+            grafted, has_more_older, retired_ids = _standard_page(
+                conn, group, activity, limit, before_id, after_id,
+            )
         widened = _widen_envelopes(grafted)
         _attach_compaction_reclaim(conn, stored[0], widened)
         _attach_subagent_impact(widened)
         attach_workflow_agent_attrs(stored[0], widened, conn)
         annotate_wakeup_resumes(widened)
-        # Recount on the MERGED rows. The fetch stamped the markers before
-        # `merge_spans` ran, and on a session both writers recorded that
-        # population holds each span twice under two different span_ids —
-        # only the cross-source pairing here can tell they are one call. One
-        # measured agent's card claimed 45 spans and 32 tools for the 29 and
-        # 16 its own trace served.
         _attach_agent_rollups(widened)
         served = drop_delegated_spans(widened) if drop_delegated else widened
         tree = _build_span_tree(served)
         return served, tree, has_more_older, retired_ids
     finally:
         conn.close()
+
+
+def _standard_page(conn, group, activity, limit, before_id, after_id):
+    from lib.trace.alias import strip_origin
+    from lib.trace.merge import merge_spans
+
+    # Step 1: page the turn anchors.
+    anchors = _page_anchors(
+        conn, group,
+        limit=limit, before_id=before_id, after_id=after_id,
+    )
+    if not anchors and (before_id is not None or after_id is not None):
+        return [], False, []
+
+    if anchors:
+        # Step 2: window = [earliest_anchor_in_page, upper_bound).
+        window_start = min(a['start_time'] for a in anchors)
+        window_end = _window_end_for(conn, group, before_id)
+
+        # Step 3: do we have any older anchors?
+        has_more_older = _compute_has_more_older(
+            conn, group, after_id, window_start,
+        )
+    else:
+        # Initial mount of a session with no turn anchor yet (opened
+        # before its first prompt): serve every span unwindowed, or the
+        # pre-prompt roots (session.start, environment.*, …) are
+        # invisible until a prompt lands.
+        window_start = window_end = None
+        has_more_older = False
+
+    # Step 4: fetch every span in the window.
+    raw = _fetch_window_rows(conn, group, window_start, window_end)
+
+    # Step 5: standard projection on the windowed subset. merge_spans
+    # dedups coexisting placeholder/pending rows (append-only store) then
+    # runs the deterministic reparent ladder.
+    grafted = strip_origin(merge_spans(
+        raw, prompt_id_ceiling=_prompt_ceiling(conn, group),
+        session_activity=activity,
+    ))
+    # Before the delegated rows leave: the client prunes this list from
+    # its cards, and a row served by a child trace has not been superseded
+    # by anything the client holds.
+    retired_ids = _compute_retired_ids(raw, grafted)
+    return grafted, has_more_older, retired_ids
 
 
 def _reclaimed_for_pair(pre_at, post_at, turns: list[tuple]) -> int | None:

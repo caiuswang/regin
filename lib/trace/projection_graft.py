@@ -3,6 +3,7 @@ nested subagents, and mark rewound branches."""
 
 from __future__ import annotations
 
+from lib.trace.codex_projection import assign_codex_work, handles_codex_work, input_order
 from lib.trace.pending_spans import is_agent_scoped_prompt
 from lib.trace.projection_agents import AGENT_ROOT_KEY, _owning_start_id
 
@@ -168,7 +169,7 @@ def _ladder_parent_for(
     return cand if cand and cand in by_id and cand != s['span_id'] else None
 
 
-def _ladder_orphans_by_turn(out: list[dict], by_id: dict) -> None:
+def _ladder_orphans_by_turn(out: list[dict], by_id: dict, codex: set[str]) -> None:
     """Deterministic parent ladder for NULL-parent, non-boundary spans,
     chosen purely by deterministic id existence / stamped value (no
     timestamps) — see `_ladder_parent_for` for the precedence. This is the
@@ -194,7 +195,7 @@ def _ladder_orphans_by_turn(out: list[dict], by_id: dict) -> None:
     for s in out:
         if s.get('parent_id') is not None:
             continue
-        if s['name'] in _LADDER_SKIP_NAMES:
+        if s['name'] in _LADDER_SKIP_NAMES or handles_codex_work(s, codex):
             continue
         t = _turn_uuid_of(s)
         if s['name'] in _RESP_THINK_ANCHOR_NAMES:
@@ -235,7 +236,7 @@ def _fallback_orphan_anchor(out: list[dict]) -> dict | None:
 
 
 def _graft_orphans_under_prompt(sorted_spans: list[dict], by_id: dict,
-                                anchor: dict | None = None) -> None:
+                                anchor: dict | None = None, codex: set[str] = frozenset()) -> None:
     """Graft each orphan span under the most recent `prompt`, or under
     `anchor` until one appears. Mutates the dicts in `by_id` in place.
 
@@ -263,6 +264,10 @@ def _graft_orphans_under_prompt(sorted_spans: list[dict], by_id: dict,
         if resolved['name'] == 'prompt' and not is_agent_scoped_prompt(resolved):
             current_prompt = resolved
         elif resolved['name'] in _FIRST_CLASS_BOUNDARY_NAMES or resolved.get('parent_id'):
+            continue
+        elif handles_codex_work(resolved, codex):
+            if resolved['name'].startswith('tool.') or resolved['name'] in _RESP_THINK_ANCHOR_NAMES:
+                resolved['codex_unassigned'] = True
             continue
         elif _source_prompt_id_of(resolved) and resolved['name'] not in _RESP_THINK_ANCHOR_NAMES:
             _graft_by_source_prompt_id(resolved, prompt_by_source_id)
@@ -456,7 +461,7 @@ def _mark_rewound_away(out: list[dict]) -> None:
         _apply_rewind_marker(out, marker)
 
 
-def _graft_orphans(spans: list[dict]) -> list[dict]:
+def _graft_orphans(spans: list[dict], *, codex: set[str] = frozenset()) -> list[dict]:
     """Return a copy of `spans` with parentage filled in. Does not mutate
     inputs or any DB row.
 
@@ -479,7 +484,7 @@ def _graft_orphans(spans: list[dict]) -> list[dict]:
     if not spans:
         return spans
     out = [dict(s) for s in spans]
-    sorted_spans = sorted(out, key=lambda s: s['start_time'])
+    sorted_spans = sorted(out, key=input_order if codex else lambda s: s['start_time'])
 
     conversations = [s for s in out if s['name'] == 'conversation']
     if conversations:
@@ -487,8 +492,9 @@ def _graft_orphans(spans: list[dict]) -> list[dict]:
 
     by_id = {s['span_id']: s for s in out}
     _heal_dangling_parents(out, by_id)
-    _ladder_orphans_by_turn(out, by_id)
-    _graft_orphans_under_prompt(sorted_spans, by_id, _fallback_orphan_anchor(out))
+    assign_codex_work(out, by_id, codex)
+    _ladder_orphans_by_turn(out, by_id, codex)
+    _graft_orphans_under_prompt(sorted_spans, by_id, _fallback_orphan_anchor(out), codex)
     _reparent_subagents(out)
     # Last: override the parentage above for discarded branches so abandoned
     # prompts collapse under their `rewind` marker instead of sitting as
