@@ -753,6 +753,37 @@ def test_post_once_catches_httperror(monkeypatch):
     assert ok is False and exc is boom
 
 
+def test_post_once_rejects_redirect(monkeypatch):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+
+    monkeypatch.delattr(hook_plugin._NO_PROXY_OPENER, 'open')
+    redirects_followed = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(302)
+            self.send_header('Location', '/read')
+            self.end_headers()
+
+        def do_GET(self):
+            redirects_followed.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+    with HTTPServer(('127.0.0.1', 0), Handler) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            accepted, error = hook_plugin._post_once(f'http://127.0.0.1:{server.server_port}/write', b'{}', 2)
+            assert not accepted
+            assert isinstance(error, urllib.error.HTTPError) and error.code == 302
+            assert redirects_followed == []
+        finally:
+            server.shutdown()
+            thread.join()
+
+
 def test_post_once_catches_oserror(monkeypatch):
     """socket.timeout / ConnectionResetError / etc. surface as OSError.
     Caught at the source so retry logic can decide whether to redo."""

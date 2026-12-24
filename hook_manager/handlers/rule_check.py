@@ -427,7 +427,7 @@ def _prepare_check(file_path: str):
 
 
 def handle(payload: HookPayload) -> HookResponse | None:
-    if payload.tool_name == 'apply_patch':
+    if payload.resolved_provider.provider_id == 'codex':
         return _handle_patch(payload)
     if payload.tool_name not in ('Edit', 'Write', 'MultiEdit'):
         return None
@@ -587,12 +587,12 @@ def _emit_rule_check_span(
             attributes['agent_type'] = agent_type
     try:
         from lib.hook_plugin import post_span, stamp_source_prompt_id  # type: ignore
-        post_span(
+        stored = post_span(
             trace_id=trace_id,
             span_id=span_id,
             name='rule.check',
             attributes=stamp_source_prompt_id(attributes, raw),
         )
     except Exception:
-        pass
-    return span_id
+        return None
+    return span_id if stored else None

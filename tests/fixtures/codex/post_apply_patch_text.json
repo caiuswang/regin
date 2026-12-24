@@ -1,0 +1,16 @@
+{
+  "session_id": "probe-session",
+  "turn_id": "probe-turn",
+  "transcript_path": "/codex/sessions/rollout-probe-session.jsonl",
+  "cwd": "/work/demo",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-6.3-astra",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: checked_bad.py\n+# PROBE_BAD\n*** Add File: checked_ok.py\n+# ok\n*** Add File: ignored.py\n+# ignored\n*** End Patch"
+  },
+  "tool_response": "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nA checked_bad.py\nA checked_ok.py\nA ignored.py\n",
+  "tool_use_id": "exec-probe",
+  "tool_target_is_remote": false
+}

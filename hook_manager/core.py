@@ -160,7 +160,12 @@ class HookPayload:
             prompt=_extract_prompt(normalized),
             raw=normalized,
         )
-        payload.permission_request = payload.resolved_provider.build_permission_request_info(payload)
+        provider = payload.resolved_provider
+        if provider.provider_id == 'codex':
+            turn_id = normalized.get('turn_id')
+            if isinstance(turn_id, str) and turn_id:
+                normalized.setdefault('prompt_id', turn_id)
+        payload.permission_request = provider.build_permission_request_info(payload)
         return payload
 
 

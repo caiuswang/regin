@@ -10,6 +10,9 @@ log = get_activity_logger("hooks")
 _HEADER = re.compile(r"\*\*\* (Add|Update|Delete) File: (.+)")
 _CONTEXT = re.compile(r"@@(?: .*)?")
 _MOVE = "*** Move to: "
+_TEXT_RESULT = re.compile(
+    r"Exit code: (-?[0-9]+)\r?\nWall time: [0-9]+(?:\.[0-9]+)? seconds\r?\nOutput:\r?\n"
+)
 _NONLOCAL = re.compile(r"//|\\|[^/\\]+:")
 
 
@@ -19,10 +22,15 @@ class _SkipPatch(Exception):
 
 def _check_result(response: object) -> None:
     if isinstance(response, str):
+        result = _TEXT_RESULT.match(response)
+        if result:
+            if result[1] != "0":
+                raise _SkipPatch("nonzero_exit_code")
+            return
         try:
             response = json.loads(response)
         except (ValueError, RecursionError):
-            raise _SkipPatch("invalid_result_json") from None
+            raise _SkipPatch("unknown_result_format") from None
     metadata = response.get("metadata") if isinstance(response, dict) else None
     code = metadata.get("exit_code") if isinstance(metadata, dict) else None
     if type(code) is not int:
@@ -139,6 +147,8 @@ def patch_targets(payload: HookPayload) -> list[str]:
     if payload.resolved_provider.provider_id != "codex":
         return []
     try:
+        if payload.raw.get("tool_target_is_remote", False) is not False:
+            raise _SkipPatch("remote_target")
         inputs = payload.tool_input
         if not isinstance(inputs, dict) or not isinstance(inputs.get("command"), str):
             raise _SkipPatch("invalid_command")

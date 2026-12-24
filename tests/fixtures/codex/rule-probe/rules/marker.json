@@ -1,0 +1,1 @@
+{"id":"verified-marker","checker":"marker","triggers":["checked_*.py"],"severity":"warn","summary":"Probe marker"}

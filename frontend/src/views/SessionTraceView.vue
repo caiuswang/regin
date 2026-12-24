@@ -433,6 +433,17 @@ watch(viewMode, () => nextTick(syncScrolledDeep))
 // a span is selected. Persisted so the choice survives navigation.
 const detailRailOpen = useFilterState('regin.trace.detailRail', false,
   v => typeof v === 'boolean')
+const linkedCheckDetailOpen = ref(false)
+watch(
+  () => selectedSpan.value?.name === 'rule.check'
+    && selectedSpan.value.span_id === route.query.span,
+  open => { linkedCheckDetailOpen.value = open },
+)
+
+function hideDetailRail() {
+  detailRailOpen.value = false
+  linkedCheckDetailOpen.value = false
+}
 
 // Render the scoped feed full-width (takeover) when a scope is active AND
 // either the viewport is below the split floor OR the user picked 'full'. Not
@@ -455,7 +466,7 @@ const scopeTakeover = computed(() => viewMode.value === 'conversation'
 const RAILLESS_MODES = ['messages', 'pane']
 const detailRailShown = computed(() => !!selectedSpan.value
   && !RAILLESS_MODES.includes(viewMode.value)
-  && (viewMode.value !== 'conversation' || detailRailOpen.value))
+  && (viewMode.value !== 'conversation' || detailRailOpen.value || linkedCheckDetailOpen.value))
 // Whether the rail is actually on screen — the span detail panel AND the turns
 // sidebar ride inside it. Named once so the template's gate and the turn-detail
 // fetch below cannot drift apart: the sidebar being unrendered is exactly what
@@ -1860,7 +1871,7 @@ watch(turnsSidebarShown, (shown) => {
            Conversation tab it is opt-in (detailRailOpen) for the same
            density reason; the sticky tab below reopens it. -->
       <Button
-        v-if="isLgUp && viewMode === 'conversation' && selectedSpan && !detailRailOpen"
+        v-if="isLgUp && viewMode === 'conversation' && selectedSpan && !detailRailShown"
         variant="ghost"
         class="sticky self-start shrink-0 z-10 h-7 w-7 p-0 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 transition-colors"
         :style="{ top: stickyHeaderHeight ? `calc(${stickyHeaderHeight}px - 1rem)` : '5rem' }"
@@ -1899,7 +1910,7 @@ watch(turnsSidebarShown, (shown) => {
             variant="ghost"
             class="gap-1 px-2 py-1 h-auto rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-500 hover:text-slate-700 hover:border-slate-300 transition-colors"
             :aria-label="t('sessions.session_trace_view.hide_span_details')"
-            @click="detailRailOpen = false"
+            @click="hideDetailRail"
           >
             {{ t('sessions.session_trace_view.hide') }}
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -352,6 +352,12 @@ def _jittered_backoff_ms(base_ms: int) -> int:
     return int(base_ms * _get_jitter_rng().uniform(_JITTER_LOW, _JITTER_HIGH))
 
 
+class _NoIngestRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Redirecting a POST can turn it into a GET that reports success.
+        return None
+
+
 # Built once so every span post reuses the same opener. ProxyHandler({})
 # disables env-driven proxies (HTTP_PROXY / HTTPS_PROXY / ALL_PROXY) for
 # ingest traffic: hooks always talk to a localhost ingest endpoint, and
@@ -359,7 +365,9 @@ def _jittered_backoff_ms(base_ms: int) -> int:
 # 403-Forbid the loopback POST, silently dropping every span. Hooks fire
 # from subprocesses spawned by the web server, which inherits those env
 # vars from the user's shell, so this isn't a hypothetical case.
-_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_NO_PROXY_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), _NoIngestRedirect(),
+)
 
 
 # `(url, body) -> (ok, exc)` replacing the HTTP POST while set — a CLI import

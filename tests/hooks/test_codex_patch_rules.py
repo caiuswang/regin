@@ -1,9 +1,13 @@
 import io
 import json
+import shutil
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
 
 import pytest
+from sqlmodel import select
 
 from hook_manager import config, runner
 from hook_manager.core import Handler, HookResponse
@@ -11,8 +15,8 @@ from hook_manager.handlers import rule_check
 from hook_manager.registry import REGISTRY
 from lib import hook_plugin, rule_engines
 from lib.orm import SessionLocal
-from lib.orm.models import PatternDeployment, Repo
-from lib.rule_engines import GritEngine, Violation, bundle_trust
+from lib.orm.models import PatternDeployment, Repo, RuleTrigger
+from lib.rule_engines import BundleEngine, GritEngine, Violation, bundle_trust
 from lib.settings import RuleEngineConfig, settings
 
 
@@ -188,6 +192,8 @@ def test_codex_patch_provider_boundaries(tmp_path, events, monkeypatch):
         assert not _context(_dispatch(patch))
     _check_ignored(patch)
     assert not events['calls']
+    assert not events['rule_triggers']
+    assert all(s['name'] != 'rule.check' for s in events['session_spans'])
     edit = dict(session_id='edits', tool_input={'file_path': str(target)})
     for tool in ('Write', 'Edit', 'MultiEdit'):
         assert 'demo' in _context(_dispatch(dict(edit, tool_name=tool), 'claude'))
@@ -204,6 +210,12 @@ def _check_ignored(patch):
     assert not _context(_dispatch(dict(patch, tool_name='Bash')))
     assert not _context(_dispatch(dict(patch, tool_input=['invalid'])))
     assert not _context(_dispatch(dict(patch, tool_response={'metadata': {'exit_code': 1}})))
+    assert not _context(_dispatch(dict(patch, tool_response='Exit code: 1\nWall time: 0 seconds\nOutput:\nfailed')))
+    assert not _context(_dispatch(dict(patch, tool_response='Output:\nExit code: 0')))
+    assert not _context(_dispatch(dict(patch, tool_target_is_remote=True)))
+    for tool in ('Edit', 'Write', 'MultiEdit'):
+        edit = {'file_path': str(Path(patch['cwd']) / 'test.py')}
+        assert not _context(_dispatch(dict(patch, tool_name=tool, tool_input=edit)))
 
 
 def test_codex_patch_recheck(tmp_path, events):
@@ -216,6 +228,168 @@ def test_codex_patch_recheck(tmp_path, events):
     checks = [s for s in events['session_spans'] if s['name'] == 'rule.check']
     assert [s['attributes']['status'] for s in checks] == ['violation', 'ok']
     _check_triggers(events['rule_triggers'], checks)
+
+
+@pytest.fixture
+def native_patch(flask_client, tmp_config_dir, monkeypatch):
+    fixtures = Path(__file__).parents[1] / 'fixtures/codex'
+    # The sanitized PostToolUse envelope comes from Codex CLI 0.179.0.
+    data = json.loads((fixtures / 'post_apply_patch_text.json').read_text())
+    root = (tmp_config_dir / 'repo').resolve()
+    shutil.copytree(fixtures / 'rule-probe', root)
+    with SessionLocal() as db:
+        db.add(Repo(name='probe', path=str(root)))
+        db.commit()
+    data.update(cwd=str(root), transcript_path=str(root / 'rollout.jsonl'))
+    monkeypatch.setenv('REGIN_INGEST_BASE_URL', 'http://localhost:8321')
+    monkeypatch.setenv('REGIN_TURN_TRACE_STATE_DIR', str(root / 'seen'))
+    monkeypatch.setattr(hook_plugin, '_active_agent_type', None)
+    monkeypatch.setattr(config, '_read_config_file', lambda _: {})
+    monkeypatch.setattr(config, 'provider_handler_config', lambda _: {})
+    monkeypatch.setattr(settings, 'bundle_autoload', False)
+    monkeypatch.setattr(settings, 'repo_bundle_autoload', False)
+    monkeypatch.setattr(settings, 'rule_engines', [
+        RuleEngineConfig(id='verified-marker', kind='bundle', bundle_root=root),
+    ])
+    monkeypatch.setattr(hook_plugin, '_log_ingest_error', Mock())
+
+    def post(url, body):
+        res = flask_client.post(urlsplit(url).path, data=body, content_type='application/json')
+        if not 200 <= res.status_code < 300:
+            return False, HTTPError(url, res.status_code, res.get_data(as_text=True), None, None)
+        return True, None
+
+    monkeypatch.setattr(hook_plugin, '_transport', post)
+    enabled = {'post_tool_trace', 'rule_check', 'prompt_trace', 'turn_trace'}
+    handlers = [h for h in REGISTRY if h.name in enabled]
+    _write(root, **{'checked_bad.py': '# PROBE_BAD\n', 'checked_ok.py': '# ok\n', 'ignored.py': '# ignored\n'})
+    return data, handlers
+
+
+def _read_checks(client, sid):
+    res = client.get(f'/api/sessions/{sid}')
+    assert res.status_code == 200
+    return [s for s in res.json['spans'] if s['name'] == 'rule.check']
+
+
+def test_codex_rule_check_ingest_from_patch(native_patch, flask_client):
+    data, handlers = native_patch
+    feedback = _context(_dispatch(data, handlers=handlers))
+    assert 'checked_bad.py' in feedback and 'verified-marker' in feedback
+    assert 'checked_ok.py' not in feedback and 'ignored.py' not in feedback
+    checks = _read_checks(flask_client, data['session_id'])
+    assert len({s['span_id'] for s in checks}) == 3
+    assert {s['attributes']['relative_path']: s['attributes']['status'] for s in checks} == {
+        'checked_bad.py': 'violation', 'checked_ok.py': 'ok', 'ignored.py': 'no_applicable_rules',
+    }
+    expected_matches = {'checked_bad.py': 1, 'checked_ok.py': 0}
+    for span in checks:
+        attrs = span['attributes']
+        assert attrs['source_prompt_id'] == data['turn_id']
+        rows = flask_client.get(f"/api/triggers/by-span/{span['span_id']}").json['triggers']
+        if attrs['status'] == 'no_applicable_rules':
+            assert rows == []
+            continue
+        row, = rows
+        assert (row['file_path'], row['rule_id'], row['match_count']) == (
+            attrs['file_path'], 'verified-marker', expected_matches[attrs['relative_path']],
+        )
+    rows = flask_client.get(f"/api/triggers?session={data['session_id']}").json['items']
+    assert len(rows) == 2
+
+
+def test_codex_rule_trigger_without_span(native_patch, flask_client):
+    data, handlers = native_patch
+    _write(Path(data['cwd']), **{'checked_ok.py': '# PROBE_BAD\n'})
+
+    @flask_client.application.before_request
+    def reject_first_check():
+        from flask import request
+
+        if request.path == '/api/session-spans':
+            span = request.get_json()
+            if span.get('name') == 'rule.check' and span['attributes']['relative_path'] == 'checked_bad.py':
+                return {'error': 'rejected check'}, 422
+
+    feedback = _context(_dispatch(data, handlers=handlers))
+    assert feedback.count('verified-marker') == 2
+    checks = {s['attributes']['relative_path']: s['span_id']
+              for s in _read_checks(flask_client, data['session_id'])}
+    assert set(checks) == {'checked_ok.py', 'ignored.py'}
+    _dispatch(dict(data, session_id=None), handlers=handlers)
+    with SessionLocal() as db:
+        rows = db.exec(select(RuleTrigger).order_by(RuleTrigger.id)).all()
+    assert [(Path(r.file_path).name, r.session_id, r.span_id, r.match_count) for r in rows] == [
+        ('checked_bad.py', data['session_id'], None, 1),
+        ('checked_ok.py', data['session_id'], checks['checked_ok.py'], 1),
+        ('checked_bad.py', None, None, 1),
+        ('checked_ok.py', None, None, 1),
+    ]
+
+
+def _rollout_turn(data, prompt, stamp):
+    turn_id = data['turn_id']
+    events = [
+        ('event_msg', {'type': 'task_started', 'turn_id': turn_id}),
+        ('event_msg', {'type': 'item_completed', 'turn_id': turn_id,
+                       'item': {'type': 'UserMessage', 'id': f'user-{turn_id}',
+                                'content': [{'type': 'text', 'text': prompt}]}}),
+        ('event_msg', {'type': 'item_completed', 'thread_id': data['session_id'], 'turn_id': turn_id,
+                       'item': {'type': 'FileChange', 'id': data['tool_use_id'], 'status': 'completed',
+                                'changes': {str(Path(data['cwd']) / 'checked_bad.py'):
+                                            {'type': 'add', 'content': '# PROBE_BAD\n'}}}}),
+        ('event_msg', {'type': 'task_complete', 'turn_id': turn_id}),
+    ]
+    path = Path(data['transcript_path'])
+    if not path.exists():
+        meta = {'id': data['session_id'], 'cwd': data['cwd'], 'cli_version': '0.166.0'}
+        events.insert(0, ('session_meta', meta))
+    with path.open('a') as rollout:
+        for record_type, payload in events:
+            rollout.write(json.dumps(dict(type=record_type, timestamp=stamp, payload=payload)) + '\n')
+
+
+def test_codex_rule_check_survives_trace_reconcile(native_patch, flask_client):
+    from lib.trace.codex_transcript import read_usage_codex
+
+    data, handlers = native_patch
+    sid = data['session_id']
+    check_by_turn = {}
+    first = dict(data, tool_input={'command': '*** Begin Patch\n*** Add File: checked_bad.py\n'
+                                             '+# PROBE_BAD\n*** End Patch'})
+    events = (first, dict(first, turn_id='another-turn', tool_use_id='exec-another'))
+    with patch.object(BundleEngine, 'run', autospec=True, side_effect=BundleEngine.run) as run_rule:
+        for i, edit in enumerate(events):
+            prompt = f'Edit checked_bad.py in turn {i}'
+            _dispatch(dict(edit, prompt=prompt, hook_event_name='UserPromptSubmit'),
+                      event='UserPromptSubmit', handlers=handlers)
+            _dispatch(edit, handlers=handlers)
+            active, = [s for s in _read_checks(flask_client, sid)
+                       if s['attributes'].get('source_prompt_id') == edit['turn_id']]
+            assert active['parent_id'].startswith('promptlive-')
+            check_by_turn[edit['turn_id']] = active['span_id']
+            _rollout_turn(edit, prompt, f'2026-01-01T01:0{i}:00Z')
+            stop = dict(edit, hook_event_name='Stop')
+            _dispatch(stop, event='Stop', handlers=handlers)
+        rollout = read_usage_codex(data['transcript_path'])
+        assert {s['attributes']['tool_use_id'] for s in rollout.tool_spans} == {
+            e['tool_use_id'] for e in events
+        }
+        for _ in range(2):
+            spans = flask_client.get(f'/api/sessions/{sid}').json['spans']
+            prompts = {s['attributes']['prompt_id']: s['span_id'] for s in spans if s['name'] == 'prompt'}
+            tools = [s for s in spans if s['name'] == 'tool.apply_patch']
+            assert len(tools) == 2
+            checks = [s['span_id'] for s in spans if s['name'] == 'rule.check']
+            assert sorted(checks) == sorted(check_by_turn.values())
+            for turn, check in check_by_turn.items():
+                res = flask_client.get(f'/api/sessions/{sid}/spans/{check}/ancestors')
+                assert res.json['chain'] == [prompts[turn], check]
+            rows = flask_client.get('/api/triggers/rules/verified-marker').json['events']
+            assert sorted((r['session_id'], r['span_id'], r['match_count']) for r in rows) == sorted(
+                (sid, check, 1) for check in check_by_turn.values()
+            )
+        assert run_rule.call_count == 2
 
 
 def _install_bundle(root):
