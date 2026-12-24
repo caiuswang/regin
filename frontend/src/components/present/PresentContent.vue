@@ -6,6 +6,8 @@
 import { useI18n } from 'vue-i18n'
 import PresentProse from './PresentProse.vue'
 import PresentBashEdits from './PresentBashEdits.vue'
+import CollaborationBody from '../CollaborationBody.vue'
+import CodexPatchBody from '../CodexPatchBody.vue'
 import DiffBlock from '../DiffBlock.vue'
 import Button from '../ui/Button.vue'
 import { vHighlightText } from '../../directives/highlightText.js'
@@ -51,7 +53,8 @@ const { t } = useI18n()
          pipeline its indentation collapses and anything mark-shaped
          disappears. It goes through PresentProse all the same, so an attached
          image still lands where its marker sits. -->
-    <div v-if="vm.hasProse" class="present-prose">
+    <CollaborationBody v-if="vm.mail" :span="vm.mail" :trace-id="traceId" :session-cwd="sessionCwd" />
+    <div v-else-if="vm.hasProse" class="present-prose">
       <PresentProse
         :markdown="vm.prose"
         :verbatim="vm.proseVerbatim"
@@ -61,6 +64,11 @@ const { t } = useI18n()
         :image-indices="vm.imageIndices"
       />
     </div>
+
+    <section v-if="vm.patch" data-testid="present-codex-patch">
+      <div class="present-block-label">{{ vm.patch.statusLabel }}</div>
+      <CodexPatchBody :patch="vm.patch" />
+    </section>
 
     <!-- The deny panel and the MCP round-trip: `visibleAttributeKeys` strips
          both key sets from the attributes table on the detail rail's

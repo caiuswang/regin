@@ -10,6 +10,7 @@ import {
   askOptLabel, askOptDescription, askIsChosen, askFreeText, askNote, truncate,
   askModeLabel, askModeMark, askOptMark,
 } from './traceFormatters.js'
+import { codexPatch, isCodexPatch, patchCopyText } from './codexPatch.js'
 import { fmtDuration } from './time.js'
 import { barColor } from './spanColors.js'
 import { visibleAttributeKeys, isSendToUserSpan, mcpCallFor } from './spanAttributes.js'
@@ -243,6 +244,7 @@ export function hasEncryptedThinking(span) {
 export function spanHasBody(span, hasChildren = false) {
   if (!span) return false
   const a = span.attributes || {}
+  if (isCodexPatch(span)) return true
   if (proseFor(span).text) return true
   if (isImageRead(span)) return true
   if (isAskSpan(span) && (a.questions || []).length) return true
@@ -303,6 +305,8 @@ function firstSubjectLine(text) {
 export function presentFor(span, ctx = {}) {
   if (!span) return null
   const a = span.attributes || {}
+  const patch = isCodexPatch(span) ? codexPatch(span) : null
+  const mail = a.collaboration_operation === 'agent_message' ? span : null
   const prose = proseFor(span)
   const term = termFor(span)
   const bashEdits = bashEditsFor(span)
@@ -311,8 +315,9 @@ export function presentFor(span, ctx = {}) {
   const deny = denyFor(span)
   const mcp = mcpFor(span)
   const children = ctx.children || []
-  const hasDiff = Boolean(a.diff)
-  const hasProse = Boolean(prose.text)
+  const diff = patch ? '' : a.diff || ''
+  const hasDiff = Boolean(diff)
+  const hasProse = !patch && Boolean(prose.text)
   // The header's second line is a SUBJECT line. When the shared resolver has
   // nothing better than the raw span name — which is already the chip beside
   // it — a prose span reads its own first line instead. An ask always reads
@@ -338,6 +343,8 @@ export function presentFor(span, ctx = {}) {
   const extraHidden = [prose.key, 'diff', 'stdout', 'stderr', 'command', 'command_preview',
     'bash_edits', 'bash_edit_files', 'bash_edit_more', 'bash_edit_unavailable']
     .filter(Boolean)
+  if (patch) extraHidden.push('file_changes', 'paths', 'file_path', 'tool_input', 'status', 'error', 'output')
+  if (mail) extraHidden.push(...Object.keys(a).filter(k => k.startsWith('collaboration_')), 'status')
   const attrKeys = visibleAttributeKeys(span, extraHidden)
 
   return {
@@ -355,6 +362,8 @@ export function presentFor(span, ctx = {}) {
     // nothing under it, directly above the box explaining there is nothing.
     contentLabel: hasProse ? prose.label : '',
     proseVerbatim: !!prose.verbatim,
+    mail,
+    patch,
     hasProse,
     prose: prose.text,
     spanId: span.span_id,
@@ -369,10 +378,11 @@ export function presentFor(span, ctx = {}) {
     // produced '' — `useCopy` bails on falsy input, so the button did nothing
     // at all and never even flashed.
     copyText: [
-      prose.text,
+      patch ? patchCopyText(patch) : prose.text,
+      mail ? a.status || span.status_code : '',
       ask ? askCopyText(ask) : '',
       deny ? ft('misc.present_model.copy_denied_kind', { label: deny.label, reason: deny.reason }) : '',
-      a.diff,
+      diff,
       bashEdits ? bashEdits.files.map(f => `${f.op} (${f.filePath})\n${f.diff}`).join('\n\n') : '',
       term.cmd ? `$ ${term.cmd}` : '',
       [a.stdout, a.stderr].filter(Boolean).join('\n'),
@@ -388,7 +398,7 @@ export function presentFor(span, ctx = {}) {
     ask,
 
     hasDiff,
-    diff: a.diff || '',
+    diff,
     diffFile: diffFileName(span) || a.file_path || '',
     // `edit_op` / `added_lines` / `removed_lines` — the keys the ingest writes
     // and DiffCard reads. The `op`/`additions`/`deletions` this used to read
@@ -427,7 +437,7 @@ export function presentFor(span, ctx = {}) {
     attrs: attrKeys.map(k => ({ k, v: a[k] })),
 
     isImageRead: isImageRead(span),
-    empty: !isImageRead(span) && !hasProse && !ask && !deny && !mcp && !hasDiff && !term.has
+    empty: !patch && !mail && !isImageRead(span) && !hasProse && !ask && !deny && !mcp && !hasDiff && !term.has
       && !bashEdits && !rules && !children.length,
     // An empty body is not always an empty span. When the attributes
     // themselves account for content that exists but was not captured, saying
