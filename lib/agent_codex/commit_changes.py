@@ -3,6 +3,7 @@ import shlex
 
 from lib.agent_codex.change_detail import content_detail
 from lib.agent_codex.workspace import _run, session_root
+from lib.settings import settings
 from lib.trace.codex_transcript import _command_text
 
 
@@ -11,6 +12,20 @@ _SUMMARY = re.compile(
     re.M,
 )
 _OPS = {b"A": "add", b"D": "delete", b"M": "update"}
+
+
+# 整段脚本只有一个退出码。只有其余步骤的输出格式均可辨认时，才可把回执归给中间的提交。
+_OPERAND = r"[A-Za-z0-9_./-]+"
+_GIT = rf"git(?: -C {_OPERAND})? "
+_GATE_STEP = re.compile(
+    rf"(?P<repo>/{_OPERAND})/\.venv/bin/python (?P=repo)/cli/regin\.py gate recall-ran --session [0-9a-f-]+"
+)
+_WORKFLOW_STEP = re.compile(
+    rf"{_GIT}(?:diff (?:--cached )?--check|add --(?: {_OPERAND})+"
+    rf"|merge --no-edit (?!-){_OPERAND}|merge-base --is-ancestor (?!-){_OPERAND} (?!-){_OPERAND}"
+    rf"|rev-parse --short (?!-){_OPERAND})"
+)
+_LITERAL_COMMIT = re.compile(r"""git commit (?:-m|--message) (?:'([^']+)'|"([^"\\`$!]+)"|([\w.-]+))""")
 
 
 def _commit_args(words):
@@ -107,6 +122,24 @@ def _commits(command):
     return commits
 
 
+def _known_gate(step):
+    match = _GATE_STEP.fullmatch(step)
+    return match and match["repo"] in (str(settings.project_root), str(settings.main_worktree))
+
+
+def _workflow_commit(command):
+    subject = None
+    for step in re.split(r"&&|\n", command.strip()):
+        step = step.strip(" \t")
+        if _WORKFLOW_STEP.fullmatch(step) or _known_gate(step):
+            continue
+        match = _LITERAL_COMMIT.fullmatch(step)
+        if subject is not None or not match:
+            return None
+        subject = next(value for value in match.groups() if value is not None)
+    return [["-m", subject]] if subject else None
+
+
 def receipts(item) -> list[tuple[str, str]] | None:
     """空列表表示无提交命令，None 表示有提交命令但无法核验回执。"""
     command = _command_text(item.get("command"))
@@ -114,6 +147,8 @@ def receipts(item) -> list[tuple[str, str]] | None:
         return []
     try:
         commits = _commits(command)
+        if commits is None:
+            commits = _workflow_commit(command)
     except ValueError:
         return None if "git commit" in command else []
     return _pair(commits, item.get("aggregated_output")) if commits else commits

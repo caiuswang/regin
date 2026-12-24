@@ -6,6 +6,7 @@ import pytest
 
 from lib.orm import SessionLocal
 from lib.providers.codex import CodexProvider
+from lib.settings import settings
 from lib.orm.models.trace import Session
 from tests.files.conftest import ADMIN, EDITOR, VIEWER, git
 
@@ -262,6 +263,38 @@ def test_codex_diff_commit_receipt(history, repo):
         assert fetch(scope="session").json == {"scope": "session", "entries": [], "partial": True}
     write_records(path, META, committed(output, "git commit -m \"$(cat <<'EOF'\nsave\nEOF\n)\""))
     assert [e["path"] for e in fetch(scope="session").json["entries"]] == ["added"]
+
+
+def test_codex_diff_checked_commit_workflow(history, repo, monkeypatch):
+    monkeypatch.setattr(settings, "project_root", Path("/repo"))
+    path, fetch = history
+    root = repo[1]
+    (root / "added").write_text("from commit\n")
+    git(root, "add", "--", "added")
+    output = git(root, "commit", "-m", "保存改动")
+    sha = git(root, "rev-parse", "HEAD").strip()
+    command = (
+        "/repo/.venv/bin/python /repo/cli/regin.py gate recall-ran --session 0123-abcd\n"
+        "git diff --check\ngit add -- added\n"
+        "git diff --cached --check && git commit -m '保存改动'\n"
+        "git -C /repo merge --no-edit feature/2\n"
+        "git -C /repo merge-base --is-ancestor feature/2 master && git rev-parse --short master"
+    )
+    (root / "added").write_text("later\n")
+    write_records(path, META, committed(output + "Fast-forward\n" + sha[:8], command))
+    listing = fetch(scope="session").json
+    entry, = listing["entries"]
+    assert not listing["partial"] and (entry["path"], entry["event"]["commit"]) == ("added", sha)
+    assert fetch(scope="session", id=entry["id"]).json["diff"].endswith("+from commit\n")
+    for script, receipt in [
+        (command + "\ngit log --shortstat", output), (command.replace("保存改动", "别的标题"), output),
+        (command.replace("git diff --cached --check", "false"), output), (command, output + output),
+        (command, "Fast-forward\n" + sha[:8]),
+        (command.replace("/repo/", "/unrelated/").replace(
+            "git diff --cached --check", "git merge-base --is-ancestor missing HEAD"), output),
+    ]:
+        write_records(path, META, committed(receipt, script))
+        assert fetch(scope="session").json == {"scope": "session", "entries": [], "partial": True}
 
 
 def test_codex_diff_commit_boundary(changes, repo, tmp_path, monkeypatch):
