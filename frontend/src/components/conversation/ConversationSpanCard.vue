@@ -148,6 +148,7 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
   />
   <CollaborationCard
     v-else-if="span.attributes?.collaboration_operation"
+    :trace-id="traceId" :session-cwd="sessionCwd"
     :span="span" :selected-span="selectedSpan"
     @activate="$emit('activate', $event)"
   />

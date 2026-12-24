@@ -6,18 +6,24 @@ export function readableCodexText(text) {
     () => formatter().t('sessions.span_body.encrypted_collaboration'))
 }
 
-export function collaborationMessage(attributes = {}) {
+export function collaborationMessageParts(attributes = {}) {
+  const notice = text => ({ kind: 'notice', text })
+  let parts
   if (Array.isArray(attributes.collaboration_parts)) {
-    return attributes.collaboration_parts.map(part => part.kind === 'text'
-      ? readableCodexText(part.text)
-      : formatter().t('sessions.span_body.encrypted_mail_part')).join('\n\n')
-      || formatter().t('sessions.span_body.mail_body_missing')
+    parts = attributes.collaboration_parts.map(part => part?.kind === 'text'
+      ? { kind: 'text', text: readableCodexText(part.text) }
+      : notice(formatter().t('sessions.span_body.encrypted_mail_part')))
+  } else {
+    parts = [{ kind: 'text', text: readableCodexText(attributes.collaboration_message) }]
+    if (attributes.collaboration_message_encrypted) parts.push(notice(formatter().t('sessions.span_body.encrypted_collaboration')))
   }
-  const message = readableCodexText(attributes.collaboration_message)
-  if (!attributes.collaboration_message_encrypted) {
-    return message || (attributes.collaboration_operation === 'agent_message'
-      ? formatter().t('sessions.span_body.mail_body_missing') : '')
+  const visible = parts.filter(part => part.text.trim())
+  if (!visible.length && attributes.collaboration_operation === 'agent_message') {
+    return [notice(formatter().t('sessions.span_body.mail_body_missing'))]
   }
-  const notice = formatter().t('sessions.span_body.encrypted_collaboration')
-  return [message, notice].filter(Boolean).join('\n\n')
+  return visible
+}
+
+export function collaborationMessage(attributes) {
+  return collaborationMessageParts(attributes).map(part => part.text).join('\n\n')
 }

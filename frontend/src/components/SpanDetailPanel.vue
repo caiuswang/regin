@@ -13,7 +13,7 @@ import { fmtTokens, denyBadgeLabel, askModeLabel, askModeMark, askOptMark } from
 import { plainText } from '../utils/plainText.js'
 import { visibleAttributeKeys as resolveAttributeKeys, isSendToUserSpan, mcpCallFor } from '../utils/spanAttributes.js'
 import { isAskSpan } from '../utils/liveRows.js'
-import { spanBody } from '../utils/spanBody.js'
+import CollaborationBody from './CollaborationBody.vue'
 import UserNoticeBody from './UserNoticeBody.vue'
 import ReadImagePreview from './files/ReadImagePreview.vue'
 import { isImageRead } from './files/source.js'
@@ -29,6 +29,8 @@ const props = defineProps({
   ruleTriggersByRuleId: { type: Object, default: () => ({}) },
   canSuppressRule: { type: Boolean, default: false },
   workflowRunsById: { type: Object, default: () => ({}) },
+  sessionCwd: { type: String, default: '' },
+  traceId: { type: String, default: '' },
   traceStart: { type: Number, default: 0 },
 })
 
@@ -42,10 +44,9 @@ const promptExpanded = ref(false)
 // resolver means the rail and the reader can never disagree about a span.
 const isSendToUser = computed(() => isSendToUserSpan(props.selectedSpan))
 const mcpCall = computed(() => mcpCallFor(props.selectedSpan))
-const collaborationBody = computed(() => props.selectedSpan?.attributes?.collaboration_operation
-  ? spanBody(props.selectedSpan) : null)
+const isCollaboration = computed(() => !!props.selectedSpan?.attributes?.collaboration_operation)
 const visibleAttributeKeys = computed(() => resolveAttributeKeys(props.selectedSpan, isSendToUser.value ? ['user_message_title'] : [])
-  .filter(key => !collaborationBody.value || !key.startsWith('collaboration_')))
+  .filter(key => !isCollaboration.value || !key.startsWith('collaboration_')))
 const imageRead = computed(() => isImageRead(props.selectedSpan))
 
 const selectedPromptText = computed(() => {
@@ -416,9 +417,9 @@ function annotationNote(q) {
       </Button>
     </div>
     <ReadImagePreview v-if="imageRead" :span="selectedSpan" class="mb-4" />
-    <div v-if="collaborationBody?.text" class="mb-4" data-testid="collaboration-detail">
-      <div class="text-xs text-gray-500 mb-1">{{ collaborationBody.label }}</div>
-      <pre class="text-xs whitespace-pre-wrap break-words">{{ collaborationBody.text }}</pre>
+    <div v-if="isCollaboration" class="mb-4" data-testid="collaboration-detail">
+      <div class="text-xs text-gray-500 mb-1">{{ t('sessions.span_body.message_body') }}</div>
+      <CollaborationBody :span="selectedSpan" :trace-id="traceId" :session-cwd="sessionCwd" />
     </div>
     <div v-if="visibleAttributeKeys.length">
       <div class="text-xs text-gray-400 mb-1">{{ t('misc.span_detail_panel.attributes') }}</div>

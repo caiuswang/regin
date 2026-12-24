@@ -646,6 +646,8 @@ const { sheetOpen, selectSpan } = useSpanSheet(selectedSpan, isLgUp, route.query
 // Prop bundle shared by the desktop rail and the mobile-sheet renderings of
 // the span detail panel (keeps the template's directive budget in check).
 const spanDetailProps = computed(() => ({
+  traceId: session.value?.trace_id || '',
+  sessionCwd: session.value?.cwd || '',
   selectedSpan: selectedSpan.value,
   ruleTriggersByRuleId: ruleTriggersByRuleId.value,
   canSuppressRule: canSuppressRule.value,

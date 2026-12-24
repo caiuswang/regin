@@ -29,10 +29,11 @@ test('test_codex_agent_mail_body_parts', async ({ page }) => {
     const route = '/root/' + id + ' → /root'
     const card = page.getByTestId('collaboration-card').filter({ hasText: route })
     await expect(card).toHaveCount(1)
-    await expect(card.locator('pre')).toHaveJSProperty('textContent', body)
+    await expect(card).toContainText(new RegExp(body.split('\n\n').join('\\s*')))
     await card.getByTitle('agent_message', { exact: true }).click()
-    await expect(page.getByTestId('collaboration-detail').locator('pre'))
-      .toHaveJSProperty('textContent', route + '\n\n' + body)
+    const detail = page.getByTestId('collaboration-detail')
+    await expect(detail).toContainText(route)
+    await expect(detail).toContainText(new RegExp(body.split('\n\n').join('\\s*')))
     await expect(page.locator('body')).not.toContainText('密文占位符')
   }
   expect(errors).toEqual([])
