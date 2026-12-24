@@ -1,6 +1,8 @@
 <script setup>
+import Icon from '../ui/Icon.vue'
+import { isCodexPatch } from '../../utils/codexPatch.js'
 import { computed } from 'vue'
-import { toolRowDotClass } from '../../utils/traceFormatters.js'
+import { isDeniedToolSpan, isErrorToolSpan, toolRowDotClass } from '../../utils/traceFormatters.js'
 import { runStateOf } from '../../utils/liveRows.js'
 
 // The node a conversation event hangs off the turn's spine. Positioning and
@@ -19,15 +21,34 @@ const props = defineProps({
 })
 
 const runState = computed(() => props.state || runStateOf(props.span))
+const patchIcon = computed(() => {
+  if (!isCodexPatch(props.span)) return null
+  const files = props.span.attributes?.file_changes
+  const icons = { add: 'plus', update: 'pencil', delete: 'trash', move: 'arrow-right' }
+  return files?.length === 1 && Object.hasOwn(icons, files[0].op) ? icons[files[0].op] : 'file'
+})
 </script>
 
 <template>
   <span
     class="spine-dot"
-    :class="[toolRowDotClass(span), runState ? 'spine-dot-run' : '']"
+    :class="[patchIcon ? 'patch-node' : toolRowDotClass(span), runState ? 'spine-dot-run' : '']"
     :data-run-state="runState || undefined"
+    :data-error="patchIcon && !isDeniedToolSpan(span) && (isErrorToolSpan(span) || span.status_code === 'ERROR') || undefined"
     aria-hidden="true"
   >
-    <span class="spine-dot-core"></span>
+    <Icon v-if="patchIcon" :name="patchIcon" :size="14" />
+    <span v-else class="spine-dot-core"></span>
   </span>
 </template>
+
+<style scoped>
+.patch-node {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface);
+  color: var(--color-warning-strong);
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+.patch-node[data-error] { color: var(--color-danger-strong); }
+</style>

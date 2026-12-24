@@ -727,6 +727,7 @@
     "inference_turn": "推理 {duration}，整轮 {turn}"
   },
   "codex_patch": {
+    "files": "文件变更",
     "add": "新增",
     "update": "修改",
     "delete": "删除",

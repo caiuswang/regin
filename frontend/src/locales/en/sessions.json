@@ -727,6 +727,7 @@
     "inference_turn": "inference {duration}, whole turn {turn}"
   },
   "codex_patch": {
+    "files": "File changes",
     "add": "Add",
     "update": "Update",
     "delete": "Delete",

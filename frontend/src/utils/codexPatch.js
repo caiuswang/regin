@@ -12,6 +12,16 @@ function recordedFiles({ file_changes, paths, file_path, tool_input }) {
   return [...new Set(known.filter(Boolean))].map(path => ({ path, op: 'unknown' }))
 }
 
+function isFileReceipt(text, changes) {
+  const lines = text.replace(/\r\n/g, '\n').trimEnd()
+    .replace(/^Exit code: 0\nWall time: [\d.]+ seconds\nOutput:\n/, '').split('\n')
+  if (lines.shift() !== 'Success. Updated the following files:' || !changes.length) return false
+  const codes = { add: 'A', update: 'M', delete: 'D', move: 'M' }
+  const expected = changes.map(file => `${codes[file.op]} ${file.to || file.path}`).sort()
+  lines.sort()
+  return lines.length === expected.length && expected.every((entry, index) => entry === lines[index])
+}
+
 export function codexPatch(span) {
   const a = span.attributes || {}
   const status = a.status || ({ OK: 'completed', ERROR: 'failed', PENDING: 'inProgress' }[span.status_code] || 'unknown')
@@ -26,8 +36,10 @@ export function codexPatch(span) {
   const statusLabel = failed && !['declined', 'interrupted'].includes(status)
     ? t('sessions.codex_patch.failed') : t('sessions.codex_command.' + status)
   const lines = [span.status_message, a.error, a.output].filter(value => typeof value === 'string' && value)
+  const changes = recordedFiles(a)
   const diagnostics = [...new Set(lines)].filter(line => !lines.some(other => other !== line && other.includes(line)))
-  const files = recordedFiles(a).map(file => ({
+    .filter(line => failed || status !== 'completed' || !isFileReceipt(line, changes))
+  const files = changes.map(file => ({
     path: file.path,
     to: file.to,
     op: Object.hasOwn(operations, file.op) ? operations[file.op]() : t('sessions.codex_patch.unknown'),

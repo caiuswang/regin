@@ -29,13 +29,16 @@ test('test_codex_patch_card_by_file', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const literal = '<strong>**字面内容**</strong>'
-  const card = await openPatchCalls(page, [{ status: 'completed', file_changes: [
+  const card = await openPatchCalls(page, [{ status: 'completed',
+    output: 'Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/new.py\nA src/新文件.js\n',
+    file_changes: [
     { op: 'add', path: 'src/新文件.js', diff: `+${literal}` },
     { op: 'move', path: 'src/old.py', to: 'src/new.py', diff: '@@\n-before\n+after' },
   ] }])
   await card.locator('summary').click()
   const files = card.locator('section')
   await expect(files).toHaveCount(2)
+  await expect(card).not.toContainText('Success. Updated')
   for (const text of ['新增', 'src/新文件.js', `+${literal}`]) {
     await expect(files.nth(0)).toContainText(text)
   }
@@ -109,4 +112,28 @@ test('test_codex_patch_aggregate_diff', async ({ page }) => {
   const reader = page.getByTestId('span-present-reader')
   await expect(reader.locator('pre', { hasText: diff })).toHaveCount(1)
   await expect(reader).not.toContainText('差异不可用')
+})
+
+test('文件操作在时间线可辨认，展开后直接阅读差异', async ({ page }) => {
+  const path = 'src/review.txt'
+  const cases = [
+    ['add', 'A', '新增', '+新行'],
+    ['update', 'M', '修改', '-新行\n+改写'],
+    ['delete', 'D', '删除', '-改写'],
+  ]
+  const cards = await openPatchCalls(page, cases.map(([op, code, , diff]) => ({
+    status: 'completed',
+    output: `Success. Updated the following files:\n${code} ${path}\n`,
+    file_changes: [{ op, path, diff }],
+  })))
+  for (const [index, [, , label, diff]] of cases.entries()) {
+    const card = cards.nth(index)
+    const summary = card.locator('summary')
+    await expect(summary).toContainText(label)
+    await expect(summary).toContainText(path)
+    await expect(card.locator('xpath=ancestor::*[@data-span-id][1]').locator('.spine-dot svg')).toBeVisible()
+    await summary.click()
+    await expect(card.locator('pre')).toHaveText(diff)
+    await expect(card.getByText(path, { exact: true })).toHaveCount(1)
+  }
 })
