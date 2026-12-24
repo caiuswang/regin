@@ -248,6 +248,7 @@ class _Scan:
         self.call_order: list[str | tuple] = []
         self.item_ids: set[str] = set()
         self.assistant_messages: set[tuple[str | None, str]] = set()
+        self.closed_turns: dict[str | None, tuple[str | None, int]] = {}
         self.turn_open: bool | None = None
         self.artifacts: tuple[dict, ...] = ()
         self.artifact_image_parts: dict[str, dict] = {}
@@ -354,13 +355,15 @@ class _Scan:
         if sub in ('task_started', 'turn_started'):
             self.turn_id = _str(payload.get('turn_id')) or self.turn_id
             self.turn_open = True
-        elif sub == 'task_complete':
-            self.turn_open = False
-        elif sub == 'turn_aborted':
-            self._abort(_str(payload.get('turn_id')) or self.turn_id, ts)
+        elif sub in ('task_complete', 'turn_aborted'):
+            turn = _str(payload.get('turn_id')) or self.turn_id
+            self._end_turn(turn, ts, aborted=sub == 'turn_aborted')
         elif sub in ('item_completed', 'item_started') and self.item_model:
+            previous = self.turn_id, self.turn_open
             self.turn_id = _str(payload.get('turn_id')) or self.turn_id
             self._on_item(_dict(payload.get('item')), payload, sub == 'item_completed', ts)
+            if self.turn_id in self.closed_turns:
+                self.turn_id, self.turn_open = previous
         elif not self.item_model:
             self._on_legacy_event(sub, payload, ts)
 
@@ -414,21 +417,25 @@ class _Scan:
     def _owner_step(self) -> _Step | None:
         return self.open_step or (self.steps[-1] if self.steps else None)
 
-    def _abort(self, turn_id: str | None, ts: str | None) -> None:
-        """Close the turn. A prompt interrupted before any inference still
-        gets an (empty) step: prompt spans are anchored on turns, so without
-        one the typed prompt would vanish from the conversation."""
-        answered = any(s.prompt_uuid == self.current_prompt for s in self.steps)
-        if self.current_prompt and not answered:
-            self._step(ts)
+    def _end_turn(self, turn_id: str | None, ts: str | None, *, aborted: bool) -> None:
+        self.closed_turns.setdefault(turn_id, (ts, len(self.calls)))
+        if turn_id != self.turn_id:
+            return
+        if aborted:
+            answered = any(s.prompt_uuid == self.current_prompt for s in self.steps)
+            if self.current_prompt and not answered:
+                self._step(ts)
         self.turn_open = False
         self.open_step = None
-        for c in self.calls.values():
-            if (c.status is None and c.call['name'] != 'CodexCell'
-                    and (turn_id is None or c.turn_id == turn_id)):
-                c.status = 'interrupted'
-                c.end = ts
-                c.call['is_error'] = True
+
+    def settle_closed_turns(self) -> None:
+        for index, call in enumerate(self.calls.values()):
+            boundary = self.closed_turns.get(call.turn_id)
+            if not boundary or call.status is not None or call.call['name'] == 'CodexCell':
+                continue
+            end, count_at_end = boundary
+            if index < count_at_end or call.command_item:
+                self._finish(call, 'unknown', end)
 
     # -- item model --------------------------------------------------------
 
@@ -477,11 +484,16 @@ class _Scan:
             self._complete_item(call, item, _ms_iso(payload.get('completed_at_ms')) or ts)
         self.turn_open = True
 
+    def _merge_command_input(self, call: _Call, args: dict, turn: str | None, completed: bool) -> None:
+        call.command_item = self._command_identity(turn)
+        replace_input = completed and call.status in (None, 'unknown')
+        call.args.update({key: value for key, value in args.items()
+                          if value and (replace_input or not call.args.get(key))})
+
     def _merge_item_input(self, call: _Call, item: dict, args: dict | None,
                           command_turn: str | None, completed: bool) -> None:
-        if item.get('type') == 'CommandExecution' and (completed or call.status is None):
-            call.command_item = self._command_identity(command_turn)
-            call.args.update({k: v for k, v in args.items() if v})
+        if item.get('type') == 'CommandExecution':
+            self._merge_command_input(call, args, command_turn, completed)
         if item.get('type') in ('CollabAgentToolCall', 'SubAgentActivity'):
             self._merge_collaboration_item(call, item, args)
         elif item.get('type') in ('McpToolCall', 'FileChange'):
@@ -495,7 +507,7 @@ class _Scan:
             call.args = merge_collaboration_args(call.args, args)
 
     def _command_turn(self, payload: dict) -> str | None:
-        if payload.get('thread_id') == self.thread_id:
+        if payload.get('thread_id', self.thread_id) == self.thread_id:
             return _str(payload.get('turn_id'))
         return None
 
@@ -545,7 +557,9 @@ class _Scan:
     def _complete_item(self, c: _Call, item: dict, end: str | None) -> None:
         status = _str(item.get('status')) or 'completed'
         if c.command_item is not None:
-            status = terminal_status(item.get('status'))
+            if c.status not in (None, 'unknown'):
+                return
+            status = terminal_status(item.get('status'), item.get('exit_code'))
         exit_code = item.get('exit_code')
         c.exit_code = exit_code if type(exit_code) is int else None
         c.output = _item_output(item)
@@ -864,6 +878,7 @@ def _scan(path: str, text_cap: int = _DEFAULT_TEXT_CAP) -> _Scan | None:
     scan.artifacts, scan.artifact_image_parts = extract_artifacts(records, tid)
     for rec in records:
         scan.feed(rec)
+    scan.settle_closed_turns()
     return scan
 
 

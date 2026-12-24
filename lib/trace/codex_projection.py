@@ -28,8 +28,62 @@ def codex_scopes(spans: list[dict], activity: dict | None) -> set[str]:
 
 def _has_codex_evidence(span: dict) -> bool:
     attrs = span.get('attributes') or {}
-    return bool(attrs.get('codex_command_thread_id')
+    return bool(attrs.get('codex_command') or attrs.get('codex_command_thread_id')
                 or (span['name'] == 'session.start' and attrs.get('agent_type') == 'codex'))
+
+
+def _closed_turn(span: dict) -> str | None:
+    attrs = span.get('attributes') or {}
+    if span['name'] == 'turn' and attrs.get('hook_event') == 'Stop':
+        return source_turn(span)
+    if span['name'] == 'permission.turn_closed' and span.get('status_code') == 'OK':
+        return attrs.get('approval_turn_id')
+    return None
+
+
+def _project_pending_call(span: dict, session_ended: bool, ends: dict, closed: set) -> dict:
+    trace = span.get('trace_id')
+    if not span['name'].startswith('tool.'):
+        return span
+    attrs = span.get('attributes') or {}
+    if span.get('status_code') != 'PENDING':
+        return _label_tool_result(span, attrs)
+    turn = source_turn(span) or attrs.get('codex_command_turn_id')
+    turn_closed = (trace, attrs.get('agent_id'), turn) in closed and not attrs.get('codex_cell_id')
+    if session_ended or (trace in ends and input_order(span) <= ends[trace]) or turn_closed:
+        return {**span, 'status_code': 'ERROR', 'attributes': _call_attrs(attrs, 'unknown')}
+    return {**span, 'codex_open_call': True, 'attributes': _call_attrs(attrs, 'inProgress')}
+
+
+def _label_tool_result(span: dict, attrs: dict) -> dict:
+    if attrs.get('codex_command') or not (attrs.get('tool_use_id') or span.get('tool_use_id')):
+        return span
+    status = attrs.get('status')
+    if attrs.get('interrupted') or attrs.get('is_interrupt'):
+        status = 'interrupted'
+    if status not in ('completed', 'failed', 'interrupted', 'declined', 'unknown'):
+        status = {'OK': 'completed', 'ERROR': 'failed'}.get(span.get('status_code'))
+    if not status:
+        return span
+    return {**span, 'attributes': {**attrs, 'codex_call_status': status}}
+
+
+def _call_attrs(attrs: dict, status: str) -> dict:
+    if attrs.get('codex_command'):
+        return {**attrs, 'status': status}
+    return {**attrs, 'status': status, 'codex_call_status': status}
+
+
+def project_pending_calls(spans: list[dict], scopes: set[str], session_ended: bool) -> list[dict]:
+    closed = {(s.get('trace_id'), (s.get('attributes') or {}).get('agent_id'), turn)
+              for s in spans if (turn := _closed_turn(s))}
+    ends = {}
+    for span in spans:
+        if span['name'] == 'session.end':
+            trace, order = span.get('trace_id'), input_order(span)
+            ends[trace] = max(ends.get(trace, order), order)
+    return [_project_pending_call(s, session_ended, ends, closed) if s.get('trace_id') in scopes else s
+            for s in spans]
 
 
 def prepare_codex_spans(spans: list[dict], scopes: set[str]) -> list[dict]:

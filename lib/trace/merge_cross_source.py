@@ -542,6 +542,18 @@ def _handoff_codex_commands(spans: list[dict]) -> list[dict]:
     return [linked.get(span['span_id'], span) for span in spans if span['span_id'] not in dropped]
 
 
+def _hook_command_result(command: dict, hook: dict) -> dict | None:
+    if hook.get('status_code') == 'PENDING':
+        return None
+    if command.get('status_code') != 'PENDING' and _attrs(command).get('status') != 'unknown':
+        return None
+    attrs = {**_attrs(command), **_attrs(hook)}
+    status = 'completed' if hook['status_code'] == 'OK' else 'failed'
+    if attrs.get('interrupted') or attrs.get('is_interrupt'):
+        status = 'interrupted'
+    return {**hook, 'attributes': {**attrs, 'status': status}}
+
+
 def _drop_codex_command_hook_echoes(spans: list[dict]) -> list[dict]:
     commands: dict[tuple, dict[str, dict]] = {}
     for span in spans:
@@ -556,8 +568,8 @@ def _drop_codex_command_hook_echoes(spans: list[dict]) -> list[dict]:
         if command is None:
             continue
         echoes.add(id(span))
-        if command.get('status_code') == 'PENDING' and span.get('status_code') != 'PENDING':
-            completed_hooks[id(command)] = span
+        if result := _hook_command_result(command, span):
+            completed_hooks[id(command)] = result
     return [completed_hooks.get(id(span), span) for span in spans if id(span) not in echoes]
 
 

@@ -35,7 +35,7 @@ property the read path relies on.
 
 from __future__ import annotations
 
-from lib.trace.codex_projection import codex_scopes, prepare_codex_spans
+from lib.trace.codex_projection import codex_scopes, prepare_codex_spans, project_pending_calls
 from lib.trace.agent_spawn import AGENT_SPAWN_SPAN
 from lib.trace.pending_spans import parse_naive_ts as _merge_ts
 from lib.trace.projection import _graft_orphans
@@ -247,6 +247,8 @@ def merge_spans(
     spans = _dedup_codex_communications(spans)
     spans = _dedup_cross_source(spans)
     spans = _drop_resolved_transcript_pendings(spans)
+    if scopes:
+        spans = project_pending_calls(spans, scopes, (session_activity or {}).get('status') == 'ended')
     spans = _drop_stale_blockers(spans, prompt_id_ceiling=prompt_id_ceiling,
                                  births=births)
     spans = _demote_stale_pending(spans, session_activity=session_activity)
@@ -259,6 +261,6 @@ def merge_spans(
     merged = _graft_orphans(spans, codex=scopes)
     if scopes:
         for span in merged:
-            for field in ('codex_submit_id', 'codex_submit_time', 'codex_pending_id', 'codex_issue_row', 'codex_issue_turn', 'codex_ambiguous_call'):
+            for field in ('codex_open_call', 'codex_submit_id', 'codex_submit_time', 'codex_pending_id', 'codex_issue_row', 'codex_issue_turn', 'codex_ambiguous_call'):
                 span.pop(field, None)
     return merged

@@ -10,6 +10,7 @@
 import CondensedRow from './cards/CondensedRow.vue'
 import RunningSpanCard from './cards/RunningSpanCard.vue'
 import CodexCommandCard from './cards/CodexCommandCard.vue'
+import ConversationCallLabel from './ConversationCallLabel.vue'
 import ConversationSpanCard from './ConversationSpanCard.vue'
 import SpineDot from './SpineDot.vue'
 import SpanRunningTag from '../SpanRunningTag.vue'
@@ -49,6 +50,7 @@ const pinned = () => props.ctx.pinnedSpanId === props.row.span.span_id
        the span's: a subagent card is live when its agent is, and the marker
        span itself never says so. -->
   <SpanRunningTag v-if="!running()" :span="row.span" :state="row.runState || ''" class="mb-1 ml-2.5" />
+  <ConversationCallLabel :span="row.span" />
   <Button
     v-if="ctx.pinnable(row.span)"
     variant="ghost"

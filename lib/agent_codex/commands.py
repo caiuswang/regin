@@ -43,13 +43,15 @@ class Command:
         self.output, self.dropped = attrs["stdout"], attrs.get("stdout_truncated_bytes", 0)
 
     def complete(self, item: dict) -> None:
+        if self.result_received:
+            return
         self.update_input(item)
         if isinstance(output := item.get("aggregatedOutput"), str):
             self.output, self.dropped = None, 0
             self.append(output)
         code = item.get("exitCode")
         self.exit_code = code if type(code) is int else None
-        status = terminal_status(item.get("status"))
+        status = terminal_status(item.get("status"), self.exit_code)
         self.result_received = status != "unknown"
         self.finish(status)
 
@@ -111,19 +113,19 @@ class CommandExecutions:
             command.append(delta)
             self._publish(command)
 
-    def end_turn(self, turn_id: str, status: str | None) -> None:
+    def end_turn(self, turn_id: str) -> None:
         self._ended_turns.add(turn_id)
-        self._settle("interrupted" if status == "interrupted" else "unknown", turn_id)
+        self._settle(turn_id)
 
     def disconnect(self) -> None:
-        self._settle("unknown")
+        self._settle()
         if self._worker is not None:
             self._writes.put(None)
 
-    def _settle(self, status: str, turn_id: str | None = None) -> None:
+    def _settle(self, turn_id: str | None = None) -> None:
         for command in self._items.values():
             if command.ended is None and (turn_id is None or turn_id == command.turn_id):
-                command.finish(status)
+                command.finish("unknown")
                 self._publish(command)
 
     def _publish(self, command: Command) -> None:

@@ -965,7 +965,30 @@ def _observed_commands(client, trace_id):
             and attrs.get("codex_command")}
 
 
-@pytest.mark.parametrize("turn_status, expected", [("interrupted", "interrupted"),
+def test_codex_concurrent_command_results(flask_client, approval_handle):
+    handle = approval_handle
+    _emit(handle,
+          _command_item("started", "a", command="pwd"),
+          _command_item("started", "b", command="pwd"),
+          _command_item("completed", "a", status="completed", exitCode=0),
+          _command_delta("b", "partial"))
+
+    def snapshot(status):
+        rows = _observed_commands(flask_client, handle.trace_id)
+        b = rows.get(("turn-1", "b"), {})
+        return rows if (b.get("status"), b.get("stdout")) == (status, "partial") else None
+
+    first = _until(lambda: snapshot("inProgress"))
+    assert first["turn-1", "a"]["status"] == "completed"
+    assert first["turn-1", "b"]["command"] == "pwd"
+    _emit(handle, _command_item("completed", "b", status="completed", exitCode=1))
+    final = _until(lambda: snapshot("failed"))
+    assert final.keys() == first.keys() == {("turn-1", "a"), ("turn-1", "b")}
+    assert final["turn-1", "a"] == first["turn-1", "a"]
+    assert final["turn-1", "b"]["exitCode"] == 1
+
+
+@pytest.mark.parametrize("turn_status, expected", [("interrupted", "unknown"),
                                                     ("failed", "unknown"),
                                                     ("completed", "unknown")])
 def test_f218_command_status(flask_client, approval_handle, turn_status, expected):

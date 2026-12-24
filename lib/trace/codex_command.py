@@ -7,8 +7,11 @@ _COMMAND_CAP = 2_000
 _TERMINAL_STATUSES = frozenset({"completed", "failed", "declined", "interrupted"})
 
 
-def terminal_status(value: object) -> str:
-    return value if isinstance(value, str) and value in _TERMINAL_STATUSES else "unknown"
+def terminal_status(value: object, exit_code: object = None) -> str:
+    status = value if isinstance(value, str) and value in _TERMINAL_STATUSES else "unknown"
+    if type(exit_code) is int and status in ("completed", "unknown"):
+        return "failed" if exit_code else "completed"
+    return status
 
 
 def input_attrs(command: str | None, cwd: str | None) -> dict:

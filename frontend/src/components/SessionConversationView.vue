@@ -3,6 +3,7 @@ import CodexPatchCard from './conversation/cards/CodexPatchCard.vue'
 import { ref, computed, nextTick, watch, provide, toRef, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConversationToc from './conversation/ConversationToc.vue'
+import ConversationCallLabel from './conversation/ConversationCallLabel.vue'
 import ConversationSpineCard from './conversation/ConversationSpineCard.vue'
 import ConversationPromptCard from './conversation/ConversationPromptCard.vue'
 import TurnToolChips from './conversation/TurnToolChips.vue'
@@ -30,7 +31,7 @@ import { useAgentLaunchMerge } from '../composables/useAgentLaunchMerge.js'
 import { useBoundedTrace } from '../composables/useBoundedTrace.js'
 import { getTraceScroller } from '../utils/traceScroller.js'
 import {
-  fmtClock, fullLabel, dotColor, isSupersededSegment,
+  isSupersededSegment,
 } from '../utils/traceFormatters.js'
 
 const props = defineProps({
@@ -989,9 +990,7 @@ function revealFolds(entry) {
                 :aria-pressed="pinnedSpanId === entry.span.span_id"
                 @click.stop="togglePin(entry.span.span_id)"
               >📌</button>
-              <span class="inline-block w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor(entry.span.name)"></span>
-              <span class="font-mono text-[11px]">{{ fmtClock(entry.span.start_time) }}</span>
-              <span class="break-words">{{ fullLabel(entry.span) }}</span>
+              <ConversationCallLabel :span="entry.span" standalone />
             </div>
           </div>
 

@@ -162,7 +162,7 @@ _MOVED_ON_GRACE_SEC = 90
 
 def _controlled_by_codex(span: dict) -> bool:
     attrs = _attrs(span)
-    return bool(attrs.get('codex_command_live') or attrs.get('codex_cell_id'))
+    return bool(span.get('codex_open_call') or attrs.get('codex_command_live') or attrs.get('codex_cell_id'))
 
 
 def _is_demotable_pending(span: dict) -> bool:

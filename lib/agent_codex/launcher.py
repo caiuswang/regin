@@ -258,7 +258,7 @@ class CodexRunHandle(AcpRunHandle):
     def _turn_completed(self, turn: dict) -> None:
         if turn.get("id"):
             self.permissions.end_turn(turn["id"])
-            self._commands.end_turn(turn["id"], turn.get("status"))
+            self._commands.end_turn(turn["id"])
         with self._cond:
             if turn.get("id"):
                 self._finished_turns[turn["id"]] = turn

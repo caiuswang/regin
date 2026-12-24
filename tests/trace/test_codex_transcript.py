@@ -270,7 +270,7 @@ def test_failed_command_and_aborted_turn_are_errors(tmp_path):
         _item("u1", {"type": "UserMessage", "id": "m1",
                      "content": [{"type": "text", "text": "go"}]}, "2026-11-02T10:00:01Z"),
         _item("u1", {"type": "CommandExecution", "id": "exec-1", "command": "false",
-                     "status": "completed", "exit_code": 1}, "2026-11-02T10:00:02Z"),
+                     "exit_code": 1}, "2026-11-02T10:00:02Z"),
         _item("u1", {"type": "CommandExecution", "id": "exec-2", "command": "sleep 9"},
               "2026-11-02T10:00:03Z", kind="item_started"),
         {"timestamp": "2026-11-02T10:00:04Z", "type": "event_msg",
@@ -280,9 +280,46 @@ def test_failed_command_and_aborted_turn_are_errors(tmp_path):
     usage = read_usage_codex(path)
     by_id = {s["attributes"]["tool_use_id"]: s for s in usage.tool_spans}
     assert by_id["exec-1"]["status_code"] == "ERROR"
-    assert (by_id["exec-2"]["status_code"], by_id["exec-2"]["attributes"]["interrupted"]) == (
-        "ERROR", True)
+    assert (by_id["exec-2"]["status_code"], by_id["exec-2"]["attributes"]["status"]) == (
+        "ERROR", "unknown")
     assert usage.main_turn_open is False
+
+
+def test_codex_late_terminal_replay(tmp_path, codex_home):
+    from lib.trace.in_process_ingest import in_process_ingest
+    from lib.providers.codex import CodexProvider
+    from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
+    from lib.trace.codex_transcript import read_usage_codex
+
+    ts = "2026-11-02T10:00:02Z"
+    command = {"type": "CommandExecution", "id": "shared", "command": "sleep 9"}
+    start = _item("u1", command, ts, "item_started")
+    end = {"timestamp": ts, "type": "event_msg",
+           "payload": {"type": "task_complete", "turn_id": "u1"}}
+    records = [_meta("t1"), start, _item("u2", command, ts, "item_started"), end]
+
+    def read():
+        path = _write(tmp_path / "replay.jsonl", records)
+        usage = read_usage_codex(path)
+        with in_process_ingest() as errors:
+            _ingest_transcript_usage("t1", path, None, CodexProvider())
+        assert not errors
+        stored, = _tools("t1")
+        assert stored["attributes"]["status"] == usage.tool_spans[0]["attributes"]["status"]
+        assert stored["attributes"]["command"] == "sleep 9"
+        assert usage.main_turn_open
+        return [(s["attributes"]["source_prompt_id"], s["status_code"],
+                 s["attributes"].get("status")) for s in usage.tool_spans]
+
+    assert read() == [("u1", "ERROR", "unknown"), ("u2", "PENDING", None)]
+    terminal = _item("u1", {**command, "status": "interrupted"}, ts)
+    records.append(terminal)
+    expected = [("u1", "ERROR", "interrupted"), ("u2", "PENDING", None)]
+    assert read() == expected
+    replay = _item("u1", {**command, "status": "interrupted", "command": "stale"}, ts)
+    records.extend([start, replay])
+    assert read() == expected
+    assert read() == expected
 
 
 def test_live_hook_path_recovers_codex_tools(codex_home):

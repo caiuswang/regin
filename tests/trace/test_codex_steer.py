@@ -190,7 +190,7 @@ def test_codex_steer_pretool_hook_preserves_issue_order():
     result = command(35, 'X', 6, issued=False)
     assert project(rows[:4] + [hook])[pending_id]['parent_id'] == 'prompt-B'
     assert project(rows + [hook])[pending_id]['parent_id'] == 'prompt-B'
-    assert pending_id not in project(rows + [hook] + submission(40, 'D', 8, turn='next'))
+    assert project(rows + [hook] + submission(40, 'D', 8, turn='next'))[pending_id]['status_code'] == 'PENDING'
     projected = project((rows + [hook, result])[::-1])
     assert projected['X']['parent_id'] == 'prompt-B'
     assert pending_id not in projected
@@ -223,3 +223,35 @@ def test_codex_steer_pretool_hook_preserves_issue_order():
     projected = project(rows + submission(39, 'D', 7, turn='next') + [old_parent, post, next_post])
     assert projected['next-X']['parent_id'] == 'prompt-D'
     assert not projected['next-X'].get('turn_uuid')
+
+
+def _call_states(rows):
+    return sorted((s['span_id'], s['attributes']['status'], s['status_code'])
+                  for s in rows if s['name'] == 'tool.Bash')
+
+
+def test_codex_unresolved_call_at_boundary():
+    first = command(1, 'A', 1, turn='one', status_code='PENDING', end_time=None)
+    second = command(2, 'B', 2, turn='two', status_code='PENDING', end_time=None)
+    stop = span(3, 'stop', 'turn', 3, source_prompt_id='one', attributes={'hook_event': 'Stop'})
+    active = {'agent_type': 'codex', 'status': 'active', 'last_seen': '2020-01-01'}
+    rows = merge_spans([first, second, stop], session_activity=active)
+    assert _call_states(rows) == [('A', 'unknown', 'ERROR'), ('B', 'inProgress', 'PENDING')]
+
+    end = span(4, 'end', 'session.end', 4)
+    for rows in (merge_spans([first, second, end]),
+                 merge_spans([first, second], session_activity={**active, 'status': 'ended'})):
+        assert _call_states(rows) == [('A', 'unknown', 'ERROR'), ('B', 'unknown', 'ERROR')]
+
+    resumed = command(6, 'C', 6, turn='three', status_code='PENDING', end_time=None)
+    reopened = project([first, end, span(5, 'restart', 'session.start', 5), resumed])
+    assert reopened['A']['attributes']['status'] == 'unknown'
+    assert reopened['C']['status_code'] == 'PENDING'
+
+
+def test_codex_tool_result_labels():
+    rows = [span(i, key, 'tool.Custom', i, status_code=status, attributes={'tool_use_id': key})
+            for i, (key, status) in enumerate([('A', 'OK'), ('B', 'ERROR'), ('C', 'PENDING')], 1)]
+    result = project(rows)
+    assert [result[key]['attributes']['codex_call_status'] for key in 'ABC'] == [
+        'completed', 'failed', 'inProgress']
