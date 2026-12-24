@@ -148,8 +148,8 @@ for (const width of [1280, 390]) {
     await page.getByTestId('diff-entry').last().click()
     await expect(code).toContainText('old')
     await expect(panel).toContainText('old.js → committed.js')
-    await expect(panel).toContainText('turn42')
-    await expect(panel).toContainText('File patches · 2')
+    await expect(panel).not.toContainText('turn42')
+    await expect(panel).toContainText('Files · 2')
     await expect(panel).not.toContainText('other.js')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
@@ -166,7 +166,7 @@ test('test_codex_diff_session_default', async ({ page }) => {
     if (scope === 'workspace') return respond(route)
     return route.fulfill({ json: { ...list(scope), entries: [] } })
   })
-  const empty = page.getByText('No successful patches or verified commits in this session')
+  const empty = page.getByText('No net file changes recorded for this session')
   await page.getByTestId('review-changes').click()
   await expect(empty).toBeVisible()
   await page.getByTestId('diff-refresh').click()
@@ -423,8 +423,8 @@ for (const width of [1280, 390]) {
 
 test('test_codex_diff_files 目录、状态、语法颜色与新增文件宽度', async ({ page }) => {
   const entries = [
-    { ...row('a'), path: 'src/lib/demo.js', event: { turn_id: 'new' } },
-    { ...row('b'), path: 'src/lib/demo.js', event: { turn_id: 'old' } },
+    { ...row('a'), path: 'src/lib/one/two/three/four/five/six/seven/demo.js' },
+    { ...row('b'), path: 'src/lib/other.js' },
     { ...row('c'), path: 'src/c.js', op: 'add' },
     { ...row('d'), op: 'untracked' },
     { ...row('e'), op: 'delete' },
@@ -452,6 +452,15 @@ test('test_codex_diff_files 目录、状态、语法颜色与新增文件宽度'
   await expect(files).toHaveCount(7)
   await expect(files.locator('span.font-mono')).toHaveText(['M', 'M', 'A', '??', 'D', 'R', 'A'])
   const folder = page.getByTestId('diff-folder').filter({ hasText: 'lib' })
+  const folders = page.getByTestId('diff-folder')
+  const leftEdges = await folders.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().left))
+  expect(leftEdges).toHaveLength(9)
+  for (let i = 1; i < leftEdges.length; i++) expect(leftEdges[i]).toBeGreaterThan(leftEdges[i - 1])
+  const nested = folders.last()
+  await nested.click()
+  await expect(files).toHaveCount(6)
+  await expect(files.first()).toContainText('other.js')
+  await nested.click()
   await folder.click()
   await expect(files).toHaveCount(5)
   await expect(code).toContainText('hello a')
@@ -462,7 +471,7 @@ test('test_codex_diff_files 目录、状态、语法颜色与新增文件宽度'
   await folder.click()
   await page.getByTestId('diff-list').click()
   await expect(page.getByTestId('diff-folder')).toHaveCount(0)
-  await expect(files.nth(1)).toContainText('src/lib/demo.js')
+  await expect(files.nth(1)).toContainText('src/lib/other.js')
   await expect(files.nth(1)).toHaveAttribute('aria-pressed', 'true')
   await page.getByTestId('diff-tree').click()
   await expect(folder).toHaveAttribute('aria-expanded', 'true')

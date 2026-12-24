@@ -1,36 +1,15 @@
 import hashlib
 import json
-import re
 from pathlib import Path
 
-from lib.agent_codex.change_detail import content_detail, text_detail
-from lib.agent_codex.commit_changes import commit_changes, commit_detail, receipts
+from lib.agent_codex.history_net import session_result
+from lib.agent_codex.commit_changes import commit_changes, receipts
 from lib.providers import build_provider
 from lib.trace.codex_transcript import _is_item_model, parent_thread_id
 
 
 def _valid(value):
     return isinstance(value, str) and bool(value.strip()) and "\0" not in value
-
-
-def _detail(op, change):
-    field = "content" if op in ("add", "delete") else "unified_diff"
-    body = change.get(field)
-    if not isinstance(body, str):
-        return {"state": "missing"}
-    if field == "content":
-        data = body.encode()
-        return content_detail(b"", data) if op == "add" else content_detail(data, b"")
-    return _update_detail(op, body)
-
-
-def _update_detail(op, body):
-    if "\0" in body:
-        return {"state": "binary"}
-    if not body:
-        return {"state": "move_only"} if op == "move" else text_detail("")
-    hunk = re.search(r"^@@ ", body, re.MULTILINE)
-    return text_detail(body[hunk.start():]) if hunk else {"state": "missing"}
 
 
 def _entry(event, path, change):
@@ -47,7 +26,7 @@ def _entry(event, path, change):
     return entry
 
 
-def _collect_commits(summaries, event, ordinal, patches, selected):
+def _collect_commits(summaries, event, ordinal, patches):
     complete = True
     for prefix, subject in summaries:
         try:
@@ -56,11 +35,11 @@ def _collect_commits(summaries, event, ordinal, patches, selected):
             complete = False
             continue
         if changes:
-            complete &= _merge(changes, {**event, "commit": sha}, ordinal, patches, selected)
+            complete &= _merge(changes, {**event, "commit": sha}, ordinal, patches)
     return complete
 
 
-def _collect(payload, thread, ordinal, patches, selected):
+def _collect(payload, thread, ordinal, patches):
     item = payload.get("item")
     if not isinstance(item, dict) or item.get("status") != "completed":
         return True
@@ -70,23 +49,23 @@ def _collect(payload, thread, ordinal, patches, selected):
              "item_id": item.get("id")}
     if _valid(event["thread_id"]) and event["thread_id"] != thread:
         return True
-    return _collect_item(item, event, ordinal, patches, selected)
+    return _collect_item(item, event, ordinal, patches)
 
 
-def _collect_item(item, event, ordinal, patches, selected):
+def _collect_item(item, event, ordinal, patches):
     if item["type"] == "CommandExecution":
         summaries = receipts(item)
         if summaries == []:
             return True
         if not summaries or not all(map(_valid, event.values())):
             return False
-        return _collect_commits(summaries, event, ordinal, patches, selected)
+        return _collect_commits(summaries, event, ordinal, patches)
     if not all(map(_valid, event.values())):
         return False
-    return _merge(item.get("changes"), event, ordinal, patches, selected)
+    return _merge(item.get("changes"), event, ordinal, patches)
 
 
-def _merge(changes, event, ordinal, patches, selected):
+def _merge(changes, event, ordinal, patches):
     if not isinstance(changes, dict) or not changes:
         return False
     complete = True
@@ -94,8 +73,9 @@ def _merge(changes, event, ordinal, patches, selected):
         entry = _entry(event, path, change)
         if entry is None:
             complete = False
-        elif selected is None or selected == entry["id"]:
-            patches[entry["id"]] = (ordinal, entry, change if selected else None)
+        else:
+            first, *_ = patches.get(entry["id"], (ordinal,))
+            patches[entry["id"]] = (first, entry, change)
     return complete
 
 
@@ -135,10 +115,10 @@ def _read(stream, thread, selected):
     if meta.get("id") != thread:
         return {"reason": "no_record"}
     boundary = meta.get("subagent_history_start_ordinal") if parent_thread_id(meta) else None
-    return _scan(records, thread, selected, boundary, partial)
+    return _scan(records, thread, selected, boundary, partial, meta.get("cwd"))
 
 
-def _scan(records, thread, selected, boundary, partial):
+def _scan(records, thread, selected, boundary, partial, cwd):
     patches = {}
     modern = False
     for index, record in enumerate(records):
@@ -149,21 +129,10 @@ def _scan(records, thread, selected, boundary, partial):
             continue
         modern |= _is_item_model([record])
         if record.get("type") == "event_msg" and record["payload"].get("type") == "item_completed":
-            partial |= not _collect(record["payload"], thread, index, patches, selected)
+            partial |= not _collect(record["payload"], thread, index, patches)
     if not (modern or partial):
         return {"reason": "no_record"}
-    return _result(patches, selected, partial)
-
-
-def _result(patches, selected, partial):
-    if selected is None:
-        ordered = sorted(patches.values(), key=lambda row: (-row[0], row[1]["path"]))
-        return {"scope": "session", "entries": [row[1] for row in ordered], "partial": partial}
-    if selected in patches:
-        _, entry, change = patches[selected]
-        detail = (commit_detail(*change["blobs"]) if "commit" in entry["event"]
-                  else _detail(entry["op"], change))
-        return {"scope": "session", "id": selected, **detail}
+    return session_result(patches.values(), selected, partial, cwd)
 
 
 def session_changes(thread: str, selected: str | None) -> dict | None:
