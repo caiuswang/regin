@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 import functools
+import json
 import re
 
 
@@ -118,6 +119,7 @@ class HookPayload:
     prompt: str = ''
     permission_request: Optional['PermissionRequestInfo'] = None
     raw: dict = field(default_factory=dict)
+    skip_dispatch: bool = False
 
     @functools.cached_property
     def resolved_provider(self):
@@ -161,12 +163,64 @@ class HookPayload:
             raw=normalized,
         )
         provider = payload.resolved_provider
+        _apply_provider_event_normalization(payload, normalized, provider)
+        if payload.tool_name:
+            norm_name, norm_input = provider.normalize_tool_call(
+                payload.tool_name, payload.tool_input
+            )
+            payload.tool_name = norm_name
+            payload.tool_input = norm_input
+            normalized['tool_name'] = norm_name
+            normalized['tool_input'] = norm_input
         if provider.provider_id == 'codex':
             turn_id = normalized.get('turn_id')
             if isinstance(turn_id, str) and turn_id:
                 normalized.setdefault('prompt_id', turn_id)
         payload.permission_request = provider.build_permission_request_info(payload)
         return payload
+
+
+def _invocation_num(raw: dict) -> int:
+    val = raw.get('invocation_num')
+    if isinstance(val, bool) or val is None:
+        return 0
+    if isinstance(val, int):
+        return val
+    if isinstance(val, str):
+        try:
+            return int(val)
+        except ValueError:
+            return 0
+    return 0
+
+
+def _has_non_empty_error(raw_error: object) -> bool:
+    if isinstance(raw_error, str):
+        return bool(raw_error.strip())
+    if isinstance(raw_error, (dict, list)):
+        return bool(raw_error)
+    return bool(raw_error)
+
+
+def _apply_provider_event_normalization(
+    payload: HookPayload, normalized: dict, provider
+) -> None:
+    if payload.event == 'PreInvocation':
+        if _invocation_num(normalized) > 0:
+            payload.skip_dispatch = True
+            return
+        payload.event = 'UserPromptSubmit'
+        normalized['hook_event_name'] = 'UserPromptSubmit'
+        normalized.setdefault('source_hook_event', 'PreInvocation')
+        return
+    if (
+        provider.provider_id == 'agy'
+        and payload.event == 'PostToolUse'
+        and _has_non_empty_error(normalized.get('error'))
+    ):
+        payload.event = 'PostToolUseFailure'
+        normalized['hook_event_name'] = 'PostToolUseFailure'
+        normalized.setdefault('source_hook_event', 'PostToolUse')
 
 
 def _content_blocks_to_text(blocks: list) -> str:
@@ -256,14 +310,58 @@ def _apply_tool_field_aliases(out: dict) -> None:
     out.pop('tool_call_id', None)
 
 
+def _parse_tool_call_args(raw_args: object) -> dict | None:
+    if isinstance(raw_args, dict):
+        return raw_args
+    if isinstance(raw_args, str) and raw_args.strip():
+        try:
+            parsed = json.loads(raw_args)
+            return parsed if isinstance(parsed, dict) else None
+        except ValueError:
+            return None
+    return None
+
+
+def _extract_raw_tool_args(tc: dict) -> object:
+    for key in ('args', 'arguments', 'arguments_json'):
+        if tc.get(key) is not None:
+            return tc[key]
+    return None
+
+
+def _unwrap_tool_call(out: dict, tool_call: dict) -> None:
+    tc = _snake_alias(tool_call)
+    if not out.get('tool_use_id') and tc.get('id') is not None:
+        out['tool_use_id'] = tc['id']
+    if not out.get('tool_name') and tc.get('name') is not None:
+        out['tool_name'] = tc['name']
+    if not out.get('tool_input'):
+        parsed = _parse_tool_call_args(_extract_raw_tool_args(tc))
+        if parsed is not None:
+            out['tool_input'] = parsed
+
+
+def _apply_agy_field_aliases(out: dict) -> None:
+    """Map Antigravity's camelCase / toolCall payload fields onto regin's canonical keys."""
+    for dest, src in (('session_id', 'conversation_id'),
+                      ('model', 'model_name'),
+                      ('prompt', 'last_user_input')):
+        if not out.get(dest) and out.get(src):
+            out[dest] = out[src]
+    tool_call = out.get('tool_call')
+    if isinstance(tool_call, dict):
+        _unwrap_tool_call(out, tool_call)
+
+
 def _normalize_payload(data: dict) -> dict:
     """Normalize provider payload keys to the snake_case hook schema.
 
     Codex hooks payloads are commonly camelCase (`sessionId`,
-    `toolInput`, `transcriptPath`, ...) and Kimi uses a couple of differently
-    named tool fields. Existing handlers expect the Claude-style snake_case
-    names. We preserve original keys while adding canonical aliases so every
-    provider's format works.
+    `toolInput`, `transcriptPath`, ...), Antigravity sends `conversationId` /
+    `modelName` / `lastUserInput` / `toolCall`, and Kimi uses a couple of
+    differently named tool fields. Existing handlers expect the Claude-style
+    snake_case names. We preserve original keys while adding canonical aliases
+    so every provider's format works.
     """
     if not isinstance(data, dict):
         return {}
@@ -278,6 +376,7 @@ def _normalize_payload(data: dict) -> dict:
             or out.get('event')
         )
 
+    _apply_agy_field_aliases(out)
     _apply_tool_field_aliases(out)
 
     # Deep-normalize tool_input/tool_response keys used by handlers.

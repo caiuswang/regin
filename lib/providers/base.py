@@ -333,6 +333,17 @@ class AgentProvider:
         """
         return raw_error.strip() if isinstance(raw_error, str) else ''
 
+    def normalize_tool_call(
+        self, tool_name: str | None, tool_input: dict
+    ) -> tuple[str | None, dict]:
+        """Normalize a provider's tool name and input keys to canonical regin shapes.
+
+        Claude/Codex already emit canonical names (`Bash`, `Read`, `Edit`, …);
+        providers with distinct tool vocabularies (`agy`) override this so shared
+        hook handlers and rule engines see one uniform tool shape.
+        """
+        return tool_name, tool_input
+
     def normalize_tool_response(
         self, tool_name: str, tool_input: dict, tool_response: dict
     ) -> dict:

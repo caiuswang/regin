@@ -19,12 +19,13 @@ import os
 import re
 import shlex
 
-from lib.providers import kimi_hooks
+from lib.providers import agy_hooks, kimi_hooks
 from lib.settings import settings
 from lib.venv_paths import WINDOWS, venv_python
 
 
 DEBUG_EVENTS = ('UserPromptSubmit', 'PostToolUse', 'PreToolUse')
+AGY_DEBUG_EVENTS = ('PreInvocation', 'PreToolUse', 'PostToolUse')
 HOOK_MANAGER_TIMEOUT = 60
 DEBUG_TIMEOUT = 10
 # Delimited-block label for the debug hook in a TOML config (Kimi), kept
@@ -135,7 +136,11 @@ def expected_guard_hooks(provider) -> dict[str, list[dict]]:
     stay inside the shared entry, and writing a second one would run them
     twice. A guard listing `*` is wired to every routed event.
     """
-    if not getattr(provider, 'supports_guard_entries', False) or is_toml_provider(provider):
+    if (
+        not getattr(provider, 'supports_guard_entries', False)
+        or is_toml_provider(provider)
+        or is_agy_provider(provider)
+    ):
         return {}
     routed = hook_manager_events(provider)
     out: dict[str, list[dict]] = {}
@@ -166,9 +171,15 @@ def expected_hook_manager_commands(provider) -> dict[str, str]:
     return {e: hook_manager_command(e, provider) for e in hook_manager_events(provider)}
 
 
+def debug_events(provider) -> tuple[str, ...]:
+    if is_agy_provider(provider):
+        return AGY_DEBUG_EVENTS
+    return DEBUG_EVENTS
+
+
 def expected_debug_commands(provider) -> dict[str, str]:
     command = debug_hook_command(provider)
-    return {e: command for e in DEBUG_EVENTS}
+    return {e: command for e in debug_events(provider)}
 
 
 # ── Ownership predicates ──────────────────────────────────────
@@ -268,6 +279,10 @@ def checkout_root(command: str) -> str | None:
 
 def is_toml_provider(provider) -> bool:
     return getattr(provider, 'hook_config_format', 'json') == 'toml'
+
+
+def is_agy_provider(provider) -> bool:
+    return getattr(provider, 'hook_config_format', 'json') == 'agy'
 
 
 def read_json_settings(path: str) -> dict:
@@ -426,6 +441,8 @@ def installed_command_map(provider, settings_path: str, is_ours) -> dict[str, li
     """Event → the commands of ours currently written for it, format-agnostic."""
     if is_toml_provider(provider):
         return kimi_hooks.installed_command_map(settings_path, is_ours)
+    if is_agy_provider(provider):
+        return agy_hooks.installed_command_map(settings_path, is_ours)
     return _json_command_map(settings_path, is_ours)
 
 
@@ -433,6 +450,8 @@ def installed_timeout_map(provider, settings_path: str, is_ours) -> dict[str, li
     """Event → the timeouts written beside our commands, format-agnostic."""
     if is_toml_provider(provider):
         return kimi_hooks.installed_timeout_map(settings_path, is_ours)
+    if is_agy_provider(provider):
+        return agy_hooks.installed_timeout_map(settings_path, is_ours)
     return _json_timeout_map(settings_path, is_ours)
 
 
@@ -440,6 +459,8 @@ def routed_events(provider, settings_path: str) -> set[str]:
     """Events routed to this regin checkout's hook_manager, format-agnostic."""
     if is_toml_provider(provider):
         return kimi_hooks.routed_events(settings_path, is_hook_manager_command)
+    if is_agy_provider(provider):
+        return agy_hooks.routed_events(settings_path, is_hook_manager_command)
     return set(_json_command_map(settings_path, is_hook_manager_command))
 
 
@@ -447,6 +468,8 @@ def debug_routed_events(provider, settings_path: str) -> set[str]:
     """Events the debug hook is installed for, format-agnostic."""
     if is_toml_provider(provider):
         return kimi_hooks.routed_events(settings_path, is_debug_hook_command)
+    if is_agy_provider(provider):
+        return agy_hooks.routed_events(settings_path, is_debug_hook_command)
     return set(_json_command_map(settings_path, is_debug_hook_command))
 
 
@@ -462,6 +485,8 @@ def duplicate_events(provider, settings_path: str, is_ours) -> list[str]:
     if is_toml_provider(provider):
         installed = kimi_hooks.installed_command_map(settings_path, is_ours)
         return sorted(e for e, commands in installed.items() if len(commands) > 1)
+    if is_agy_provider(provider):
+        return agy_hooks.duplicate_events(settings_path, is_ours)
     return sorted(e for e, groups in _json_command_groups(settings_path, is_ours).items()
                   if any(len(commands) > 1 for commands in groups.values()))
 
@@ -537,8 +562,13 @@ def _kind_status(provider, settings_path: str, spec: dict, malformed: list[str])
     timeouts = installed_timeout_map(provider, settings_path, is_ours)
     foreign = installed_command_map(provider, settings_path, spec['is_foreign'])
     drift = timeout_drift_events(expected, spec['timeout'], timeouts)
+    shape_drift = (
+        agy_hooks.shape_drift_events(settings_path, is_ours, spec['agy_group'])
+        if is_agy_provider(provider) else []
+    )
     stale = _stale_events(expected, current,
-                          duplicate_events(provider, settings_path, is_ours), drift)
+                          duplicate_events(provider, settings_path, is_ours),
+                          sorted(set(drift) | set(shape_drift)))
     missing = sorted(set(expected) - set(current) - set(malformed)) if current else []
     return {
         'installed': bool(current),
@@ -569,6 +599,8 @@ def malformed_events(provider, settings_path: str) -> list[str]:
     """
     if is_toml_provider(provider):
         return []
+    if is_agy_provider(provider):
+        return agy_hooks.malformed_events(settings_path)
     hooks = read_json_settings(settings_path).get('hooks')
     if not isinstance(hooks, dict):
         return []
@@ -584,18 +616,20 @@ def _kind_specs(provider) -> dict[str, dict]:
             'is_foreign': is_foreign_hook_manager_command,
             'expected': expected_hook_manager_commands(provider),
             'timeout': HOOK_MANAGER_TIMEOUT,
+            'agy_group': agy_hooks.REGIN_GROUP,
         },
         'debug': {
             'is_ours': is_debug_hook_command,
             'is_foreign': is_foreign_debug_hook_command,
             'expected': expected_debug_commands(provider),
             'timeout': DEBUG_TIMEOUT,
+            'agy_group': agy_hooks.DEBUG_GROUP,
         },
     }
 
 
 def _installed_guard_hooks(provider, settings_path: str) -> dict[str, list[dict]]:
-    if is_toml_provider(provider):
+    if is_toml_provider(provider) or is_agy_provider(provider):
         return {}
     hooks = read_json_settings(settings_path).get('hooks')
     if not isinstance(hooks, dict):
@@ -692,16 +726,24 @@ def _trust_after_install(provider, settings_path: str, result: dict) -> dict:
 
 def wiring_status(provider, settings_path: str) -> dict:
     """Full install-vs-disk report for one provider's hook wiring."""
-    malformed = malformed_events(provider, settings_path)
     specs = _kind_specs(provider)
-    hook_manager = _kind_status(provider, settings_path, specs['hook_manager'], malformed)
+    if is_agy_provider(provider):
+        hm_malformed = agy_hooks.malformed_events(settings_path, groups=(agy_hooks.REGIN_GROUP,))
+        dbg_malformed = [
+            e for e in agy_hooks.malformed_events(settings_path, groups=(agy_hooks.DEBUG_GROUP,))
+            if e in debug_events(provider)
+        ]
+    else:
+        malformed = malformed_events(provider, settings_path)
+        hm_malformed = malformed
+        dbg_malformed = [e for e in malformed if e in debug_events(provider)]
+    hook_manager = _kind_status(provider, settings_path, specs['hook_manager'], hm_malformed)
     hook_manager = _with_guards(hook_manager, provider, settings_path)
     return {
         'provider': provider.provider_id,
         'settings_path': settings_path,
         'hook_manager': _with_trust(hook_manager, provider, settings_path),
-        'debug': _kind_status(provider, settings_path, specs['debug'],
-                              [e for e in malformed if e in DEBUG_EVENTS]),
+        'debug': _kind_status(provider, settings_path, specs['debug'], dbg_malformed),
     }
 
 
@@ -903,11 +945,30 @@ def _toml_install_hook_manager(provider, settings_path: str) -> dict:
             'msg': f"Hook manager installed for {provider.display_name} events ({len(after)} routed)"}
 
 
+def _agy_install_hook_manager(provider, settings_path: str) -> dict:
+    changed = agy_hooks.install(
+        settings_path,
+        list(hook_manager_events(provider)),
+        lambda event_name: hook_manager_command(event_name, provider),
+        timeout=HOOK_MANAGER_TIMEOUT,
+        group=agy_hooks.REGIN_GROUP,
+        is_ours=is_hook_manager_command,
+        write_json=write_json_settings,
+    )
+    if not changed:
+        return {'ok': True, 'msg': 'Hook manager already installed'}
+    after = agy_hooks.routed_events(settings_path, is_hook_manager_command)
+    return {'ok': True,
+            'msg': f"Hook manager installed for {provider.display_name} events ({len(after)} routed)"}
+
+
 def install_hook_manager(provider, settings_path: str) -> dict:
     if is_toml_provider(provider):
         return _toml_install_hook_manager(provider, settings_path)
     if refusal := _unreadable_error(settings_path):
         return refusal
+    if is_agy_provider(provider):
+        return _agy_install_hook_manager(provider, settings_path)
     result = _json_install_hook_manager(provider, settings_path)
     return _trust_after_install(provider, settings_path, result)
 
@@ -995,6 +1056,8 @@ def remove_entries(provider, settings_path: str, kind: str) -> int:
     if is_toml_provider(provider):
         label = kimi_hooks.DEFAULT_LABEL if kind == 'hook_manager' else DEBUG_LABEL
         return _remove_toml_entries(settings_path, is_ours, label)
+    if is_agy_provider(provider):
+        return agy_hooks.uninstall(settings_path, is_ours=is_ours, write_json=write_json_settings)
     return _remove_json_entries(settings_path, is_ours)
 
 
@@ -1056,11 +1119,31 @@ def _toml_install_debug(provider, settings_path: str) -> dict:
     return {'ok': True, 'msg': msg}
 
 
+def _agy_install_debug(provider, settings_path: str) -> dict:
+    command = debug_hook_command(provider)
+    installed = bool(agy_hooks.routed_events(settings_path, is_debug_hook_command))
+    changed = agy_hooks.install(
+        settings_path,
+        list(debug_events(provider)),
+        lambda _event: command,
+        timeout=DEBUG_TIMEOUT,
+        group=agy_hooks.DEBUG_GROUP,
+        is_ours=is_debug_hook_command,
+        write_json=write_json_settings,
+    )
+    if not changed:
+        return {'ok': True, 'msg': 'Already installed'}
+    msg = 'Debug hook refreshed for all events' if installed else 'Debug hook installed for all events'
+    return {'ok': True, 'msg': msg}
+
+
 def install_debug_hook(provider, settings_path: str) -> dict:
     if is_toml_provider(provider):
         return _toml_install_debug(provider, settings_path)
     if refusal := _unreadable_error(settings_path):
         return refusal
+    if is_agy_provider(provider):
+        return _agy_install_debug(provider, settings_path)
     data = read_json_settings(settings_path)
     hooks = data.get('hooks')
     if not isinstance(hooks, dict):
@@ -1093,6 +1176,9 @@ def _strip_foreign(provider, settings_path: str, is_foreign) -> None:
         if cleaned != text:
             with open(settings_path, 'w') as f:
                 f.write(cleaned.rstrip() + '\n')
+        return
+    if is_agy_provider(provider):
+        agy_hooks.uninstall(settings_path, is_ours=is_foreign, write_json=write_json_settings)
         return
     _remove_json_entries(settings_path, is_foreign)
 

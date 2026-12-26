@@ -24,6 +24,7 @@ from .core import (
     STDOUT_IS_DATA,
 )
 from .merge import (
+    agy_response_to_json,
     kimi_block_reason,
     kimi_response_text,
     merge_responses,
@@ -132,6 +133,11 @@ def run(
 
     payload = HookPayload.from_stdin_json(event_hint, data)
 
+    if payload.skip_dispatch:
+        stdout.write('{}\n')
+        stdout.flush()
+        return 0
+
     if payload.event not in SPEC_EVENTS:
         _log_error('hook_manager', payload.event,
                    ValueError(f'unknown event {payload.event!r}'), payload)
@@ -145,13 +151,19 @@ def run(
     merged = merge_responses(_dispatch_all(matching, payload, agent_id,
                                            fail_closed=guard is not None))
 
-    # Decide exit code: only use 2 for events where the spec says so.
-    exit_code = merged.exit_code
-    if exit_code == 2 and payload.event not in BLOCKABLE_VIA_EXIT_2:
-        exit_code = 0
-
     out_format = getattr(payload.resolved_provider, 'hook_output_format', 'claude')
-    _write_response(out_format, payload.event, merged, exit_code, stdout)
+    exit_code = _resolve_exit_code(out_format, payload.event, merged.exit_code)
+    _write_response(out_format, payload.event, merged, exit_code, stdout, raw=payload.raw)
+    return exit_code
+
+
+def _resolve_exit_code(out_format: str, event: str, exit_code: int) -> int:
+    # agy communicates blocks strictly in JSON with exit 0; other formats
+    # only use exit 2 on events where the spec says so.
+    if out_format == 'agy':
+        return 0
+    if exit_code == 2 and event not in BLOCKABLE_VIA_EXIT_2:
+        return 0
     return exit_code
 
 
@@ -248,12 +260,15 @@ def _guard_failed(name: str, exc: BaseException) -> HookResponse:
                         permission_decision='deny', permission_reason=reason, exit_code=2)
 
 
-def _write_response(out_format, event, merged, exit_code, stdout) -> None:
+def _write_response(
+    out_format, event, merged, exit_code, stdout, raw: dict | None = None
+) -> None:
     """Emit the merged response in the active provider's hook-output dialect.
 
     Claude/Codex get the full JSON object on stdout. Kimi gets only its tiny
     recognized surface (or nothing), plus the block reason on stderr — printing
     Claude-only fields there would render as raw JSON in the Kimi UI.
+    Antigravity (`agy`) gets strict per-event protojson (never `suppressOutput`).
 
     STDOUT_IS_DATA events get nothing at all in any dialect: their stdout is an
     input channel back into the harness, not a place to answer.
@@ -270,6 +285,11 @@ def _write_response(out_format, event, merged, exit_code, stdout) -> None:
             if reason:
                 sys.stderr.write(reason + '\n')
                 sys.stderr.flush()
+        return
+    if out_format == 'agy':
+        out_json = agy_response_to_json(event, merged, raw=raw)
+        stdout.write(json.dumps(out_json, ensure_ascii=False) + '\n')
+        stdout.flush()
         return
     out_json = response_to_json(event, merged)
     stdout.write(json.dumps(out_json, ensure_ascii=False) + '\n')

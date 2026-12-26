@@ -300,3 +300,72 @@ def kimi_block_reason(merged: HookResponse) -> str:
     if not context:
         return reason
     return f'{reason}\n\n{context}' if reason else context
+
+
+# ── Antigravity (`agy`) strict protojson output contract ───────────────
+
+_AGY_INJECT_EVENTS = frozenset({'SessionStart', 'PreInvocation', 'UserPromptSubmit'})
+
+
+def _agy_decision_obj(decision: str, reason: str) -> dict:
+    out: dict = {'decision': decision}
+    if reason:
+        out['reason'] = reason
+    return out
+
+
+def _agy_pre_tool_use(merged: HookResponse) -> dict:
+    if merged.permission_decision == 'deny' or merged.decision == 'block':
+        reason = merged.permission_reason or merged.decision_reason or merged.stop_reason or ''
+        return _agy_decision_obj('deny', reason)
+    if merged.permission_decision == 'ask':
+        reason = merged.permission_reason or merged.decision_reason or ''
+        return _agy_decision_obj('ask', reason)
+    if merged.updated_input is not None:
+        return {'decision': 'allow', 'overwrite': merged.updated_input}
+    return {}
+
+
+def _agy_inject_event(merged: HookResponse) -> dict:
+    if merged.decision == 'block':
+        reason = merged.decision_reason or merged.stop_reason or merged.permission_reason or ''
+        return {
+            'injectSteps': [{'errorMessage': {'userMessage': reason}}],
+            'terminationBehavior': 'terminate',
+        }
+    if merged.additional_context:
+        return {
+            'injectSteps': [{'systemMessage': {'systemMessage': merged.additional_context}}],
+        }
+    return {}
+
+
+def _agy_stop(merged: HookResponse, raw: dict | None) -> dict:
+    if raw and raw.get('continuation_active'):
+        return {}
+    if merged.decision == 'block':
+        out: dict = {'decision': 'continue'}
+        reason = merged.decision_reason or merged.stop_reason or ''
+        if reason:
+            out['reason'] = reason
+        return out
+    return {}
+
+
+def agy_response_to_json(
+    event: str,
+    merged: HookResponse,
+    raw: dict | None = None,
+) -> dict:
+    """Serialize a merged response to Antigravity's strict protojson contract.
+
+    Never emits Claude-only fields (`suppressOutput`, `hookSpecificOutput`).
+    PostToolUse / PostToolUseFailure and unrecognized events always return `{}`.
+    """
+    if event == 'PreToolUse':
+        return _agy_pre_tool_use(merged)
+    if event in _AGY_INJECT_EVENTS:
+        return _agy_inject_event(merged)
+    if event == 'Stop':
+        return _agy_stop(merged, raw)
+    return {}
