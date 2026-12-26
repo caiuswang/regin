@@ -10,7 +10,7 @@ globalThis.localStorage = {
 }
 const server = await createServer({ configFile: false, server: { middlewareMode: true, watch: null } })
 after(() => server.close())
-const { prefilledArmDraft, rememberArm, rememberBatchArm, ARM_PREFS_KEY } = await server.ssrLoadModule('/src/composables/useArmPrefs.js')
+const { hasRecalledValues, prefilledArmDraft, rememberArm, rememberBatchArm, ARM_PREFS_KEY } = await server.ssrLoadModule('/src/composables/useArmPrefs.js')
 const draft = overrides => ({
   provider: 'claude', cwd: '/other', model: 'opus', effort: 'low', permission_mode: '',
   launch: 'tmux', skills: ['review'], skillArgs: 'changes', one_shot: false, ...overrides,
@@ -26,6 +26,8 @@ test('test_arm_preferences_preserve_effort_and_launch_with_safe_precedence', () 
   assert.equal(seeded.one_shot, false)
   assert.equal(seeded.worktreeBranch, 'own')
   assert.equal(seeded.cwd, '')
+  assert.deepEqual(seeded.skills, ['review'])
+  assert.equal(seeded.skillArgs, '')
   const history = prefilledArmDraft({}, { lastRun: { params: { effort: '', launch: 'sdk', cwd: '/own' } } }).draft
   assert.equal(history.effort, '')
   assert.equal(history.launch, '')
@@ -106,4 +108,56 @@ test('Codex batch remembers shared turn options and respects task overrides', ()
   rememberArm({ ...codex, service_tier: '', reasoning_summary: '' })
   assert.equal(prefilledArmDraft({}).draft.service_tier, '')
   assert.equal(prefilledArmDraft({}).draft.reasoning_summary, '')
+})
+
+test('skillArgs is never remembered or recalled across tasks, while same-task sources stay intact', () => {
+  values.clear()
+  rememberArm(draft({ skills: ['goal-verified-treenav'], skillArgs: "check why it's slow" }))
+  const stored = JSON.parse(values.get(ARM_PREFS_KEY))
+  assert.equal(Object.hasOwn(stored, 'skillArgs'), false)
+  assert.deepEqual(stored.skills, ['goal-verified-treenav'])
+
+  const unrelated = prefilledArmDraft({})
+  assert.deepEqual(unrelated.draft.skills, ['goal-verified-treenav'])
+  assert.equal(unrelated.draft.skillArgs, '')
+
+  // Legacy localStorage payloads containing skillArgs must never leak into
+  // another task or trigger the recall banner on their own.
+  values.set(ARM_PREFS_KEY, JSON.stringify({
+    provider: 'claude', cwd: '', model: '', permission_mode: '', effort: '', launch: '',
+    skills: ['goal-verified-treenav'], skillArgs: 'stale task A prompt', auto_close: true,
+  }))
+  const fromLegacyWithSkill = prefilledArmDraft({})
+  assert.deepEqual(fromLegacyWithSkill.draft.skills, ['goal-verified-treenav'])
+  assert.equal(fromLegacyWithSkill.draft.skillArgs, '')
+
+  values.set(ARM_PREFS_KEY, JSON.stringify({
+    provider: 'claude', cwd: '', model: '', permission_mode: '', effort: '', launch: '',
+    skills: [], skillArgs: 'orphan stale prompt', auto_close: true,
+  }))
+  const fromLegacyOnlyArgs = prefilledArmDraft({})
+  assert.equal(fromLegacyOnlyArgs.draft.skillArgs, '')
+  assert.equal(fromLegacyOnlyArgs.recalledFields.includes('skillArgs'), false)
+  assert.equal(hasRecalledValues(fromLegacyOnlyArgs.draft), false)
+
+  // Batch arm must neither store skillArgs nor preserve a legacy skillArgs entry.
+  rememberBatchArm([draft({ skills: ['review'], skillArgs: 'batch prompt' })])
+  const batchStored = JSON.parse(values.get(ARM_PREFS_KEY))
+  assert.equal(Object.hasOwn(batchStored, 'skillArgs'), false)
+
+  // Same-task sources (pending armed, proposal, lastRun) still restore that task's own skillArgs.
+  const armed = prefilledArmDraft({
+    armed: { params: { skill: { name: 'review', args: 'own armed args' } } },
+  }).draft
+  assert.equal(armed.skillArgs, 'own armed args')
+
+  const proposed = prefilledArmDraft({}, {
+    proposal: { skill: { name: 'review', args: 'own proposal args' } },
+  }).draft
+  assert.equal(proposed.skillArgs, 'own proposal args')
+
+  const retried = prefilledArmDraft({}, {
+    lastRun: { params: { skill: { name: 'review', args: 'own last-run args' } } },
+  }).draft
+  assert.equal(retried.skillArgs, 'own last-run args')
 })

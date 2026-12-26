@@ -3,16 +3,18 @@ import api from '../api'
 import { TURN_OPTION_FIELDS } from '../utils/launchVocabulary.js'
 
 // Arming is a privileged write, so the remembered draft is deliberately narrow:
-// only the fields that describe HOW an operator runs things, never which branch
-// a particular task gets. A branch is named for one task — reusing it would put
-// two tasks on the same checkout — and `LaunchWorktreeFields` already seeds its
-// own base from whichever repo is picked.
+// only the fields that describe HOW an operator runs things, never task-specific
+// targets or prompt text. A worktree branch is named for one task — reusing it
+// would put two tasks on the same checkout — and `skillArgs` is per-task prompt
+// text appended right after `/<skill>`, so carrying it from task A into task B
+// injects task A's instructions into task B's prompt. `LaunchWorktreeFields`
+// already seeds its own base from whichever repo is picked.
 const KEY = 'regin.tasks.arm.last'
 // `provider` leads: a remembered model is only recalled under the provider it
 // was picked for.
 const PROVIDER_FIELDS = [
   'model', 'permission_mode', 'effort', ...TURN_OPTION_FIELDS,
-  'skills', 'skillArgs', 'launch',
+  'skills', 'launch',
 ]
 const REMEMBERED = ['provider', 'cwd', ...PROVIDER_FIELDS]
 // Stored under its own key, not `one_shot`: older stores wrote `one_shot:
@@ -47,7 +49,6 @@ function reusableChoices(draft) {
   kept.model = draft.model === CUSTOM_MODEL ? draft.modelCustom.trim() : draft.model
   kept.provider = draft.provider || DEFAULT_PROVIDER
   kept.skills = [...draft.skills]
-  if (!kept.skills.length) kept.skillArgs = ''
   kept[AUTO_CLOSE] = draft.one_shot !== false
   return kept
 }
@@ -75,6 +76,7 @@ export function rememberBatchArm(drafts, allDrafts = drafts) {
   }
   delete kept.cwd
   const previous = read() || {}
+  delete previous.skillArgs
   if (Object.hasOwn(kept, 'provider') && (previous.provider || DEFAULT_PROVIDER) !== kept.provider) {
     for (const field of PROVIDER_FIELDS) delete previous[field]
   }
@@ -179,7 +181,6 @@ export function prefilledArmDraft(task, { proposal = null, lastRun = null, integ
     if (field !== 'provider' && field !== 'cwd'
       && (stored.provider || DEFAULT_PROVIDER) !== (draft.provider || DEFAULT_PROVIDER)) continue
     if (!usableStored(field, stored[field])) continue
-    if (field === 'skillArgs' && (!draft.skills.length || supplied.has('skills'))) continue
     draft[field] = Array.isArray(stored[field]) ? [...stored[field]] : stored[field]
     recalledFields.push(field)
   }

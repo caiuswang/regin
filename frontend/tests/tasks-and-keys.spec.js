@@ -512,18 +512,20 @@ test.describe('/tasks — arming', () => {
     await expect(first).toHaveAttribute('data-status', 'armed')
 
     // What is remembered is exactly the how-to-run fields. A worktree branch is
-    // named for ONE task, so carrying it would aim two tasks at one checkout.
+    // named for ONE task, and skillArgs is per-task prompt text — carrying
+    // either would bleed task A's target/prompt into task B.
     const stored = await page.evaluate(
       () => JSON.parse(localStorage.getItem('regin.tasks.arm.last')))
     expect(Object.keys(stored).sort()).toEqual([
       'auto_close', 'cwd', 'effort', 'launch', 'model', 'permission_mode',
-      'provider', 'skillArgs', 'skills',
+      'provider', 'reasoning_summary', 'service_tier', 'skills',
     ])
     expect(stored.skills).toEqual(['goal-verified', 'feature-pipeline'])
 
     await rowAction(first, 'arm')
     await expect(page.getByTestId('task-arm-form')).toBeVisible()
     await expect(page.getByTestId('task-arm-recalled')).toHaveCount(0)
+    await expect(page.getByTestId('task-arm-skill-args')).toHaveValue('--strict')
     await page.getByRole('button', { name: 'Cancel' }).click()
 
     const second = page.locator('.task-row', { hasText: 'second quick arm' }).first()
@@ -532,7 +534,7 @@ test.describe('/tasks — arming', () => {
     await expect(page.getByTestId('task-arm-model')).toContainText(served.models[0])
     await expect(page.getByTestId('task-arm-skill-picked-goal-verified')).toContainText('opens')
     await expect(page.getByTestId('task-arm-skill-picked-feature-pipeline')).toContainText('+1')
-    await expect(page.getByTestId('task-arm-skill-args')).toHaveValue('--strict')
+    await expect(page.getByTestId('task-arm-skill-args')).toHaveValue('')
 
     await page.getByTestId('task-arm-reset').click()
     await expect(page.getByTestId('task-arm-recalled')).toHaveCount(0)
@@ -591,7 +593,7 @@ test.describe('/tasks — arming', () => {
     const stored = await page.evaluate(
       () => JSON.parse(localStorage.getItem('regin.tasks.arm.last')))
     expect(stored.skills).toEqual([])
-    expect(stored.skillArgs).toBe('')
+    expect(stored.skillArgs).toBeUndefined()
   })
 
   // A stored pick the install no longer offers is dropped — and with nothing
