@@ -13,6 +13,7 @@ import threading
 from dataclasses import dataclass
 
 from lib.activity_log import get_activity_logger
+from lib.agent_bridge import child_env
 
 log = get_activity_logger("agent_acp")
 
@@ -137,14 +138,18 @@ class AcpClient:
     def connect(self) -> None:
         argv = resolve_acp_command(
             self._cmd, self._provider, permission_mode=self._permission_mode)
-        env = dict(os.environ)
-        env.update(self._env or {})
+        provider_env = (
+            self._provider.acp_env()
+            if self._provider is not None and hasattr(self._provider, "acp_env")
+            else None
+        ) or {}
+        env = child_env({**os.environ, **provider_env, **(self._env or {})})
         try:
             self._proc = subprocess.Popen(
                 argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, bufsize=1,
                 env=env, cwd=self._cwd)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             raise AcpLaunchRefused(str(exc)) from exc
         threading.Thread(target=self._read_loop, daemon=True,
                          name="acp-reader").start()

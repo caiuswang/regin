@@ -202,6 +202,11 @@ class AgyProvider(AgentProvider):
             args.append("--dangerously-skip-permissions")
         return binary_argv("agy", *args)
 
+    def acp_env(self) -> dict[str, str]:
+        from lib.providers.agy.acp import read_env_file
+
+        return read_env_file(self.env_file_path())
+
     def acp_client_capabilities(self) -> dict:
         # Advertise form elicitation for `ask_question`; never advertise
         # `fs` or `terminal` (whole-file client edits replace diff edits).
@@ -318,6 +323,9 @@ class AgyProvider(AgentProvider):
 
     def summaries_db_path(self) -> Path:
         return self.transcript_projects_dir().parent / "conversation_summaries.db"
+
+    def env_file_path(self) -> Path:
+        return self.transcript_projects_dir().parent / ".env"
 
     def find_session_transcript(self, session_id: str) -> str | None:
         if (

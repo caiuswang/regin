@@ -6,6 +6,7 @@ cross-workspace resume guard (`trajectory_metadata_blob`), and post-turn
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -19,6 +20,47 @@ from lib.trace.agy_transcript import (
     _pb_sub,
     _table_exists,
 )
+
+_EXPORT_PREFIX_RE = re.compile(r"^export\s+")
+
+
+def _unquote(val: str) -> str:
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        return val[1:-1]
+    return val
+
+
+def _parse_env_line(line: str) -> tuple[str, str] | None:
+    trimmed = line.strip()
+    if not trimmed or trimmed.startswith("#") or "\x00" in trimmed:
+        return None
+    trimmed = _EXPORT_PREFIX_RE.sub("", trimmed)
+    if "=" not in trimmed:
+        return None
+    key, raw_val = trimmed.split("=", 1)
+    key = key.strip()
+    if not key or any(ch.isspace() for ch in key):
+        return None
+    return key, _unquote(raw_val.strip())
+
+
+def read_env_file(env_path: str | Path) -> dict[str, str]:
+    """Read `KEY=VALUE` entries from an `agy` `.env` file.
+
+    Returns `{}` when the file is missing or unreadable. Ignores blank lines,
+    comments, and malformed entries without executing shell expressions.
+    """
+    p = Path(env_path)
+    try:
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        parsed = _parse_env_line(line)
+        if parsed is not None:
+            out[parsed[0]] = parsed[1]
+    return out
 
 
 def _config_option(cache: dict, category: str) -> dict:

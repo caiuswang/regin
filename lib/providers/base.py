@@ -480,6 +480,13 @@ class AgentProvider:
         when it speaks no ACP."""
         return None
 
+    def acp_env(self) -> dict[str, str]:
+        """Provider-specific environment overrides for an ACP child process
+        (for example, proxy settings stored in a CLI-scoped `.env` file).
+
+        Merged with precedence `os.environ < acp_env() < per-run env < child_env`."""
+        return {}
+
     # The ACP `session/set_mode` id that lets an unattended run's tools run
     # without a prompt. Each agent names its own tier: an id the agent does
     # not offer leaves the session asking, and every ask is cancelled.

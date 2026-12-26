@@ -771,3 +771,101 @@ def test_agy_resume_allows_symlinked_cwd(tmp_path, tmp_db):
     )
     assert handle.trace_id == sid
     handle.close()
+
+
+def test_agy_read_env_file_parsing(tmp_path):
+    from lib.providers.agy.acp import read_env_file
+
+    assert read_env_file(tmp_path / "missing.env") == {}
+
+    bad_utf8 = tmp_path / "binary.env"
+    bad_utf8.write_bytes(b"\xff\xfe\x00invalid")
+    assert read_env_file(bad_utf8) == {}
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "\n"
+        "# comment line\n"
+        "HTTP_PROXY=http://127.0.0.1:10808\n"
+        "export HTTPS_PROXY=\"http://127.0.0.1:10808\"\n"
+        "ALL_PROXY='socks5://127.0.0.1:10808'\n"
+        "QUERY_URL=https://example.com/?a=1&b=2\n"
+        "EMPTY_VAL=\n"
+        "not a valid line\n"
+        "BAD KEY=ignored\n"
+        "BAD_VAL=a\x00b\n"
+        "BAD\x00KEY=1\n"
+        "=missing_key\n"
+        "DUP=first\n"
+        "DUP=second\n",
+        encoding="utf-8",
+    )
+    assert read_env_file(env_file) == {
+        "HTTP_PROXY": "http://127.0.0.1:10808",
+        "HTTPS_PROXY": "http://127.0.0.1:10808",
+        "ALL_PROXY": "socks5://127.0.0.1:10808",
+        "QUERY_URL": "https://example.com/?a=1&b=2",
+        "EMPTY_VAL": "",
+        "DUP": "second",
+    }
+
+
+def test_agy_acp_env_loaded_with_precedence_and_bridge_scrubbed(tmp_path, monkeypatch):
+    from lib.agent_acp import client as acp_client
+    from lib.providers.kimi import KimiProvider
+
+    conv_dir = tmp_path / "conversations"
+    conv_dir.mkdir()
+    provider = AgyProvider(overrides={"transcript_projects_dir": str(conv_dir)})
+    # Isolated from host ~/.gemini/antigravity-cli/.env when absent.
+    assert provider.acp_env() == {}
+    assert KimiProvider().acp_env() == {}
+
+    (tmp_path / ".env").write_text(
+        "HTTP_PROXY=http://127.0.0.1:10808\n"
+        "HTTPS_PROXY=http://127.0.0.1:10808\n"
+        "ALL_PROXY=socks5://127.0.0.1:10808\n"
+        "CUSTOM_KEY=from_dotenv\n"
+        "REGIN_BRIDGE=1\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("REGIN_BRIDGE", "1")
+    monkeypatch.setenv("HTTP_PROXY", "http://ambient:1")
+    monkeypatch.setenv("AMBIENT_ONLY", "keep")
+
+    captured: list[dict[str, str]] = []
+
+    def _popen(_argv, **kw):
+        captured.append(dict(kw["env"]))
+        raise OSError("stop before spawning")
+
+    monkeypatch.setattr(acp_client.subprocess, "Popen", _popen)
+
+    client = acp_client.AcpClient(
+        cmd=["agy", "acp", "--stdio"],
+        provider=provider,
+        env={"CUSTOM_KEY": "from_run", "REGIN_BRIDGE": "1"},
+    )
+    with pytest.raises(acp_client.AcpLaunchRefused):
+        client.connect()
+
+    assert len(captured) == 1
+    env = captured[0]
+    assert env["HTTP_PROXY"] == "http://127.0.0.1:10808"
+    assert env["HTTPS_PROXY"] == "http://127.0.0.1:10808"
+    assert env["ALL_PROXY"] == "socks5://127.0.0.1:10808"
+    assert env["CUSTOM_KEY"] == "from_run"
+    assert env["AMBIENT_ONLY"] == "keep"
+    assert env["REGIN_BRIDGE"] == "0"
+
+
+def test_acp_client_connect_converts_env_value_error_to_launch_refused():
+    from lib.agent_acp import client as acp_client
+
+    client = acp_client.AcpClient(
+        cmd=[sys.executable, "-c", "pass"],
+        env={"BAD_NUL": "a\x00b"},
+    )
+    with pytest.raises(acp_client.AcpLaunchRefused):
+        client.connect()
