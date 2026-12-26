@@ -146,7 +146,11 @@ def test_launch_options_lists_providers_with_availability(flask_client,
     body = flask_client.get("/api/agent-runs/launch-options").get_json()
 
     rows = {row["id"]: row for row in body["providers"]}
-    assert set(rows) == {"claude", "kimi", "codebuddy", "codex"}
+    assert set(rows) == {"claude", "kimi", "codebuddy", "codex", "agy"}
+    assert rows["agy"]["available"] is False
+    assert rows["agy"]["launch_modes"] == ["sdk"]
+    assert rows["agy"]["labels"] == {"sdk": "ACP"}
+    assert rows["agy"]["binary"] == "agy"
     assert rows["codex"]["available"] is False
     assert rows["codebuddy"]["available"] is False
     assert rows["codebuddy"]["fields"]["tmux"] == ["model", "permission_mode"]
@@ -177,7 +181,7 @@ def test_doctor_reports_task_launch_providers(monkeypatch):
     items = {i["id"]: i for i in doctor._task_launch_provider_items()}
 
     assert set(items) == {"launch_claude", "launch_kimi", "launch_codebuddy",
-                          "launch_codex"}
+                          "launch_codex", "launch_agy"}
     assert items["launch_codebuddy"]["present"] is False
     assert items["launch_kimi"]["present"] is True
     assert items["launch_kimi"]["version"] == "kimi --version 9.9"

@@ -30,6 +30,7 @@ _LIVE_MATRIX = {
     "kimi": (AcpRunHandle, ("live", "resume", "resume")),
     "codebuddy": (AcpRunHandle, ("live", "resume", "resume")),
     "codex": (CodexRunHandle, ("resume", "resume", "resume", "next_turn", "next_turn")),
+    "agy": (AcpRunHandle, ("live", "live", "resume")),
 }
 
 

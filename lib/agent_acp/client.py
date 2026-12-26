@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import itertools
 import json
 import os
@@ -47,7 +48,19 @@ def binary_argv(binary: str, *args: str) -> list[str]:
     return [path, *args]
 
 
-def resolve_acp_command(cmd: list[str] | None, provider=None) -> list[str]:
+def _provider_acp_argv(provider, permission_mode: str = "") -> list[str] | None:
+    acp_argv = provider.acp_argv
+    try:
+        params = inspect.signature(acp_argv).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "permission_mode" in params:
+        return acp_argv(permission_mode=permission_mode)
+    return acp_argv()
+
+
+def resolve_acp_command(cmd: list[str] | None, provider=None, *,
+                        permission_mode: str = "") -> list[str]:
     """The argv to spawn: `cmd` verbatim, else `provider.acp_argv()` (kimi
     when no provider is named)."""
     if cmd is not None:
@@ -55,10 +68,29 @@ def resolve_acp_command(cmd: list[str] | None, provider=None) -> list[str]:
     if provider is None:
         from lib.providers.registry import build_provider  # noqa: PLC0415
         provider = build_provider("kimi")
-    argv = provider.acp_argv()
+    argv = _provider_acp_argv(provider, permission_mode)
     if not argv:
         raise AcpLaunchRefused(f"{provider.provider_id} speaks no ACP")
     return argv
+
+
+def _mode_id(item: object) -> str | None:
+    if isinstance(item, str) and item:
+        return item
+    if isinstance(item, dict):
+        mid = item.get("id")
+        return mid if isinstance(mid, str) and mid else None
+    return None
+
+
+def _extract_mode_ids(result: object) -> list[str]:
+    if not isinstance(result, dict):
+        return []
+    modes = result.get("modes")
+    raw = modes.get("availableModes") if isinstance(modes, dict) else modes
+    if not isinstance(raw, list):
+        return []
+    return [mid for item in raw if (mid := _mode_id(item))]
 
 
 class AcpClient:
@@ -74,12 +106,14 @@ class AcpClient:
     def __init__(self, cmd: list[str] | None = None,
                  env: dict[str, str] | None = None,
                  cwd: str | None = None, provider=None,
-                 mcp_servers: list | None = None) -> None:
+                 mcp_servers: list | None = None,
+                 permission_mode: str = "") -> None:
         self._cmd = cmd
         self._provider = provider
         self._env = env
         self._cwd = cwd
         self._mcp_servers = mcp_servers or []
+        self._permission_mode = permission_mode
         self._proc: subprocess.Popen | None = None
         self._ids = itertools.count(1)
         self._pending: dict[int, queue.Queue] = {}
@@ -88,6 +122,7 @@ class AcpClient:
             # with the one outcome that is neither allow nor a fabricated
             # deny; a launched run replaces this with its operator park.
             "session/request_permission": _cancel_permission,
+            "elicitation/create": _cancel_elicitation,
         }
         self._blocking: set[str] = set()
         self._update_callbacks: list[object] = []
@@ -95,11 +130,13 @@ class AcpClient:
         self._send_lock = threading.Lock()
         self._closed = False
         self.config_options: list[dict] = []
+        self.available_modes: list[str] = []
 
     # ── lifecycle ──────────────────────────────────────────────
 
     def connect(self) -> None:
-        argv = resolve_acp_command(self._cmd, self._provider)
+        argv = resolve_acp_command(
+            self._cmd, self._provider, permission_mode=self._permission_mode)
         env = dict(os.environ)
         env.update(self._env or {})
         try:
@@ -140,12 +177,20 @@ class AcpClient:
     # ── ACP surface ────────────────────────────────────────────
 
     def initialize(self, timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> dict:
-        return self._request("initialize", {
+        client_caps = (
+            self._provider.acp_client_capabilities()
+            if self._provider is not None
+            else {}
+        )
+        result = self._request("initialize", {
             "protocolVersion": 1,
-            # fs/terminal/elicitation are deliberately NOT advertised: bash
-            # then runs engine-side and its output lands in the tool card.
-            "clientCapabilities": {},
+            # fs/terminal are never advertised; providers opt into elicitation
+            # via `acp_client_capabilities()`.
+            "clientCapabilities": client_caps,
         }, timeout=timeout)
+        if isinstance(result, dict) and "modes" in result:
+            self.available_modes = _extract_mode_ids(result)
+        return result
 
     def session_new(self, cwd: str,
                     timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> str:
@@ -166,11 +211,26 @@ class AcpClient:
         self._cache_options(result)
         self._remember_options(result)
 
+    def session_resume(self, session_id: str, cwd: str,
+                       timeout: float = DEFAULT_HANDSHAKE_TIMEOUT) -> None:
+        """Resume an existing session without replaying history, for agents
+        declaring `sessionCapabilities.resume`."""
+        result = self._request("session/resume", {"sessionId": session_id,
+                                                  "cwd": cwd, "mcpServers": self._mcp_servers},
+                               timeout=timeout)
+        self._cache_options(result)
+        self._remember_options(result)
+
     def _remember_options(self, result) -> None:
-        """The session's current `configOptions`. Agents return the refreshed
-        set on every change, and the thought_level values differ per model."""
-        if isinstance(result, dict) and "configOptions" in result:
+        """The session's current `configOptions` and `available_modes`. Agents
+        return the refreshed set on every change, and the thought_level values
+        differ per model."""
+        if not isinstance(result, dict):
+            return
+        if "configOptions" in result:
             self.config_options = list(result.get("configOptions") or [])
+        if "modes" in result:
+            self.available_modes = _extract_mode_ids(result)
 
     def _cache_options(self, result) -> None:
         if self._provider is not None:
@@ -369,6 +429,11 @@ def _cancel_permission(params: dict) -> dict:
     """The phase-1 answer to any approval/question on the unattended wire."""
     _record_cancelled(params)
     return {"outcome": {"outcome": "cancelled"}, "message": _CANCEL_DETAIL}
+
+
+def _cancel_elicitation(_params: dict) -> dict:
+    """Default unattended answer to `elicitation/create` when no park is wired."""
+    return {"action": "cancel"}
 
 
 def _record_cancelled(params: dict) -> None:

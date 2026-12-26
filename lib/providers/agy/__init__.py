@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -10,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from lib.providers.base import (
     AgentProvider,
+    LaunchCapabilities,
     ProviderCapabilities,
     SkillCatalogLayout,
 )
@@ -164,6 +166,90 @@ class AgyProvider(AgentProvider):
             "PostToolUse",
             "Stop",
         )
+
+    def launch_capabilities(self) -> LaunchCapabilities:
+        from lib.providers.agy.acp import cached_models_and_default
+
+        models, default_model = cached_models_and_default(self.provider_id)
+        return {
+            "launch_modes": ["sdk"],
+            "fields": {"sdk": ["model", "permission_mode", "effort"]},
+            "models": models,
+            "default_model": default_model,
+            "permission_modes": [
+                "default",
+                "acceptEdits",
+                "auto",
+                "plan",
+                "bypassPermissions",
+            ],
+            "default_permission_mode": self.acp_unattended_mode,
+            "binary": "agy",
+            "pane_commands": [],
+            "labels": {"sdk": "ACP"},
+        }
+
+    def channel_launcher(self):
+        from lib.agent_acp.launcher import launch_run
+
+        return functools.partial(launch_run, provider=self)
+
+    def acp_argv(self, *, permission_mode: str = "") -> list[str]:
+        from lib.agent_acp.client import binary_argv
+
+        args = ["acp", "--stdio"]
+        if permission_mode == "bypassPermissions":
+            args.append("--dangerously-skip-permissions")
+        return binary_argv("agy", *args)
+
+    def acp_client_capabilities(self) -> dict:
+        # Advertise form elicitation for `ask_question`; never advertise
+        # `fs` or `terminal` (whole-file client edits replace diff edits).
+        return {"elicitation": {"form": {}}}
+
+    def resolve_acp_mode(
+        self, requested_mode: str, available_modes: list[str]
+    ) -> str:
+        # agy rejects "yolo" and "auto_edit"; "acceptEdits" and "default"
+        # run under wire mode "default" and are enforced in PermissionParks.
+        if requested_mode == "plan":
+            return "plan" if "plan" in available_modes else "default"
+        if requested_mode in ("default", "acceptEdits"):
+            return "default"
+        if "auto" in available_modes:
+            return "auto"
+        return "default"
+
+    def validate_resume_workspace(self, session_id: str, cwd: str) -> None:
+        from lib.agent_acp.launcher import LaunchRefused
+        from lib.providers.agy.acp import read_workspace_paths
+
+        db_path = self.find_session_transcript(session_id)
+        if not db_path:
+            return
+        recorded = read_workspace_paths(db_path)
+        if not recorded:
+            return
+        target = os.path.realpath(cwd)
+        if target not in recorded:
+            expected = ", ".join(sorted(recorded))
+            raise LaunchRefused(
+                f"cannot resume agy session {session_id} in {cwd}: "
+                f"session belongs to {expected}"
+            )
+
+    def acp_turn_snapshot(self, session_id: str) -> int:
+        from lib.providers.agy.acp import max_step_idx
+
+        return max_step_idx(self.find_session_transcript(session_id))
+
+    def acp_turn_error_after(
+        self, session_id: str, snapshot: object
+    ) -> str | None:
+        from lib.providers.agy.acp import trailing_error_step
+
+        prev_max = snapshot if isinstance(snapshot, int) else -1
+        return trailing_error_step(self.find_session_transcript(session_id), prev_max)
 
     def global_skills_dir(self) -> Path:
         return self._path("skills_dir", self.config_root() / "skills")

@@ -22,9 +22,10 @@ def on_path(monkeypatch):
 
 
 def test_acp_command_comes_from_provider(on_path):
-    on_path.update({"kimi", "codebuddy"})
+    on_path.update({"kimi", "codebuddy", "agy"})
     kimi = build_provider("kimi")
     codebuddy = build_provider("codebuddy")
+    agy = build_provider("agy")
 
     # The argv `resolve_acp_command(None)` built before the seam existed.
     assert kimi.acp_argv() == [shutil.which("kimi"), "acp"]
@@ -32,10 +33,17 @@ def test_acp_command_comes_from_provider(on_path):
     assert resolve_acp_command(None, kimi) == ["/opt/bin/kimi", "acp"]
     assert resolve_acp_command(None, codebuddy) == [
         "/opt/bin/codebuddy", "--acp"]
+    assert resolve_acp_command(None, agy) == ["/opt/bin/agy", "acp", "--stdio"]
+    assert resolve_acp_command(
+        None, agy, permission_mode="bypassPermissions"
+    ) == ["/opt/bin/agy", "acp", "--stdio", "--dangerously-skip-permissions"]
+    assert resolve_acp_command(
+        None, agy, permission_mode="default"
+    ) == ["/opt/bin/agy", "acp", "--stdio"]
     assert resolve_acp_command(["x", "y"], codebuddy) == ["x", "y"]
 
 
-@pytest.mark.parametrize("pid", ["kimi", "codebuddy"])
+@pytest.mark.parametrize("pid", ["kimi", "codebuddy", "agy"])
 def test_missing_binary_refuses(on_path, pid):
     with pytest.raises(AcpLaunchRefused, match=f"{pid} CLI not found"):
         build_provider(pid).acp_argv()
@@ -48,9 +56,9 @@ def test_provider_without_acp_refuses(on_path):
         resolve_acp_command(None, build_provider("workbuddy"))
 
 
-@pytest.mark.parametrize("pid", ["kimi", "codebuddy"])
+@pytest.mark.parametrize("pid", ["kimi", "codebuddy", "agy"])
 def test_channel_launcher_spawns_the_providers_argv(monkeypatch, on_path, pid):
-    on_path.update({"kimi", "codebuddy"})
+    on_path.update({"kimi", "codebuddy", "agy"})
     spawned: list[list[str]] = []
 
     def _popen(argv, **_kw):

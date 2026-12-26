@@ -485,6 +485,32 @@ class AgentProvider:
     # not offer leaves the session asking, and every ask is cancelled.
     acp_unattended_mode: str | None = None
 
+    def acp_client_capabilities(self) -> dict:
+        """`clientCapabilities` sent on ACP `initialize`. Empty by default so
+        fs/terminal/elicitation stay unadvertised unless a provider opts in."""
+        return {}
+
+    def resolve_acp_mode(
+        self, requested_mode: str, available_modes: list[str]
+    ) -> str:
+        """Map an armed permission mode onto the wire `session/set_mode` id."""
+        return requested_mode or self.acp_unattended_mode or "yolo"
+
+    def validate_resume_workspace(self, session_id: str, cwd: str) -> None:
+        """Raise `LaunchRefused` if `session_id` cannot be resumed in `cwd`."""
+        return None
+
+    def acp_turn_snapshot(self, session_id: str) -> object:
+        """Pre-turn state captured before `session/prompt`, handed back to
+        `acp_turn_error_after` once the turn settles."""
+        return None
+
+    def acp_turn_error_after(
+        self, session_id: str, snapshot: object
+    ) -> str | None:
+        """Post-turn error detail when an `end_turn` hid an upstream failure."""
+        return None
+
     def hook_manager_config_path(self) -> Path:
         raise NotImplementedError
 

@@ -89,7 +89,8 @@ class AcpRunHandle:
     def __init__(self, trace_id: str, future: Future,
                  client: AcpClient, session_id: str,
                  cwd: str | None = None, model: str = "",
-                 effort: str = "") -> None:
+                 effort: str = "", permission_mode: str = "",
+                 provider=None) -> None:
         self.trace_id = trace_id
         self._future = future
         self._client = client
@@ -97,8 +98,10 @@ class AcpRunHandle:
         self._cwd = cwd
         self._model = model
         self._effort = effort
+        self._provider = provider
         self._activity = AcpActivity()
-        self.permissions = PermissionParks(trace_id)
+        self.permissions = PermissionParks(
+            trace_id, permission_mode=permission_mode, provider=provider)
         # Every turn that ran, launch turn first. Written by the pump thread
         # only; readers poll it from other threads (a list append is atomic
         # under the GIL, and each outcome is a frozen dataclass).
@@ -392,8 +395,10 @@ class AcpRunHandle:
 
 
 def _spawn_client(env: dict | None, cwd: str | None,
-                  cmd: list[str] | None, provider=None) -> AcpClient:
-    client = AcpClient(cmd=cmd, env=env, cwd=cwd, provider=provider)
+                  cmd: list[str] | None, provider=None, *,
+                  permission_mode: str = "") -> AcpClient:
+    client = AcpClient(cmd=cmd, env=env, cwd=cwd, provider=provider,
+                       permission_mode=permission_mode)
     try:
         client.connect()
     except AcpLaunchRefused as exc:
@@ -406,13 +411,35 @@ def _accepts_images(init: dict) -> bool:
     return bool((caps or {}).get("image"))
 
 
+def _supports_resume(init: dict) -> bool:
+    caps = init.get("agentCapabilities") or {}
+    session_caps = caps.get("sessionCapabilities") or caps.get("session_capabilities")
+    if not isinstance(session_caps, dict):
+        return False
+    val = session_caps.get("resume")
+    return isinstance(val, dict) or val is True
+
+
+def _supports_load(init: dict) -> bool:
+    caps = init.get("agentCapabilities") or {}
+    return bool(caps.get("loadSession") or caps.get("load_session"))
+
+
 def _start_session(client: AcpClient, init: dict, cwd: str,
-                   resume: str | None) -> str:
+                   resume: str | None, provider=None) -> str:
     """A fresh session, or `resume` taken over under its own id — the trace
     keeps landing on the conversation it continues (Invariant 2)."""
     if not resume:
         return client.session_new(cwd)
-    if not (init.get("agentCapabilities") or {}).get("loadSession"):
+    if provider is not None:
+        provider.validate_resume_workspace(resume, cwd)
+    if _supports_resume(init):
+        try:
+            client.session_resume(resume, cwd)
+        except AcpError as exc:
+            raise LaunchRefused(f"the agent could not resume {resume}: {exc}") from exc
+        return resume
+    if not _supports_load(init):
         raise LaunchRefused("the agent does not declare loadSession, so "
                             f"{resume} cannot be resumed over ACP")
     try:
@@ -461,17 +488,25 @@ def _set_effort(client: AcpClient, session_id: str, effort: str) -> None:
             f"{', '.join(offered)}): {exc}") from exc
 
 
+def _resolve_mode(provider, permission_mode: str,
+                  available_modes: list[str]) -> str:
+    if provider is not None and hasattr(provider, "resolve_acp_mode"):
+        return provider.resolve_acp_mode(permission_mode, available_modes)
+    return permission_mode or getattr(provider, "acp_unattended_mode", None) or "yolo"
+
+
 def _open_session(client: AcpClient, cwd: str, model: str,
                   images: list | None, resume: str | None = None,
-                  mode: str | None = "yolo", effort: str = "") -> str:
-    """Handshake + session/new (or session/load), then R6's order: mode,
-    model, effort.
+                  mode: str | None = "yolo", effort: str = "",
+                  provider=None) -> str:
+    """Handshake + session/new (or session/resume / session/load), then R6's
+    order: mode, model, effort.
 
-    `mode` is the armed permission mode, else the provider's unattended
-    tier — kimi's yolo ("Ask When Needed"), codebuddy's bypassPermissions.
-    Routine calls never reach the wire; what does parks for the operator
-    (`permissions.PermissionParks`). An armed model, effort or image the
-    agent cannot take refuses the launch rather than running without it.
+    `mode` is the armed permission mode (resolved through the provider once
+    `available_modes` are known), else the provider's unattended tier. Routine
+    calls never reach the wire; what does parks for the operator
+    (`permissions.PermissionParks`). An armed model, effort or image the agent
+    cannot take refuses the launch rather than running without it.
     """
     init = client.initialize()
     if images and not _accepts_images(init):
@@ -479,12 +514,13 @@ def _open_session(client: AcpClient, cwd: str, model: str,
             f"the task has {len(images)} image(s) but the agent does not "
             "declare image prompts (promptCapabilities.image); remove the "
             "images or arm a provider that accepts them")
-    session_id = _start_session(client, init, cwd, resume)
+    session_id = _start_session(client, init, cwd, resume, provider=provider)
+    wire_mode = _resolve_mode(provider, mode or "", client.available_modes)
     try:
-        if mode:
-            client.session_set_mode(session_id, mode)
+        if wire_mode:
+            client.session_set_mode(session_id, wire_mode)
     except AcpError:
-        log.error("acp_set_mode_failed", trace_id=session_id, mode=mode,
+        log.error("acp_set_mode_failed", trace_id=session_id, mode=wire_mode,
                   exc_info=True)
     if model:
         _set_model(client, session_id, model)
@@ -591,21 +627,22 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     cwd = os.path.abspath(cwd or settings.project_root)
     own = client is None
     if client is None:
-        client = _spawn_client(env, cwd, cmd, provider)
+        client = _spawn_client(env, cwd, cmd, provider,
+                               permission_mode=permission_mode)
     try:
-        mode = (permission_mode or getattr(provider, "acp_unattended_mode", None)
-                or "yolo")
-        session_id = _open_session(client, cwd, model, images, resume, mode,
-                                   effort)
+        session_id = _open_session(client, cwd, model, images, resume,
+                                   permission_mode, effort, provider=provider)
     except Exception:
         if own:
             client.close()
         raise
     future: Future = Future()
     handle = AcpRunHandle(session_id, future, client, session_id,
-                          cwd=cwd, model=model, effort=effort)
+                          cwd=cwd, model=model, effort=effort,
+                          permission_mode=permission_mode, provider=provider)
     client.on_update(handle._on_update)
     client.on_request("session/request_permission", handle.permissions.ask, blocking=True)
+    client.on_request("elicitation/create", handle.permissions.elicit, blocking=True)
     acp_registry.register(handle)
     _record_run_started(handle, cwd, model,
                         getattr(provider, "provider_id", None) or "kimi")
@@ -616,12 +653,20 @@ def launch_run(prompt: str, *, cwd: str | None = None,
 
 
 def _run_turn(client: AcpClient, session_id: str, text: str,
-              images: list | None = None) -> RunOutcome:
+              images: list | None = None, provider=None) -> RunOutcome:
     """One session/prompt round trip, as its own turn on the shared session.
     `end_turn` is the one clean stop; any other stopReason (cancelled,
-    max_tokens, refusal…) is a turn that did not finish on its own terms."""
+    max_tokens, refusal…) — or a provider-detected post-turn error step — is a
+    turn that did not finish on its own terms."""
+    snapshot = (
+        provider.acp_turn_snapshot(session_id) if provider is not None else None
+    )
     result = client.session_prompt(session_id, text, images=images)
     reason = result.stop_reason or END_TURN
+    if reason == END_TURN and provider is not None:
+        error_detail = provider.acp_turn_error_after(session_id, snapshot)
+        if error_detail:
+            return RunOutcome(session_id, "failed", error_detail)
     status = "exited" if reason == END_TURN else "failed"
     return RunOutcome(session_id, status, reason)
 
@@ -660,7 +705,8 @@ def _pump(handle: AcpRunHandle, prompt: str, one_shot: bool,
         handle._set_in_flight(True)
         dead = False
         try:
-            outcome = _run_turn(client, session_id, text, turn_images)
+            outcome = _run_turn(client, session_id, text, turn_images,
+                                provider=handle._provider)
         except AcpTurnBusy:
             if entry is not None:
                 handle._requeue_front(entry)
