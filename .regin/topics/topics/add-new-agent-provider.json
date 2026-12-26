@@ -8,7 +8,7 @@
   ],
   "blurb": "Integrating a new coding-agent CLI into regin's capture pipeline",
   "commands": [
-    ".venv/bin/python -m pytest tests/core/test_providers.py tests/skills/test_provider_parity.py tests/hooks/test_kimi_hooks_toml.py tests/trace/test_kimi_transcript.py"
+    ".venv/bin/python -m pytest -q -n auto --dist=loadfile tests/core/test_providers.py tests/skills/test_provider_parity.py tests/trace/test_provider_span_ui_contract.py tests/trace/test_agy_transcript.py tests/hooks/test_agy_hooks.py tests/hooks/test_kimi_hooks_toml.py tests/trace/test_kimi_transcript.py"
   ],
   "edges": [
     {
@@ -32,7 +32,11 @@
     "**/__pycache__/**"
   ],
   "include_globs": [
-    "lib/providers/**"
+    "lib/providers/**",
+    "lib/trace/*_transcript.py",
+    "hook_manager/handlers/post_tool_builders.py",
+    "hook_manager/handlers/turn_trace/transcript_tool_spans.py",
+    "tests/trace/test_provider_span_ui_contract.py"
   ],
   "intent": "Show a future agent the exact contract and integration points for teaching regin about a new coding-agent CLI (Kimi/Codex-style): subclass the AgentProvider adapter, register it, declare its capabilities/format flags, and wire path resolution, transcript parsing, hook install, permission shaping, and skill deployment so regin captures the agent's sessions without hard-coding vendor paths or payload shapes across the shared pipeline.",
   "label": "Adding a new agent provider (AgentProvider adapter playbook: contract, registry, hook/transcript wiring)",
@@ -84,6 +88,34 @@
     },
     {
       "path": "lib/providers/mcp_registration.py"
+    },
+    {
+      "path": "lib/providers/agy/__init__.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/trace/agy_transcript.py",
+      "role": "implementation"
+    },
+    {
+      "path": "lib/trace/codex_transcript.py",
+      "role": "implementation"
+    },
+    {
+      "path": "hook_manager/handlers/post_tool_builders.py",
+      "role": "contract"
+    },
+    {
+      "path": "hook_manager/handlers/turn_trace/transcript_tool_spans.py",
+      "role": "implementation"
+    },
+    {
+      "path": "frontend/src/components/conversation/ConversationSpanCard.vue",
+      "role": "ui-consumer"
+    },
+    {
+      "path": "tests/trace/test_provider_span_ui_contract.py",
+      "role": "verification"
     }
   ],
   "status": "active"

@@ -40,10 +40,13 @@ def _file_path(tool_input: dict, cwd: str | None = None) -> str | None:
     return fp
 
 
-def _ask_option(o: dict) -> dict:
+def _ask_option(o: object) -> dict:
     # The terminal renders each option as `<label> — <description>`
     # (and previews when present), so the trace must keep all three
-    # fields to faithfully replay what the user actually saw.
+    # fields to faithfully replay what the user actually saw. Providers like
+    # agy pass bare option strings; normalize them onto the same `{label}` shape.
+    if not isinstance(o, dict):
+        return {'label': str(o)}
     out: dict = {'label': o.get('label')}
     desc = o.get('description')
     if desc:
@@ -295,7 +298,7 @@ def _ask_question(q: dict) -> dict:
         'question': q.get('question'),
         'header': q.get('header'),
         'options': [_ask_option(o) for o in (q.get('options') or [])],
-        'multiSelect': q.get('multiSelect', False),
+        'multiSelect': bool(q.get('multiSelect') or q.get('is_multi_select')),
     }
 
 
@@ -391,6 +394,7 @@ _TODO_STATUS_MAP = {
     'completed': 'completed',
     'cancelled': 'deleted',
     'canceled': 'deleted',
+    'skipped': 'deleted',
     'deleted': 'deleted',
 }
 
@@ -688,6 +692,30 @@ _INPUT_ONLY_BUILDERS: dict = {
     'WebFetch': _build_webfetch_input_attrs,
     'FetchURL': _build_webfetch_input_attrs,
 }
+
+
+def build_tool_attrs(
+    attrs: dict,
+    tool: str,
+    tool_input: dict,
+    tool_response: object,
+    payload: HookPayload | None = None,
+) -> bool:
+    """Populate canonical UI-contract span attributes for `tool` in place.
+
+    Shared by live PostToolUse hooks and transcript-first parsers so both emit
+    the exact flat keys the trace UI cards read. Returns True when a builder
+    handled `tool`, False for unmapped tools.
+    """
+    builder = _TOOL_BUILDERS.get(tool)
+    if builder is not None:
+        resp = {} if tool_response is None else tool_response
+        builder(attrs, tool_input, resp, payload)
+        return True
+    if tool.startswith('mcp__'):
+        _build_mcp_attrs(attrs, tool, tool_input, tool_response)
+        return True
+    return False
 
 
 def apply_pending_input_attrs(attrs: dict, tool: str, tool_input: dict) -> bool:

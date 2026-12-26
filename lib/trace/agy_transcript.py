@@ -555,6 +555,7 @@ class _PlannerRecord:
     thinking_text: str | None
     timestamp: str | None
     inference_duration_ms: int | None
+    usage_complete: bool = True
     tool_calls: list[dict] = field(default_factory=list)
 
 
@@ -581,22 +582,60 @@ _STATUS_LABELS = {
 }
 
 
-def _attach_tool_output(
-    attrs: dict[str, object],
-    canon_name: str,
-    output_text: str | None,
-    output_uri: str | None,
-    bg_task: dict | None,
+def _generic_tool_input(canon_args: dict) -> dict:
+    summary = summarize_tool_input(canon_args, command_cap=2000)
+    if summary:
+        return summary
+    out: dict[str, object] = {}
+    for k, v in canon_args.items():
+        if len(out) >= 6:
+            break
+        if isinstance(v, (str, int, float, bool)) and v != "":
+            out[k] = v[:500] if isinstance(v, str) else v
+    return out
+
+
+def _attach_generic_tool_attrs(
+    attrs: dict[str, object], canon_args: dict, output_text: str | None
 ) -> None:
+    summary = _generic_tool_input(canon_args)
+    if summary:
+        attrs["tool_input"] = summary
     if output_text:
         capped, truncated = _truncate_utf8(output_text, _TOOL_OUTPUT_CAP)
-        attrs["stdout" if canon_name == "Bash" else "output"] = capped
+        attrs["tool_output"] = capped
         if truncated:
             attrs["output_truncated"] = True
-    if output_uri:
-        attrs["output_uri"] = output_uri
+
+
+def _raw_tool_response(output_text: str | None, bg_task: dict | None) -> dict[str, object]:
+    raw: dict[str, object] = {}
+    if output_text:
+        raw["output"] = output_text
     if bg_task:
-        attrs["background_task"] = bg_task
+        raw["background_task"] = bg_task
+    return raw
+
+
+def _populate_tool_attrs(
+    attrs: dict[str, object],
+    canon_name: str,
+    canon_args: dict,
+    output_text: str | None,
+    bg_task: dict | None,
+) -> None:
+    from hook_manager.handlers.post_tool_builders import _file_path, build_tool_attrs
+    from lib.providers.agy import AgyProvider
+
+    fp = _file_path(canon_args)
+    if fp:
+        attrs["file_path"] = fp
+    norm_resp = AgyProvider().normalize_tool_response(
+        canon_name, canon_args, _raw_tool_response(output_text, bg_task)
+    )
+    resp_for_builder = "" if (canon_name.startswith("mcp__") and not norm_resp) else norm_resp
+    if not build_tool_attrs(attrs, canon_name, canon_args, resp_for_builder):
+        _attach_generic_tool_attrs(attrs, canon_args, output_text)
 
 
 def _build_tool_span(
@@ -628,11 +667,11 @@ def _build_tool_span(
         attrs["turn_uuid"] = turn_uuid
     if execution_id:
         attrs["source_prompt_id"] = execution_id
-    summary = summarize_tool_input(canon_args, command_cap=2000)
-    if summary:
-        attrs.update(summary)
-        attrs["tool_input"] = summary
-    _attach_tool_output(attrs, canon_name, output_text, output_uri, bg_task)
+    _populate_tool_attrs(attrs, canon_name, canon_args, output_text, bg_task)
+    if output_uri:
+        attrs["output_uri"] = output_uri
+    if bg_task:
+        attrs["background_task"] = bg_task
     if status_code == "ERROR":
         attrs["error"] = (error_text or status_label)[:2000]
 
@@ -646,6 +685,37 @@ def _build_tool_span(
         "turn_uuid": turn_uuid,
         "attributes": attrs,
     }
+
+
+def _notification_status(summary: str | None) -> str:
+    low = (summary or "").lower()
+    if "canceled" in low or "cancelled" in low:
+        return "canceled"
+    return "failed" if "failed" in low else "completed"
+
+
+def _build_task_notification_attrs(
+    summary: str | None,
+    task_id: str | None,
+    raw_result: str | None,
+    exec_id: str | None,
+) -> dict[str, object]:
+    attrs: dict[str, object] = {
+        "status": _notification_status(summary),
+        "transcript_source": True,
+    }
+    if summary:
+        attrs["summary"] = summary
+    if task_id:
+        attrs["task_id"] = task_id
+    if raw_result:
+        capped, truncated = _truncate_utf8(raw_result, _TOOL_OUTPUT_CAP)
+        attrs["result"] = capped
+        if truncated:
+            attrs["result_truncated"] = True
+    if exec_id:
+        attrs["source_prompt_id"] = exec_id
+    return attrs
 
 
 class _AgyScanner:
@@ -676,6 +746,8 @@ class _AgyScanner:
             self._on_planner(idx, exec_id, meta, payload)
         elif step_type == STEP_TOOL_CALL:
             self._on_tool_call(status, exec_id, meta, error_blob, payload)
+        elif step_type == STEP_SYSTEM_MESSAGE:
+            self._on_system_message(idx, exec_id, meta, payload)
 
     def _on_user_input(
         self, idx: int, exec_id: str | None, meta: dict, payload: dict
@@ -687,6 +759,31 @@ class _AgyScanner:
         if exec_id:
             self.exec_to_prompt[exec_id] = prompt_uuid
         self.prompts.append((prompt_uuid, text, ts, exec_id or prompt_uuid))
+
+    def _on_system_message(
+        self, idx: int, exec_id: str | None, meta: dict, payload: dict
+    ) -> None:
+        p114 = _pb_sub(payload, 114)
+        if _pb_str(p114, 3) != "task_notification":
+            return
+        summary = _pb_str(_pb_sub(p114, 2), 1)
+        task_id = _pb_str(_pb_sub(p114, 4), 3)
+        raw_result = _pb_str(p114, 1)
+        if not summary and not raw_result:
+            return
+        prompt_uuid = self.exec_to_prompt.get(exec_id) if exec_id else None
+        ts = _ns_to_iso(_pb_ts_ns(meta, 1))
+        self.tool_spans.append({
+            "span_id": f"tn-{entry_key(self.session_id, f'sys-{idx}')}",
+            "name": "task.notification",
+            "status_code": "OK",
+            "start_time": ts,
+            "end_time": ts,
+            "duration_ms": 0,
+            "turn_uuid": None,
+            "parent_id": f"prompt-{prompt_uuid[:13]}" if prompt_uuid else None,
+            "attributes": _build_task_notification_attrs(summary, task_id, raw_result, exec_id),
+        })
 
     def _on_planner(
         self, idx: int, exec_id: str | None, meta: dict, payload: dict
@@ -823,6 +920,7 @@ def _to_turn_usage(rec: _PlannerRecord, cap: int | None) -> TurnUsage:
         prompt_uuid=rec.prompt_uuid,
         tool_calls=tuple(rec.tool_calls),
         reasoning_tokens=rec.reasoning_tokens,
+        usage_complete=rec.usage_complete,
     )
 
 
@@ -877,6 +975,7 @@ def _build_planner_record(
         thinking_text=_pb_str(p20, 3),
         timestamp=ts,
         inference_duration_ms=_duration_ms(started_ns, completed_ns),
+        usage_complete=bool(u),
     )
 
 

@@ -26,6 +26,7 @@ from .post_tool_builders import (
     _set_str,
     _span_timing,
     apply_pending_input_attrs,
+    build_tool_attrs,
 )
 from .post_tool_diffs import (
     _BASH_COMMAND_MAX,
@@ -70,11 +71,7 @@ def _emit_span(payload: HookPayload) -> str | None:
     )
 
     attrs = _call_identity_attrs(payload, provider, tool, tool_input, raw)
-    builder = _TOOL_BUILDERS.get(tool)
-    if builder is not None:
-        builder(attrs, tool_input, tool_response, payload)
-    elif tool.startswith('mcp__'):
-        _build_mcp_attrs(attrs, tool, tool_input, tool_response)
+    build_tool_attrs(attrs, tool, tool_input, tool_response, payload)
     _attach_origin_attrs(attrs, raw)
 
     # send_to_user lands a durable row in `agent_messages`; pin the span_id

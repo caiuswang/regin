@@ -1,74 +1,69 @@
 # Adding a new agent provider
 
-regin captures sessions from more than one coding-agent CLI, but the capture pipeline — hook router, span builders, transcript ingest, skill deployer, usage rollup — is written against one canonical payload shape and one set of canonical paths. The **`AgentProvider` adapter** is the seam that lets a new CLI (Kimi-, Codex-, or any vendor-style) flow through that shared pipeline without scattering `if agent == "..."` branches across the codebase. Every per-vendor difference — where files live on disk, how a transcript is encoded, how a tool result is shaped, how hooks are stored — is expressed as an override on a single adapter class.
+regin captures, steers, and renders sessions from multiple coding-agent CLIs (`claude`, `codex`, `agy`, `kimi`, `codebuddy`, `workbuddy`, plus the `generic` fallback). The capture, steering, and trace-UI pipeline is written against **one canonical payload and span-attribute contract**. The **`AgentProvider` adapter** (`lib/providers/base.py`) is the seam that maps each vendor's paths, hooks, launch protocol, and transcript format onto that shared contract without scattering `if agent == "..."` branches across the codebase.
 
-This topic is the playbook for writing that adapter and wiring it in.
+## Two capture modes — and the recurring UI gap trap
+
+Providers enter regin's trace store through one of two paths:
+
+1. **Hook-first (`claude`, `kimi`)** — `PostToolUse` fires live into `hook_manager/handlers/post_tool_trace.py`, which calls `provider.normalize_tool_response(...)` and then `post_tool_builders.build_tool_attrs(...)` to populate every flat UI attribute (`command_preview`, `stdout`, `diff`, `edit_op`, `content`, `todos`, `questions`, `mcp_input`/`mcp_result`, `user_message`).
+2. **Transcript-first (`codex`, `agy`, `codebuddy`, `workbuddy`)** — the provider's transcript parser (`lib/trace/<id>_transcript.py`) emits `TranscriptUsage.tool_spans`, posted by `hook_manager/handlers/turn_trace/transcript_tool_spans.py` and kept fresh by `lib/trace/live_rescan.py`.
+
+**Rule:** A transcript-first parser MUST NOT hand-roll its own ad-hoc tool attribute dict (e.g., dumping everything into `output` or `summarize_tool_input`). It must normalize tool names/args via `provider.normalize_tool_call(...)`, reshape raw tool results via `provider.normalize_tool_response(...)`, and delegate to `hook_manager/handlers/post_tool_builders.py` (`build_tool_attrs`). Every trace UI surface silently falls through to a bare `InlineToolRow` or `"metadata only"` when a required flat key is absent — no exception is raised.
+
+## The span-to-UI attribute contract
+
+Every provider's tool spans (hook or transcript) must satisfy the attributes read by `frontend/src/components/conversation/ConversationSpanCard.vue`, `frontend/src/utils/traceFormatters.js`, `frontend/src/utils/spanBody.js`, `frontend/src/utils/presentModel.js`, `frontend/src/components/files/source.js`, and `web/blueprints/trace/sessions/tasks.py`:
+
+| Canonical span name | Required flat attributes | Consuming surfaces |
+|---|---|---|
+| `tool.Bash` | `command_preview`, `command` (when > preview cap), `stdout`/`stderr`, optional `command_description`, `background_task_id`, `persisted_output_path` | `BashCard.vue`, `rendersAsBashCard`, `presentModel.termFor`, search & diagnosis |
+| `tool.Read` | `file_path`, `content` (string, not `output`), optional `start_line`, `num_lines`, `total_lines` | `InlineToolRow.vue` View button (`readSpanSource`), `spanBody.js`, `presentModel` |
+| `tool.Edit` / `tool.MultiEdit` / `tool.Write` | `file_path`, `diff` (unified hunks), `edit_op` (`edit` / `multi_edit` / `write`), `added_lines`, `removed_lines` | `DiffCard.vue`, `presentModel` |
+| `tool.TodoList` | `todos: [{task_id, subject, status}]` (whole-list snapshot tools such as Kimi `TodoList` or Agy `update_steps`) | `web/blueprints/trace/sessions/tasks.py` → `TaskListCard.vue` & session header |
+| `tool.Agent` | `prompt`, `description`, optional `subagent_type` | `spanBody.js`, `agentLaunchLabel`, `SubagentCard.vue` |
+| `tool.AskUserQuestion` | `questions: [{question, header, options: [{label, ...}], multiSelect}]`, optional `answers` | `AskUserQuestionCard.vue`, `presentModel.askFor` |
+| `tool.Grep` / `tool.Glob` | `pattern`, optional `file_path` | `fullLabel`, `toolLabel`, search |
+| `tool.WebSearch` / `tool.WebFetch` | `query` / `url`, `fetch_prompt` | `fullLabel`, `toolLabel` |
+| `tool.mcp__*` | `mcp: true`, `mcp_input`, `mcp_result` (and `user_message` for `send_to_user`) | `McpCallDetail`, `UserNoticeBody.vue`, `presentModel.mcpFor` |
+| Unmapped `tool.<Name>` | `tool_input` (capped preview dict), `tool_output` (string, not `output`) | `spanBody.js` generic `tool.*` branch, `CondensedRow`, `presentModel` |
+| `task.notification` | `summary`, `status`, optional `task_id`, `result` | `TaskNotificationCard.vue`, `spanBody.js` |
+
+Also check `web/blueprints/trace/sessions/map_view.py` (`_MAP_KEEP_ATTR_KEYS`) whenever a new span type needs an attribute on the light structural `/map` before lazy `/spans/<id>/content` loads, and set `TurnUsage.usage_complete = False` on incomplete/streaming turns so `_post_live_turn_data` does not permanently lock a 0-token turn into the seen-uuid cache.
 
 ## The contract — `lib/providers/base.py`
 
-`AgentProvider` is the base class every provider subclasses. It carries two kinds of surface:
+`AgentProvider` exposes class-level identity/format flags and overridable hooks:
 
-**Class-level identity & format flags** (read by shared code to branch behavior without an `isinstance` chain):
-- `provider_id` / `display_name` — registry key and UI label.
-- `capabilities: ProviderCapabilities` — a frozen `{skills, hooks, sessions, transcript_usage}` matrix surfaced to CLI/UI callers.
-- `hook_config_format` (`"json"` | `"toml"`) — whether hooks are stored in a `settings.json` `hooks` map (Claude/Codex) or a `config.toml` `[[hooks]]` array (Kimi). The hooks blueprint branches on this to pick the reader/writer.
-- `hook_output_format` (`"claude"` | `"kimi"`) — the wire format of a hook handler's stdout response. Claude speaks the full hook-output JSON envelope (`suppressOutput`, `systemMessage`, `hookSpecificOutput`); Kimi parses only `hookSpecificOutput.permissionDecision` and renders any other stdout verbatim, so the runner must emit Kimi's smaller shape (or nothing) for those sessions.
-- `transcript_format` (`"claude"` | `"kimi"`) — on-disk transcript schema tag; `turn_trace` uses it to gate Claude-shaped enrichment that has no analogue elsewhere.
-- `synthesizes_session_end_from_stop` — `True` only for CLIs that never emit `SessionEnd` in real runs (Codex), so the per-turn `Stop` handler synthesizes the session-end marker.
+- **Identity & format flags:** `provider_id`, `display_name`, `capabilities: ProviderCapabilities`, `hook_config_format` (`"json"` | `"toml"` | `"agy"`), `hook_output_format` (`"claude"` | `"kimi"` | `"agy"`), `transcript_format` (`"claude"` | `"kimi"` | `"codex"` | `"agy"` | `"codebuddy"`), `synthesizes_session_end_from_stop`, `mcp_cli`.
+- **Launch & steering:** `launch_capabilities()`, `channel_launcher()`, `acp_argv()`, `acp_env()`, `acp_client_capabilities()`, `resolve_acp_mode()`, `validate_resume_workspace()`, `acp_turn_snapshot()`, `acp_turn_error_after()`. Providers speaking ACP reuse `lib/agent_acp/`; Codex speaks its own app-server daemon under `lib/providers/codex/` + `lib/agent_codex/`.
+- **Transcript & subagents:** `find_session_transcript(session_id)`, `resolve_transcript_path(payload)`, `parse_transcript(path, ...)`, `subagent_transcript_paths(main_path)`, `reconcile_subagents(session_id, live=...)`. For SQLite WAL stores (like `agy`), `lib/trace/live_rescan.py` tracks both `.db` and `.db-wal` freshness and runs first-view rescan inline for transcript-first formats (`codex`, `agy`).
+- **Tool & payload normalization:** `normalize_tool_call(tool_name, tool_input)`, `normalize_tool_response(tool_name, tool_input, tool_response)`, `tool_failure_error_text(raw_error)`, `tool_failure_is_user_rejection(raw_error)`.
+- **Hooks & permissions:** `hook_events()`, `permission_request_events()`, `build_permission_request_info(payload)`, `serialize_permission_decision(info, ...)`, `permission_awaits_human(payload)`.
+- **Paths & skills:** `global_skills_dir()`, `project_skills_subpath()`, `skill_catalog_layout()`, `skill_id_from_read_path()`, `hook_settings_path()`, `mcp_config_path()`, `hook_manager_config_path()`, `hook_payload_log_path()`, `transcript_projects_dir()`.
 
-**Overridable methods** (default to the Claude behavior; a provider overrides only what differs):
-- `hook_events()` — the supported hook event names to install (`None` = use the full spec registry).
-- `resolve_transcript_path(payload)` — locate this session's transcript file. Default reads `transcript_path` off the payload (Claude/Codex); Kimi overrides to glob it from the session id.
-- `parse_transcript(path, ...)` — parse a transcript into a `TranscriptUsage`. Default reads the Claude/Codex message-per-line JSONL via `lib.trace.transcript_usage.read_usage`; Kimi overrides to `lib.trace.kimi_transcript.read_usage_kimi`. Every parser returns the same dataclass so the span/usage posters stay format-agnostic.
-- Permission shaping: `permission_request_events()`, `build_permission_request_info(payload)`, `serialize_permission_decision(info, ...)`, `permission_awaits_human(payload)` — normalize a provider's permission prompt into regin's `PermissionRequestInfo`/`HookResponse`, and decide whether a request genuinely blocks on a *human* (so the inbox/push channels don't get spammed by auto-resolved prompts).
-- Payload reshaping: `tool_failure_error_text(raw_error)`, `normalize_tool_response(tool_name, tool_input, tool_response)`, `tool_failure_is_user_rejection(raw_error)` — pull the per-vendor result/error shape onto the Claude-shaped keys the shared span builders read.
-- `client_version()` — installed CLI version for payload-schema-drift fingerprinting (`None` until a provider wires a probe).
-- `reconcile_subagents(session_id)` — re-nest a subagent's flat tool/turn spans under its subagent trace; a no-op unless the CLI fires sub-tool hooks under the parent session id.
-- Path resolvers: `global_skills_dir()`, `project_skills_subpath()`, `skill_invoke_path()`, `skill_launch_path()`, `skill_content_relpath()`, `skill_id_from_read_path()`, `plans_dir()`, `traces_dir()`, `hook_settings_path()`, `hook_manager_config_path()`, `hook_payload_log_path()`, `transcript_projects_dir()` — every filesystem location the pipeline touches, resolved through the adapter instead of hard-coded.
+## Registry, settings, hooks & web wiring
 
-## The registry — `lib/providers/registry.py`
+- **Registry (`lib/providers/registry.py`):** add to `_PROVIDER_BUILDERS`, `provider_id_from_model`, and `canonical_agent_kind`. Pass explicit `--agent-type <id>` on installed hook commands so sessions running another vendor's model never mis-resolve.
+- **Settings (`lib/settings.py`):** add the id to the `active_provider` literal; path overrides stay strictly within `ProviderPathOverrides`.
+- **Hooks & MCP:** wire `hook_config_format` in `lib/hooks_wiring.py` (e.g. `lib/providers/kimi_hooks.py` for TOML, `lib/providers/agy_hooks.py` for named JSON groups), payload field aliasing in `hook_manager/core.py`, stdout serialization in `hook_manager/runner.py`, and MCP config merging in `lib/providers/mcp_registration.py`.
+- **Import, pricing & UI:** register the transcript scanner in `lib/trace/transcript_import.py`, model-id normalization in `lib/tokens/pricing.py`, and provider icon/locale/row metadata in `frontend/src/utils/sessionRowFormat.js`, `frontend/src/components/SettingsProviders.vue`, and `frontend/src/locales/`.
 
-The registry maps `provider_id → builder` in `_PROVIDER_BUILDERS` (`claude`, `codex`, `generic`, `kimi`) and exposes the resolution helpers the rest of regin calls:
-- `build_provider(id)` / `get_active_provider()` / `active_provider_id()` — construct an adapter, applying per-provider path overrides pulled from settings.
-- `resolve_provider(payload)` — the per-event resolver, in order: an explicit `agent_type`/`provider_id` tag → a `model` sniff (`provider_id_from_model`: `claude-*` → claude, contains `kimi` → kimi, `gpt-`/`o1`–`o5` → codex) → `settings.active_provider` → `generic` on any failure.
-- `canonical_agent_kind(agent_type)` — map a stored free-form `sessions.agent_type` to a canonical provider id for UI grouping, reusing the same vendor-prefix table so it can't drift.
-- `list_visible_provider_ids()` / `enabled_provider_ids()` / `get_enabled_providers()` — visibility and multi-provider participation, honoring `experimental_providers` and per-provider `enabled`.
-- `provider_capability_rows()` / `provider_skill_paths()` — UI rows for the providers/skills surfaces. Everything in `lib/providers/__init__.py`'s `__all__` is the public face.
+## Checklist for adding a new provider
 
-## Configuration — `lib/settings.py`
-
-Provider config is two pydantic models. `ProviderPathOverrides` holds the path-only fields (`skills_dir`, `plans_dir`, `traces_dir`, `hook_settings_path`, `hook_manager_config_path`, `hook_payload_log_path`, `transcript_projects_dir`) that redirect integration points without touching provider code. `ProviderConfig` extends it with behavioral fields: `enabled: bool`, `disabled_handlers: list[str]`, and `priority_overrides: dict[str, int]` (mirroring the per-provider `hook-manager-config.json` shape). On the settings singleton: `active_provider` (literal `claude`|`codex`|`generic`|`kimi`), `providers: dict[str, ProviderConfig]`, and `experimental_providers: bool` (when false, only `claude` plus the active provider are exposed to UI surfaces). The registry's `_provider_overrides` selects exactly the `ProviderPathOverrides.model_fields` so a new behavioral field can't leak into a provider constructor.
-
-## Payload normalization — `hook_manager/core.py`
-
-Incoming hook payloads are normalized before any handler sees them, so a provider whose CLI names fields differently needs no handler changes. `core.py` aliases `tool_output → tool_response` and `tool_call_id → tool_use_id` (Kimi's names) only when the canonical keys are absent (Claude/Codex payloads pass through untouched), and deep-normalizes `tool_input`/`tool_response`. The `HookPayload`, `PermissionRequestInfo`, and `HookResponse` dataclasses are the shared currency; `SPEC_EVENTS` is the full event-name registry the router accepts.
-
-## Response & lifecycle wiring
-
-`hook_manager/runner.py` reads `resolved_provider.hook_output_format` and, for `"kimi"`, emits Kimi's `permissionDecision`/block-reason shape via `kimi_response_text`/`kimi_block_reason` instead of Claude's JSON envelope. The trace handlers (`turn_trace/entry.py`, `post_tool_trace.py`, `session_lifecycle.py`, `post_tool_failure.py`) route every per-vendor decision back through the adapter — `normalize_tool_response`, `tool_failure_error_text`, `tool_failure_is_user_rejection`, `synthesizes_session_end_from_stop`, `reconcile_subagents` — so the handlers themselves stay provider-agnostic.
-
-## Hook install storage — `lib/providers/kimi_hooks.py`
-
-Claude/Codex install hooks into a JSON `settings.json` map; Kimi reads them from a TOML `[[hooks]]` array in `~/.kimi-code/config.toml`. Rather than depend on a TOML writer, `kimi_hooks.py` manages a clearly delimited, labelled managed block (`# >>> regin <label> ... >>>`) appended to the file, leaving the user's hand-written config byte-for-byte intact and making uninstall an exact reversible operation; state is read back with stdlib `tomllib`. `web/blueprints/hooks.py` branches on `hook_config_format` (`_is_toml_provider`) to choose `kimi_hooks` vs the JSON installer, and asks the provider for its `hook_events()`.
-
-## Web & frontend surfaces
-
-`web/blueprints/hooks.py` (install/uninstall + per-handler toggles), `web/blueprints/meta.py` (provider capability rows), and `web/blueprints/skills.py` (skill-path metadata) expose provider state to the SPA. `frontend/src/components/SettingsProviders.vue` and `frontend/src/composables/useProviderPaths.js` render the per-provider deploy paths and capability matrix without hard-coding Claude paths.
-
-## Persistence
-
-`alembic/versions/0004_pattern_deployment_provider.py` adds the provider column for pattern/skill deployment; the same shape lives in `db/schema.sql` (remember the schema-drift gotcha: `regin init` builds from `db/schema.sql`, not Alembic, so any migration must be folded into both).
-
-## Where to start a new provider
-
-1. Subclass `AgentProvider` in `lib/providers/<id>/__init__.py`; set identity, `capabilities`, and the format flags; override the path resolvers and only the methods that differ from Claude.
-2. Register the builder in `lib/providers/registry.py` `_PROVIDER_BUILDERS` and add the id to the `active_provider` literal in `lib/settings.py`.
-3. If the CLI uses different payload field names, add aliases in `hook_manager/core.py`; if it stores hooks in TOML, set `hook_config_format = "toml"` and reuse `kimi_hooks`.
-4. If its transcript is a different on-disk format, write a parser that returns `TranscriptUsage` and override `parse_transcript`/`resolve_transcript_path`.
-5. Verify with the parity/contract tests:
+1. Subclass `AgentProvider` in `lib/providers/<id>/__init__.py`; register in `lib/providers/registry.py` and `lib/settings.py`.
+2. Wire hook config/normalization/stdout (`lib/hooks_wiring.py`, `hook_manager/core.py`, `hook_manager/runner.py`) and MCP registration (`lib/providers/mcp_registration.py`).
+3. Implement `normalize_tool_call` and `normalize_tool_response` on the provider, and route transcript `tool_spans` through `post_tool_builders.build_tool_attrs` so every core tool type (`Bash`, `Read`, `Edit`/`MultiEdit`/`Write`, `TodoList`, `Agent`, `AskUserQuestion`, `WebSearch`, `mcp__*`, generic tools, `task.notification`) satisfies the span-to-UI contract.
+4. Wire `lib/trace/live_rescan.py`, `lib/trace/transcript_import.py`, `lib/tokens/pricing.py`, and launch/steer (`lib/agent_acp/` or custom channel).
+5. Add the provider to the contract and parity tests and run:
 
 ```bash
-.venv/bin/python -m pytest tests/core/test_providers.py tests/skills/test_provider_parity.py tests/hooks/test_kimi_hooks_toml.py tests/trace/test_kimi_transcript.py
+.venv/bin/python -m pytest -q -n auto --dist=loadfile \
+  tests/core/test_providers.py \
+  tests/skills/test_provider_parity.py \
+  tests/trace/test_provider_span_ui_contract.py \
+  tests/trace/test_agy_transcript.py \
+  tests/hooks/test_agy_hooks.py \
+  tests/hooks/test_kimi_hooks_toml.py \
+  tests/trace/test_kimi_transcript.py
 ```
-
-Kimi is the most complete non-Claude example (full lifecycle, TOML hooks, custom transcript, result/error reshaping, subagent reconcile); Codex is a narrower contract-complete stub; Generic is the no-capability fallback `resolve_provider` returns on failure.

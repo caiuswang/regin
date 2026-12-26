@@ -42,7 +42,7 @@ def post_transcript_tool_spans(trace_id: str, usage, seen: set[str],
         if cache_key in seen:
             continue
         turn = turns.get(spec.get('turn_uuid'))
-        parent = _resolve_server_parent_id(turn, capture_text) if turn else None
+        parent = _resolve_server_parent_id(turn, capture_text) if turn else spec.get('parent_id')
         attributes = dict(spec['attributes'])
         if agent_id:
             attributes['agent_id'] = agent_id

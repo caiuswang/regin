@@ -36,10 +36,15 @@ _TOOL_NAME_MAP: dict[str, str] = {
     "find_by_name": "Glob",
     "invoke_subagent": "Agent",
     "ask_question": "AskUserQuestion",
+    "update_steps": "TodoList",
+    "search_web": "WebSearch",
 }
 
 _TOOL_ARG_ALIASES: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
-    "Bash": (("command", ("CommandLine", "command_line")),),
+    "Bash": (
+        ("command", ("CommandLine", "command_line")),
+        ("description", ("toolSummary", "tool_summary")),
+    ),
     "Read": (
         ("file_path", ("Path", "path", "AbsolutePath", "absolute_path")),
         ("offset", ("StartLine", "start_line")),
@@ -64,8 +69,17 @@ _TOOL_ARG_ALIASES: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     "Agent": (
         ("prompt", ("Prompt", "prompt")),
         ("description", ("Role", "role")),
+        ("subagent_type", ("TypeName", "type_name")),
+    ),
+    "TodoList": (
+        ("todos", ("steps",)),
+    ),
+    "WebSearch": (
+        ("query", ("query", "Query")),
     ),
 }
+
+_READ_HEADER_RE = re.compile(r"^Showing lines (\d+)-(\d+) of (\d+)\r?\n")
 
 
 def _first_present(mapping: dict, keys: tuple[str, ...]):
@@ -119,6 +133,75 @@ def _normalize_mcp_tool_call(tool_input: dict) -> tuple[str, dict]:
         k: v for k, v in _strip_tool_summary(tool_input).items()
         if k not in _MCP_META_KEYS
     }
+
+
+def _normalize_multi_edit_call(args: dict) -> tuple[str, dict]:
+    raw_edits = args.get("Edits") or args.get("edits") or []
+    edits = [
+        {
+            "old_string": _first_present(e, ("old_string", "Target", "target")) or "",
+            "new_string": _first_present(e, ("new_string", "Replacement", "replacement")) or "",
+        }
+        for e in raw_edits
+        if isinstance(e, dict)
+    ]
+    out = dict(args)
+    fp = _first_present(args, ("file_path", "Path", "path", "TargetFile", "target_file"))
+    if fp is not None:
+        out["file_path"] = fp
+    out["edits"] = edits
+    return "MultiEdit", out
+
+
+def _normalize_read_output(output: str) -> dict:
+    m = _READ_HEADER_RE.match(output)
+    if not m:
+        return {"content": output}
+    start, end, total = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    return {
+        "content": output[m.end():],
+        "start_line": start,
+        "num_lines": max(0, end - start + 1),
+        "total_lines": total,
+    }
+
+
+def _strip_file_uri(uri: object) -> str | None:
+    if not isinstance(uri, str) or not uri:
+        return None
+    return uri[len("file://"):] if uri.startswith("file://") else uri
+
+
+def _normalize_bash_response(out: dict) -> dict:
+    output = out.get("output")
+    if isinstance(output, str) and output and not out.get("stdout"):
+        out["stdout"] = output
+    bg = out.get("background_task")
+    if not isinstance(bg, dict):
+        return out
+    if bg.get("task_id") and not out.get("background_task_id"):
+        out["background_task_id"] = bg["task_id"]
+    log_path = _strip_file_uri(bg.get("log_uri"))
+    if log_path and not out.get("persisted_output_path"):
+        out["persisted_output_path"] = log_path
+    return out
+
+
+def _is_multi_edit_call(tool_name: str, args: dict) -> bool:
+    if tool_name not in ("edit_file", "multi_replace_file_content"):
+        return False
+    edits = args.get("Edits") or args.get("edits")
+    return isinstance(edits, list) and _first_present(args, ("old_string", "Target", "target")) is None
+
+
+def _apply_arg_aliases(args: dict, aliases: tuple[tuple[str, tuple[str, ...]], ...]) -> dict:
+    out = dict(args)
+    for dest, sources in aliases:
+        if out.get(dest) is None:
+            val = _first_present(args, sources)
+            if val is not None:
+                out[dest] = val
+    return out
 
 
 class AgyProvider(AgentProvider):
@@ -384,17 +467,28 @@ class AgyProvider(AgentProvider):
         args = tool_input if isinstance(tool_input, dict) else {}
         if tool_name == "call_mcp_tool":
             return _normalize_mcp_tool_call(args)
+        if _is_multi_edit_call(tool_name, args):
+            return _normalize_multi_edit_call(args)
         canonical = _TOOL_NAME_MAP.get(tool_name, tool_name)
         aliases = _TOOL_ARG_ALIASES.get(canonical)
-        if not aliases:
-            return canonical, args
-        out = dict(args)
-        for dest, sources in aliases:
-            if out.get(dest) is None:
-                val = _first_present(args, sources)
-                if val is not None:
-                    out[dest] = val
-        return canonical, out
+        return canonical, (_apply_arg_aliases(args, aliases) if aliases else args)
+
+    def normalize_tool_response(
+        self, tool_name: str, tool_input: dict, tool_response: dict
+    ) -> dict:
+        if not isinstance(tool_response, dict) or not tool_response:
+            return tool_response
+        out = dict(tool_response)
+        if tool_name == "Bash":
+            return _normalize_bash_response(out)
+        output = out.get("output")
+        if not isinstance(output, str) or not output:
+            return out
+        if tool_name == "Read" and not isinstance(out.get("file"), dict):
+            out["file"] = _normalize_read_output(output)
+        elif tool_name.startswith("mcp__") and "result" not in out:
+            out["result"] = output
+        return out
 
     def tool_failure_error_text(self, raw_error: object) -> str:
         if isinstance(raw_error, str):
