@@ -70,16 +70,38 @@ def _bound_tracked() -> None:
             store.pop(next(iter(store)), None)
 
 
-def _file_changed(path: str) -> bool:
-    """True (and records the new mtime) when `path` changed since the last
-    scan. A file regin can't stat is treated as unchanged (skip)."""
+def _wal_path(path: str) -> str | None:
+    return f'{path}-wal' if path.endswith('.db') else None
+
+
+def _path_freshness(path: str):
+    """Freshness token for `path`. For SQLite `.db` files, includes the sibling
+    `-wal` mtime and size because SQLite WAL writes do not advance the main
+    `.db` mtime between checkpoints."""
     try:
-        mtime = os.path.getmtime(path)
+        main_mtime = os.path.getmtime(path)
     except OSError:
+        return None
+    wal = _wal_path(path)
+    if wal is None:
+        return main_mtime
+    try:
+        st = os.stat(wal)
+        return (main_mtime, st.st_mtime, st.st_size)
+    except OSError:
+        return (main_mtime, None, None)
+
+
+def _file_changed(path: str) -> bool:
+    """True (and records the new freshness token) when `path` (or its `-wal`
+    for SQLite DBs) changed since the last scan. An unreadable path is treated
+    as unchanged (skip)."""
+    token = _path_freshness(path)
+    if token is None:
         return False
-    if _last_mtime.get(path) == mtime:
+    if _last_mtime.get(path) == token:
         return False
-    _last_mtime[path] = mtime
+    _last_mtime[path] = token
     return True
 
 
@@ -101,19 +123,60 @@ def _subagent_paths(trace_id: str, main_path: str) -> list[str]:
 
 
 def _max_transcript_mtime(trace_id: str, main_path: str) -> float | None:
-    """Newest mtime across the main transcript AND every subagent transcript.
-    The gate compares this (not the main mtime alone) so a subagent streaming
-    while the main file is static — the agent blocked on an Agent tool — still
-    defeats the throttle and gets rescanned. Cheap: one stat per small glob."""
+    """Newest mtime across the main transcript, any SQLite `-wal` sidecar, AND
+    every subagent transcript. The gate compares this (not the main mtime
+    alone) so a WAL write or a subagent streaming while the main file is static
+    still defeats the throttle and gets rescanned."""
     newest: float | None = None
     for path in (main_path, *_subagent_paths(trace_id, main_path)):
-        try:
-            mtime = os.path.getmtime(path)
-        except OSError:
-            continue
-        if newest is None or mtime > newest:
-            newest = mtime
+        wal = _wal_path(path)
+        candidates = (path, wal) if wal else (path,)
+        for candidate in candidates:
+            try:
+                mtime = os.path.getmtime(candidate)
+            except OSError:
+                continue
+            if newest is None or mtime > newest:
+                newest = mtime
     return newest
+
+
+def _safe_mtime(path: str) -> float | None:
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def _wal_stat(path: str) -> tuple[str, float, int] | None:
+    wal = _wal_path(path)
+    if not wal:
+        return None
+    try:
+        st = os.stat(wal)
+        return (wal, st.st_mtime, st.st_size)
+    except OSError:
+        return None
+
+
+def _transcript_freshness(trace_id: str, main_path: str):
+    """Combined freshness token for the rescan throttle: max mtime plus any
+    SQLite `-wal` (mtime, size) in a single pass over main + subagent paths so
+    even a same-tick WAL append or in-place overwrite defeats the throttle."""
+    mtimes: list[float] = []
+    wal_sigs: list[tuple[str, float, int]] = []
+    for path in (main_path, *_subagent_paths(trace_id, main_path)):
+        mt = _safe_mtime(path)
+        if mt is not None:
+            mtimes.append(mt)
+        ws = _wal_stat(path)
+        if ws is not None:
+            wal_sigs.append(ws)
+            mtimes.append(ws[1])
+    if not mtimes:
+        return None
+    newest = max(mtimes)
+    return (newest, tuple(wal_sigs)) if wal_sigs else newest
 
 
 def _session_provider(trace_id: str):
@@ -229,7 +292,7 @@ def _rescan_foreign_format(trace_id: str, provider, main: str) -> None:
         from hook_manager.handlers.turn_trace.entry import _ingest_transcript_usage
         _ingest_transcript_usage(trace_id, main, None, provider)
     child_changed = any([_file_changed(p) for p in _subagent_paths(trace_id, main)])
-    if child_changed or (main_changed and provider.transcript_format == 'codex'):
+    if child_changed or (main_changed and provider.transcript_format in ('codex', 'agy')):
         _reconcile_live_subagents(trace_id, provider)
     _record_rescan_gate(trace_id, main)
 
@@ -307,27 +370,25 @@ def _do_rescan(trace_id: str) -> None:
 
 
 def _record_rescan_gate(trace_id: str, main_path: str) -> None:
-    """Stamp the newest transcript mtime (main + subagents) + wall-clock at
-    rescan completion so `trigger_rescan` can throttle the next poll."""
-    mtime = _max_transcript_mtime(trace_id, main_path)
-    if mtime is None:
+    """Stamp the newest transcript freshness (main + WAL + subagents) +
+    wall-clock at rescan completion so `trigger_rescan` can throttle the next
+    poll."""
+    freshness = _transcript_freshness(trace_id, main_path)
+    if freshness is None:
         return
-    _rescan_gate[trace_id] = (mtime, time.monotonic())
+    _rescan_gate[trace_id] = (freshness, time.monotonic())
 
 
 def _should_skip_rescan(trace_id: str, main_path: str) -> bool:
-    """True when NEITHER the main nor any subagent transcript changed since the
-    last completed rescan AND that rescan ran within `_MIN_RESCAN_INTERVAL_SEC`.
-    A never-scanned trace, any changed file, or one past the interval is never
-    skipped — so a fresh main turn OR a streaming subagent is never throttled
-    away (gating on the main mtime alone staled subagent spans up to 10s while
-    the main agent sat blocked on an Agent tool)."""
+    """True when NEITHER the main, any `-wal` sidecar, nor any subagent
+    transcript changed since the last completed rescan AND that rescan ran
+    within `_MIN_RESCAN_INTERVAL_SEC`."""
     prev = _rescan_gate.get(trace_id)
     if prev is None:
         return False
-    prev_mtime, prev_wall = prev
-    mtime = _max_transcript_mtime(trace_id, main_path)
-    if mtime is None or mtime != prev_mtime:
+    prev_fresh, prev_wall = prev
+    fresh = _transcript_freshness(trace_id, main_path)
+    if fresh is None or fresh != prev_fresh:
         return False
     return (time.monotonic() - prev_wall) < _MIN_RESCAN_INTERVAL_SEC
 

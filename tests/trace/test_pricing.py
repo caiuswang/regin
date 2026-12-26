@@ -422,3 +422,53 @@ def test_background_fetch_uses_default_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr(pricing, '_fetch', fake_fetch)
     assert model_rates('claude-opus-4-7') is not None
     assert seen == [pricing._FETCH_TIMEOUT_SECONDS]
+
+
+_AGY_CATALOGUE = {
+    'google': {
+        'id': 'google',
+        'models': {
+            'gemini-4-neon': {'id': 'gemini-4-neon',
+                              'cost': {'input': 3, 'output': 15, 'cache_read': 0.15}},
+            'gemini-4-carbon': {'id': 'gemini-4-carbon',
+                                'cost': {'input': 4, 'output': 20, 'cache_read': 0.2}},
+            'gemini-helium': {'id': 'gemini-helium',
+                              'cost': {'input': 1.5, 'output': 7.5, 'cache_read': 0.075}},
+            'gemini-3.1-pro-preview': {'id': 'gemini-3.1-pro-preview',
+                                       'cost': {'input': 2, 'output': 12, 'cache_read': 0.2}},
+        },
+    },
+    'arcee': {
+        'id': 'arcee',
+        'models': {
+            'arcee-trinity-large-thinking': {
+                'id': 'arcee-trinity-large-thinking',
+                'cost': {'input': 0.25, 'output': 0.9},
+            },
+        },
+    },
+    'anthropic': _FAKE_CATALOGUE['anthropic'],
+}
+
+
+@pytest.mark.parametrize('raw_id,expected_input', [
+    ('gemini-4-neon-high', 3),
+    ('gemini-4-neon-xhigh', 3),
+    ('gemini-4-neon-medium', 3),
+    ('gemini-4-neon-low', 3),
+    ('gemini-4-neon-extra-low', 3),
+    ('gemini-4-neon-tiered', 3),
+    ('gemini-4-helium-high', 1.5),
+    ('claude-opus-4-7-thinking', 5),
+    ('claude-opus-4-7-thinking-high', 5),
+    ('gemini-pro-orchestrator', 2),
+    ('gemini-pro-orchestrator-high', 2),
+    ('gemini-pro-orchestrator-neon', 3),
+    ('gemini-pro-orchestrator-carbon-medium', 4),
+    ('arcee-trinity-large-thinking', 0.25),
+])
+def test_agy_model_rate_normalization(monkeypatch, raw_id, expected_input):
+    monkeypatch.setattr(pricing, '_fetch', lambda *_a, **_k: _AGY_CATALOGUE)
+    rates = model_rates(raw_id)
+    assert rates is not None, raw_id
+    assert rates['input'] == expected_input

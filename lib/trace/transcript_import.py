@@ -29,9 +29,26 @@ def _codex_trace_id(path: str) -> str | None:
     return None if is_subagent_rollout(path) else thread_id(path)
 
 
+def _agy_trace_id(path: str) -> str | None:
+    """Skip non-conversation DBs lacking a `steps` table and subagent DBs
+    (reconciled under their parent via `conversation_summaries.db`)."""
+    from lib.trace.agy_transcript import (
+        conversation_id_from_db,
+        is_subagent_conversation,
+    )
+    conv_id = conversation_id_from_db(path)
+    if not conv_id:
+        return None
+    summaries_db = Path(path).parent.parent / 'conversation_summaries.db'
+    if is_subagent_conversation(summaries_db, conv_id):
+        return None
+    return conv_id
+
+
 # transcript_format -> (glob under transcript_projects_dir, path -> trace id
 # or None when the file is not a session of its own, reconcile subagents).
 _FORMATS = {
+    'agy': ('*.db', _agy_trace_id, True),
     'codebuddy': ('*/*.jsonl', _codebuddy_trace_id, False),
     'codex': ('**/rollout-*.jsonl', _codex_trace_id, True),
 }
@@ -110,6 +127,19 @@ def import_session(provider, path: str) -> tuple[str | None, list[str]]:
     hook_plugin.set_active_agent_type(provider.provider_id)
     try:
         with in_process_ingest() as errors:
+            if getattr(provider, 'transcript_format', 'claude') in ('codex', 'agy'):
+                from types import SimpleNamespace
+                from hook_manager.handlers.turn_trace.cache import _load_seen
+                from hook_manager.handlers.turn_trace.span_posters import (
+                    _post_prompt_anchor_spans,
+                )
+                _post_prompt_anchor_spans(
+                    trace_id,
+                    [SimpleNamespace(prompt_uuid=k) for k in usage.prompt_texts],
+                    usage.prompt_texts, usage.prompt_timestamps,
+                    usage.prompt_image_parts, _load_seen(trace_id),
+                    usage.prompt_ids,
+                )
             _post_transcript_usage(trace_id, usage, None, capture_text=capture_text,
                                    max_text_bytes=max_text_bytes, effort_level=None,
                                    with_tool_spans=True)

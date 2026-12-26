@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,6 +153,26 @@ _MODEL_ALIASES = {
     'k3': 'kimi-k3',
 }
 
+# Antigravity (`agy`) appends effort/mode suffixes onto base model slugs
+# (e.g. `gemini-4-neon-high`, `claude-opus-5-5-xhigh`, `claude-opus-4-7-thinking`).
+_AGY_TIER_SUFFIX_RE = re.compile(
+    r'(?:-(?:extra-low|xhigh|low|medium|high|tiered|thinking))+$'
+)
+
+_AGY_ORCHESTRATOR_PREFIX = 'gemini-pro-orchestrator'
+_AGY_ORCHESTRATOR_FAMILIES = {
+    'neon': ('gemini-4-neon',),
+    'carbon': ('gemini-4-carbon',),
+    'hydrogen': ('gemini-4-hydrogen',),
+    'argon': ('gemini-4-argon',),
+    'helium': ('gemini-4-helium', 'gemini-helium'),
+}
+_AGY_ORCHESTRATOR_BASE_CANDIDATES = (
+    'gemini-3.1-pro-preview',
+    'gemini-2.5-pro',
+    'gemini-pro-latest',
+)
+
 
 def _norm_id(model: str) -> str:
     # Normalize a model id for matching: Claude Code reports a bracketed
@@ -163,10 +184,34 @@ def _norm_id(model: str) -> str:
     return base.split('@', 1)[0]
 
 
+def _candidate_targets(model: str) -> tuple[str, ...]:
+    """Ordered catalogue ids to search for `model` after alias/suffix normalization.
+
+    Keeps the unstripped `aliased` id as a fallback whenever an agy tier suffix
+    is stripped so genuine catalogue ids ending in `-thinking`/`-high`/`-low`
+    (e.g. `arcee-trinity-large-thinking`, `kimi-k2-thinking`) still resolve.
+    """
+    base = _norm_id(model)
+    aliased = _MODEL_ALIASES.get(base, base)
+    stripped = _AGY_TIER_SUFFIX_RE.sub('', aliased) or aliased
+    stripped = _MODEL_ALIASES.get(stripped, stripped)
+    if stripped == _AGY_ORCHESTRATOR_PREFIX:
+        return _AGY_ORCHESTRATOR_BASE_CANDIDATES
+    if stripped.startswith(f'{_AGY_ORCHESTRATOR_PREFIX}-'):
+        tail = stripped[len(_AGY_ORCHESTRATOR_PREFIX) + 1:]
+        return _AGY_ORCHESTRATOR_FAMILIES.get(tail, _AGY_ORCHESTRATOR_BASE_CANDIDATES)
+    if stripped == 'gemini-4-helium':
+        candidates: tuple[str, ...] = ('gemini-4-helium', 'gemini-helium')
+    else:
+        candidates = (stripped,)
+    if aliased not in candidates:
+        return (*candidates, aliased)
+    return candidates
+
+
 def _aliased_id(model: str) -> str:
     """Normalized id with any agent->catalogue model alias applied."""
-    base = _norm_id(model)
-    return _MODEL_ALIASES.get(base, base)
+    return _candidate_targets(model)[0]
 
 
 def _has_tiers(m: dict) -> bool:
@@ -174,10 +219,8 @@ def _has_tiers(m: dict) -> bool:
     return isinstance(c, dict) and ('tiers' in c or 'context_over_200k' in c)
 
 
-def _candidate_models(catalogue: dict, model: str):
-    """Yield every catalogue entry whose id matches `model` once both are
-    normalized (variant + routing suffix stripped)."""
-    target = _aliased_id(model)
+def _matching_entries(catalogue: dict, target: str) -> list[dict]:
+    found: list[dict] = []
     for provider in catalogue.values():
         if not isinstance(provider, dict):
             continue
@@ -186,7 +229,18 @@ def _candidate_models(catalogue: dict, model: str):
             continue
         for key, m in models.items():
             if isinstance(m, dict) and _norm_id(key) == target:
-                yield m
+                found.append(m)
+    return found
+
+
+def _candidate_models(catalogue: dict, model: str):
+    """Yield every catalogue entry whose id matches `model` once normalized
+    (variant, routing, and agy tier suffixes stripped; aliases applied)."""
+    for target in _candidate_targets(model):
+        matches = _matching_entries(catalogue, target)
+        if matches:
+            yield from matches
+            return
 
 
 def _rate_completeness(m: dict) -> int:

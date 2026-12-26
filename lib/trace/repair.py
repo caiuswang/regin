@@ -966,7 +966,7 @@ def repair_session_spans(trace_id: str) -> dict:
         tool_name=None,
     )
     _tt.handle(payload)
-    if provider.transcript_format == 'codex':
+    if provider.transcript_format in ('codex', 'agy'):
         provider.reconcile_subagents(trace_id)
 
     markers = reconstruct_subagent_markers(trace_id)

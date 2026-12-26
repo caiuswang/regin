@@ -251,6 +251,37 @@ class AgyProvider(AgentProvider):
         # the authoritative conversations/<id>.db instead.
         return self.find_session_transcript(payload.session_id or "")
 
+    def parse_transcript(self, transcript_path: str, *, max_text_bytes: int | None = None):
+        from lib.trace.agy_transcript import read_usage_agy
+
+        return read_usage_agy(
+            transcript_path,
+            max_text_bytes=max_text_bytes,
+            summaries_db_path=self.summaries_db_path(),
+        )
+
+    def subagent_transcript_paths(self, main_path: str) -> list[str]:
+        from lib.trace.agy_subagents import subagent_db_paths
+
+        return [path for _child_id, path in subagent_db_paths(self, main_path)]
+
+    def reconcile_subagents(self, session_id: str, *, live: bool = False) -> None:
+        try:
+            from hook_manager.handlers.turn_trace.cache import _load_seen
+            from lib.trace.agy_subagents import reconcile_agy_subagents
+
+            reconcile_agy_subagents(
+                self, session_id, seen=_load_seen(session_id), live=live
+            )
+        except Exception:
+            from lib.activity_log import get_activity_logger
+
+            get_activity_logger("trace_ingest").error(
+                "agy_subagent_reconcile_failed",
+                session_id=session_id,
+                exc_info=True,
+            )
+
     def normalize_tool_call(
         self, tool_name: str | None, tool_input: dict
     ) -> tuple[str | None, dict]:

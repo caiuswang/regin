@@ -239,8 +239,8 @@ def _ingest_transcript_usage(
     one, and whether the transcript itself says the main turn closed."""
     capture_text, max_text_bytes, read_cap = _text_capture_config()
     usage = provider.parse_transcript(transcript_path, max_text_bytes=read_cap)
-    codex_tools = getattr(provider, 'transcript_format', 'claude') == 'codex'
-    if codex_tools and usage is not None:
+    transcript_tools = getattr(provider, 'transcript_format', 'claude') in ('codex', 'agy')
+    if transcript_tools and usage is not None:
         from lib.trace.transcript_import import _without_hooked_calls
         usage = _without_hooked_calls(usage, trace_id)
         from types import SimpleNamespace
@@ -252,7 +252,7 @@ def _ingest_transcript_usage(
     _post_transcript_usage(
         trace_id, usage, fallback_model,
         capture_text=capture_text, max_text_bytes=max_text_bytes,
-        effort_level=effort_level, with_tool_spans=codex_tools,
+        effort_level=effort_level, with_tool_spans=transcript_tools,
     )
     if usage is None:
         return None, None, None
