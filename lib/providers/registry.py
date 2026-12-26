@@ -6,6 +6,7 @@ import os
 import shutil
 from dataclasses import asdict
 
+from lib.providers.agy import AgyProvider
 from lib.providers.base import AgentProvider
 from lib.providers.claude import ClaudeProvider
 from lib.providers.codebuddy import CodeBuddyProvider, WorkBuddyProvider
@@ -21,6 +22,7 @@ from lib.settings import ProviderConfig, ProviderPathOverrides
 
 
 _PROVIDER_BUILDERS = {
+    "agy": AgyProvider,
     "claude": ClaudeProvider,
     "codebuddy": CodeBuddyProvider,
     "codex": CodexProvider,
@@ -218,6 +220,8 @@ def provider_id_from_model(model: object) -> str | None:
     m = model.strip().lower()
     if m.startswith("claude-"):
         return "claude"
+    if m.startswith("gemini-"):
+        return "agy"
     if "kimi" in m:
         return "kimi"
     if (
@@ -254,6 +258,8 @@ def canonical_agent_kind(agent_type: object) -> str | None:
     # have no model-prefix, 'openai' is Codex's vendor word.
     if "claude" in raw:
         return "claude"
+    if "antigravity" in raw:
+        return "agy"
     if "codex" in raw or "openai" in raw:
         return "codex"
     return "generic"

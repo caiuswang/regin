@@ -1093,6 +1093,7 @@
       "llm_stage": "LLM 阶段"
     },
     "agent": {
+      "agy": "Antigravity 会话",
       "claude": "Claude Code 会话",
       "codex": "OpenAI Codex 会话",
       "kimi": "Kimi Code 会话",

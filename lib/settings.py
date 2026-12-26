@@ -276,7 +276,7 @@ class Settings(BaseSettings):
     diagnostics_enabled: bool = False
 
     # ── Provider deploy targets ────────────────────────────
-    active_provider: Literal["claude", "codex", "generic", "kimi"] = "claude"
+    active_provider: Literal["agy", "claude", "codex", "generic", "kimi"] = "claude"
     providers: dict[str, ProviderConfig] = Field(default_factory=dict)
 
     # When false, only providers not marked `experimental` (plus the active
@@ -554,9 +554,9 @@ SETTINGS_SCHEMA: list[tuple[str, object, str]] = [
     ("web_port", 8321,
      "Web dashboard port"),
     ("active_provider", "claude",
-     "Primary agent provider (claude, codex, generic, kimi). Used as the default for single-provider operations and as the source of truth when no explicit provider is given."),
+     "Primary agent provider (agy, claude, codex, generic, kimi). Used as the default for single-provider operations and as the source of truth when no explicit provider is given."),
     ("experimental_providers", False,
-     "Surface experimental agent providers (generic) in the Settings hook-manager UI. When off, only claude, codex, kimi, codebuddy, workbuddy and the active provider are shown."),
+     "Surface experimental agent providers (generic) in the Settings hook-manager UI. When off, only agy, claude, codex, kimi, codebuddy, workbuddy and the active provider are shown."),
     ("experimental_dense_search", False,
      "Surface the dense (semantic) pattern search UI on the Patterns page (toggle, query input, Route button). When off, only the standard tag/category filters are shown."),
     ("dense_rerank_min_corpus", 1,

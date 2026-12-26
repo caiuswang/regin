@@ -48,6 +48,10 @@ const BUDDY_MARK_PATH =
     <svg v-else-if="tone === 'codebuddy' || tone === 'workbuddy'" viewBox="0 0 12 12" aria-hidden="true">
       <path :d="BUDDY_MARK_PATH" fill="currentColor" fill-rule="evenodd" stroke="none" />
     </svg>
+    <svg v-else-if="tone === 'agy'" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.2 12.8 8 3.2l4.8 9.6" />
+      <path d="M5.4 9.6c1.6-1.1 3.6-1.1 5.2 0" />
+    </svg>
     <svg v-else viewBox="0 0 16 16" aria-hidden="true">
       <path d="M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 2.2v3.1l2.2 2.1" />
     </svg>
@@ -79,6 +83,7 @@ const BUDDY_MARK_PATH =
 .agent-icon img { display: block; height: 100%; width: 100%; object-fit: contain; }
 .agent-icon--codex { overflow: clip; }
 .agent-icon--codex img { transform: scale(1.6); }
+.agent-icon--agy { background: var(--color-indigo-50); color: var(--color-indigo-700); }
 .agent-icon--codebuddy { background: var(--color-blue-50); color: var(--color-blue-700); }
 .agent-icon--workbuddy { background: var(--color-cyan-50); color: var(--color-cyan-700); }
 .agent-icon--generic { background: var(--color-surface-2); color: var(--color-fg-subtle); }

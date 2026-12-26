@@ -86,7 +86,7 @@ def test_mcp_registration_respects_hooks_capability(home):
 
     results = {r.provider_id: r for r in register_all(_json_mcp_providers() + [hookless])}
 
-    assert set(results) == {"codebuddy", "workbuddy", "kimi", "hookless"}
+    assert set(results) == {"agy", "codebuddy", "workbuddy", "kimi", "hookless"}
     servers = _servers(cfg)
     assert list(servers) == ["acme", MEMORY, REGIN]
     assert servers["acme"] == USER_SERVER
@@ -156,7 +156,7 @@ def test_unreadable_config_is_refused_not_overwritten(home):
 
 def test_providers_without_mcp_config_are_skipped(home):
     assert register_provider(build_provider("claude")) is None
-    assert {p.provider_id for p in _mcp_providers()} == {"codebuddy", "workbuddy", "codex", "kimi"}
+    assert {p.provider_id for p in _mcp_providers()} == {"agy", "codebuddy", "workbuddy", "codex", "kimi"}
 
 
 def test_kimi_mcp_registration_writes_mcp_json(home, cli_out):

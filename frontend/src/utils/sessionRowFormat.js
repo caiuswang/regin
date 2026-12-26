@@ -106,6 +106,7 @@ const RUN_ORIGIN_META = {
 }
 
 const AGENT_KIND_LABEL_KEY = {
+  agy: 'sessions.session_row_format.agent.agy',
   claude: 'sessions.session_row_format.agent.claude',
   codex: 'sessions.session_row_format.agent.codex',
   kimi: 'sessions.session_row_format.agent.kimi',

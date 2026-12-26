@@ -1093,6 +1093,7 @@
       "llm_stage": "LLM stage"
     },
     "agent": {
+      "agy": "Antigravity session",
       "claude": "Claude Code session",
       "codex": "OpenAI Codex session",
       "kimi": "Kimi Code session",
