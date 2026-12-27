@@ -270,15 +270,19 @@ def _graft_orphans_under_prompt(sorted_spans: list[dict], by_id: dict,
                 resolved['codex_unassigned'] = True
             continue
         elif _source_prompt_id_of(resolved) and resolved['name'] not in _RESP_THINK_ANCHOR_NAMES:
-            _graft_by_source_prompt_id(resolved, prompt_by_source_id)
+            _graft_by_source_prompt_id(resolved, prompt_by_source_id, current_prompt)
         elif current_prompt is not None and resolved is not current_prompt:
             resolved['parent_id'] = current_prompt['span_id']
 
 
-def _graft_by_source_prompt_id(span: dict, prompt_by_source_id: dict[str, str]) -> None:
+def _graft_by_source_prompt_id(
+    span: dict, prompt_by_source_id: dict[str, str], current_prompt: dict | None = None,
+) -> None:
     target = prompt_by_source_id.get(_source_prompt_id_of(span))
     if target and target != span['span_id']:
         span['parent_id'] = target
+    elif span['name'] == 'task.notification' and current_prompt is not None:
+        span['parent_id'] = current_prompt['span_id']
 
 
 def _graft_conversation_roots(out: list[dict], conv_span_id: str) -> None:

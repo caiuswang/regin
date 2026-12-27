@@ -31,6 +31,13 @@ const vitals = computed(() => {
     a.tool_uses ? t('sessions.task_notification_card.tool_calls', { n: a.tool_uses }, a.tool_uses) : '',
   ].filter(Boolean)
 })
+const STATUS_TINTS = {
+  completed: 'bg-green-50 text-green-700 border-green-200',
+  running: 'bg-sky-50 text-sky-700 border-sky-200',
+  stopped: 'bg-slate-100 text-slate-600 border-slate-200',
+}
+const statusTint = computed(() =>
+  STATUS_TINTS[attrs.value.status] || 'bg-red-50 text-red-700 border-red-200')
 </script>
 
 <template>
@@ -45,9 +52,7 @@ const vitals = computed(() => {
       <span
         v-if="attrs.status"
         class="ml-auto px-1 rounded text-[10px] border font-mono"
-        :class="attrs.status === 'completed'
-          ? 'bg-green-50 text-green-700 border-green-200'
-          : 'bg-red-50 text-red-700 border-red-200'"
+        :class="statusTint"
       >{{ enumLabel(i18n, 'notification_status', attrs.status) }}</span>
     </div>
     <div

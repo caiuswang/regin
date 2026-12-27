@@ -175,6 +175,34 @@ def test_a_live_session_still_reports_running(conn):
     assert entry['status'] == 'running'
 
 
+def test_running_progress_ping_keeps_shell_running_and_does_not_clobber_terminal(conn):
+    _launch(conn, 't1', span_id='b1')
+    _done(conn, 't1', status='running', start='2026-09-19T11:18:00')
+
+    [live_entry] = shell_roster(conn, ['t'], session_ended=False)
+    assert live_entry['status'] == 'running'
+    assert live_entry['ended_at'] is None
+
+    [ended_entry] = shell_roster(conn, ['t'], session_ended=True)
+    assert ended_entry['status'] == 'stopped'
+
+    _done(conn, 't1', status='completed', start='2026-09-19T11:20:00')
+    _done(conn, 't1', status='running', start='2026-09-19T11:20:05')
+    [settled] = shell_roster(conn, ['t'], session_ended=False)
+    assert settled['status'] == 'completed'
+    assert settled['ended_at'] == '2026-09-19T11:20:00'
+
+
+def test_session_end_span_settles_prior_shell_but_keeps_resumed_shell_running(conn):
+    _launch(conn, 'before-end', span_id='b1', start='2026-09-19T11:00:00')
+    _add(conn, 'session.end', {}, span_id='end1', start='2026-09-19T11:05:00')
+    _launch(conn, 'after-resume', span_id='b2', start='2026-09-19T11:10:00')
+
+    by_task = {e['task_id']: e for e in shell_roster(conn, ['t'], session_ended=False)}
+    assert by_task['before-end']['status'] == 'stopped'
+    assert by_task['after-resume']['status'] == 'running'
+
+
 def test_a_lost_notification_is_settled_by_output_file_marker(conn, tmp_path):
     """When the Notification hook is lost, the output file's harness marker
     is the ground truth and the roster must fall back to it — otherwise the

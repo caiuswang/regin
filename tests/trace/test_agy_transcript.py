@@ -952,3 +952,169 @@ def test_agy_latest_model_prefers_user_prompted_turn_over_internal_worker(tmp_pa
     sub_usage = provider.parse_transcript(str(sub_path))
     assert sub_usage is not None
     assert sub_usage.model == "gemini-flash-worker-agy"
+
+
+def _sys_task_notification(
+    idx: int,
+    exec_id: str,
+    *,
+    summary: str,
+    task_id: str,
+    result_text: str,
+    created_sec: int,
+) -> tuple:
+    meta = _pb_ts(1, created_sec) + _pb_str(12, exec_id)
+    p114 = (
+        _pb_str(1, result_text)
+        + _pb_bytes(2, _pb_str(1, summary))
+        + _pb_str(3, "task_notification")
+        + _pb_bytes(4, _pb_str(3, task_id))
+    )
+    payload = _pb_varint(1, 101) + _pb_varint(4, 3) + _pb_bytes(114, p114)
+    return (idx, 101, 3, meta, None, payload)
+
+
+def test_agy_continuation_exec_inherits_owning_prompt_and_timeout_status(tmp_path: Path):
+    """Reactive wakeups in agy (task_notification, agent_message, plan handoff)
+    allocate a fresh execution_id with no USER_INPUT step. Their notifications
+    and tool spans must inherit the owning USER_INPUT's prompt anchor and
+    source_prompt_id (never a phantom execution_id), and timeout pings must
+    carry status='running' rather than 'completed'."""
+    provider = _provider(tmp_path)
+    db_path = provider.transcript_projects_dir() / "conv-continuation.db"
+    conn = _init_conv_db(db_path, "conv-continuation")
+    _insert_steps(
+        conn,
+        [
+            _user_step(0, "exec-1", "prompt-uuid-1", "run tests", 1_700_000_000),
+            _sys_task_notification(
+                1,
+                "exec-wakeup-timeout",
+                summary="Run pytest: Notification timeout reached",
+                task_id="conv-continuation/task-9",
+                result_text="Background command is still running after 120s: pytest",
+                created_sec=1_700_000_120,
+            ),
+            _planner_step(
+                2,
+                "exec-wakeup-timeout",
+                message_id="msg-silent",
+                tool_calls=[
+                    ("call_mt", "manage_task", {"Action": "status", "TaskId": "t9"}),
+                    ("call_late", "read_file", {"Path": "x.py"}),
+                ],
+                started_sec=1_700_000_121,
+                completed_sec=1_700_000_122,
+            ),
+            _tool_step(
+                3,
+                "exec-wakeup-timeout",
+                call_id="call_mt",
+                tool_name="manage_task",
+                args={"Action": "status", "TaskId": "t9"},
+                status=3,
+                started_sec=1_700_000_122,
+                completed_sec=1_700_000_123,
+                output_text="still running",
+            ),
+            _sys_task_notification(
+                4,
+                "exec-wakeup-done",
+                summary="Run pytest finished",
+                task_id="conv-continuation/task-9",
+                result_text="Command exited with code 0.",
+                created_sec=1_700_000_180,
+            ),
+            _sys_task_notification(
+                5,
+                "exec-wakeup-done",
+                summary="Check still running shells finished",
+                task_id="conv-continuation/task-10",
+                result_text=(
+                    '[Message] timestamp=2026-12-27T04:05:00Z sender=conv/task-10 '
+                    'content=Task id "conv/task-10" finished with result:\n'
+                    'stdout mentions: Background command is still running after 120s'
+                ),
+                created_sec=1_700_000_185,
+            ),
+            _user_step(6, "exec-2", "prompt-uuid-2", "follow-up", 1_700_000_200),
+            _tool_step(
+                7,
+                "exec-wakeup-timeout",
+                call_id="call_late",
+                tool_name="read_file",
+                args={"Path": "x.py"},
+                status=3,
+                started_sec=1_700_000_201,
+                completed_sec=1_700_000_202,
+                output_text="ok",
+            ),
+        ],
+    )
+    conn.close()
+
+    usage = provider.parse_transcript(str(db_path))
+    assert usage is not None
+    valid_prompt_ids = set(usage.prompt_ids.values())
+    assert valid_prompt_ids == {"exec-1", "exec-2"}
+
+    # Continuation planner turn keeps prompt_uuid=None (for _latest_model),
+    # while its declared calls carry the owning user prompt's source_prompt_id.
+    assert usage.turns[0].prompt_uuid is None
+    assert {tc["source_prompt_id"] for tc in usage.turns[0].tool_calls} == {"exec-1"}
+
+    by_kind = {
+        s["attributes"].get("tool_use_id") or s["attributes"].get("summary"): s
+        for s in usage.tool_spans
+    }
+    timeout_tn = by_kind["Run pytest: Notification timeout reached"]
+    done_tn = by_kind["Run pytest finished"]
+    stdout_tn = by_kind["Check still running shells finished"]
+    mt_span = by_kind["call_mt"]
+    late_span = by_kind["call_late"]
+
+    assert timeout_tn["parent_id"] == "prompt-prompt-uuid-1"
+    assert timeout_tn["attributes"]["source_prompt_id"] == "exec-1"
+    assert timeout_tn["attributes"]["status"] == "running"
+
+    assert done_tn["parent_id"] == "prompt-prompt-uuid-1"
+    assert done_tn["attributes"]["source_prompt_id"] == "exec-1"
+    assert done_tn["attributes"]["status"] == "completed"
+
+    # Finished command whose title/stdout mentions "still running" must stay completed.
+    assert stdout_tn["attributes"]["status"] == "completed"
+
+    assert mt_span["attributes"]["source_prompt_id"] == "exec-1"
+    # Even settling after USER_INPUT #2, exec-wakeup-timeout stays pinned to prompt 1.
+    assert late_span["attributes"]["source_prompt_id"] == "exec-1"
+
+    # Zero-prompt DB (e.g. subagent) must never stamp an unmatched source_prompt_id.
+    sub_path = provider.transcript_projects_dir() / "conv-sub-noprompt.db"
+    sc = _init_conv_db(sub_path, "conv-sub-noprompt")
+    _insert_steps(
+        sc,
+        [
+            _planner_step(
+                0,
+                "exec-sub-only",
+                message_id="msg-sub",
+                tool_calls=[("call_sub", "read_file", {"Path": "a.py"})],
+            ),
+            _tool_step(
+                1,
+                "exec-sub-only",
+                call_id="call_sub",
+                tool_name="read_file",
+                args={"Path": "a.py"},
+                status=3,
+                started_sec=1_700_000_010,
+                completed_sec=1_700_000_011,
+                output_text="hi",
+            ),
+        ],
+    )
+    sc.close()
+    sub_usage = provider.parse_transcript(str(sub_path))
+    assert sub_usage is not None
+    assert "source_prompt_id" not in sub_usage.tool_spans[0]["attributes"]
+    assert sub_usage.turns[0].tool_calls[0]["source_prompt_id"] is None

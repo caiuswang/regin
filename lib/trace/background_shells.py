@@ -26,7 +26,7 @@ import re
 from datetime import datetime
 
 _LAUNCH_SQL = """
-    SELECT span_id, tool_use_id, start_time, status_code, attributes
+    SELECT id, span_id, tool_use_id, start_time, status_code, attributes
       FROM session_spans
      WHERE trace_id IN ({ph})
        AND name = 'tool.Bash'
@@ -40,6 +40,13 @@ _NOTIFICATION_SQL = """
      WHERE trace_id IN ({ph})
        AND name = 'task.notification'
      ORDER BY id
+"""
+
+_SESSION_END_SQL = """
+    SELECT MAX(id)
+      FROM session_spans
+     WHERE trace_id IN ({ph})
+       AND name = 'session.end'
 """
 
 RUNNING = 'running'
@@ -101,25 +108,37 @@ def _attrs(raw) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def _record_completion(out: dict, task_id: str, status: str, a: dict, start_time) -> None:
+    prev = out.get(task_id)
+    if status == RUNNING and prev and prev.get('status') != RUNNING:
+        return
+    out[task_id] = {
+        'status': status,
+        'summary': a.get('summary') or '',
+        'output_file': a.get('output_file') or (prev or {}).get('output_file') or '',
+        'ended_at': None if status == RUNNING else start_time,
+    }
+
+
 def _completions(conn, trace_ids) -> dict:
     """`{task_id: {status, summary, output_file, ended_at}}`.
 
     One envelope can settle SEVERAL tasks — that is how the harness reports
     shells orphaned by a session that ended — so every id it names is read,
-    not just the one that keys the span.
+    not just the one that keys the span. A non-terminal progress ping
+    (`status='running'`, e.g. Agy's notification timeout) leaves the shell
+    running and never overwrites a terminal outcome.
     """
     out: dict = {}
     for start_time, raw in _rows(conn, _NOTIFICATION_SQL, trace_ids):
         a = _attrs(raw)
+        status = a.get('status') or RUNNING
         ids = a.get('task_ids')
         if not isinstance(ids, list) or not ids:
             ids = [a.get('task_id')]
         for task_id in ids:
             if isinstance(task_id, str) and task_id:
-                out[task_id] = {'status': a.get('status') or RUNNING,
-                                'summary': a.get('summary') or '',
-                                'output_file': a.get('output_file') or '',
-                                'ended_at': start_time}
+                _record_completion(out, task_id, status, a, start_time)
     return out
 
 
@@ -174,7 +193,7 @@ def has_unreported_shells(conn, trace_ids) -> bool:
 
 
 def _entry(row, attrs: dict, task_id: str, end: dict) -> dict:
-    span_id, tool_use_id, start_time = row[0], row[1], row[2]
+    span_id, tool_use_id, start_time = row[1], row[2], row[3]
     return {
         'task_id': task_id,
         'span_id': span_id,
@@ -218,6 +237,21 @@ def _file_settled(task_id: str, directory: str, done: dict) -> dict | None:
 STOPPED = 'stopped'
 
 
+def _session_end_ceiling(conn, trace_ids) -> int | None:
+    rows = _rows(conn, _SESSION_END_SQL, trace_ids)
+    return rows[0][0] if rows and rows[0][0] is not None else None
+
+
+def _is_settled_by_end(
+    entry: dict, launch_id: int | None, session_ended: bool, end_ceiling: int | None,
+) -> bool:
+    if entry['status'] != RUNNING:
+        return False
+    if session_ended:
+        return True
+    return launch_id is not None and end_ceiling is not None and launch_id < end_ceiling
+
+
 def shell_roster(conn, trace_ids, session_ended: bool = False,
                  file_marker: bool = True) -> list[dict]:
     """Every background shell this session started, oldest first.
@@ -225,9 +259,11 @@ def shell_roster(conn, trace_ids, session_ended: bool = False,
     One entry per task id: the append-only store holds a pending and a
     resolved row for the same call, and they are one shell.
 
-    `session_ended` settles the launches nothing ever reported on. A real
-    outcome always wins — an ended session does not rewrite a shell that
-    already said how it finished.
+    `session_ended` (or a `session.end` span with a higher row id than the
+    launch) settles the launches nothing ever reported on. A real outcome
+    always wins — an ended session does not rewrite a shell that already said
+    how it finished, and a resumed session keeps post-`session.end` shells
+    running.
 
     `file_marker` enables a fallback read of the harness's end-of-shell
     marker for shells still marked running. Serve-time callers want this
@@ -237,12 +273,14 @@ def shell_roster(conn, trace_ids, session_ended: bool = False,
     """
     done = _completions(conn, trace_ids)
     by_task: dict = {}
+    launch_ids: dict = {}
     for row in _rows(conn, _LAUNCH_SQL, trace_ids):
-        attrs = _attrs(row[4])
+        attrs = _attrs(row[5])
         task_id = attrs.get('background_task_id')
         if isinstance(task_id, str) and task_id:
             by_task[task_id] = _entry(row, attrs, task_id,
                                       done.get(task_id) or {})
+            launch_ids[task_id] = row[0]
     directory = tasks_dir(conn, trace_ids)
     entries = sorted(by_task.values(), key=lambda e: e['started_at'] or '')
     if file_marker:
@@ -254,7 +292,10 @@ def shell_roster(conn, trace_ids, session_ended: bool = False,
                 e['status'] = settled['status']
                 e['summary'] = settled['summary']
                 e['ended_at'] = settled['ended_at']
-    if not session_ended:
-        return entries
-    return [e if e['status'] != RUNNING else {**e, 'status': STOPPED}
-            for e in entries]
+    end_ceiling = None if session_ended else _session_end_ceiling(conn, trace_ids)
+    return [
+        {**e, 'status': STOPPED}
+        if _is_settled_by_end(e, launch_ids.get(e['task_id']), session_ended, end_ceiling)
+        else e
+        for e in entries
+    ]

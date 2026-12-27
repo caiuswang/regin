@@ -36,6 +36,7 @@ const BG_TINTS = {
   launching: 'bg-sky-100 border-sky-200 text-sky-800',
   running: 'bg-sky-100 border-sky-200 text-sky-800',
   completed: 'bg-slate-100 border-slate-200 text-slate-600',
+  stopped: 'bg-slate-100 border-slate-200 text-slate-600',
   failed: 'bg-red-100 border-red-200 text-red-800',
 }
 const bgTint = computed(() => BG_TINTS[bg.value?.status] || BG_UNKNOWN_TINT)

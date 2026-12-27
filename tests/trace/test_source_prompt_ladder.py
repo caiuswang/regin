@@ -121,6 +121,18 @@ def test_source_prompt_no_matching_anchor_stays_root(tmp_db):
     assert by_id['toolD']['parent_id'] is None
 
 
+def test_unmatched_source_prompt_task_notification_falls_back_to_current_prompt(tmp_db):
+    """A stored `task.notification` carrying a continuation/wakeup
+    `source_prompt_id` with no matching prompt anchor must still nest under
+    the current prompt instead of rendering as a dangling standalone root."""
+    _two_prompts(tmp_db)
+    _insert(tmp_db, 'tn-wakeup', 'task.notification', '2026-06-04T13:00:15',
+            attrs={'summary': 'Run pytest finished', 'status': 'completed'},
+            source_prompt_id='exec-wakeup-no-prompt')
+    by_id = _project()
+    assert by_id['tn-wakeup']['parent_id'] == P2_SPAN
+
+
 TURN1 = 'turn-live-attributed-0001'
 
 

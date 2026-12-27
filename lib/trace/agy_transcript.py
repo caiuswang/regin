@@ -710,21 +710,37 @@ def _build_tool_span(
     }
 
 
-def _notification_status(summary: str | None) -> str:
-    low = (summary or "").lower()
+def _is_still_running_header(raw_result: str | None) -> bool:
+    if not raw_result:
+        return False
+    first_line = raw_result.lstrip().splitlines()[0].lower() if raw_result.strip() else ""
+    return (
+        "content=background command is still running after" in first_line
+        or first_line.startswith("background command is still running after")
+    )
+
+
+def _notification_status(summary: str | None, raw_result: str | None = None) -> str:
+    low = (summary or "").strip().lower()
+    if "notification timeout" in low and not low.endswith("finished"):
+        return "running"
     if "canceled" in low or "cancelled" in low:
         return "canceled"
-    return "failed" if "failed" in low else "completed"
+    if "failed" in low:
+        return "failed"
+    if not low.endswith("finished") and _is_still_running_header(raw_result):
+        return "running"
+    return "completed"
 
 
 def _build_task_notification_attrs(
     summary: str | None,
     task_id: str | None,
     raw_result: str | None,
-    exec_id: str | None,
+    source_prompt_id: str | None,
 ) -> dict[str, object]:
     attrs: dict[str, object] = {
-        "status": _notification_status(summary),
+        "status": _notification_status(summary, raw_result),
         "transcript_source": True,
     }
     if summary:
@@ -736,8 +752,8 @@ def _build_task_notification_attrs(
         attrs["result"] = capped
         if truncated:
             attrs["result_truncated"] = True
-    if exec_id:
-        attrs["source_prompt_id"] = exec_id
+    if source_prompt_id:
+        attrs["source_prompt_id"] = source_prompt_id
     return attrs
 
 
@@ -747,12 +763,32 @@ class _AgyScanner:
         self.model_index = model_index
         self.prompts: list[tuple[str, str, str | None, str]] = []
         self.exec_to_prompt: dict[str, str] = {}
+        self.exec_to_owner: dict[str, tuple[str, str]] = {}
         self.planners: list[_PlannerRecord] = []
         self.declared_calls: dict[str, _DeclaredCall] = {}
         self.settled_call_ids: set[str] = set()
         self.tool_spans: list[dict] = []
         self.has_running_step = False
         self.latest_exec_id: str | None = None
+
+    def _owning_prompt(self, exec_id: str | None) -> tuple[str | None, str | None]:
+        """Return ``(prompt_uuid, source_prompt_id)`` for ``exec_id``.
+
+        Direct ``USER_INPUT`` executions match strictly by ``exec_id`` so an
+        abandoned ``USER_INPUT`` never steals a later turn. Continuation
+        executions (reactive ``task_notification``, ``agent_message``,
+        ``plan_mode_handoff``) carry a fresh ``exec_id`` with no ``USER_INPUT``
+        and inherit the latest user prompt's anchor and ``source_prompt_id`` so
+        downstream spans never stamp a phantom id that matches no prompt.
+        """
+        if exec_id and exec_id in self.exec_to_owner:
+            return self.exec_to_owner[exec_id]
+        if self.prompts:
+            owner = (self.prompts[-1][0], self.prompts[-1][3])
+            if exec_id:
+                self.exec_to_owner[exec_id] = owner
+            return owner
+        return None, None
 
     def feed_row(self, row: tuple) -> None:
         idx, step_type, status, meta_blob, error_blob, payload_blob = row
@@ -782,11 +818,7 @@ class _AgyScanner:
         error_blob: bytes | None,
         payload_blob: bytes | None,
     ) -> None:
-        # The step's own metadata carries no execution id, so the error hangs
-        # off the newest prompt: the turn it ended.
-        prompt_uuid = self.exec_to_prompt.get(exec_id) if exec_id else None
-        if prompt_uuid is None and self.prompts:
-            prompt_uuid = self.prompts[-1][0]
+        prompt_uuid, _ = self._owning_prompt(exec_id)
         text = decode_error_step_text(error_blob, payload_blob)
         ts = _ns_to_iso(_pb_ts_ns(meta, 1))
         self.tool_spans.append({
@@ -808,9 +840,11 @@ class _AgyScanner:
         prompt_uuid = _pb_str(p19, 19) or entry_key(self.session_id, f"prompt-{idx}")
         text = _pb_str(p19, 2) or ""
         ts = _ns_to_iso(_pb_ts_ns(meta, 1))
+        prompt_source_id = exec_id or prompt_uuid
         if exec_id:
             self.exec_to_prompt[exec_id] = prompt_uuid
-        self.prompts.append((prompt_uuid, text, ts, exec_id or prompt_uuid))
+            self.exec_to_owner[exec_id] = (prompt_uuid, prompt_source_id)
+        self.prompts.append((prompt_uuid, text, ts, prompt_source_id))
 
     def _on_system_message(
         self, idx: int, exec_id: str | None, meta: dict, payload: dict
@@ -823,7 +857,7 @@ class _AgyScanner:
         raw_result = _pb_str(p114, 1)
         if not summary and not raw_result:
             return
-        prompt_uuid = self.exec_to_prompt.get(exec_id) if exec_id else None
+        prompt_uuid, source_prompt_id = self._owning_prompt(exec_id)
         ts = _ns_to_iso(_pb_ts_ns(meta, 1))
         self.tool_spans.append({
             "span_id": f"tn-{entry_key(self.session_id, f'sys-{idx}')}",
@@ -834,12 +868,15 @@ class _AgyScanner:
             "duration_ms": 0,
             "turn_uuid": None,
             "parent_id": f"prompt-{prompt_uuid[:13]}" if prompt_uuid else None,
-            "attributes": _build_task_notification_attrs(summary, task_id, raw_result, exec_id),
+            "attributes": _build_task_notification_attrs(
+                summary, task_id, raw_result, source_prompt_id
+            ),
         })
 
     def _on_planner(
         self, idx: int, exec_id: str | None, meta: dict, payload: dict
     ) -> None:
+        self._owning_prompt(exec_id)
         record = _build_planner_record(
             self.session_id,
             idx,
@@ -862,6 +899,7 @@ class _AgyScanner:
             return
         raw_args = _parse_json_dict(_pb_str(tc, 3))
         canon_name, canon_args = _normalize_tool(raw_name, raw_args)
+        _, source_prompt_id = self._owning_prompt(record.execution_id)
         call_dict: dict[str, object] = {
             "id": call_id,
             "name": canon_name,
@@ -869,7 +907,7 @@ class _AgyScanner:
             "output_token_estimate": estimate_tool_use_tokens(canon_name, canon_args),
             "input_token_estimate": None,
             "image_token_estimate": None,
-            "source_prompt_id": record.execution_id or record.prompt_uuid,
+            "source_prompt_id": source_prompt_id,
         }
         record.tool_calls.append(call_dict)
         self.declared_calls[call_id] = _DeclaredCall(
@@ -903,6 +941,9 @@ class _AgyScanner:
             declared.call["is_error"] = is_error
             declared.call["duration_ms"] = dur_ms
 
+        _, source_prompt_id = self._owning_prompt(
+            (declared.execution_id if declared else None) or exec_id
+        )
         self.tool_spans.append(
             _build_tool_span(
                 self.session_id,
@@ -911,7 +952,7 @@ class _AgyScanner:
                 canon_name,
                 canon_args,
                 turn_uuid=declared.turn_uuid if declared else None,
-                execution_id=declared.execution_id if declared else exec_id,
+                execution_id=source_prompt_id,
                 start_iso=start_iso,
                 end_iso=end_iso,
                 duration_ms=dur_ms,

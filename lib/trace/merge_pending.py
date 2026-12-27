@@ -330,6 +330,9 @@ def _demote_stale_pending(
     def demote(s: dict) -> bool:
         if _tool_use_id(s) in open_tools or (s.get('codex_issue_row') and not inactive):
             return False
+        sid = s.get('id')
+        if sid is not None and sid < end_ceiling.get(s.get('trace_id'), -1):
+            return True
         if _moved_on_past_grace(s, move_on_ts):
             return True
         if (s.get('trace_id'), _attrs(s).get('agent_id')) in never_ran:

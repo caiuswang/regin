@@ -35,6 +35,7 @@ property the read path relies on.
 
 from __future__ import annotations
 
+from lib.trace.background_shells import STOPPED as _BG_STOPPED
 from lib.trace.codex_projection import codex_scopes, prepare_codex_spans, project_pending_calls
 from lib.trace.agent_spawn import AGENT_SPAWN_SPAN
 from lib.trace.pending_spans import parse_naive_ts as _merge_ts
@@ -62,6 +63,7 @@ from lib.trace.merge_pending import (
     INTERRUPT_SOURCE_STALE,
     _demote_stale_pending,
     _drop_stale_blockers,
+    _session_end_ceiling,
     prompt_births,
 )
 
@@ -86,15 +88,26 @@ _BG_RUNNING = 'running'
 DERIVED_FROM_ID_KEY = 'derived_from_id'
 
 
+def _notification_task_ids(attrs: dict) -> list[str]:
+    ids = attrs.get('task_ids')
+    if not isinstance(ids, list) or not ids:
+        ids = [attrs.get('task_id')]
+    return [tid for tid in ids if isinstance(tid, str) and tid]
+
+
 def _background_completions(spans: list[dict]) -> dict:
-    """`{task_id: notification span}` for every `task.notification` in the
-    window. Agent reports land here too; they simply match no shell."""
+    """`{task_id: notification span}` for every terminal `task.notification`
+    in the window. Agent reports land here too; they simply match no shell.
+    Non-terminal progress pings (`status == 'running'`) are ignored so they
+    cannot prematurely settle a shell or overwrite a terminal outcome."""
     done: dict = {}
     for s in spans:
         if s.get('name') != 'task.notification':
             continue
-        task_id = _attrs(s).get('task_id')
-        if isinstance(task_id, str) and task_id:
+        attrs = _attrs(s)
+        if (attrs.get('status') or _BG_RUNNING) == _BG_RUNNING:
+            continue
+        for task_id in _notification_task_ids(attrs):
             done[task_id] = s
     return done
 
@@ -108,7 +121,26 @@ def _elapsed_ms(started: str | None, ended: str | None) -> int | None:
     return int((b - a).total_seconds() * 1000)
 
 
-def _link_background_tasks(spans: list[dict]) -> list[dict]:
+def _ended_background_context(
+    span: dict, session_ended: bool, end_ceiling: dict,
+) -> tuple[bool, int | None]:
+    sid = span.get('id')
+    end_id = end_ceiling.get(span.get('trace_id'))
+    if sid is not None and end_id is not None and sid < end_id:
+        return True, end_id
+    return session_ended, None
+
+
+def _is_aborted_background_launch(span: dict, attrs: dict, ended: bool) -> bool:
+    return bool(
+        attrs.get('run_in_background') is True
+        and (ended or span.get('status_code') == 'ERROR'
+             or attrs.get('interrupted') or attrs.get('is_interrupt')
+             or attrs.get('denied'))
+    )
+
+
+def _link_background_tasks(spans: list[dict], *, session_ended: bool = False) -> list[dict]:
     """Join each backgrounded `tool.Bash` call to its completion notification.
 
     A `run_in_background` call returns in milliseconds and its shell keeps
@@ -120,23 +152,43 @@ def _link_background_tasks(spans: list[dict]) -> list[dict]:
     Keyed on `background_task_id == task_id` — an identifier equality, never a
     timestamp or ordering test, so parallel shells cannot be crossed. The
     launching span's own `duration_ms` is left alone: 3 ms is the true cost of
-    the tool call and the cost aggregates read it.
+    the tool call and the cost aggregates read it. When the session has ended
+    (either `session_ended` or a `session.end` span for its trace), any
+    unreported shell settles to `stopped` rather than staying `running`.
     """
     done = _background_completions(spans)
+    end_ceiling = _session_end_ceiling(spans)
     out = []
     for s in spans:
-        attrs = _attrs(s)
-        task_id = attrs.get('background_task_id')
-        if s.get('name') != 'tool.Bash' or not isinstance(task_id, str) or not task_id:
+        if s.get('name') != 'tool.Bash':
             out.append(s)
             continue
-        out.append({**s, 'attributes': _background_attrs(attrs, done.get(task_id), s)})
+        attrs = _attrs(s)
+        task_id = attrs.get('background_task_id')
+        ended, end_id = _ended_background_context(s, session_ended, end_ceiling)
+        if isinstance(task_id, str) and task_id:
+            out.append({**s, 'attributes': _background_attrs(
+                attrs, done.get(task_id), s, ended=ended, end_id=end_id,
+            )})
+        elif _is_aborted_background_launch(s, attrs, ended):
+            settled = _derived_from({**attrs, _BG_STATUS: _BG_STOPPED}, end_id)
+            out.append({**s, 'attributes': settled})
+        else:
+            out.append(s)
     return out
 
 
-def _background_attrs(attrs: dict, notification: dict | None, bash: dict) -> dict:
+def _background_attrs(
+    attrs: dict,
+    notification: dict | None,
+    bash: dict,
+    *,
+    ended: bool = False,
+    end_id: int | None = None,
+) -> dict:
     if notification is None:
-        return {**attrs, _BG_STATUS: _BG_RUNNING}
+        merged = {**attrs, _BG_STATUS: _BG_STOPPED if ended else _BG_RUNNING}
+        return _derived_from(merged, end_id) if ended else merged
     note = _attrs(notification)
     ended = notification.get('start_time')
     merged = {**attrs,
@@ -254,7 +306,9 @@ def merge_spans(
     spans = _demote_stale_pending(spans, session_activity=session_activity)
     # Last: they read the survivors, and stamp attributes no earlier rule keys on.
     spans = _stamp_tool_batches(spans)
-    spans = _link_background_tasks(spans)
+    spans = _link_background_tasks(
+        spans, session_ended=(session_activity or {}).get('status') == 'ended',
+    )
     spans = stamp_tool_decisions(spans)
     # Lineage for claude_subagents' parent_agent_id stamp, not a tree node.
     spans = [s for s in spans if s.get('name') != AGENT_SPAWN_SPAN]

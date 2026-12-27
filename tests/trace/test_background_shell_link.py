@@ -172,3 +172,98 @@ def test_the_join_is_idempotent():
     once = merge_spans(raw)
 
     assert merge_spans(once) == once
+
+
+def test_ended_session_settles_unreported_shell_to_stopped():
+    out = merge_spans(
+        [_bash_span(background_task_id='bo58vwcaw')],
+        session_activity={'status': 'ended'},
+    )
+
+    assert _by_id(out)['bash1']['attributes']['background_status'] == 'stopped'
+
+
+def test_session_end_span_settles_prior_shell_but_not_resumed_shell():
+    prior = _bash_span(background_task_id='old-shell')
+    end = {
+        'id': 5, 'trace_id': 't', 'span_id': 'end1', 'parent_id': None,
+        'name': 'session.end', 'status_code': 'OK',
+        'start_time': '2026-09-19T11:18:00.000000',
+        'end_time': '2026-09-19T11:18:00.000000', 'duration_ms': 0,
+        'attributes': {},
+    }
+    resumed = {
+        **_bash_span(background_task_id='new-shell'),
+        'id': 10, 'span_id': 'bash2', 'tool_use_id': 'toolu_bg2',
+        'start_time': '2026-09-19T11:19:00.000000',
+        'end_time': '2026-09-19T11:19:00.003000',
+    }
+    out = merge_spans([prior, end, resumed], session_activity={'status': 'active'})
+    by_id = _by_id(out)
+
+    assert by_id['bash1']['attributes']['background_status'] == 'stopped'
+    assert by_id['bash1']['attributes']['derived_from_id'] == 5
+    assert by_id['bash2']['attributes']['background_status'] == 'running'
+    assert 'derived_from_id' not in by_id['bash2']['attributes']
+
+
+def test_aborted_run_in_background_without_task_id_settles_to_stopped():
+    aborted = {
+        **_bash_span(run_in_background=True, interrupted=True),
+        'status_code': 'ERROR',
+    }
+    out = merge_spans([aborted], session_activity={'status': 'ended'})
+    assert _by_id(out)['bash1']['attributes']['background_status'] == 'stopped'
+
+
+def test_statusless_task_notification_does_not_mask_ended_settlement():
+    notif = _notification_span(span_id='tn-nostatus', task_id='bo58vwcaw')
+    out = merge_spans(
+        [_bash_span(background_task_id='bo58vwcaw'), notif],
+        session_activity={'status': 'ended'},
+    )
+    assert _by_id(out)['bash1']['attributes']['background_status'] == 'stopped'
+
+
+def test_running_progress_notification_does_not_settle_or_overwrite_completion():
+    timeout_ping = _notification_span(
+        span_id='tn-timeout', task_id='bo58vwcaw', status='running',
+        summary='Run pytest: Notification timeout reached',
+    )
+    done = {
+        **_notification_span(
+            span_id='tn-done', task_id='bo58vwcaw', status='completed',
+            summary='Run pytest finished',
+        ),
+        'id': 3, 'start_time': '2026-09-19T11:18:20.000000',
+    }
+
+    still_open = merge_spans([_bash_span(background_task_id='bo58vwcaw'), timeout_ping])
+    assert _by_id(still_open)['bash1']['attributes']['background_status'] == 'running'
+
+    ended_after_ping = merge_spans(
+        [_bash_span(background_task_id='bo58vwcaw'), timeout_ping],
+        session_activity={'status': 'ended'},
+    )
+    assert _by_id(ended_after_ping)['bash1']['attributes']['background_status'] == 'stopped'
+
+    finished = merge_spans([_bash_span(background_task_id='bo58vwcaw'), timeout_ping, done])
+    assert _by_id(finished)['bash1']['attributes']['background_status'] == 'completed'
+    assert _by_id(finished)['bash1']['attributes']['background_summary'] == 'Run pytest finished'
+
+    out_of_order = merge_spans([_bash_span(background_task_id='bo58vwcaw'), done, timeout_ping])
+    assert _by_id(out_of_order)['bash1']['attributes']['background_status'] == 'completed'
+
+
+def test_multi_id_orphan_notification_settles_each_named_shell():
+    b1 = _bash_span(background_task_id='t1')
+    b2 = {**_bash_span(background_task_id='t2'), 'id': 2, 'span_id': 'bash2', 'tool_use_id': 'toolu_bg2'}
+    notif = {
+        **_notification_span(span_id='tn-multi', task_id='t1', task_ids=['t1', 't2'], status='killed'),
+        'id': 3,
+    }
+    out = merge_spans([b1, b2, notif])
+    by_id = _by_id(out)
+
+    assert by_id['bash1']['attributes']['background_status'] == 'killed'
+    assert by_id['bash2']['attributes']['background_status'] == 'killed'

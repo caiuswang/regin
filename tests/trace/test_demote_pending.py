@@ -212,6 +212,30 @@ def test_no_demote_when_inactive_but_pending_too_fresh():
     assert served['pending-tu4']['status_code'] == 'PENDING'
 
 
+def test_session_end_span_demotes_prior_pending_immediately_without_clock_wait():
+    """An explicit `session.end` span ingested AFTER a PENDING tool or
+    permission request proves the session ended after the call began — demote
+    immediately with zero 60s clock wait, while leaving any post-resume pending
+    (higher id than session.end) untouched."""
+    now = datetime(2026, 4, 18, 13, 0, 0)
+    fresh = now - timedelta(seconds=5)
+    rows = [
+        _row('pending-tu-before', 'tool.Bash', {'tool_use_id': 'tuB'},
+             status='PENDING', start=_iso(fresh), id=1),
+        _row('permreq-before', 'permission.request', {'tool_use_id': 'tuP'},
+             status='PENDING', start=_iso(fresh), id=2),
+        _row('end-1', 'session.end', {}, status='OK', start=_iso(now), id=3),
+        _row('pending-tu-after', 'tool.Bash', {'tool_use_id': 'tuA'},
+             status='PENDING', start=_iso(now), id=4),
+    ]
+    served = _served(rows, session_activity={'status': 'active', 'now': now})
+
+    assert served['pending-tu-before']['status_code'] == 'ERROR'
+    assert served['pending-tu-before']['attributes']['is_interrupt'] is True
+    assert served['permreq-before']['status_code'] == 'ERROR'
+    assert served['pending-tu-after']['status_code'] == 'PENDING'
+
+
 # ── golden invariant: never demote a live long tool ──────────────
 
 def test_never_demote_running_long_tool_on_active_session():

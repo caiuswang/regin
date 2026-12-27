@@ -188,7 +188,9 @@
       "completed": "completed",
       "failed": "failed",
       "killed": "killed",
-      "stopped": "stopped"
+      "stopped": "stopped",
+      "running": "running",
+      "canceled": "canceled"
     },
     "command_kind": {
       "command": "command",

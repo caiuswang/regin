@@ -1033,8 +1033,11 @@ export function backgroundShell(attributes) {
   return {
     taskId,
     // No task id yet means the response that carries it never arrived, so the
-    // launch is all we know — never a completion we failed to find.
-    status: taskId ? (a.background_status || 'running') : 'launching',
+    // launch is all we know — unless the call was interrupted/settled before
+    // a task id was assigned, in which case it is stopped rather than launching.
+    status: taskId
+      ? (a.background_status || 'running')
+      : (a.background_status || ((a.interrupted || a.is_interrupt || a.denied) ? 'stopped' : 'launching')),
     elapsedMs: a.background_elapsed_ms || 0,
     summary: a.background_summary || '',
     outputFile: a.background_output_file || '',
