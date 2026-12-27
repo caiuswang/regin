@@ -311,6 +311,11 @@ def _session_set_config_option(params, msg_id, state):
     if target is None:
         _error(msg_id, -32602, f"unknown configId {params.get('configId')}")
         return
+    if target.get("category") == "model":
+        rejected = json.loads(os.environ.get("FAKE_ACP_REJECT_MODELS") or "[]")
+        if params.get("value") in rejected:
+            _error(msg_id, -32602, f"Unknown model ID: {params.get('value')}")
+            return
     by_model = json.loads(os.environ.get("FAKE_ACP_OPTIONS_BY_MODEL") or "{}")
     if target.get("category") == "model" and params.get("value") in by_model:
         state.config_options = options = by_model[params["value"]]
@@ -320,9 +325,11 @@ def _session_set_config_option(params, msg_id, state):
     _respond(msg_id, {"configOptions": options})
 
 
-def _session_set_model(_params, msg_id, _state):
-    if os.environ.get("FAKE_ACP_REJECT_MODEL") == "1":
-        _error(msg_id, -32602, "unknown model")
+def _session_set_model(params, msg_id, _state):
+    rejected = json.loads(os.environ.get("FAKE_ACP_REJECT_MODELS") or "[]")
+    if (os.environ.get("FAKE_ACP_REJECT_MODEL") == "1"
+            or params.get("modelId") in rejected):
+        _error(msg_id, -32602, f"unknown model: {params.get('modelId')}")
     else:
         _respond(msg_id, {})
 

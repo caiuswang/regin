@@ -25,6 +25,10 @@ class AcpError(RuntimeError):
     error other than the ones with dedicated types."""
 
 
+class AcpRpcError(AcpError):
+    """JSON-RPC error answered by a live agent (the wire is still up)."""
+
+
 class AcpTurnBusy(AcpError):
     """session/prompt while a turn is in flight: JSON-RPC -32600 with
     data.code 'turn.agent_busy' (no queueing on the ACP wire)."""
@@ -406,8 +410,8 @@ class AcpClient:
         data = error.get("data") or {}
         if error.get("code") == -32600 and data.get("code") == "turn.agent_busy":
             raise AcpTurnBusy(error.get("message") or "turn.agent_busy")
-        raise AcpError(f"{method} failed: {error.get('message')}"
-                       f" ({error.get('code')})")
+        raise AcpRpcError(f"{method} failed: {error.get('message')}"
+                          f" ({error.get('code')})")
 
     def _notify(self, method: str, params: dict) -> None:
         if self._proc is None:

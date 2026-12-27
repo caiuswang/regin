@@ -977,6 +977,12 @@ def _to_turn_usage(rec: _PlannerRecord, cap: int | None) -> TurnUsage:
 
 
 def _latest_model(turns: list[TurnUsage]) -> str | None:
+    # Prefer the latest user-prompted turn so internal system-triggered worker
+    # executions (e.g. `gemini-flash-worker-agy` under Orchestrator) do not
+    # overwrite the session's selectable model.
+    for turn in reversed(turns):
+        if turn.prompt_uuid and turn.model:
+            return turn.model
     for turn in reversed(turns):
         if turn.model:
             return turn.model

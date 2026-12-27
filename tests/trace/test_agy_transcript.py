@@ -899,3 +899,56 @@ def test_agy_error_step_surfaces_as_api_error_span(tmp_path: Path):
     assert span["attributes"]["label"] == message
     assert span["attributes"]["step_idx"] == 1
     assert span["span_id"].startswith("apierr-")
+
+
+def test_agy_latest_model_prefers_user_prompted_turn_over_internal_worker(tmp_path: Path):
+    """Orchestrator sessions spawn system-triggered worker executions using
+    internal models (e.g. `gemini-flash-worker-agy`) with no USER_INPUT step.
+    Session-level `usage.model` must keep the user-prompted model while each
+    worker TurnUsage preserves its own model for tracing/cost."""
+    provider = _provider(tmp_path)
+    db_path = provider.transcript_projects_dir() / "conv-orch-worker.db"
+    conn = _init_conv_db(db_path, "conv-orch-worker")
+    conn.executemany(
+        "INSERT INTO executor_metadata (idx, data) VALUES (?, ?)",
+        [
+            (0, _exec_meta_blob("exec-user", model="gemini-pro-orchestrator-neon", model_id=1537, end_step_idx=2)),
+            (1, _exec_meta_blob("exec-worker", model="gemini-flash-worker-agy", model_id=1669, end_step_idx=4)),
+        ],
+    )
+    _insert_steps(
+        conn,
+        [
+            _user_step(0, "exec-user", "p-orch", "fix defect", 1_700_000_000),
+            _planner_step(1, "exec-user", message_id="m-orch", model_id=1537, response_text="planning"),
+            _planner_step(3, "exec-worker", message_id="m-worker", model_id=1669, response_text="worker step"),
+        ],
+    )
+    conn.close()
+
+    usage = provider.parse_transcript(str(db_path))
+    assert usage is not None
+    assert usage.model == "gemini-pro-orchestrator-neon"
+    assert [t.model for t in usage.turns] == [
+        "gemini-pro-orchestrator-neon",
+        "gemini-flash-worker-agy",
+    ]
+    assert usage.turns[0].prompt_uuid == "p-orch"
+    assert usage.turns[1].prompt_uuid is None
+
+    # Subagent DB with no USER_INPUT steps still resolves its latest turn model.
+    sub_path = provider.transcript_projects_dir() / "conv-sub-worker.db"
+    sc = _init_conv_db(sub_path, "conv-sub-worker")
+    sc.execute(
+        "INSERT INTO executor_metadata (idx, data) VALUES (?, ?)",
+        (0, _exec_meta_blob("exec-sub", model="gemini-flash-worker-agy", model_id=1669, end_step_idx=1)),
+    )
+    _insert_steps(
+        sc,
+        [_planner_step(0, "exec-sub", message_id="m-sub", model_id=1669, response_text="sub work")],
+    )
+    sc.close()
+
+    sub_usage = provider.parse_transcript(str(sub_path))
+    assert sub_usage is not None
+    assert sub_usage.model == "gemini-flash-worker-agy"

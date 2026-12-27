@@ -42,7 +42,8 @@ from lib.settings import settings
 
 from . import registry as acp_registry
 from .activity import AcpActivity
-from .client import (AcpClient, AcpError, AcpLaunchRefused, AcpTurnBusy)
+from .client import (AcpClient, AcpError, AcpLaunchRefused, AcpRpcError,
+                     AcpTurnBusy)
 from .permissions import PermissionParks
 
 if TYPE_CHECKING:
@@ -454,16 +455,84 @@ def _config_option(client: AcpClient, category: str) -> dict:
                  if isinstance(o, dict) and o.get("category") == category), {})
 
 
-def _set_model(client: AcpClient, session_id: str, model: str) -> None:
+def _send_model(client: AcpClient, session_id: str, model: str) -> None:
     """Through the `model` config option when the agent offers one, so the
     session's options refresh for the effort step; `session/set_model`
     otherwise."""
     option = _config_option(client, "model")
+    if option.get("id"):
+        client.session_set_config_option(session_id, option["id"], model)
+    else:
+        client.session_set_model(session_id, model)
+
+
+def _set_model(client: AcpClient, session_id: str, model: str) -> None:
     try:
-        if option.get("id"):
-            client.session_set_config_option(session_id, option["id"], model)
+        _send_model(client, session_id, model)
+    except AcpError as exc:
+        raise LaunchRefused(
+            f"the agent refused model {model!r}: {exc}") from exc
+
+
+def _resume_model_context(resume: str) -> tuple[str, str]:
+    """`(sessions.model, agent_runs.model)` recorded for `resume`."""
+    try:
+        from lib.agent_sdk import store as sdk_store
+        from lib.orm import SessionLocal
+        from lib.orm.models.trace import Session as TraceSession
+
+        with SessionLocal() as db:
+            row = db.get(TraceSession, resume)
+            session_model = (row.model or "") if row is not None else ""
+        run = sdk_store.find_run(resume)
+        run_model = (run.get("model") or "") if run is not None else ""
+        return session_model, run_model
+    except Exception:  # noqa: BLE001 — lookup failure must not mask refusal
+        log.error("acp_resume_model_lookup_failed", trace_id=resume,
+                  exc_info=True)
+        return "", ""
+
+
+def _fallback_resume_model(
+    client: AcpClient, session_id: str, refused_model: str, run_model: str
+) -> str:
+    """Try the run's launch model when the transcript model is unselectable,
+    otherwise keep the agent's resumed session default."""
+    if run_model and run_model != refused_model:
+        try:
+            _send_model(client, session_id, run_model)
+        except AcpRpcError as exc:
+            log.write("acp_resume_fallback_model_refused",
+                      trace_id=session_id, model=run_model, error=str(exc))
+        except AcpError as exc:
+            raise LaunchRefused(
+                f"the agent refused model {run_model!r}: {exc}") from exc
         else:
-            client.session_set_model(session_id, model)
+            log.write("acp_resume_model_fallback", trace_id=session_id,
+                      refused_model=refused_model, effective_model=run_model)
+            return run_model
+    current = str(_config_option(client, "model").get("currentValue") or "")
+    log.write("acp_resume_model_fallback", trace_id=session_id,
+              refused_model=refused_model, effective_model=current)
+    return current
+
+
+def _apply_open_model(
+    client: AcpClient, session_id: str, model: str, resume: str | None
+) -> str:
+    if not model:
+        return ""
+    try:
+        _send_model(client, session_id, model)
+        return model
+    except AcpRpcError as exc:
+        if resume:
+            session_model, run_model = _resume_model_context(resume)
+            if session_model == model:
+                return _fallback_resume_model(
+                    client, session_id, model, run_model)
+        raise LaunchRefused(
+            f"the agent refused model {model!r}: {exc}") from exc
     except AcpError as exc:
         raise LaunchRefused(
             f"the agent refused model {model!r}: {exc}") from exc
@@ -498,7 +567,7 @@ def _resolve_mode(provider, permission_mode: str,
 def _open_session(client: AcpClient, cwd: str, model: str,
                   images: list | None, resume: str | None = None,
                   mode: str | None = "yolo", effort: str = "",
-                  provider=None) -> str:
+                  provider=None) -> tuple[str, str]:
     """Handshake + session/new (or session/resume / session/load), then R6's
     order: mode, model, effort.
 
@@ -522,11 +591,10 @@ def _open_session(client: AcpClient, cwd: str, model: str,
     except AcpError:
         log.error("acp_set_mode_failed", trace_id=session_id, mode=wire_mode,
                   exc_info=True)
-    if model:
-        _set_model(client, session_id, model)
+    effective_model = _apply_open_model(client, session_id, model, resume)
     if effort:
         _set_effort(client, session_id, effort)
-    return session_id
+    return session_id, effective_model
 
 
 def _record_run_started(handle: AcpRunHandle, cwd: str,
@@ -630,21 +698,22 @@ def launch_run(prompt: str, *, cwd: str | None = None,
         client = _spawn_client(env, cwd, cmd, provider,
                                permission_mode=permission_mode)
     try:
-        session_id = _open_session(client, cwd, model, images, resume,
-                                   permission_mode, effort, provider=provider)
+        session_id, effective_model = _open_session(
+            client, cwd, model, images, resume, permission_mode, effort,
+            provider=provider)
     except Exception:
         if own:
             client.close()
         raise
     future: Future = Future()
     handle = AcpRunHandle(session_id, future, client, session_id,
-                          cwd=cwd, model=model, effort=effort,
+                          cwd=cwd, model=effective_model, effort=effort,
                           permission_mode=permission_mode, provider=provider)
     client.on_update(handle._on_update)
     client.on_request("session/request_permission", handle.permissions.ask, blocking=True)
     client.on_request("elicitation/create", handle.permissions.elicit, blocking=True)
     acp_registry.register(handle)
-    _record_run_started(handle, cwd, model,
+    _record_run_started(handle, cwd, effective_model,
                         getattr(provider, "provider_id", None) or "kimi")
     threading.Thread(target=_pump, daemon=True,
                      name=f"acp-run-{session_id}",
