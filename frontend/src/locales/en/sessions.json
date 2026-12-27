@@ -1757,6 +1757,7 @@
     "recap": "Recap",
     "command": "Command",
     "api_retry": "API retry",
+    "api_error": "API error",
     "skill_read": "Skill read",
     "skill": "Skill",
     "edit": "Edit",

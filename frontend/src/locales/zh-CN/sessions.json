@@ -1757,6 +1757,7 @@
     "recap": "回顾",
     "command": "命令",
     "api_retry": "API 重试",
+    "api_error": "API 错误",
     "skill_read": "技能读取",
     "skill": "技能",
     "edit": "编辑",

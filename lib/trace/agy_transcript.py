@@ -509,6 +509,29 @@ def _extract_error_text(
     return fallback
 
 
+def decode_error_step_text(
+    error_blob: bytes | None, step_payload: bytes | None
+) -> str:
+    """The message an `ERROR_MESSAGE` step carries, in the order agy fills it."""
+    f24 = _pb_sub(_decode_pb(step_payload), 24)
+    if f24:
+        f24_3 = _pb_sub(f24, 3)
+        for field_num in (2, 1, 3):
+            msg = _pb_str(f24_3, field_num)
+            if msg:
+                return msg.strip()
+        for field_num in (1, 2):
+            msg = _pb_str(f24, field_num)
+            if msg:
+                return msg.strip()
+    err_pb = _decode_pb(error_blob)
+    for field_num in (2, 1, 3):
+        msg = _pb_str(err_pb, field_num)
+        if msg:
+            return msg.strip()
+    return "agy error step (step_type=17)"
+
+
 def _extract_kv_args(p140: dict) -> dict:
     out: dict[str, object] = {}
     for raw_entry in p140.get(1) or ():
@@ -748,6 +771,35 @@ class _AgyScanner:
             self._on_tool_call(status, exec_id, meta, error_blob, payload)
         elif step_type == STEP_SYSTEM_MESSAGE:
             self._on_system_message(idx, exec_id, meta, payload)
+        elif step_type == STEP_ERROR_MESSAGE:
+            self._on_error_message(idx, exec_id, meta, error_blob, payload_blob)
+
+    def _on_error_message(
+        self,
+        idx: int,
+        exec_id: str | None,
+        meta: dict,
+        error_blob: bytes | None,
+        payload_blob: bytes | None,
+    ) -> None:
+        # The step's own metadata carries no execution id, so the error hangs
+        # off the newest prompt: the turn it ended.
+        prompt_uuid = self.exec_to_prompt.get(exec_id) if exec_id else None
+        if prompt_uuid is None and self.prompts:
+            prompt_uuid = self.prompts[-1][0]
+        text = decode_error_step_text(error_blob, payload_blob)
+        ts = _ns_to_iso(_pb_ts_ns(meta, 1))
+        self.tool_spans.append({
+            "span_id": f"apierr-{entry_key(self.session_id, f'err-{idx}')}",
+            "name": "harness.api_error",
+            "status_code": "ERROR",
+            "start_time": ts,
+            "end_time": ts,
+            "duration_ms": 0,
+            "turn_uuid": None,
+            "parent_id": f"prompt-{prompt_uuid[:13]}" if prompt_uuid else None,
+            "attributes": {"label": text, "error": text, "step_idx": idx},
+        })
 
     def _on_user_input(
         self, idx: int, exec_id: str | None, meta: dict, payload: dict

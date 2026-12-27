@@ -290,6 +290,7 @@ export function fullLabel(span) {
   if (name === 'assistant_response') return plainText(a.text) || ft('sessions.trace_formatters.response')
   if (name === 'harness.recap') return plainText(a.content) || ft('sessions.trace_formatters.recap')
   if (name === 'harness.api_retry') return apiRetryLabel(a)
+  if (name === 'harness.api_error') return plainText(a.label) || ft('sessions.trace_formatters.api_error')
   if (a.codex_cell_id) return ft('sessions.trace_formatters.codex_cell', { id: a.codex_cell_id })
   if (name === 'tool.failure') {
     const tool = toolDisplayLabel(a.tool_name || 'tool')
@@ -479,6 +480,8 @@ export function spanLabel(span) {
       return a.content ? ft('sessions.trace_formatters.recap_text', { text: a.content.slice(0, 60) }) : ft('sessions.trace_formatters.recap')
     case 'harness.api_retry':
       return apiRetryLabel(a)
+    case 'harness.api_error':
+      return plainText(a.label) || ft('sessions.trace_formatters.api_error')
     case 'workflow.phase':
       return a.title ? ft('sessions.trace_formatters.phase_title', { title: a.title }) : ft('sessions.trace_formatters.phase')
     case 'subagent.start': {
@@ -719,6 +722,7 @@ export function dotColor(name) {
     'harness.local_command': 'bg-teal-500',
     'harness.recap': 'bg-indigo-400',
     'harness.api_retry': 'bg-red-500',
+    'harness.api_error': 'bg-red-500',
     'environment.git_status': 'bg-cyan-600',
   }
   if (map[name]) return map[name]
@@ -762,7 +766,7 @@ export function isEmptyThinkingSpan(span) {
 
 export function toolRowTextClass(span) {
   if (span?.name?.startsWith('tool.failure')) return 'text-red-600'
-  if (span?.name === 'harness.api_retry') return 'text-red-600'
+  if (span?.name === 'harness.api_retry' || span?.name === 'harness.api_error') return 'text-red-600'
   if (isRejectedToolSpan(span)) return 'text-red-700'
   if (isDeniedToolSpan(span)) return 'text-amber-800'
   return 'text-slate-700'
@@ -787,6 +791,7 @@ const _ROW_TITLES = {
   'harness.recap': 'sessions.row_titles.recap',
   'harness.local_command': 'sessions.row_titles.command',
   'harness.api_retry': 'sessions.row_titles.api_retry',
+  'harness.api_error': 'sessions.row_titles.api_error',
   'skill.read': 'sessions.row_titles.skill_read',
   'skill.invoke': 'sessions.row_titles.skill',
   'file.edit': 'sessions.row_titles.edit',
@@ -846,6 +851,8 @@ export function rowParts(span) {
       return { title: ft(_ROW_TITLES[name]), subject: plainText(a.content) || a.command || '' }
     case 'harness.api_retry':
       return { title: ft(_ROW_TITLES[name]), subject: apiRetryLabel(a) }
+    case 'harness.api_error':
+      return { title: ft(_ROW_TITLES[name]), subject: plainText(a.label) }
     case 'skill.read':
     case 'skill.invoke':
       return { title: ft(_ROW_TITLES[name]), subject: a.skill_id || '' }

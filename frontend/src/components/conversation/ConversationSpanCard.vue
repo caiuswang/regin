@@ -167,6 +167,7 @@ const snapshotFor = (span) => taskSnapshots.value.get(span.span_id)
       || span.name === 'file.edit'
       || span.name === 'plan.edit'
       || span.name === 'harness.api_retry'
+      || span.name === 'harness.api_error'
       || span.name.startsWith('subagent.')
     "
     :span="span" :selected-span="selectedSpan"

@@ -11,7 +11,7 @@ import ReadImagePreview from '../../files/ReadImagePreview.vue'
 import { isImageRead, readSpanSource } from '../../files/source.js'
 
 // Generic inline tool / skill / edit row — the fallback renderer for
-// `tool.*`, `skill.read|invoke`, `file.edit`, `plan.edit`, `harness.api_retry`
+// `tool.*`, `skill.read|invoke`, `file.edit`, `plan.edit`, `harness.api_retry`, `harness.api_error`
 // and bare `subagent.*` markers that don't get a richer card.
 //
 // Title-first: the semantic verb leads, the subject follows in mono and

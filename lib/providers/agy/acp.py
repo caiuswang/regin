@@ -17,8 +17,8 @@ from lib.trace.agy_transcript import (
     _connect_ro,
     _decode_pb,
     _pb_str,
-    _pb_sub,
     _table_exists,
+    decode_error_step_text,
 )
 
 _EXPORT_PREFIX_RE = re.compile(r"^export\s+")
@@ -196,27 +196,6 @@ def max_step_idx(db_path: str | Path | None) -> int:
         conn.close()
 
 
-def _decode_error_text(error_details: bytes | None, step_payload: bytes | None) -> str:
-    payload_pb = _decode_pb(step_payload)
-    f24 = _pb_sub(payload_pb, 24)
-    if f24:
-        f24_3 = _pb_sub(f24, 3)
-        for field_num in (2, 1, 3):
-            msg = _pb_str(f24_3, field_num)
-            if msg:
-                return msg.strip()
-        for field_num in (1, 2):
-            msg = _pb_str(f24, field_num)
-            if msg:
-                return msg.strip()
-    err_pb = _decode_pb(error_details)
-    for field_num in (2, 1, 3):
-        msg = _pb_str(err_pb, field_num)
-        if msg:
-            return msg.strip()
-    return "agy error step (step_type=17)"
-
-
 def trailing_error_step(db_path: str | Path | None, prev_max_idx: int) -> str | None:
     """Return the error message if the last new step (`idx > prev_max_idx`)
     written during a turn has `step_type == 17` (`ERROR_MESSAGE`)."""
@@ -243,4 +222,4 @@ def trailing_error_step(db_path: str | Path | None, prev_max_idx: int) -> str | 
         conn.close()
     if not row or row[1] != STEP_ERROR_MESSAGE:
         return None
-    return _decode_error_text(row[2], row[3])
+    return decode_error_step_text(row[2], row[3])

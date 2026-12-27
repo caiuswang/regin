@@ -869,3 +869,33 @@ def test_agy_import_transcripts_end_to_end(tmp_path: Path, monkeypatch):
         sub_starts["child-1"]["description"],
         sub_starts["child-1"]["prompt"],
     ) == ("call_sub1", "Verifier", "check diff")
+
+
+def test_agy_error_step_surfaces_as_api_error_span(tmp_path: Path):
+    """A quota/API failure ends the turn with a step_type=17 and nothing else;
+    without a span the trace stops mid-conversation with no stated reason."""
+    provider = _provider(tmp_path)
+    db_path = provider.transcript_projects_dir() / "conv-quota.db"
+    conn = _init_conv_db(db_path, "conv-quota")
+    message = "RESOURCE_EXHAUSTED (code 429): Individual quota reached."
+    error_payload = _pb_bytes(24, _pb_bytes(3, _pb_str(2, message)))
+    error_meta = _pb_ts(1, 1_700_000_050)
+    _insert_steps(
+        conn,
+        [
+            _user_step(0, "exec-1", "p-quota", "do the thing", 1_700_000_000),
+            (1, 17, 3, error_meta, None, error_payload),
+        ],
+    )
+    conn.close()
+
+    usage = provider.parse_transcript(str(db_path))
+    assert usage is not None
+    errors = [s for s in usage.tool_spans if s["name"] == "harness.api_error"]
+    assert len(errors) == 1
+    span = errors[0]
+    assert span["status_code"] == "ERROR"
+    assert span["parent_id"] == "prompt-p-quota"
+    assert span["attributes"]["label"] == message
+    assert span["attributes"]["step_idx"] == 1
+    assert span["span_id"].startswith("apierr-")

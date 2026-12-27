@@ -53,6 +53,7 @@ const EXACT_NAMES = new Set([
   'harness.local_command',
   'harness.recap',
   'harness.api_retry',
+  'harness.api_error',
   'workflow.phase',
   'subagent.start',
   'workflow.agent_result',
