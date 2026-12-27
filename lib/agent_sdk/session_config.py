@@ -58,10 +58,11 @@ def _choices(key: str, caps: dict) -> list[str]:
 
 
 def _recorded(trace_id: str) -> dict:
-    """The model and effort the transcript last recorded for this session.
-    Permission mode is not recorded per turn, so it has no fallback."""
+    """The model and effort the transcript last recorded for this session,
+    plus the permission mode the last regin launch ran it with."""
     from sqlmodel import select
 
+    from lib.agent_sdk import store
     from lib.orm import SessionLocal
     from lib.orm.models.trace import TurnUsage
 
@@ -71,9 +72,13 @@ def _recorded(trace_id: str) -> dict:
             .where(TurnUsage.trace_id == trace_id)
             .order_by(TurnUsage.turn_index.desc())
         ).first()
-    if row is None:
-        return {}
-    return {"model": row[0], "effort": row[1]}
+    values: dict[str, str | None] = (
+        {"model": row[0], "effort": row[1]} if row is not None else {}
+    )
+    perm = store.recorded_permission_mode(trace_id)
+    if perm:
+        values["permission_mode"] = perm
+    return values
 
 
 def _offline_reason(trace_id: str) -> str:
@@ -117,6 +122,9 @@ def session_config(trace_id: str) -> SessionConfig:
     caps = provider.launch_capabilities()
     live = registry.live_settings(trace_id)
     values = dict(_recorded(trace_id))
+    rec_mode = values.get("permission_mode")
+    if rec_mode and launch_caps.mode_refusal(caps, rec_mode):
+        values.pop("permission_mode", None)
     if live is not None:
         values.update({k: v for k, v in live.values.items() if v})
     offline = "" if live is not None else _offline_reason(trace_id)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 from sqlalchemy.exc import OperationalError
@@ -323,6 +324,7 @@ def settle_ended_run_sessions(reason: str = "server restarted") -> int:
 
 def upsert_run(trace_id: str, *, status: str, pid: int | None = None,
                cwd: str | None = None, model: str | None = None,
+               permission_mode: str | None = None,
                detail: str | None = None) -> None:
     """Create or advance the run row for `trace_id`."""
     with SessionLocal() as session:
@@ -338,6 +340,8 @@ def upsert_run(trace_id: str, *, status: str, pid: int | None = None,
             row.cwd = cwd
         if model is not None:
             row.model = model
+        if permission_mode:
+            row.permission_mode = permission_mode
         if detail is not None:
             row.detail = detail
         elif status == "running":
@@ -739,6 +743,7 @@ def get_run(trace_id: str) -> dict | None:
             "pid": row.pid,
             "cwd": row.cwd,
             "model": row.model,
+            "permission_mode": row.permission_mode,
             "detail": row.detail,
             "cli_session_id": row.cli_session_id,
         }
@@ -783,3 +788,66 @@ def find_run(session_id: str) -> dict | None:
         log.error("sdk_run_lookup_unavailable", session_id=session_id,
                   detail=f"{exc} — if the column is missing, run `regin migrate`")
         return None
+
+
+def _task_run_permission_mode(trace_ids: list[str]) -> str:
+    """Fallback to the newest task attempt's armed `permission_mode` for
+    historical runs whose `agent_runs.permission_mode` predates migration 0067."""
+    from lib.orm.models.tasks import AgentTaskRun
+
+    if not trace_ids:
+        return ""
+    try:
+        with SessionLocal() as session:
+            rows = session.exec(
+                select(AgentTaskRun.params_json)
+                .where(AgentTaskRun.trace_id.in_(trace_ids))
+                .order_by(AgentTaskRun.id.desc())
+            ).all()
+    except OperationalError:
+        return ""
+    for raw in rows:
+        if not raw:
+            continue
+        try:
+            params = json.loads(raw)
+        except ValueError:
+            continue
+        mode = params.get("permission_mode") if isinstance(params, dict) else ""
+        if isinstance(mode, str) and mode.strip():
+            return mode.strip()
+    return ""
+
+
+def set_permission_mode(trace_id: str, permission_mode: str) -> None:
+    """Update only `permission_mode` on an existing `agent_runs` row without
+    touching `status` (safe against a concurrent teardown)."""
+    if not trace_id or not permission_mode:
+        return
+    with SessionLocal() as session:
+        row = session.exec(
+            select(AgentRun).where(AgentRun.trace_id == trace_id)).first()
+        if row is None:
+            return
+        row.permission_mode = permission_mode
+        session.commit()
+    log.write("sdk_permission_mode_updated", trace_id=trace_id,
+              permission_mode=permission_mode)
+
+
+def recorded_permission_mode(session_id: str) -> str:
+    """The permission mode last used for `session_id`, or `""` when unknown."""
+    if not session_id:
+        return ""
+    run = find_run(session_id)
+    recorded = str((run or {}).get("permission_mode") or "").strip()
+    if recorded:
+        return recorded
+    candidates = [session_id]
+    run_trace = run["trace_id"] if run else sdk_trace_for_cli_session(session_id)
+    if run_trace and run_trace not in candidates:
+        candidates.append(run_trace)
+    cli_sid = run.get("cli_session_id") if run else None
+    if cli_sid and cli_sid not in candidates:
+        candidates.append(cli_sid)
+    return _task_run_permission_mode(candidates)

@@ -99,6 +99,7 @@ class AcpRunHandle:
         self._cwd = cwd
         self._model = model
         self._effort = effort
+        self._permission_mode = permission_mode
         self._provider = provider
         self._activity = AcpActivity()
         self.permissions = PermissionParks(
@@ -126,7 +127,7 @@ class AcpRunHandle:
 
     def settings_snapshot(self) -> dict:
         return {"model": self._model or None, "effort": self._effort or None,
-                "permission_mode": None}
+                "permission_mode": self._permission_mode or None}
 
     def settings_with_pending(self) -> tuple[dict, dict[str, str | None]]:
         return self.settings_snapshot(), {}
@@ -597,6 +598,26 @@ def _open_session(client: AcpClient, cwd: str, model: str,
     return session_id, effective_model
 
 
+def _inherited_permission_mode(resume: str, provider) -> str:
+    """Recover the session's previous `permission_mode` on resume when the
+    caller did not specify one, ignoring values the provider no longer offers."""
+    try:
+        from lib.agent_sdk import store as sdk_store
+
+        mode = sdk_store.recorded_permission_mode(resume)
+    except Exception:  # noqa: BLE001 — lookup failure must not block resume
+        log.error("acp_resume_permission_mode_lookup_failed", trace_id=resume,
+                  exc_info=True)
+        return ""
+    if not mode:
+        return ""
+    if provider is not None:
+        caps = provider.launch_capabilities()
+        if launch_caps.mode_refusal(caps, mode):
+            return ""
+    return mode
+
+
 def _record_run_started(handle: AcpRunHandle, cwd: str,
                         model: str, provider_id: str) -> None:
     """The `agent_runs` row claiming this run while it lives, and the
@@ -614,7 +635,8 @@ def _record_run_started(handle: AcpRunHandle, cwd: str,
 
         sdk_store.upsert_run(handle.trace_id, status="running",
                              pid=handle._client.pid, cwd=cwd,
-                             model=model or None)
+                             model=model or None,
+                             permission_mode=handle._permission_mode or None)
         sdk_store.open_trace_session(handle.trace_id, agent_type=provider_id,
                                      cwd=cwd, model=model)
     except Exception:  # noqa: BLE001 — bookkeeping must not fail the launch
@@ -692,6 +714,8 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     from lib.agent_sdk.supervisor import refuse_restricted_resume
 
     refuse_restricted_resume(resume)
+    if resume and not permission_mode:
+        permission_mode = _inherited_permission_mode(resume, provider)
     cwd = os.path.abspath(cwd or settings.project_root)
     own = client is None
     if client is None:

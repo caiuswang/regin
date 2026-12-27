@@ -281,16 +281,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_bridge_attachments_trace_idx
 -- child reports its id (first message of the first turn), and forever for a
 -- run whose child never spoke — readers treat NULL as "not aliased".
 CREATE TABLE IF NOT EXISTS agent_runs (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    trace_id       TEXT NOT NULL UNIQUE,
-    status         TEXT NOT NULL DEFAULT 'starting',
-    pid            INTEGER,
-    cwd            TEXT,
-    model          TEXT,
-    detail         TEXT,
-    cli_session_id TEXT,
-    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id        TEXT NOT NULL UNIQUE,
+    status          TEXT NOT NULL DEFAULT 'starting',
+    pid             INTEGER,
+    cwd             TEXT,
+    model           TEXT,
+    detail          TEXT,
+    cli_session_id  TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    permission_mode TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_runs_status ON agent_runs(status);

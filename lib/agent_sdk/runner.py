@@ -229,7 +229,8 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
         # The pid is what makes the reaper safe: it distinguishes a row this
         # process still backs from one a dead process left behind.
         store.upsert_run(self.trace_id, status="running", cwd=self.cwd,
-                         model=self._model, pid=os.getpid())
+                         model=self._model, pid=os.getpid(),
+                         permission_mode=self._permission_mode or None)
         await self._emit(SessionStarted(
             trace_id=self.trace_id, source="sdk", model=self._model,
             cwd=self.cwd, agent_type="sdk", resumed_from=self.resume,
@@ -581,6 +582,13 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
             await self._client.set_permission_mode(value)
             self.options = replace(self.options or client.RunOptions(),
                                    permission_mode=value)
+            if not self._stopped:
+                try:
+                    await asyncio.to_thread(
+                        store.set_permission_mode, self.trace_id, value)
+                except Exception:  # noqa: BLE001 — live change already took effect
+                    log.error("sdk_permission_mode_unrecorded",
+                              trace_id=self.trace_id, exc_info=True)
         else:
             raise ValueError(f"{key} cannot change on a live run")
 

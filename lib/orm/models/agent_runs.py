@@ -41,6 +41,8 @@ class AgentRun(Base, table=True):
                                sa_column=Column("pid", Integer))
     cwd: Optional[str] = Field(default=None, sa_column=Column("cwd", Text))
     model: Optional[str] = Field(default=None, sa_column=Column("model", Text))
+    permission_mode: Optional[str] = Field(
+        default=None, sa_column=Column("permission_mode", Text))
     detail: Optional[str] = Field(default=None,
                                   sa_column=Column("detail", Text))
     # The child `claude` session this run is also traced as. NULL until the

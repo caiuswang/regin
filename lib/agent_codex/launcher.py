@@ -95,10 +95,11 @@ class CodexRunHandle(AcpRunHandle):
     `AppServer`, `_session_id` the thread id."""
 
     def __init__(self, thread_id: str, server: AppServer, cwd: str,
-                 model: str, effort: str = "", *, service_tier: str | None = None,
+                 model: str, effort: str = "", *, permission_mode: str = "",
+                 service_tier: str | None = None,
                  reasoning_summary: str = "", one_shot: bool = False) -> None:
         super().__init__(thread_id, Future(), server, thread_id,
-                         cwd=cwd, model=model)
+                         cwd=cwd, model=model, permission_mode=permission_mode)
         self.permissions = CodexPermissions(thread_id, server)
         self.mcp_approvals = _Connection(thread_id, server, tools=APPROVAL_TOOL_PAIRS)
         self._commands = CommandExecutions(thread_id, self._activity)
@@ -379,6 +380,12 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     """Start `codex app-server`, open the thread and schedule the launch turn
     on a worker thread; the contract of `lib.agent_acp.launcher.launch_run`."""
     cwd = str(Path(cwd or settings.project_root).expanduser().resolve())
+    if resume and not permission_mode:
+        from lib.agent_acp.launcher import _inherited_permission_mode
+
+        inherited = _inherited_permission_mode(resume, provider)
+        if inherited in _PRESETS:
+            permission_mode = inherited
     server = _spawn(env, cwd)
     try:
         items = (_launch_items(server, cwd, prompt, images, skill, skill_id, skill_cwd, provider)
@@ -391,6 +398,7 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     model = thread_config.get("model") or model
     handle = CodexRunHandle(
         thread_id, server, cwd, model, effort,
+        permission_mode=permission_mode,
         service_tier=thread_config.get("serviceTier"), reasoning_summary=reasoning_summary,
         one_shot=one_shot)
     acp_registry.register(handle)

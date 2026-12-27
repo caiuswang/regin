@@ -286,6 +286,13 @@ def launch_run(prompt: str, *, cwd: str | None = None,
     """
     refuse_restricted_resume(resume, trace_id)
     _refuse_unless_launchable(prompt, one_shot)
+    if resume and not permission_mode:
+        inherited = (
+            store.recorded_permission_mode(resume)
+            or store.recorded_permission_mode(trace_id or "")
+        )
+        if inherited in client.PERMISSION_MODES:
+            permission_mode = inherited
     reused = bool(trace_id)
     trace_id = trace_id or f"sdk-{uuid.uuid4().hex[:12]}"
     # Claimed before the run is scheduled, because ownership has to be true
