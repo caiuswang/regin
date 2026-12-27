@@ -518,17 +518,17 @@ def decode_error_step_text(
         f24_3 = _pb_sub(f24, 3)
         for field_num in (2, 1, 3):
             msg = _pb_str(f24_3, field_num)
-            if msg:
-                return msg.strip()
+            if msg and (text := msg.strip()):
+                return text
         for field_num in (1, 2):
             msg = _pb_str(f24, field_num)
-            if msg:
-                return msg.strip()
+            if msg and (text := msg.strip()):
+                return text
     err_pb = _decode_pb(error_blob)
     for field_num in (2, 1, 3):
         msg = _pb_str(err_pb, field_num)
-        if msg:
-            return msg.strip()
+        if msg and (text := msg.strip()):
+            return text
     return "agy error step (step_type=17)"
 
 
