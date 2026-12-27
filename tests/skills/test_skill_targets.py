@@ -27,8 +27,9 @@ def env(flask_client, tmp_path, monkeypatch):
         f'---\ntitle: "Demo"\nprocedure: {SLUG}\n---\n## Steps\n- go\n')
     claude_global = tmp_path / "claude_global"
     kimi_global = tmp_path / "kimi_global"
+    agy_global = tmp_path / "agy_global"
     repo_dir = tmp_path / "repo"
-    for d in (claude_global, kimi_global, repo_dir):
+    for d in (claude_global, kimi_global, agy_global, repo_dir):
         d.mkdir()
     monkeypatch.setattr(settings, "patterns_dir", str(patterns))
     monkeypatch.setattr(settings, "skills_dir", str(claude_global))
@@ -43,11 +44,11 @@ def env(flask_client, tmp_path, monkeypatch):
         monkeypatch.setattr(settings, "providers", {
             pid: ProviderConfig(
                 enabled=True,
-                skills_dir=str(kimi_global) if pid == "kimi" else None)
+                skills_dir={"kimi": str(kimi_global), "agy": str(agy_global)}.get(pid))
             for pid in pids})
 
     return {"client": flask_client, "claude": claude_global, "kimi": kimi_global,
-            "agents": skill_targets.global_dir("agents"), "repo": repo_dir,
+            "agy": agy_global, "agents": skill_targets.global_dir("agents"), "repo": repo_dir,
             "repo_id": repo_id, "enable": enable}
 
 
@@ -56,26 +57,44 @@ def _rows() -> set[tuple]:
             for d in pattern_deployments.list_deployments(pattern_slug=SLUG)}
 
 
-def _seed_copy(base, recorded: bool, body="deployed\n"):
+def _seed_copy(base, recorded: bool, body="deployed\n", target="kimi"):
     d = base / SLUG
     d.mkdir(parents=True)
     (d / "SKILL.md").write_text(body)
     if recorded:
-        pattern_deployments.record_deployment(SLUG, "global", None, str(d), target="kimi")
+        pattern_deployments.record_deployment(
+            SLUG, "global", None, str(d), target=target)
     return d
 
 
 def test_provider_reach_is_derived_from_catalog_layouts():
+    assert skill_targets.is_target_id("agy")
     by_id = {pid: skill_targets.reach_by_id(pid)
-             for pid in ("claude", "kimi", "codex", "codebuddy", "workbuddy")}
+             for pid in ("claude", "kimi", "codex", "codebuddy", "workbuddy", "agy")}
     assert {pid: (r.reads, r.write_target) for pid, r in by_id.items()} == {
         "claude": (("claude",), "claude"),
         "kimi": (("kimi", "agents"), "agents"),
         "codex": (("agents",), "agents"),
         "codebuddy": (("codebuddy",), "codebuddy"),
         "workbuddy": (("workbuddy",), "workbuddy"),
+        "agy": (("agents",), "agents"),
     }
     assert by_id["codex"].own_target is None
+    assert by_id["agy"].own_target == "agy"
+
+
+def test_push_agy_writes_shared_global_target(env):
+    env["enable"]("agy")
+
+    body = env["client"].post(f"/api/skills/{SLUG}/push").get_json()
+
+    assert body["ok"], body
+    assert (env["agents"] / SLUG / "SKILL.md").is_file()
+    assert not (env["agy"] / SLUG).exists()
+    assert {r["target"]: r["providers"] for r in body["per_target"]} == {
+        "claude": ["claude"], "agents": ["agy"]}
+    assert _rows() == {
+        (SLUG, "global", "claude"), (SLUG, "global", "agents")}
 
 
 def test_push_kimi_codex_writes_agents_once(env):
@@ -91,6 +110,22 @@ def test_push_kimi_codex_writes_agents_once(env):
         "claude": ["claude"], "agents": ["codex", "kimi"]}
     assert _rows() == {(SLUG, "global", "claude"), (SLUG, "global", "agents")}
     assert len(pattern_deployments.list_deployments(pattern_slug=SLUG)) == 2
+
+
+def test_push_agents_retires_recorded_agy_copy(env):
+    from lib.providers import build_provider
+
+    env["enable"]("agy")
+    _seed_copy(env["agy"], recorded=True, target="agy")
+
+    body = env["client"].post(f"/api/skills/{SLUG}/push").get_json()
+
+    assert skill_targets.redundant_targets(
+        [build_provider("agy")], ["agents"]) == {"agy": ["agy"]}
+    assert body["ok"], body
+    assert not (env["agy"] / SLUG).exists()
+    assert (SLUG, "global", "agy") not in _rows()
+    assert body["retired"] == [{"target": "agy", "providers": ["agy"]}]
 
 
 def test_push_agents_retires_recorded_kimi_copy(env):
@@ -163,6 +198,40 @@ def test_project_push_retires_recorded_kimi_project_copy(env):
     assert not kimi_dir.exists()
     assert (env["repo"] / ".agents" / "skills" / SLUG / "SKILL.md").is_file()
     assert _rows() == {(SLUG, "project", "claude"), (SLUG, "project", "agents")}
+
+
+def test_agy_project_push_writes_shared_target(env):
+    env["enable"]("agy")
+
+    body = env["client"].post(
+        f"/api/skills/{SLUG}/push-to-project",
+        json={"project_id": env["repo_id"]},
+    ).get_json()
+
+    assert body["ok"], body
+    assert (env["repo"] / ".agents" / "skills" / SLUG / "SKILL.md").is_file()
+    assert _rows() == {
+        (SLUG, "project", "claude"), (SLUG, "project", "agents")}
+
+
+def test_project_push_reclassifies_same_path_agy_row(env):
+    env["enable"]("agy")
+    shared_dir = env["repo"] / ".agents" / "skills" / SLUG
+    shared_dir.mkdir(parents=True)
+    (shared_dir / "SKILL.md").write_text("old\n")
+    pattern_deployments.record_deployment(
+        SLUG, "project", env["repo_id"], str(shared_dir), target="agy")
+
+    body = env["client"].post(
+        f"/api/skills/{SLUG}/push-to-project",
+        json={"project_id": env["repo_id"]},
+    ).get_json()
+
+    assert body["ok"], body
+    assert (shared_dir / "SKILL.md").is_file()
+    assert body["retired"] == [{"target": "agy", "providers": ["agy"]}]
+    assert _rows() == {
+        (SLUG, "project", "claude"), (SLUG, "project", "agents")}
 
 
 def _push_to_project(env):

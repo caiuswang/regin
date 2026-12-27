@@ -55,7 +55,11 @@ def _ledger_key(target_dir) -> tuple[str, int | None, str]:
     from sqlmodel import select
     with SessionLocal() as session:
         repos = [(r.id, r.path) for r in session.exec(select(Repo)).all()]
-    for target in skill_targets.TARGET_IDS:
+    ordered_targets = (skill_targets.SHARED,) + tuple(
+        target for target in skill_targets.TARGET_IDS
+        if target != skill_targets.SHARED
+    )
+    for target in ordered_targets:
         if base == os.path.abspath(str(skill_targets.global_dir(target))):
             return 'global', None, target
         subpath = skill_targets.project_subpath(target)
@@ -66,12 +70,22 @@ def _ledger_key(target_dir) -> tuple[str, int | None, str]:
 
 
 def _record_owned(procedure_id: str, skill_dir: str, target_dir, recorded: bool) -> None:
-    if recorded:
-        return
     from lib.patterns import pattern_deployments
     scope, project_id, target = _ledger_key(target_dir)
+    canonical_path = os.path.abspath(skill_dir)
+    if recorded:
+        existing = pattern_deployments.list_deployments(pattern_slug=procedure_id)
+        if any(
+            row['scope'] == scope
+            and row['project_id'] == project_id
+            and row['target'] == target
+            and os.path.abspath(row['deployed_path']) in (
+                canonical_path, os.path.join(canonical_path, 'SKILL.md'))
+            for row in existing
+        ):
+            return
     pattern_deployments.record_deployment(
-        procedure_id, scope, project_id, os.path.abspath(skill_dir),
+        procedure_id, scope, project_id, canonical_path,
         target=target,
     )
 
@@ -98,7 +112,10 @@ def retire_shadowed_copies(procedure_id: str, target_dir=None) -> list[dict]:
         skill_dir = _row_skill_dir(row['deployed_path'])
         if os.path.basename(skill_dir) != procedure_id:
             continue
-        undeploy_skill(procedure_id, target_dir=os.path.dirname(skill_dir))
+        current_skill_dir = os.path.abspath(
+            os.path.join(_resolve_base(target_dir), procedure_id))
+        if skill_dir != current_skill_dir:
+            undeploy_skill(procedure_id, target_dir=os.path.dirname(skill_dir))
         pattern_deployments.remove_deployment(procedure_id, scope, project_id, target=row['target'])
         retired.append({'target': row['target'], 'providers': redundant[row['target']]})
     return retired

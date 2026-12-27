@@ -15,7 +15,7 @@ from typing import Iterable, Literal
 
 from lib.providers import build_provider, list_provider_ids
 
-TargetId = Literal["claude", "kimi", "codebuddy", "workbuddy", "agents"]
+TargetId = Literal["claude", "kimi", "codebuddy", "workbuddy", "agy", "agents"]
 SHARED: TargetId = "agents"
 _SHARED_SUBPATH = (".agents", "skills")
 
@@ -25,6 +25,7 @@ _LOCATOR: dict[str, str] = {
     "kimi": "kimi",
     "codebuddy": "codebuddy",
     "workbuddy": "workbuddy",
+    "agy": "agy",
 }
 TARGET_IDS: tuple[str, ...] = (*_LOCATOR, SHARED)
 #: None resolves under home at call time; tests point it at a tmp dir.
@@ -64,16 +65,19 @@ class ProviderSkillReach:
 def reach(provider) -> ProviderSkillReach:
     """Targets `provider` reads, from its catalog layout.
 
-    A layout dir equal to the provider's own project subpath is its own
-    target (codebuddy and workbuddy share `.codebuddy/skills` in a project but
-    not at home), so the own-target match wins over the lookup by subpath.
+    A non-shared layout dir equal to the provider's own project subpath is
+    its own target (codebuddy and workbuddy share `.codebuddy/skills` in a
+    project but not at home). The shared `.agents/skills` convention remains
+    the write target even when a provider uses it as its project subpath.
     """
     pid = provider.provider_id
     own = pid if pid in _LOCATOR else None
     own_sub = tuple(provider.project_skills_subpath())
     reads: list[str] = []
     for sub in provider.skill_catalog_layout().skill_dirs:
-        t = _target_for_subpath(tuple(sub), own if own_sub == tuple(sub) else None)
+        target_sub = tuple(sub)
+        own_match = own if own_sub == target_sub and target_sub != _SHARED_SUBPATH else None
+        t = _target_for_subpath(target_sub, own_match)
         if t and t not in reads:
             reads.append(t)
     return ProviderSkillReach(pid, tuple(reads), own)
