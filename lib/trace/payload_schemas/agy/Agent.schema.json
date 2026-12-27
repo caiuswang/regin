@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "Agent"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "subagent_type": {
+          "type": "string"
+        },
+        "type_name": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "run_in_background": {
+          "type": "boolean"
+        },
+        "resume": {
+          "type": "string"
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stop hook payload (Antigravity)",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "agent_type": {
+      "type": "string"
+    },
+    "execution_num": {
+      "type": "integer"
+    },
+    "termination_reason": {
+      "type": "string"
+    },
+    "error": {
+      "type": [
+        "string",
+        "object"
+      ]
+    },
+    "fully_idle": {
+      "type": "boolean"
+    },
+    "continuation_active": {
+      "type": "boolean"
+    },
+    "model": {
+      "type": "string"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "workspace_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact_directory_path": {
+      "type": "string"
+    }
+  },
+  "required": []
+}

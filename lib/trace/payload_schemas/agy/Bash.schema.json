@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bash PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "Bash"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "command"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "command_line": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "tool_summary": {
+          "type": "string"
+        },
+        "wait_ms_before_async": {
+          "type": "integer"
+        },
+        "is_daemon": {
+          "type": "boolean"
+        },
+        "notification_timeout_seconds": {
+          "type": "integer"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "integer"
+        },
+        "run_in_background": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

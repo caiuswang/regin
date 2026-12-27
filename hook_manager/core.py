@@ -342,15 +342,26 @@ def _unwrap_tool_call(out: dict, tool_call: dict) -> None:
 
 
 def _apply_agy_field_aliases(out: dict) -> None:
-    """Map Antigravity's camelCase / toolCall payload fields onto regin's canonical keys."""
-    for dest, src in (('session_id', 'conversation_id'),
-                      ('model', 'model_name'),
-                      ('prompt', 'last_user_input')):
+    """Map Antigravity's camelCase / toolCall payload fields onto regin's canonical keys.
+
+    Once canonical keys are populated, drop the redundant provider-native
+    aliases so normalized payloads stay a single canonical shape instead of
+    emitting spurious `unknown_field` drift findings.
+    """
+    for dest, src, camel in (
+        ('session_id', 'conversation_id', 'conversationId'),
+        ('model', 'model_name', 'modelName'),
+        ('prompt', 'last_user_input', 'lastUserInput'),
+    ):
         if not out.get(dest) and out.get(src):
             out[dest] = out[src]
+        out.pop(src, None)
+        out.pop(camel, None)
     tool_call = out.get('tool_call')
     if isinstance(tool_call, dict):
         _unwrap_tool_call(out, tool_call)
+    out.pop('tool_call', None)
+    out.pop('toolCall', None)
 
 
 def _normalize_payload(data: dict) -> dict:

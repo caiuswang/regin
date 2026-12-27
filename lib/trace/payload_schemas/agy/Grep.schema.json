@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grep PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "Grep"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "pattern"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "pattern": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "search_path": {
+          "type": "string"
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "match_per_line": {
+          "type": "boolean"
+        },
+        "case_insensitive": {
+          "type": "boolean"
+        },
+        "is_regex": {
+          "type": "boolean"
+        },
+        "fixed_strings": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

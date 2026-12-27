@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MCP tool PostToolUse payload (Antigravity wildcard)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "type": "string",
+      "pattern": "^mcp__"
+    },
+    "tool_input": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "tool_response": {}
+  }
+}

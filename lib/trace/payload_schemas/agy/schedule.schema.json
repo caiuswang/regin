@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "schedule PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "schedule"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "duration_seconds": {
+          "type": "integer"
+        },
+        "cron_expression": {
+          "type": "string"
+        },
+        "timer_condition": {
+          "type": "string"
+        },
+        "exact_timing": {
+          "type": "boolean"
+        },
+        "is_daemon": {
+          "type": "boolean"
+        },
+        "max_iterations": {
+          "type": "integer"
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

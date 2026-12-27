@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MultiEdit PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "MultiEdit"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "file_path",
+        "edits"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "file_path": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "target_file": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "old_string": {
+                "type": "string"
+              },
+              "new_string": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "replacement": {
+                "type": "string"
+              },
+              "replace_all": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "artifact_metadata": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

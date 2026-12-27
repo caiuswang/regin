@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "define_subagent PostToolUse payload (Antigravity)",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "tool_input"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "tool_name": {
+      "const": "define_subagent"
+    },
+    "tool_input": {
+      "type": "object",
+      "required": [
+        "name",
+        "description",
+        "system_prompt"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "system_prompt": {
+          "type": "string"
+        },
+        "enable_write_tools": {
+          "type": "boolean"
+        },
+        "enable_subagent_tools": {
+          "type": "boolean"
+        },
+        "enable_mcp_tools": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool_response": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

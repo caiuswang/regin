@@ -62,6 +62,9 @@ _ENVELOPE_KEYS: frozenset[str] = frozenset({
     # `scratchpad_dir` (2.1.30x+) rides every hook and tool payload; listing it
     # per schema would touch every file and it was most of the recorded drift.
     'scratchpad_dir',
+    # `provider_id` is stamped by `hook_manager.runner.run` whenever
+    # `--agent-type` is passed on the CLI.
+    'provider_id',
 })
 
 # Always-present top-level keys on every hook-event payload, regardless of
@@ -76,13 +79,34 @@ _HOOK_COMMON_KEYS: frozenset[str] = frozenset({
     'session_id', 'transcript_path', 'cwd', 'hook_event_name',
     # See `_ENVELOPE_KEYS`: `prompt_id` (2.1.195+) and `scratchpad_dir` ride
     # every hook-event payload too, so they are common metadata on this axis.
-    'prompt_id', 'scratchpad_dir',
+    'prompt_id', 'scratchpad_dir', 'provider_id',
 })
 
+# Provider-specific universal metadata stamped on every hook/tool payload by
+# that provider (e.g. Antigravity's common protojson envelope fields). Keeping
+# them scoped by agent avoids loosening Claude's strict envelope checks while
+# letting lineage-inherited schemas validate cleanly for the child provider.
+_AGENT_ENVELOPE_KEYS: dict[str, frozenset[str]] = {
+    'agy': frozenset({
+        'workspace_paths', 'artifact_directory_path', 'model', 'prompt',
+        'step_idx', 'error',
+    }),
+}
+_AGENT_HOOK_COMMON_KEYS: dict[str, frozenset[str]] = {
+    'agy': frozenset({
+        'agent_type', 'workspace_paths', 'artifact_directory_path', 'model',
+        'prompt', 'source_hook_event',
+    }),
+}
 
-def _envelope_keys(subject_kind: str) -> frozenset[str]:
-    """Always-known top-level keys for the given subject_kind axis."""
-    return _HOOK_COMMON_KEYS if subject_kind == 'hook_event' else _ENVELOPE_KEYS
+
+def _envelope_keys(subject_kind: str, agent: str = _DEFAULT_AGENT) -> frozenset[str]:
+    """Always-known top-level keys for the given `(subject_kind, agent)` axis."""
+    if subject_kind == 'hook_event':
+        extra = _AGENT_HOOK_COMMON_KEYS.get(agent)
+        return _HOOK_COMMON_KEYS | extra if extra else _HOOK_COMMON_KEYS
+    extra = _AGENT_ENVELOPE_KEYS.get(agent)
+    return _ENVELOPE_KEYS | extra if extra else _ENVELOPE_KEYS
 
 
 # Always-known keys directly under `tool_response`. `output` is regin's
@@ -128,12 +152,10 @@ def baseline_schema_path(agent: str, tool_name: str, subject_kind: str = 'tool')
     return _BASELINE_DIR / agent / _schema_relpath(tool_name, subject_kind)
 
 
-# Schema lineage: a provider whose tool/hook payloads are 1:1 with a parent
-# provider reuses the parent's committed schemas until it ships its own. Kimi
-# Code mirrors Claude Code's hook+tool payload surface (event names and the
-# common fields line up 1:1 — see `lib/providers/kimi`), so kimi inherits
-# claude's schemas instead of flagging every call as `unknown_tool`.
-_SCHEMA_PARENT: dict[str, str] = {'kimi': 'claude'}
+# Schema lineage: a provider whose normalized tool/hook payloads share
+# canonical names with a parent provider reuses the parent's committed
+# schemas for any tool or event where it does not ship its own override.
+_SCHEMA_PARENT: dict[str, str] = {'kimi': 'claude', 'agy': 'claude'}
 
 
 def effective_baseline_path(
@@ -343,7 +365,7 @@ def _walk_dict(
     # which envelope set depends on the subject_kind axis. Directly under
     # `tool_response`, the canonical single-blob `output` key is always known.
     if not path:
-        known = known | _envelope_keys(subject_kind)
+        known = known | _envelope_keys(subject_kind, agent)
     elif path == 'tool_response':
         known = known | _RESULT_ENVELOPE_KEYS
     for key, value in payload.items():
@@ -472,7 +494,9 @@ def _path_segments(field_path: str) -> list[str | int]:
     return out
 
 
-def _field_is_known(schema: dict, segments: list, subject_kind: str) -> bool:
+def _field_is_known(
+    schema: dict, segments: list, subject_kind: str, agent: str = _DEFAULT_AGENT,
+) -> bool:
     """Would the unknown-field walker accept this path under `schema`?"""
     node: Any = schema
     walked: list[str] = []
@@ -487,7 +511,7 @@ def _field_is_known(schema: dict, segments: list, subject_kind: str) -> bool:
         props = node.get('properties') or {}
         known = _known_keys(props)
         if not walked:
-            known |= _envelope_keys(subject_kind)
+            known |= _envelope_keys(subject_kind, agent)
         elif walked == ['tool_response']:
             known |= _RESULT_ENVELOPE_KEYS
         if not _is_known_key(seg, known):
@@ -548,7 +572,7 @@ def finding_still_applies(
         return True
     segments = [] if field_path == '(root)' else _path_segments(field_path)
     if drift_kind == 'unknown_field':
-        return not _field_is_known(schema, segments, subject_kind)
+        return not _field_is_known(schema, segments, subject_kind, agent)
     if drift_kind == 'missing_required':
         return _required_still_declared(schema, segments)
     if drift_kind in ('type_mismatch', 'enum_violation'):

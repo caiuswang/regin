@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UserPromptSubmit hook payload (Antigravity)",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "agent_type": {
+      "type": "string"
+    },
+    "invocation_num": {
+      "type": "integer"
+    },
+    "initial_num_steps": {
+      "type": "integer"
+    },
+    "source_hook_event": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "workspace_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact_directory_path": {
+      "type": "string"
+    }
+  },
+  "required": []
+}
