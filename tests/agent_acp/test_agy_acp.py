@@ -869,3 +869,149 @@ def test_acp_client_connect_converts_env_value_error_to_launch_refused():
     )
     with pytest.raises(acp_client.AcpLaunchRefused):
         client.connect()
+
+
+AGY_REALISTIC_MODELS = {
+    "currentModelId": "gemini-4-neon-high",
+    "availableModels": [
+        {"modelId": "gemini-4-neon-high", "name": "Gemini Neon (High)"},
+        {"modelId": "gemini-4-neon-xhigh", "name": "Gemini Neon (XHigh)"},
+        {"modelId": "gemini-4-neon-medium", "name": "Gemini Neon (Medium)"},
+        {"modelId": "gemini-4-neon-low", "name": "Gemini Neon (Low)"},
+        {"modelId": "gemini-4-carbon-medium", "name": "Gemini Carbon (Medium)"},
+        {"modelId": "gemini-4-carbon-high", "name": "Gemini Carbon (High)"},
+        {"modelId": "gemini-4-carbon-low", "name": "Gemini Carbon (Low)"},
+        {"modelId": "gemini-pro-orchestrator-neon", "name": "Orchestrator (Neon)"},
+        {"modelId": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)"},
+        {"modelId": "claude-opus-5-5-low", "name": "Claude Opus 5.5 (Low)"},
+        {"modelId": "claude-opus-5-5-medium", "name": "Claude Opus 5.5 (Medium)"},
+        {"modelId": "claude-opus-5-5-high", "name": "Claude Opus 5.5 (High)"},
+    ],
+}
+
+AGY_REALISTIC_MODEL_OPTION = {
+    "id": "model",
+    "category": "model",
+    "type": "select",
+    "currentValue": "gemini-4-neon",
+    "options": [
+        {"value": "gemini-4-neon", "name": "Gemini Neon"},
+        {"value": "gemini-4-carbon", "name": "Gemini Carbon"},
+        {"value": "gemini-pro-orchestrator-neon", "name": "Orchestrator (Neon)"},
+        {"value": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)"},
+        {"value": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+    ],
+}
+
+
+def test_agy_cached_models_per_model_efforts_and_prefix_collision():
+    launch_caps.write_acp_options(
+        "agy",
+        {
+            "configOptions": [
+                AGY_REALISTIC_MODEL_OPTION,
+                {
+                    "id": "thought_level",
+                    "category": "thought_level",
+                    "type": "select",
+                    "currentValue": "high",
+                    "options": [
+                        {"value": "low", "name": "Low"},
+                        {"value": "medium", "name": "Medium"},
+                        {"value": "high", "name": "High"},
+                        {"value": "xhigh", "name": "Extra"},
+                    ],
+                },
+            ],
+            "models": AGY_REALISTIC_MODELS,
+        },
+    )
+    caps = AgyProvider().launch_capabilities()
+    by_id = {m["id"]: m for m in caps["models"]}
+
+    assert caps["default_model"] == "gemini-4-neon"
+    assert by_id["gemini-4-neon"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_id["gemini-4-neon"]["default_effort"] == "high"
+    assert by_id["gemini-4-carbon"]["efforts"] == ["low", "medium", "high"]
+    assert by_id["gemini-4-carbon"]["default_effort"] == ""
+    assert by_id["claude-opus-5-5"]["efforts"] == ["low", "medium", "high"]
+    assert by_id["claude-opus-5-5"]["default_effort"] == ""
+    assert by_id["gemini-pro-orchestrator-neon"]["efforts"] == []
+    assert by_id["gemini-pro-orchestrator-neon"]["default_effort"] == ""
+    assert by_id["gemini-pro-orchestrator"]["efforts"] == []
+    assert by_id["gemini-pro-orchestrator"]["default_effort"] == ""
+
+
+def test_agy_cached_models_when_default_has_no_thought_level():
+    launch_caps.write_acp_options(
+        "agy",
+        {
+            "configOptions": [
+                {
+                    **AGY_REALISTIC_MODEL_OPTION,
+                    "currentValue": "gemini-pro-orchestrator-neon",
+                },
+            ],
+            "models": {
+                **AGY_REALISTIC_MODELS,
+                "currentModelId": "gemini-pro-orchestrator-neon",
+            },
+        },
+    )
+    caps = AgyProvider().launch_capabilities()
+    by_id = {m["id"]: m for m in caps["models"]}
+
+    assert caps["default_model"] == "gemini-pro-orchestrator-neon"
+    assert by_id["gemini-pro-orchestrator-neon"]["efforts"] == []
+    assert by_id["gemini-pro-orchestrator-neon"]["default_effort"] == ""
+    assert by_id["gemini-4-neon"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_id["claude-opus-5-5"]["efforts"] == ["low", "medium", "high"]
+    assert "its efforts: none" in launch_caps.effort_refusal(caps, "", "low")
+
+
+def test_agy_cached_models_without_available_models_scopes_thought_level_to_default():
+    launch_caps.write_acp_options("agy", AGY_SESSION_DEFAULT_ONLY)
+    caps = AgyProvider().launch_capabilities()
+    by_id = {m["id"]: m for m in caps["models"]}
+
+    assert by_id["gemini-4-neon"]["efforts"] == ["low", "high"]
+    assert by_id["gemini-4-neon"]["default_effort"] == "high"
+    assert by_id["gemini-4-carbon"]["efforts"] == []
+    assert by_id["gemini-4-carbon"]["default_effort"] == ""
+
+
+def test_agy_cached_models_longest_prefix_and_unknown_effort_order():
+    launch_caps.write_acp_options(
+        "agy",
+        {
+            "configOptions": [
+                {
+                    "id": "model",
+                    "category": "model",
+                    "type": "select",
+                    "currentValue": "foo-pro",
+                    "options": [
+                        {"value": "foo", "name": "Foo"},
+                        {"value": "foo-pro", "name": "Foo Pro"},
+                    ],
+                },
+            ],
+            "models": {
+                "currentModelId": "foo-pro-max",
+                "availableModels": [
+                    {"modelId": "foo", "name": "Foo"},
+                    {"modelId": "foo-pro", "name": "Foo Pro"},
+                    {"modelId": "foo-pro-max", "name": "Foo Pro Max"},
+                    {"modelId": "foo-pro-custom", "name": "Foo Pro Custom"},
+                    {"modelId": "foo-pro-low", "name": "Foo Pro Low"},
+                ],
+            },
+        },
+    )
+    caps = AgyProvider().launch_capabilities()
+    by_id = {m["id"]: m for m in caps["models"]}
+
+    assert by_id["foo"]["efforts"] == []
+    assert by_id["foo"]["default_effort"] == ""
+    assert by_id["foo-pro"]["efforts"] == ["low", "max", "custom"]
+    assert by_id["foo-pro"]["default_effort"] == "max"

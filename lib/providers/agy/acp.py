@@ -73,35 +73,157 @@ def _config_option(cache: dict, category: str) -> dict:
     )
 
 
+_EFFORT_ORDER = (
+    "off",
+    "none",
+    "minimal",
+    "extra-low",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+)
+_EFFORT_RANK = {name: i for i, name in enumerate(_EFFORT_ORDER)}
+
+
+def _order_efforts(efforts: list[str]) -> list[str]:
+    return [
+        val
+        for _idx, val in sorted(
+            enumerate(efforts),
+            key=lambda item: (_EFFORT_RANK.get(item[1], len(_EFFORT_ORDER)), item[0]),
+        )
+    ]
+
+
+def _available_model_ids(cache: dict) -> list[str]:
+    available = (cache.get("models") or {}).get("availableModels") or []
+    return [
+        entry["modelId"]
+        for entry in available
+        if isinstance(entry, dict)
+        and isinstance(entry.get("modelId"), str)
+        and entry["modelId"]
+    ]
+
+
+def _match_base_and_effort(
+    mid: str, longest_bases: list[str]
+) -> tuple[str, str] | None:
+    for base in longest_bases:
+        prefix = f"{base}-"
+        if mid.startswith(prefix):
+            suffix = mid[len(prefix):]
+            return (base, suffix) if suffix else None
+    return None
+
+
+def _efforts_from_available(
+    base_ids: list[str], avail_ids: list[str]
+) -> dict[str, list[str]]:
+    efforts_by_base: dict[str, list[str]] = {bid: [] for bid in base_ids}
+    base_set = set(base_ids)
+    longest_bases = sorted(base_set, key=len, reverse=True)
+    for mid in avail_ids:
+        if mid in base_set:
+            continue
+        matched = _match_base_and_effort(mid, longest_bases)
+        if matched is None:
+            continue
+        base, suffix = matched
+        vals = efforts_by_base[base]
+        if suffix not in vals:
+            vals.append(suffix)
+    return {bid: _order_efforts(vals) for bid, vals in efforts_by_base.items()}
+
+
+def _default_effort_for(
+    mid: str,
+    default_model: str,
+    efforts: list[str],
+    current_default: str,
+    current_model_id: str,
+) -> str:
+    if mid != default_model or not efforts:
+        return ""
+    if current_default in efforts:
+        return current_default
+    prefix = f"{mid}-"
+    if current_model_id.startswith(prefix):
+        candidate = current_model_id[len(prefix):]
+        if candidate in efforts:
+            return candidate
+    return ""
+
+
+def _build_cached_model_options(
+    listed: list[dict],
+    default_model: str,
+    current_efforts: list[str],
+    current_default: str,
+    current_model_id: str,
+    by_base: dict[str, list[str]],
+) -> list[dict]:
+    models: list[dict] = []
+    for opt in listed:
+        mid = opt["value"]
+        efforts = (
+            list(current_efforts)
+            if (mid == default_model and current_efforts)
+            else by_base.get(mid, [])
+        )
+        default_effort = _default_effort_for(
+            mid, default_model, efforts, current_default, current_model_id
+        )
+        models.append(
+            launch_caps.model_option(
+                mid, opt.get("name") or "", efforts, default_effort
+            )
+        )
+    return models
+
+
 def cached_models_and_default(provider_id: str) -> tuple[list[dict], str]:
     """Read `agy`'s cached ACP options without spawning `agy`.
 
     `agy`'s `session/new` puts selectable base model slugs in
-    `configOptions[category="model"]` alongside `thought_level`, whereas
-    `models.availableModels` lists pre-suffixed slugs without `_meta` effort
-    metadata. Prefer `configOptions` when present so model+effort arming
-    matches what `session/set_config_option` accepts.
+    `configOptions[category="model"]`, while `thought_level` describes only
+    the currently active model and `models.availableModels` lists every
+    `<base>-<effort>` variant (or exact `<base>` for models with no effort
+    knob). Derive each model's effort list from `availableModels` so the
+    active model's `thought_level` does not leak onto other models.
     """
     cache = launch_caps.read_acp_options(provider_id)
     if not cache:
         return [], ""
     model_opt = _config_option(cache, "model")
     listed = launch_caps.option_values(model_opt.get("options"))
-    if listed:
-        thought_opt = _config_option(cache, "thought_level")
-        efforts = [
-            o["value"] for o in launch_caps.option_values(thought_opt.get("options"))
-        ]
-        default_effort = str(thought_opt.get("currentValue") or "")
-        models = [
-            launch_caps.model_option(
-                o["value"], o.get("name") or "", efforts, default_effort
-            )
-            for o in listed
-        ]
-        default_model = str(model_opt.get("currentValue") or "")
-        return models, default_model
-    return launch_caps.acp_models(cache), launch_caps.acp_current_model(cache)
+    if not listed:
+        return launch_caps.acp_models(cache), launch_caps.acp_current_model(cache)
+    default_model = str(model_opt.get("currentValue") or "")
+    thought_opt = _config_option(cache, "thought_level")
+    current_efforts = [
+        o["value"] for o in launch_caps.option_values(thought_opt.get("options"))
+    ]
+    current_default = str(thought_opt.get("currentValue") or "")
+    current_model_id = str((cache.get("models") or {}).get("currentModelId") or "")
+    avail_ids = _available_model_ids(cache)
+    by_base = (
+        _efforts_from_available([o["value"] for o in listed], avail_ids)
+        if avail_ids
+        else {}
+    )
+    models = _build_cached_model_options(
+        listed,
+        default_model,
+        current_efforts,
+        current_default,
+        current_model_id,
+        by_base,
+    )
+    return models, default_model
 
 
 def _uri_to_realpath(raw: str) -> str | None:

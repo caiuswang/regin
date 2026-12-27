@@ -267,3 +267,132 @@ def test_launch_capabilities_never_spawn_an_agent(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", _refuse)
     for pid in registry.list_provider_ids():
         build_provider(pid).launch_capabilities()
+
+
+def test_agy_effort_validation_enforces_per_model_efforts(flask_client, launched):
+    launch_caps.write_acp_options(
+        "agy",
+        {
+            "configOptions": [
+                {
+                    "id": "model",
+                    "category": "model",
+                    "type": "select",
+                    "currentValue": "gemini-4-neon",
+                    "options": [
+                        {"value": "gemini-4-neon", "name": "Gemini Neon"},
+                        {
+                            "value": "gemini-pro-orchestrator-neon",
+                            "name": "Orchestrator (Neon)",
+                        },
+                        {
+                            "value": "gemini-pro-orchestrator",
+                            "name": "Orchestrator (Carbon)",
+                        },
+                        {"value": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+                    ],
+                },
+                {
+                    "id": "thought_level",
+                    "category": "thought_level",
+                    "type": "select",
+                    "currentValue": "high",
+                    "options": [
+                        {"value": "low", "name": "Low"},
+                        {"value": "medium", "name": "Medium"},
+                        {"value": "high", "name": "High"},
+                        {"value": "xhigh", "name": "Extra"},
+                    ],
+                },
+            ],
+            "models": {
+                "currentModelId": "gemini-4-neon-high",
+                "availableModels": [
+                    {"modelId": "gemini-4-neon-high"},
+                    {"modelId": "gemini-4-neon-xhigh"},
+                    {"modelId": "gemini-4-neon-medium"},
+                    {"modelId": "gemini-4-neon-low"},
+                    {"modelId": "gemini-pro-orchestrator-neon"},
+                    {"modelId": "gemini-pro-orchestrator"},
+                    {"modelId": "claude-opus-5-5-low"},
+                    {"modelId": "claude-opus-5-5-medium"},
+                    {"modelId": "claude-opus-5-5-high"},
+                ],
+            },
+        },
+    )
+
+    agy = _row(flask_client, "agy")
+    efforts = {m["id"]: m["efforts"] for m in agy["models"]}
+    assert efforts == {
+        "gemini-4-neon": ["low", "medium", "high", "xhigh"],
+        "gemini-pro-orchestrator-neon": [],
+        "gemini-pro-orchestrator": [],
+        "claude-opus-5-5": ["low", "medium", "high"],
+    }
+
+    with pytest.raises(CaptureRejected) as err:
+        parse_arm(
+            {
+                "provider": "agy",
+                "model": "gemini-pro-orchestrator-neon",
+                "effort": "low",
+            }
+        )
+    assert err.value.field == "effort"
+    assert "its efforts: none" in str(err.value)
+
+    assert (
+        parse_arm(
+            {
+                "provider": "agy",
+                "model": "gemini-pro-orchestrator-neon",
+                "effort": "",
+            }
+        )["params"]["effort"]
+        == ""
+    )
+
+    with pytest.raises(CaptureRejected) as err:
+        parse_arm(
+            {
+                "provider": "agy",
+                "model": "claude-opus-5-5",
+                "effort": "xhigh",
+            }
+        )
+    assert err.value.field == "effort"
+
+    assert (
+        parse_arm(
+            {
+                "provider": "agy",
+                "model": "claude-opus-5-5",
+                "effort": "high",
+            }
+        )["params"]["effort"]
+        == "high"
+    )
+    assert (
+        parse_arm(
+            {
+                "provider": "agy",
+                "model": "gemini-4-neon",
+                "effort": "xhigh",
+            }
+        )["params"]["effort"]
+        == "xhigh"
+    )
+
+    res = flask_client.post(
+        "/api/agent-runs",
+        json={
+            "provider": "agy",
+            "model": "gemini-pro-orchestrator-neon",
+            "effort": "low",
+            "prompt": "go",
+        },
+    )
+    assert res.status_code == 400
+    assert "its efforts: none" in res.get_json()["error"]
+    assert launched == []
