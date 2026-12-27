@@ -307,6 +307,7 @@ class CodexRunHandle(AcpRunHandle):
             log.error("codex_interrupt_failed", trace_id=self.trace_id,
                       exc_info=True)
         self.close("stopped")
+        self.wait_closed()
         return True, "cancelled"
 
 

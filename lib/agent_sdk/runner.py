@@ -126,6 +126,7 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
         self._queue_lock = threading.Lock()
         self._queue_seq = 0
         self._sealed = False
+        self._stopped_event = threading.Event()
         # The per-run override wins over the install default: it is the model
         # this run was actually launched on, and it is known here — before the
         # first assistant message reveals one. Seeding it means the run row and
@@ -246,6 +247,13 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
         follow-up that sits behind the terminator forever.
         """
         return self._stopping.is_set() or self._stopped or self._queue_closed
+
+    @property
+    def is_closing_sealed(self) -> bool:
+        return self.sealed and self.is_stopping
+
+    def wait_stopped(self, timeout: float = 15.0) -> bool:
+        return self._stopped_event.wait(timeout)
 
     @property
     def turn_in_flight(self) -> bool:
@@ -605,23 +613,28 @@ class AgentRunner(_StreamMixin, _ParkMixin, _QueueMixin):
         self._stopped = True
         status = status or self._stop_status
         reason = detail or self._stop_reason
-        registry.unregister_run(self.trace_id)
-        # A park cancelled with the session never reaches its own dismissal, so
-        # without this a dead session can leave a "waiting on you" card standing
-        # — the one moment the notice is most misleading.
-        await self._dismiss_park_notice()
-        await self._settle_stream(status)
-        await self._close_reader()
-        if self._client is None:
-            # Refused before it ever connected (at capacity): there is no
-            # session to close, so `session.end` would bracket nothing.
-            store.upsert_run(self.trace_id, status=status, detail=reason)
-            return
         try:
-            await self._emit(SessionEnded(trace_id=self.trace_id, reason=reason))
-            await self._client.disconnect()
+            registry.unregister_run(self.trace_id)
+            # A park cancelled with the session never reaches its own dismissal, so
+            # without this a dead session can leave a "waiting on you" card standing
+            # — the one moment the notice is most misleading.
+            await self._dismiss_park_notice()
+            await self._settle_stream(status)
+            await self._close_reader()
+            if self._client is None:
+                # Refused before it ever connected (at capacity): there is no
+                # session to close, so `session.end` would bracket nothing.
+                if not registry.is_sdk_owned(self.trace_id):
+                    store.upsert_run(self.trace_id, status=status, detail=reason)
+                return
+            try:
+                await self._emit(SessionEnded(trace_id=self.trace_id, reason=reason))
+                await self._client.disconnect()
+            finally:
+                if not registry.is_sdk_owned(self.trace_id):
+                    store.upsert_run(self.trace_id, status=status, detail=reason)
         finally:
-            store.upsert_run(self.trace_id, status=status, detail=reason)
+            self._stopped_event.set()
 
 
 async def run_session(trace_id: str, prompt: str, *,

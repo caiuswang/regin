@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
 from lib.activity_log import get_activity_logger
+from lib.settings import settings
 
 if TYPE_CHECKING:
     from lib.agent_bridge.screen_state import ScreenState
@@ -800,6 +801,78 @@ def unseal(trace_id: str) -> None:
         runner = _runs.get(run_id)
     if runner is not None:
         runner.unseal()
+
+
+def _runner_is_closing_sealed(runner) -> bool:
+    flag = getattr(runner, "is_closing_sealed", None)
+    if flag is not None:
+        return bool(flag)
+    return bool(getattr(runner, "sealed", False)
+                and getattr(runner, "is_stopping", False))
+
+
+def is_closing_sealed(trace_id: str) -> bool:
+    """True when a live run has already been sealed AND told to end after its
+    current turn (a finished one-shot task run waiting out its closing tail)."""
+    handle = _acp_handle(trace_id)
+    if handle is not None:
+        return bool(getattr(handle, "is_closing_sealed", False))
+    run_id = owning_run(trace_id)
+    with _lock:
+        runner = _runs.get(run_id)
+    if runner is None:
+        return False
+    return _runner_is_closing_sealed(runner)
+
+
+def _stop_closing_acp(handle, trace_id: str) -> tuple[bool, str]:
+    if not getattr(handle, "is_closing_sealed", False):
+        return False, "that session is still live — stop it before resuming"
+    handle.stop()
+    if is_sdk_owned(trace_id):
+        return False, "that session is still closing — try again in a moment"
+    log.write("sdk_closing_sealed_stopped", trace_id=trace_id, launch="acp")
+    return True, "stopped"
+
+
+def _stop_closing_sdk(run_id: str, timeout: float) -> tuple[bool, str]:
+    with _lock:
+        runner = _runs.get(run_id)
+        reserved = run_id in _reserved
+    if runner is None:
+        if reserved:
+            return False, ("that run is starting — it cannot be stopped until "
+                           "its session is up")
+        return True, "already closed"
+    if not _runner_is_closing_sealed(runner):
+        return False, "that run is still live — stop it before resuming"
+    loop = getattr(runner, "loop", None)
+    if loop is None or loop.is_closed() or not loop.is_running():
+        return False, "that run is still closing — try again in a moment"
+    try:
+        future = asyncio.run_coroutine_threadsafe(runner.request_stop(), loop)
+        future.add_done_callback(lambda f: _log_control(run_id, "stop", f))
+    except RuntimeError:
+        return False, "that run is still closing — try again in a moment"
+    wait_stopped = getattr(runner, "wait_stopped", None)
+    if callable(wait_stopped):
+        wait_stopped(timeout)
+    if is_sdk_owned(run_id):
+        return False, "that run is still closing — try again in a moment"
+    log.write("sdk_closing_sealed_stopped", trace_id=run_id)
+    return True, "stopped"
+
+
+def stop_closing_sealed(trace_id: str, *,
+                        timeout: float | None = None) -> tuple[bool, str]:
+    """Tear down a sealed-and-closing regin-owned run so a resume can reopen
+    its conversation cleanly without two processes holding one session id."""
+    handle = _acp_handle(trace_id)
+    if handle is not None:
+        return _stop_closing_acp(handle, trace_id)
+    wait_timeout = (timeout if timeout is not None
+                    else max(15.0, float(settings.agent_sdk.stop_grace_sec or 0) + 5.0))
+    return _stop_closing_sdk(owning_run(trace_id), wait_timeout)
 
 
 def queued_prompts(trace_id: str) -> list[dict]:

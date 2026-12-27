@@ -105,7 +105,8 @@ def _resume_target(resume: str) -> tuple[str | None, str | None]:
     if agent_sdk.is_starting(trace_id):
         raise _BadRequest("that run is starting — it cannot be stopped until "
                           "its session is up")
-    if agent_sdk.is_sdk_owned(trace_id):
+    if (agent_sdk.is_sdk_owned(trace_id)
+            and not agent_sdk.is_closing_sealed(trace_id)):
         raise _BadRequest("that run is still live — stop it before resuming")
     child = _resumed_child(resume, row)
     if not child:
@@ -180,7 +181,8 @@ def _channel_resume_target(resume: str) -> tuple[str | None, None]:
 
     archive.refuse_archived_session(resume)
 
-    if agent_sdk.is_sdk_owned(resume):
+    if (agent_sdk.is_sdk_owned(resume)
+            and not agent_sdk.is_closing_sealed(resume)):
         raise _BadRequest("that session is still live — stop it before "
                           "resuming")
     _refuse_if_live_in_terminal(resume)
@@ -429,6 +431,7 @@ def _launch_terminal(payload: dict, prompt: str):
         _refuse_sdk_only_fields(payload)
         params = _launch_params(payload)
         created_worktree = _worktree_cwd(_worktree_spec(payload), params)
+        _stop_closing_sealed_if_needed(params)
     except (_BadRequest, worktree.WorktreeRefused) as exc:
         return jsonify({"error": str(exc)}), 400
     made = {"worktree": created_worktree} if created_worktree else {}
@@ -464,6 +467,22 @@ def api_launch_agent_run():
     return _launch_sdk(payload, prompt)
 
 
+def _stop_closing_sealed_if_needed(params: dict) -> None:
+    """Stop a task run whose report already sealed and started closing it
+    before reopening its conversation — refusing it contradicts the
+    refused-send notice that offered Resume session & send."""
+    target = params.get("trace_id") or params.get("resume")
+    if not target:
+        return
+    from lib import agent_sdk
+
+    if not agent_sdk.is_sdk_owned(target):
+        return
+    stopped, detail = agent_sdk.stop_closing_sealed(target)
+    if not stopped:
+        raise _BadRequest(detail)
+
+
 def _release_task_seal(payload: dict, params: dict) -> None:
     """A resume is the operator continuing a conversation a task run's report
     sealed, so the seal must not outlive it (`message_gate.release_for_resume`).
@@ -484,6 +503,7 @@ def _launch_sdk(payload: dict, prompt: str):
         params = _launch_params(payload, provider)
         _require_prompt_only_for_one_shot(prompt, params)
         created_worktree = _worktree_cwd(_worktree_spec(payload), params)
+        _stop_closing_sealed_if_needed(params)
     except (_BadRequest, worktree.WorktreeRefused) as exc:
         return jsonify({"error": str(exc)}), 400
     # Reported on the refusal paths as well as the success one: the tree is

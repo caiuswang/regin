@@ -118,6 +118,7 @@ class AcpRunHandle:
         self._in_flight = False
         self._close_callbacks: list = []
         self._torn_down = False
+        self._closed_done = threading.Event()
 
     # Model and effort changes are answered by the agent, so a reply is an
     # acknowledgement. `session/set_mode` is not offered: the run's mode is the
@@ -202,6 +203,14 @@ class AcpRunHandle:
     def sealed(self) -> bool:
         with self._cond:
             return self._sealed
+
+    @property
+    def is_closing_sealed(self) -> bool:
+        with self._cond:
+            return self._sealed and self._ending
+
+    def wait_closed(self, timeout: float = 10.0) -> bool:
+        return self._closed_done.wait(timeout)
 
     def seal_if_idle(self) -> list[dict]:
         """Refuse further steers when the queue is empty; otherwise return
@@ -310,8 +319,8 @@ class AcpRunHandle:
         except Exception:  # noqa: BLE001 — stop is best-effort
             log.error("acp_cancel_failed", trace_id=self.trace_id,
                       exc_info=True)
-            return False, "cancel failed"
         self.close("stopped")
+        self.wait_closed()
         return True, "cancelled"
 
     def end_after_turn(self) -> tuple[bool, str]:
@@ -361,23 +370,26 @@ class AcpRunHandle:
             self._closed = True
             stranded = self._take_all()
             self._cond.notify_all()
-        self._report_drops(stranded, reason)
-        self.permissions.cancel_all(close=True)
-        acp_registry.unregister(self.trace_id)
-        # Taken only once unregistered, so a callback added mid-close still
-        # runs here rather than at once while the id reads as owned.
-        with self._cond:
-            self._torn_down = True
-            callbacks, self._close_callbacks = self._close_callbacks, []
         try:
-            self._client.close()
-        except Exception:  # noqa: BLE001 — teardown must not raise
-            log.error("acp_close_failed", trace_id=self.trace_id,
-                      exc_info=True)
-        _record_run_closed(self)
-        _end_trace_session(self.trace_id, reason)
-        self._settle(RunOutcome(self.trace_id, "failed",
-                                f"channel closed: {reason}"))
+            self._report_drops(stranded, reason)
+            self.permissions.cancel_all(close=True)
+            try:
+                self._client.close()
+            except Exception:  # noqa: BLE001 — teardown must not raise
+                log.error("acp_close_failed", trace_id=self.trace_id,
+                          exc_info=True)
+            acp_registry.unregister(self.trace_id)
+            # Taken only once unregistered, so a callback added mid-close still
+            # runs here rather than at once while the id reads as owned.
+            with self._cond:
+                self._torn_down = True
+                callbacks, self._close_callbacks = self._close_callbacks, []
+            _record_run_closed(self)
+            _end_trace_session(self.trace_id, reason)
+            self._settle(RunOutcome(self.trace_id, "failed",
+                                    f"channel closed: {reason}"))
+        finally:
+            self._closed_done.set()
         for callback in callbacks:
             try:
                 callback()
@@ -650,8 +662,11 @@ def _record_run_closed(handle: AcpRunHandle) -> None:
     window) says so."""
     detail = handle.turns[-1].detail if handle.turns else "closed"
     try:
+        from lib.agent_sdk import registry as sdk_registry
         from lib.agent_sdk import store as sdk_store
 
+        if sdk_registry.is_sdk_owned(handle.trace_id):
+            return
         sdk_store.upsert_run(handle.trace_id, status="exited", detail=detail)
     except Exception:  # noqa: BLE001 — teardown must not raise
         log.error("acp_run_row_unsettled", trace_id=handle.trace_id,

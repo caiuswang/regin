@@ -284,6 +284,19 @@ def test_acp_stop_mid_turn_settles_with_stop_reason(record):
     assert handle.wait(timeout=WAIT).detail == "channel closed: stopped"
 
 
+def test_acp_stop_still_closes_and_unregisters_when_cancel_raises(record, monkeypatch):
+    handle = _launch(record, env_extra={"FAKE_ACP_STALL": "0.5"})
+    _until(lambda: handle.turn_in_flight, what="turn in flight")
+    monkeypatch.setattr(handle._client, "session_cancel",
+                        lambda _sid: (_ for _ in ()).throw(OSError("broken pipe")))
+
+    stopped, detail = handle.stop()
+
+    assert (stopped, detail) == (True, "cancelled")
+    assert handle.is_closed is True
+    assert not acp_registry.is_owned(handle.trace_id)
+
+
 def test_acp_busy_launch_turn_closes_channel(record):
     handle = _launch(record, env_extra={"FAKE_ACP_BUSY": "1"})
 
@@ -337,6 +350,7 @@ def test_acp_close_ends_the_trace_session(record):
 
 def test_acp_close_spares_a_session_owned_again(record, monkeypatch):
     from lib.agent_sdk import registry as sdk_registry
+    from lib.agent_sdk import store as sdk_store
 
     handle = _launch(record)
     _trace_row(handle.trace_id)
@@ -345,3 +359,40 @@ def test_acp_close_spares_a_session_owned_again(record, monkeypatch):
     handle.close()
 
     assert _trace_state(handle.trace_id) == ("active", None, None)
+    assert sdk_store.find_run(handle.trace_id)["status"] == "running"
+
+
+def test_acp_stop_waits_for_concurrent_close_to_finish(record, monkeypatch):
+    import threading
+
+    handle = _launch(record, env_extra={"FAKE_ACP_STALL": "0.5"})
+    _until(lambda: handle.turn_in_flight, what="turn in flight")
+    entered = threading.Event()
+    release = threading.Event()
+    stop_returned = threading.Event()
+    orig_close = handle._client.close
+
+    def _slow_close():
+        entered.set()
+        release.wait(timeout=5.0)
+        orig_close()
+
+    monkeypatch.setattr(handle._client, "close", _slow_close)
+    closer = threading.Thread(target=handle.close, args=("ended",))
+    closer.start()
+    assert entered.wait(timeout=5.0)
+
+    def _call_stop():
+        handle.stop()
+        stop_returned.set()
+
+    stopper = threading.Thread(target=_call_stop)
+    stopper.start()
+    assert not stop_returned.wait(timeout=0.15)
+    assert acp_registry.is_owned(handle.trace_id) is True
+
+    release.set()
+    closer.join(timeout=5.0)
+    stopper.join(timeout=5.0)
+    assert stop_returned.is_set()
+    assert not acp_registry.is_owned(handle.trace_id)
