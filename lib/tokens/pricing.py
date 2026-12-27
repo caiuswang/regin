@@ -151,6 +151,9 @@ _MODEL_ALIASES = {
     'kimi-for-coding': 'kimi-k2.7-code',
     'kimi-code/k3': 'kimi-k3',
     'k3': 'kimi-k3',
+    # Antigravity Orchestrator's internal execution worker (`gen_metadata`
+    # display name: "Gemini Helium (Orchestrator)").
+    'gemini-flash-worker-agy': 'gemini-4-helium',
 }
 
 # Antigravity (`agy`) appends effort/mode suffixes onto base model slugs

@@ -74,6 +74,16 @@ _CATALOGUE = {
             },
         },
     },
+    'google': {
+        'id': 'google',
+        'models': {
+            'gemini-helium': {
+                'id': 'gemini-helium',
+                'cost': {'input': 1.5, 'output': 7.5, 'cache_read': 0.075},
+                'limit': {'context': 1_048_576},
+            },
+        },
+    },
     'some-flat-plan': {
         'id': 'some-flat-plan',
         'models': {
@@ -153,3 +163,15 @@ def test_claude_alias_resolution_is_unchanged():
 
 def test_no_claude_id_is_aliased():
     assert not [k for k in pricing._MODEL_ALIASES if 'claude' in k]
+
+
+def test_agy_flash_worker_resolves_window_and_rates():
+    # Antigravity Orchestrator's internal worker (`gemini-flash-worker-agy`)
+    # must resolve to Gemini Helium's 1M context window and rates instead of
+    # falling back to peak_tokens (which rendered 100% / 274K / 274K).
+    for raw_id in ('gemini-flash-worker-agy', 'gemini-flash-worker-agy-high'):
+        assert model_context_limit(raw_id) == 1_048_576
+        assert infer_window(raw_id, 274_191) == 1_048_576
+        rates = model_rates(raw_id)
+        assert rates == {'input': 1.5, 'output': 7.5, 'cache_read': 0.075}
+        assert cost(raw_id, TokenBreakdown(input_tokens=1_000_000)) == pytest.approx(1.5)
