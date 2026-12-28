@@ -6,7 +6,7 @@ ingested under an older reconciler can only be repaired from this command.
 These tests pin its contract: who gets called, what is skipped, and that a
 bare invocation writes nothing.
 
-Both providers' modules are replaced with fakes registered in `sys.modules`,
+Control-flow tests replace provider modules with fakes registered in `sys.modules`,
 so no transcript dirs or DB are touched — only the command's own control flow.
 """
 
@@ -80,6 +80,7 @@ def test_command_is_registered():
     result = _run("--help")
     assert result.exit_code == 0
     assert "already-ended sessions" in result.output
+    assert "agy" in result.output
 
 
 def test_bare_invocation_refuses_to_write(fakes):
@@ -284,7 +285,7 @@ def test_registry_points_at_real_importable_reconcilers():
     """The registry is the ONLY wiring between this CLI and the reconcilers;
     a typo there is invisible to every fake-backed test above."""
     import importlib
-    assert set(trace_cmd._SUBAGENT_BACKFILL) == {"kimi", "claude"}
+    assert set(trace_cmd._SUBAGENT_BACKFILL) == {"kimi", "claude", "agy"}
     for module_path, fn_name, report_keys in \
             trace_cmd._SUBAGENT_BACKFILL.values():
         module = importlib.import_module(module_path)
@@ -458,3 +459,66 @@ def test_a_session_with_no_row_is_skipped_by_the_real_query(db_fakes):
     result = _run("--yes", "--provider", "kimi")
     assert db_fakes.kimi.reconciled == ["k1"]
     assert "skipped 1 with no `sessions` row" in result.output
+
+
+def _agy_spans():
+    from sqlmodel import select
+    from lib.orm.engine import SessionLocal
+    from lib.orm.models.trace import SessionSpan
+
+    with SessionLocal() as db:
+        return db.exec(
+            select(SessionSpan.span_id, SessionSpan.name, SessionSpan.attributes)
+            .where(SessionSpan.trace_id == "parent-1")
+            .order_by(SessionSpan.span_id)
+        ).all()
+
+
+@pytest.mark.parametrize("provider", ["agy", "all"])
+def test_agy_backfill_is_idempotent(provider, tmp_path, monkeypatch):
+    import json
+    from tests.trace.test_agy_transcript import _provider, _seed_summaries_fixture
+
+    agy = _provider(tmp_path)
+    _seed_summaries_fixture(agy)
+    monkeypatch.setattr(type(agy), "transcript_projects_dir", agy.transcript_projects_dir)
+    monkeypatch.setenv("REGIN_TURN_TRACE_STATE_DIR", str(tmp_path / "state"))
+    for other in ("kimi", "claude"):
+        monkeypatch.setattr(f"lib.trace.{other}_subagents.discover_subagent_sessions", list)
+    _seed_sessions([("parent-1", "ended", _OLD)])
+
+    args = ("--provider", provider)
+    assert "would reconcile parent-1" in _run(*args, "--dry-run").output
+    assert not _agy_spans()
+    first = _run(*args, "--yes")
+    assert first.exit_code == 0, first.output
+    assert "agy: reconciled 1 session(s)" in first.output
+    assert "linked=2" in first.output
+    spans = _agy_spans()
+    markers = [(name, json.loads(attrs)) for _, name, attrs in spans
+               if name in ("subagent.start", "subagent.stop")]
+    assert sorted((name, attrs["agent_id"]) for name, attrs in markers) == [
+        (name, child) for name in ("subagent.start", "subagent.stop")
+        for child in ("child-1", "child-2")
+    ]
+    assert all(attrs["launch_tool_use_id"] == "call_sub1"
+               for _, attrs in markers if attrs["agent_id"] == "child-1")
+
+    second = _run(*args, "--yes")
+    assert second.exit_code == 0, second.output
+    assert "linked=2" in second.output
+    assert _agy_spans() == spans
+
+
+def test_agy_skips_parents_without_child_transcripts(tmp_path, monkeypatch):
+    from tests.trace.test_agy_transcript import _provider, _seed_summaries_fixture
+
+    agy = _provider(tmp_path)
+    _seed_summaries_fixture(agy)
+    monkeypatch.setattr(type(agy), "transcript_projects_dir", agy.transcript_projects_dir)
+    for path in agy.transcript_projects_dir().glob("child-*.db"):
+        path.unlink()
+    _seed_sessions([("parent-1", "ended", _OLD)])
+    result = _run("--provider", "agy", "--dry-run")
+    assert result.exit_code == 0
+    assert "agy: 0 eligible session(s)" in result.output

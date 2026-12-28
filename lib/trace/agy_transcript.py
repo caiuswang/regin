@@ -354,6 +354,24 @@ def _query_ids(conn: sqlite3.Connection, table: str, sql: str, params: tuple) ->
     return [row[0] for row in conn.execute(sql, params) if row and row[0]]
 
 
+def subagent_parent_ids(summaries_db_path: str | Path) -> list[str]:
+    conn = _open_existing_ro(summaries_db_path)
+    if conn is None:
+        return []
+    try:
+        parents = _query_ids(
+            conn, "conversation_parents",
+            "SELECT DISTINCT parent_id FROM conversation_parents", (),
+        ) + _query_ids(
+            conn, "conversation_summaries",
+            "SELECT parent_conversation_id FROM conversation_summaries "
+            "UNION SELECT spawner_conversation_id FROM conversation_summaries", (),
+        )
+        return sorted(set(parents))
+    finally:
+        conn.close()
+
+
 def discover_subagent_ids(
     summaries_db_path: str | Path | None, parent_id: str
 ) -> list[str]:

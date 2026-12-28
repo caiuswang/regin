@@ -14,10 +14,33 @@ from lib.trace.agy_transcript import (
     discover_subagent_ids,
     entry_key,
     spawn_edges,
+    subagent_parent_ids,
     user_prompts,
 )
 
 _log = get_activity_logger("trace_ingest")
+
+
+def discover_subagent_sessions() -> list[str]:
+    from lib.providers import build_provider
+
+    provider = build_provider("agy")
+    return [
+        sid for sid in subagent_parent_ids(provider.summaries_db_path())
+        if (main := provider.find_session_transcript(sid))
+        and subagent_db_paths(provider, main)
+    ]
+
+
+def backfill_agy_subagents(trace_id: str) -> dict:
+    from lib.providers import build_provider
+    from lib.trace.in_process_ingest import in_process_ingest
+
+    with in_process_ingest() as errors:
+        result = reconcile_agy_subagents(build_provider("agy"), trace_id)
+    if errors:
+        raise RuntimeError(errors[0])
+    return result
 
 
 def subagent_db_paths(provider, main_path: str) -> list[tuple[str, str]]:

@@ -729,6 +729,8 @@ _SUBAGENT_BACKFILL = {
              ("tool_spans", "turns", "launches_closed")),
     "claude": ("lib.trace.claude_subagents", "reconcile_claude_subagents",
                ("stamped", "nested_parented")),
+    "agy": ("lib.trace.agy_subagents", "backfill_agy_subagents",
+            ("subagents", "linked")),
 }
 
 # sqlite's SQLITE_MAX_VARIABLE_NUMBER is 999 on builds before 3.32; the trace
@@ -945,7 +947,7 @@ def _sweep_providers(names: list[str], session: str | None, limit: int,
 def cmd_backfill_subagents(
     provider: str = typer.Option(
         "all", "--provider", "-p",
-        help="Whose reconciler to run: kimi, claude, or all"),
+        help="Whose reconciler to run: kimi, claude, agy, or all"),
     session: str = typer.Option(
         None, "--session", "-s",
         help="Limit to one trace_id (default: every discovered session)"),
