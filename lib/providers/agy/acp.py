@@ -158,10 +158,26 @@ def _default_effort_for(
     return ""
 
 
+def _model_efforts(
+    listed: list[dict], default_model: str, thought: dict, available: list[str]
+) -> dict[str, list[str]]:
+    levels = [o["value"] for o in launch_caps.option_values(thought.get("options"))]
+    if not available:
+        if default_model.startswith("gemini-pro-orchestrator"):
+            return {}
+        return {default_model: levels}
+    variants = _efforts_from_available([o["value"] for o in listed], available)
+    if not thought:
+        return variants
+    return {
+        base: [level for level in efforts if level in levels]
+        for base, efforts in variants.items()
+    }
+
+
 def _build_cached_model_options(
     listed: list[dict],
     default_model: str,
-    current_efforts: list[str],
     current_default: str,
     current_model_id: str,
     by_base: dict[str, list[str]],
@@ -169,11 +185,7 @@ def _build_cached_model_options(
     models: list[dict] = []
     for opt in listed:
         mid = opt["value"]
-        efforts = (
-            list(current_efforts)
-            if (mid == default_model and current_efforts)
-            else by_base.get(mid, [])
-        )
+        efforts = by_base.get(mid, [])
         default_effort = _default_effort_for(
             mid, default_model, efforts, current_default, current_model_id
         )
@@ -185,6 +197,22 @@ def _build_cached_model_options(
     return models
 
 
+def _cold_models() -> list[dict]:
+    # agy 1.6.4 session/new. Leave the account's default unset until discovery.
+    standard = ("low", "medium", "high")
+    extended = (*standard, "xhigh")
+    return [
+        launch_caps.model_option("gemini-4-neon", efforts=extended),
+        launch_caps.model_option("gemini-4-carbon", efforts=standard),
+        launch_caps.model_option("gemini-helium", efforts=extended),
+        launch_caps.model_option("gemini-4-hydrogen", efforts=extended),
+        launch_caps.model_option("gemini-pro-orchestrator-neon"),
+        launch_caps.model_option("gemini-pro-orchestrator"),
+        launch_caps.model_option("claude-opus-5-5", efforts=standard),
+        launch_caps.model_option("claude-sonnet-5-5", efforts=standard),
+    ]
+
+
 def cached_models_and_default(provider_id: str) -> tuple[list[dict], str]:
     """Read `agy`'s cached ACP options without spawning `agy`.
 
@@ -192,33 +220,25 @@ def cached_models_and_default(provider_id: str) -> tuple[list[dict], str]:
     `configOptions[category="model"]`, while `thought_level` describes only
     the currently active model and `models.availableModels` lists every
     `<base>-<effort>` variant (or exact `<base>` for models with no effort
-    knob). Derive each model's effort list from `availableModels` so the
-    active model's `thought_level` does not leak onto other models.
+    knob). Use the advertised levels as a conservative filter on each
+    model's variants. A narrower active selection can hide levels until
+    the cache is refreshed.
     """
     cache = launch_caps.read_acp_options(provider_id)
     if not cache:
-        return [], ""
+        return _cold_models(), ""
     model_opt = _config_option(cache, "model")
     listed = launch_caps.option_values(model_opt.get("options"))
     if not listed:
         return launch_caps.acp_models(cache), launch_caps.acp_current_model(cache)
     default_model = str(model_opt.get("currentValue") or "")
     thought_opt = _config_option(cache, "thought_level")
-    current_efforts = [
-        o["value"] for o in launch_caps.option_values(thought_opt.get("options"))
-    ]
     current_default = str(thought_opt.get("currentValue") or "")
     current_model_id = str((cache.get("models") or {}).get("currentModelId") or "")
-    avail_ids = _available_model_ids(cache)
-    by_base = (
-        _efforts_from_available([o["value"] for o in listed], avail_ids)
-        if avail_ids
-        else {}
-    )
+    by_base = _model_efforts(listed, default_model, thought_opt, _available_model_ids(cache))
     models = _build_cached_model_options(
         listed,
         default_model,
-        current_efforts,
         current_default,
         current_model_id,
         by_base,
