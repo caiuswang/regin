@@ -6,9 +6,25 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _LIMIT = {
+    'agy': re.compile(
+        r'\b(?:quota[ _-](?:exhausted|exceeded)|too many requests)\b'
+        r'|\brate[ _-]limit(?:ed|[ _-](?:exceeded|reached|error))\b'
+        r'|\b(?:http(?:/\d(?:\.\d)?)?|status(?: code)?|code|error)["\s:=]+429\b'
+        r'|^\s*429(?=\s*(?:$|[:/-]|resets?\b|retry\b))',
+        re.I,
+    ),
     'claude': re.compile(r"you['’]ve hit your (?:(5-hour|weekly|monthly) )?(?:usage )?limit", re.I),
     'kimi': re.compile(r"you['’]ve reached your (?:(5-hour|weekly \(7-day\)|monthly) )?(?:usage )?limit", re.I),
 }
+
+
+def _reset_hour(clock: re.Match[str]) -> int:
+    hour = int(clock[1])
+    if not clock[3]:
+        return hour
+    if not 1 <= hour <= 12:
+        raise ValueError('Invalid 12-hour clock')
+    return hour % 12 + (12 if clock[3].lower() == 'pm' else 0)
 
 
 def parse_reset(text: str, detected_at: str) -> tuple[str | None, str | None]:
@@ -23,11 +39,7 @@ def parse_reset(text: str, detected_at: str) -> tuple[str | None, str | None]:
         origin = datetime.fromisoformat(detected_at.replace('Z', '+00:00'))
         if origin.tzinfo is None:
             return None, None
-        hour, minute = int(clock[1]), int(clock[2] or 0)
-        if clock[3]:
-            if not 1 <= hour <= 12:
-                return None, None
-            hour = hour % 12 + (12 if clock[3].lower() == 'pm' else 0)
+        hour, minute = _reset_hour(clock), int(clock[2] or 0)
         local = origin.astimezone(tz)
         target = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
         if target <= local:
@@ -44,6 +56,6 @@ def classify(provider: str | None, text: str, detected_at: str) -> dict | None:
         return None
     kind = {'5-hour': 'five_hour', 'weekly': 'weekly',
             'weekly (7-day)': 'weekly', 'monthly': 'monthly'}.get(
-                (match[1] or '').lower(), 'other')
+                match[1].lower() if match.lastindex else '', 'other')
     reset_at, zone = parse_reset(text, detected_at)
     return dict(limit_kind=kind, reset_at=reset_at, reset_timezone=zone)

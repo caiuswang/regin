@@ -37,6 +37,36 @@ def test_provider_classification(provider, text, kind):
     assert classify(provider, text, STAMP)['limit_kind'] == kind
 
 
+@pytest.mark.parametrize('text', [
+    'QUOTA_EXHAUSTED',
+    'Quota exceeded for this model',
+    '429 rate limited',
+    'HTTP 429',
+    '429',
+    'Rate limit error',
+    '{"error":{"code":429}}',
+    'RATE_LIMIT_EXCEEDED',
+    'Too many requests',
+])
+def test_agy_limit_without_reset(text):
+    assert classify('agy', text, STAMP) == {
+        'limit_kind': 'other', 'reset_at': None, 'reset_timezone': None,
+    }
+
+
+def test_agy_reset_hint():
+    text = 'QUOTA_EXHAUSTED: 429 rate limited · resets at 3:20 PM (Asia/Dubai)'
+    assert classify('agy', text, STAMP) == {
+        'limit_kind': 'other', 'reset_at': '2026-11-03T11:20:00+00:00',
+        'reset_timezone': 'Asia/Dubai',
+    }
+
+
+@pytest.mark.parametrize('text', ['', 'connection reset', 'processed 429 tokens', '429 tokens processed', 'HTTP 4290'])
+def test_agy_unrelated_text(text):
+    assert classify('agy', text, STAMP) is None
+
+
 def test_normalizes_reset_timezone():
     result = classify('claude', LIMIT, STAMP)
     assert result['reset_at'] == '2026-11-03T11:20:00+00:00'
