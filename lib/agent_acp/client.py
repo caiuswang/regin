@@ -88,9 +88,23 @@ def _mode_id(item: object) -> str | None:
     return None
 
 
-def _extract_mode_ids(result: object) -> list[str]:
+def _config_modes(options: list[dict]) -> list[str] | None:
+    from lib.providers.launch_caps import option_values
+
+    for option in options:
+        if isinstance(option, dict) and option.get("category") == "mode":
+            return [entry["value"] for entry in option_values(option.get("options"))]
+    return None
+
+
+def _extract_mode_ids(result: object) -> list[str] | None:
     if not isinstance(result, dict):
-        return []
+        return None
+    configured = _config_modes(result.get("configOptions") or [])
+    if configured is not None:
+        return configured
+    if "modes" not in result:
+        return None
     modes = result.get("modes")
     raw = modes.get("availableModes") if isinstance(modes, dict) else modes
     if not isinstance(raw, list):
@@ -197,8 +211,7 @@ class AcpClient:
             # via `acp_client_capabilities()`.
             "clientCapabilities": client_caps,
         }, timeout=timeout)
-        if isinstance(result, dict) and "modes" in result:
-            self.available_modes = _extract_mode_ids(result)
+        self._remember_options(result)
         return result
 
     def session_new(self, cwd: str,
@@ -238,8 +251,9 @@ class AcpClient:
             return
         if "configOptions" in result:
             self.config_options = list(result.get("configOptions") or [])
-        if "modes" in result:
-            self.available_modes = _extract_mode_ids(result)
+        modes = _extract_mode_ids(result)
+        if modes is not None:
+            self.available_modes = modes
 
     def _cache_options(self, result) -> None:
         if self._provider is not None:

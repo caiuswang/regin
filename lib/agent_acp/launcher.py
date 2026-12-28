@@ -599,7 +599,10 @@ def _open_session(client: AcpClient, cwd: str, model: str,
     session_id = _start_session(client, init, cwd, resume, provider=provider)
     wire_mode = _resolve_mode(provider, mode or "", client.available_modes)
     try:
-        if wire_mode:
+        config_id = _config_option(client, "mode").get("id")
+        if wire_mode and config_id:
+            client.session_set_config_option(session_id, config_id, wire_mode)
+        elif wire_mode:
             client.session_set_mode(session_id, wire_mode)
     except AcpError:
         log.error("acp_set_mode_failed", trace_id=session_id, mode=wire_mode,

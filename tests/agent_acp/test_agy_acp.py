@@ -1015,3 +1015,84 @@ def test_agy_cached_models_longest_prefix_and_unknown_effort_order():
     assert by_id["foo"]["default_effort"] == ""
     assert by_id["foo-pro"]["efforts"] == ["low", "max", "custom"]
     assert by_id["foo-pro"]["default_effort"] == "max"
+
+
+@pytest.mark.parametrize("resume,requested,expected", [
+    (None, "acceptEdits", "accept-edits"),
+    ("existing", "plan", "plan"),
+    (None, "auto", "auto"),
+])
+def test_agy_config_mode(monkeypatch, tmp_path, resume, requested, expected):
+    from lib.agent_acp.client import AcpClient
+    from lib.agent_acp.launcher import _open_session
+
+    client = AcpClient()
+    modes = ["default", "accept-edits", "auto", "plan"]
+    option = {"category": "mode", "id": "mode", "type": "select",
+              "options": [{"value": value} for value in modes]}
+    calls = []
+
+    def request(method, params, **kwargs):
+        if method == "initialize":
+            return {"agentCapabilities": {"sessionCapabilities": {"resume": {}}}}
+        if method in ("session/new", "session/resume"):
+            return {"sessionId": "new", "configOptions": [option]}
+        calls.append((method, params))
+        return {}
+
+    monkeypatch.setattr(client, "_request", request)
+    _open_session(client, str(tmp_path), "", None, resume, requested, provider=AgyProvider())
+    assert client.available_modes == modes
+    assert calls == [("session/set_config_option", {
+        "sessionId": resume or "new", "configId": "mode", "value": expected,
+    })]
+
+
+def test_agy_cold_catalog_yields_to_cache(monkeypatch):
+    cache = {}
+    monkeypatch.setattr(launch_caps, "read_acp_options", lambda _: cache)
+    provider = AgyProvider()
+    cold = {m["id"]: m["efforts"] for m in provider.launch_capabilities()["models"]}
+    assert len(cold) == 8
+    assert cold["claude-sonnet-5-5"] == ["low", "medium", "high"]
+    assert cold["gemini-pro-orchestrator"] == []
+    cache.update(AGY_SESSION_DEFAULT_ONLY)
+    assert len(provider.launch_capabilities()["models"]) == 2
+
+
+def test_agy_intersects_variants_with_thought_levels(monkeypatch):
+    thought = AGY_SESSION_DEFAULT_ONLY["configOptions"][1]
+    cache = {
+        "configOptions": [dict(AGY_REALISTIC_MODEL_OPTION, currentValue="gemini-4-carbon"),
+                          dict(thought, currentValue="xhigh",
+                               options=[{"value": "high"}, {"value": "xhigh"}])],
+        "models": AGY_REALISTIC_MODELS,
+    }
+    monkeypatch.setattr(launch_caps, "read_acp_options", lambda _: cache)
+    models = {m["id"]: m for m in AgyProvider().launch_capabilities()["models"]}
+    assert models["gemini-4-carbon"]["efforts"] == ["high"]
+    assert models["claude-opus-5-5"]["efforts"] == ["high"]
+    assert models["gemini-4-neon"]["efforts"] == ["high", "xhigh"]
+
+
+def test_agy_explicit_empty_modes_clear_previous_offers():
+    from lib.agent_acp.client import AcpClient
+
+    client = AcpClient()
+    client._remember_options(AGY_SESSION_WITH_AUTO)
+    assert "auto" in client.available_modes
+    client._remember_options({"configOptions": [{"category": "mode", "id": "mode", "options": []}]})
+    assert client.available_modes == []
+
+
+def test_agy_empty_efforts_and_incomplete_orchestrator_cache(monkeypatch):
+    model = dict(AGY_REALISTIC_MODEL_OPTION)
+    thought = dict(AGY_SESSION_DEFAULT_ONLY["configOptions"][1], options=[])
+    cache = {"configOptions": [model, thought], "models": AGY_REALISTIC_MODELS}
+    monkeypatch.setattr(launch_caps, "read_acp_options", lambda _: cache)
+    provider = AgyProvider()
+    assert all(not m["efforts"] for m in provider.launch_capabilities()["models"])
+    del cache["models"]
+    model["currentValue"] = "gemini-pro-orchestrator"
+    thought["options"] = [{"value": "high"}]
+    assert all(not m["efforts"] for m in provider.launch_capabilities()["models"])

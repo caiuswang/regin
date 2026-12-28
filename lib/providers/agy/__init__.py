@@ -298,12 +298,9 @@ class AgyProvider(AgentProvider):
     def resolve_acp_mode(
         self, requested_mode: str, available_modes: list[str]
     ) -> str:
-        # agy rejects "yolo" and "auto_edit"; "acceptEdits" and "default"
-        # run under wire mode "default" and are enforced in PermissionParks.
-        if requested_mode == "plan":
-            return "plan" if "plan" in available_modes else "default"
-        if requested_mode in ("default", "acceptEdits"):
-            return "default"
+        if requested_mode in ("plan", "acceptEdits", "default"):
+            mode = "accept-edits" if requested_mode == "acceptEdits" else requested_mode
+            return mode if mode in available_modes else "default"
         if "auto" in available_modes:
             return "auto"
         return "default"
